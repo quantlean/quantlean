@@ -166,6 +166,11 @@ function assignNames(manifest) {
   const ordered = [...manifest.types.filter((t) => chosen.has(t.fullName)), ...manifest.types.filter((t) => !chosen.has(t.fullName))];
   for (const t of ordered) {
     let name = t.name;
+    if (t.declaringType) {
+      // nested types: <declaring>_<name>, declared after their parent (assignNames runs in manifest order; parents sort first)
+      const parent = names.get(t.declaringType) ?? t.declaringType.replace(/^.*\./, '').replace(/\+/g, '_');
+      name = `${parent}_${t.name}`;
+    }
     if (name === 'Symbol' && t.ns === 'QuantConnect') name = 'QCSymbol';
     if (taken.has(name)) name = t.ns.replace(/^QuantConnect\.?/, '').replace(/\./g, '') + t.name;
     if (taken.has(name)) name = name + '_' + (t.typeParams?.length ?? 0);
@@ -212,7 +217,16 @@ function ref(r, ctx, mode = 'return', tps = new Set()) {
     return LIST_RETURNS.has(n) ? `ManagedList<${inner}>` : `Enumerable<${inner}>`;
   }
   if (n === 'System.Collections.IEnumerable') return mode === 'return' ? 'Enumerable<any>' : 'Iterable<any>';
-  if (DICTIONARIES.has(n)) return `ManagedDictionary<${ref(r.a[0], ctx, 'return', tps)}, ${ref(r.a[1], ctx, 'return', tps)}>`;
+  if (DICTIONARIES.has(n)) {
+    const k = ref(r.a[0], ctx, 'return', tps);
+    const v = ref(r.a[1], ctx, 'return', tps);
+    // parameters and the results of overridable members accept a JS Map (and a plain object for string/number/enum keys): the bridge builds the Dictionary<K,V>
+    if (mode === 'param' || mode === 'virtual') {
+      const record = k === 'string' || k === 'number' || ctx.byFull.get(r.a[0]?.n)?.kind === 'enum' ? ` | Record<${k === 'string' ? 'string' : 'number'}, ${v}>` : '';
+      return `ManagedDictionary<${k}, ${v}> | Map<${k}, ${v}>${record}`;
+    }
+    return `ManagedDictionary<${k}, ${v}>`;
+  }
   if (n === 'NodaTime.DateTimeZone') return 'DateTimeZone';
   if (n.startsWith('System.ValueTuple`') || n.startsWith('System.Tuple`')) {
     return '{ ' + r.a.map((a, i) => `item${i + 1}: ${ref(a, ctx, 'return', tps)}`).join('; ') + ' }';
@@ -288,6 +302,7 @@ function params(list, ctx, tps) {
     }
     const optional = p.optional || optionalSeen;
     optionalSeen = optional;
+    if (p.out) { parts.push(`${paramName(p.name)}: ${type} | null`); continue; } // placeholder for an out parameter
     parts.push(`${paramName(p.name)}${optional ? '?' : ''}: ${type}`);
   }
   return parts.join(', ');
@@ -321,7 +336,7 @@ function emitType(t, ctx) {
     if (inherited && ref(inherited.type, ctx, 'return', new Set()) !== type) return;
     const doc = jsdoc(indent + '  ', p.doc, ctx, p.obsolete !== undefined ? { deprecated: p.obsolete } : {});
     const readonly = p.get && !p.set ? 'readonly ' : '';
-    body.push(`${doc}${indent}  ${isStatic ? 'static ' : ''}${readonly}${n}: ${type};`);
+    body.push(`${doc}${indent}  ${p.protected && !isInterface ? 'protected ' : ''}${isStatic ? 'static ' : ''}${readonly}${n}: ${type};`);
   };
 
   for (const p of t.props ?? []) {
@@ -388,8 +403,13 @@ function emitType(t, ctx) {
       if (emitted.has(mapped)) continue; // int/decimal/double overloads collapse to number
       emitted.add(mapped);
       const doc = jsdoc(indent + '  ', m.doc, ctx, { params: m.params, deprecated: m.obsolete });
-      const ret = ref(m.returns, ctx, m.virtual || isInterface ? 'virtual' : 'return', mtps);
-      const stat = m.static && !isInterface ? 'static ' : '';
+      let ret = ref(m.returns, ctx, m.virtual || isInterface ? 'virtual' : 'return', mtps);
+      const outs = m.params.filter((p) => p.out);
+      if (outs.length > 0) {
+        // C# out parameters: the call (and an override) returns [result, out1, ...] like a Python tuple; the parameter itself is a placeholder
+        ret = '[' + [...(ret === 'void' ? [] : [ret]), ...outs.map((p) => ref(p.type, ctx, 'return', mtps) + ' | null')].join(', ') + ']';
+      }
+      const stat = (m.protected && !isInterface ? 'protected ' : '') + (m.static && !isInterface ? 'static ' : '');
       if (m.typeParams && m.typeParams.length > 0) {
         // explicit type arguments first (history(TradeBar, symbol, 10)), then inferred (consolidate(symbol, span, handler))
         const tpl = typeParamList(m.typeParams, ctx, true, tps);
@@ -398,13 +418,17 @@ function emitType(t, ctx) {
         body.push(`${doc}${indent}  ${stat}${n}${tpl}(${typeArgs}${rest ? ', ' + rest : ''}): ${ret};`);
         body.push(`${indent}  ${stat}${n}${tpl}(${rest}): ${ret};`);
       } else if (!m.static && virtuals.length > 0 && !virtuals.includes(m)) {
-        body.push(`${doc}${indent}  ${n}(${widenedParams(m, virtuals, ctx, mtps)}): ${ret};`);
+        body.push(`${doc}${indent}  ${stat}${n}(${widenedParams(m, virtuals, ctx, mtps)}): ${ret};`);
       } else {
         body.push(`${doc}${indent}  ${stat}${n}(${params(m.params, ctx, mtps)}): ${ret};`);
       }
     }
   }
   if (!isInterface) {
+    for (const n of t.nested ?? []) {
+      const nestedName = ctx.tsName.get(n.n);
+      if (nestedName && !seen.has(n.name)) { seen.set(n.name, 'type'); body.push(`${indent}  static readonly ${n.name}: typeof ${nestedName};`); }
+    }
     for (const c of t.ctors ?? []) {
       const doc = jsdoc(indent + '  ', c.doc, ctx, { params: c.params, returns: false });
       body.push(`${doc}${indent}  constructor(${params(c.params, ctx, tps)});`);

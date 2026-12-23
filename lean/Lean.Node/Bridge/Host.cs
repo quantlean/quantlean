@@ -63,5 +63,9 @@ namespace QuantConnect.Node.Bridge
 
         [JSImport("createInstance", "lean-host")]
         public static partial JSObject CreateInstance(int classId, int handle);
+
+        /// <summary>"classId|name" of the JS class of a duck typed object (registering the class on first use)</summary>
+        [JSImport("duckClass", "lean-host")]
+        public static partial string DuckClass(JSObject target);
     }
 }

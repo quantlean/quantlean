@@ -42,6 +42,8 @@ QC_INCLUDE_KNOWN=1 ...                            # запускать и алг
 
 Порты с JS-подклассами (06-bridge.md): `AddAlphaModelAlgorithm` (`extends AlphaModel`), `CustomDataRegressionAlgorithm` (`extends JsData`, удалённый CSV), `CustomWarmUpPeriodIndicatorAlgorithm` (`extends JsIndicator`, в т.ч. `warmUpIndicator` и 360 точек истории) — статистика совпадает с C# по всем ключам.
 
+Как порты появляются (черновик транслятором → `tsc` → прогон → правка) и чем корпус отличается от ручных портов — [08-parity-corpus.md](08-parity-corpus.md). `tsconfig.json` в корне включает `tests/parity/**`, так что `node_modules/.bin/tsc -p tsconfig.json` — первый фильтр для всего корпуса (0 ошибок обязательно до прогона).
+
 `tests/bridge/bridge.test.mjs` — поведение моста, которое статистикой не проверить (исключение из JS → `RuntimeError` с текстом ошибки), на fixtures из `tests/bridge/fixtures/`.
 
 ## Стабильный рантайм для длинных прогонов

@@ -11,5 +11,6 @@
 | [05-worklog.md](05-worklog.md) | Хронологический журнал шагов: что сделано, что проверено, что сломалось и как починено |
 | [06-bridge.md](06-bridge.md) | Мост JS ↔ C#: протокол, прокси-классы, разрешение перегрузок, обёртка алгоритма, время жизни объектов, имена в TS |
 | [07-cli.md](07-cli.md) | CLI `qc-lean` (init, create-project, backtest, logs, config), ClientLoader (Babel, require-прокси, .env, config/*.config), отладка через inspector |
+| [08-parity-corpus.md](08-parity-corpus.md) | Корпус паритета Python → TS: объём, конвейер «py2ts → tsc → прогон», что делает транслятор, дыры моста, найденные корпусом |
 
 Состояние фаз плана ведётся в [05-worklog.md](05-worklog.md), раздел «Статус фаз».

@@ -1,5 +1,11 @@
 // Exercises the naming rules of the bridge/typings: camelCase members, acronym methods (ema), constants with C# names,
-// enum values, implicit string → Symbol, events with add(), ManagedList/Enumerable results.
+// enum values, implicit string → Symbol, events with add(), ManagedList/Enumerable results, JS Map/object → Dictionary.
+
+class MarketsBrokerageModel extends DefaultBrokerageModel {
+  // a property override returning a JS Map (IReadOnlyDictionary<SecurityType, string> on the managed side)
+  defaultMarkets: any = new Map([[SecurityType.Equity, Market.USA], [SecurityType.Crypto, Market.Binance]]);
+}
+
 export class MemberNamingAlgorithm extends QCAlgorithm {
   private emaIndicator!: ExponentialMovingAverage;
   private bars = 0;
@@ -23,6 +29,13 @@ export class MemberNamingAlgorithm extends QCAlgorithm {
     if (TimeSpan.fromMinutes(90).totalHours !== 1.5) throw new Error('TimeSpan.fromMinutes');
     if (!TimeSpan.Zero.equals(new TimeSpan(0))) throw new Error('TimeSpan.Zero');
     if (this.timeZone.toString() !== TimeZones.NewYork.toString()) throw new Error(`timeZone = ${this.timeZone}`);
+    // a plain object / Map where a managed dictionary is expected
+    this.setParameters({ 'from-object': '1' });
+    if (this.getParameter('from-object') !== '1') throw new Error(`setParameters(object): ${this.getParameter('from-object')}`);
+    this.setParameters(new Map([['from-map', '2']]));
+    if (this.getParameter('from-map') !== '2') throw new Error(`setParameters(Map): ${this.getParameter('from-map')}`);
+    this.setBrokerageModel(new MarketsBrokerageModel());
+    if (this.brokerageModel.defaultMarkets.get(SecurityType.Crypto) !== Market.Binance) throw new Error('defaultMarkets override (Map → IReadOnlyDictionary) was not applied');
   }
 
   private ema10(symbol: QCSymbol): ExponentialMovingAverage {

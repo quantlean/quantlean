@@ -30,6 +30,10 @@ namespace QuantConnect.Node.Bridge
             public const int StringArrayJson = 4;
             public const int Undefined = 5;
             public const int Function = 6;
+            /// <summary>JSON array of [key, value] pairs: a JS Map or plain object, converted to a managed dictionary by the parameter type</summary>
+            public const int EntriesJson = 7;
+            /// <summary>An instance of a plain JS class (no managed base): implements the interface the parameter asks for</summary>
+            public const int Duck = 8;
         }
 
         /// <summary>Tags of int[] results sent to JS</summary>
@@ -104,6 +108,10 @@ namespace QuantConnect.Node.Bridge
                     return Missing.Value;
                 case ArgKind.Function:
                     return new JsFunctionRef(ToInt(value));
+                case ArgKind.EntriesJson:
+                    return JsEntries.Parse((string)value);
+                case ArgKind.Duck:
+                    return new JsDuck((JSObject)value);
                 default:
                     if (value is DateTime dateTime)
                     {
@@ -135,7 +143,64 @@ namespace QuantConnect.Node.Bridge
                         return TypeRegistry.Get(tagged[1]);
                 }
             }
+            if (raw is JSObject js)
+            {
+                // a JS Map / plain object, or an instance of a plain JS class, returned from JS (see encode() in index.mjs)
+                if (js.HasProperty("$entries")) return JsEntries.Parse(js.GetPropertyAsString("$entries"));
+                if (js.HasProperty("$duck")) return new JsDuck(js.GetPropertyAsJSObject("$duck"));
+                if (js.HasProperty("$tuple")) return Newtonsoft.Json.Linq.JArray.Parse(js.GetPropertyAsString("$tuple")).Select(JsEntries.Scalar).ToArray();
+            }
             return DecodeArg(raw, ArgKind.Plain);
+        }
+
+        /// <summary>
+        /// An instance of a JS class without a managed base (`class MySettlementModel { applyFunds(p) {…} scan(p) {…} }`):
+        /// like a Python duck typed model, it becomes an implementation of whatever interface the parameter asks for
+        /// </summary>
+        public sealed class JsDuck
+        {
+            public readonly JSObject Js;
+            public JsDuck(JSObject js) { Js = js; }
+        }
+
+        /// <summary>Key/value pairs of a JS Map or plain object; converted to Dictionary&lt;K,V&gt; by <see cref="TryConvert"/></summary>
+        public sealed class JsEntries
+        {
+            public readonly List<KeyValuePair<object, object>> Items = new();
+
+            public static JsEntries Parse(string json)
+            {
+                var entries = new JsEntries();
+                foreach (var pair in Newtonsoft.Json.Linq.JArray.Parse(json))
+                {
+                    entries.Items.Add(new KeyValuePair<object, object>(Scalar(pair[0]), Scalar(pair[1])));
+                }
+                return entries;
+            }
+
+            public static object Scalar(Newtonsoft.Json.Linq.JToken token)
+            {
+                switch (token.Type)
+                {
+                    case Newtonsoft.Json.Linq.JTokenType.Null: return null;
+                    case Newtonsoft.Json.Linq.JTokenType.Integer:
+                    case Newtonsoft.Json.Linq.JTokenType.Float: return token.ToObject<double>();
+                    case Newtonsoft.Json.Linq.JTokenType.String: return token.ToObject<string>();
+                    case Newtonsoft.Json.Linq.JTokenType.Boolean: return token.ToObject<bool>();
+                    case Newtonsoft.Json.Linq.JTokenType.Array:
+                        return ((Newtonsoft.Json.Linq.JArray)token).Select(Scalar).ToArray() is var items && items.All(i => i is double) ? items.Cast<double>().ToArray() : items.All(i => i is string) ? items.Cast<string>().ToArray() : items;
+                    case Newtonsoft.Json.Linq.JTokenType.Object:
+                    {
+                        var obj = (Newtonsoft.Json.Linq.JObject)token;
+                        if (obj.TryGetValue("$h", out var handle)) return ObjectRegistry.Get(handle.ToObject<int>());
+                        if (obj.TryGetValue("$t", out var type)) return TypeRegistry.Get(type.ToObject<int>());
+                        if (obj.TryGetValue("$d", out var ms)) return DateTime.SpecifyKind(DateTimeOffset.FromUnixTimeMilliseconds(ms.ToObject<long>()).UtcDateTime, DateTimeKind.Unspecified);
+                        if (obj.TryGetValue("$entries", out var nested)) return Parse(nested.ToString());
+                        return null;
+                    }
+                    default: return token.ToString();
+                }
+            }
         }
 
         /// <summary>A JS function registered on the JS side under an id (functions cannot cross the boundary as JSObject)</summary>
@@ -163,9 +228,12 @@ namespace QuantConnect.Node.Bridge
         /// <summary>Encodes a managed value for JS</summary>
         public static object Encode(object value)
         {
+            // a duck typed model goes back to JS as the JS object it came from (its managed wrapper is an implementation detail)
+            if (value != null && JsSubclass.TryGetDuckJs(value, out var duckJs)) return duckJs;
             switch (value)
             {
                 case null: return null;
+
                 case string s: return s;
                 case bool b: return b;
                 case double d: return d;
@@ -191,6 +259,7 @@ namespace QuantConnect.Node.Bridge
                 case long[] longs: return longs.Select(x => (double)x).ToArray();
                 case float[] floats: return floats.Select(x => (double)x).ToArray();
                 case string[] strings: return strings;
+                case object[] tuple: return tuple.Select(Encode).ToArray(); // [result, out1, ...] of a method with out parameters
                 case Type type: return new[] { Tag.Type, TypeRegistry.IdOf(type) };
                 case JSObject js: return js;
                 default:
@@ -293,6 +362,16 @@ namespace QuantConnect.Node.Bridge
                     return false;
                 case JSObject:
                     return false;
+                case JsEntries entries:
+                    return TryConvertEntries(entries, target, out result, out score);
+                case JsDuck duck:
+                    if (target.IsInterface || (target.IsAbstract && !target.IsSealed && target.GetConstructor(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic, null, Type.EmptyTypes, null) != null))
+                    {
+                        result = JsSubclass.Implement(target, duck.Js);
+                        score = 4;
+                        return true;
+                    }
+                    return false;
                 case HandleArray handles:
                     return TryConvertSequence(handles.Items, target, out result, out score);
                 case double[] doubles:
@@ -301,6 +380,8 @@ namespace QuantConnect.Node.Bridge
                     return TryConvertSequence(strings, target, out result, out score);
                 case byte[] bytes:
                     return TryConvertSequence(bytes.Cast<object>().ToArray(), target, out result, out score);
+                case object[] mixed:
+                    return TryConvertSequence(mixed, target, out result, out score);
                 default:
                     return TryImplicit(value, valueType, target, out result, out score);
             }
@@ -315,7 +396,9 @@ namespace QuantConnect.Node.Bridge
             {
                 if (!integral) return false;
                 result = Enum.ToObject(target, (long)d);
-                score = 5;
+                // TS enums are numbers: a defined member outranks decimal/double overloads at the same position
+                // (EMA(symbol, 30, Resolution.Daily) must not bind to EMA(symbol, period, decimal smoothingFactor))
+                score = Enum.IsDefined(target, result) ? 9 : 5;
                 return true;
             }
             switch (Type.GetTypeCode(target))
@@ -340,6 +423,46 @@ namespace QuantConnect.Node.Bridge
                         || TryImplicit((decimal)d, typeof(decimal), target, out result, out score)
                         || (integral && TryImplicit((int)d, typeof(int), target, out result, out score));
             }
+        }
+
+        private static bool TryConvertEntries(JsEntries entries, Type target, out object result, out int score)
+        {
+            result = null;
+            score = 0;
+            Type keyType = null, valueType = null;
+            if (target == typeof(object) || target == typeof(IDictionary) || target == typeof(IEnumerable))
+            {
+                keyType = valueType = typeof(object);
+            }
+            else if (target.IsGenericType)
+            {
+                var def = target.GetGenericTypeDefinition();
+                var args = target.GetGenericArguments();
+                if (def == typeof(Dictionary<,>) || def == typeof(IDictionary<,>) || def == typeof(IReadOnlyDictionary<,>))
+                {
+                    keyType = args[0]; valueType = args[1];
+                }
+                else if ((def == typeof(IEnumerable<>) || def == typeof(IReadOnlyCollection<>) || def == typeof(ICollection<>)) && args[0].IsGenericType && args[0].GetGenericTypeDefinition() == typeof(KeyValuePair<,>))
+                {
+                    keyType = args[0].GetGenericArguments()[0]; valueType = args[0].GetGenericArguments()[1];
+                }
+            }
+            if (keyType == null) return false;
+            var dictionary = (IDictionary)Activator.CreateInstance(typeof(Dictionary<,>).MakeGenericType(keyType, valueType));
+            var minScore = 10;
+            foreach (var pair in entries.Items)
+            {
+                if (!TryConvert(pair.Key, keyType, out var key, out var keyScore) || key == null) return false;
+                object value = null;
+                var valueScore = 10;
+                if (pair.Value != null && !TryConvert(pair.Value, valueType, out value, out valueScore)) return false;
+                if (pair.Value == null && valueType.IsValueType && Nullable.GetUnderlyingType(valueType) == null) return false;
+                dictionary[key] = value;
+                minScore = Math.Min(minScore, Math.Min(keyScore, valueScore));
+            }
+            result = dictionary;
+            score = Math.Max(1, minScore - 1);
+            return true;
         }
 
         private static bool TryConvertSequence(object[] items, Type target, out object result, out int score)

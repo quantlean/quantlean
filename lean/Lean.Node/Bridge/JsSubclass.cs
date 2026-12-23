@@ -76,6 +76,57 @@ namespace QuantConnect.Node.Bridge
             }
         }
 
+        private static readonly Dictionary<(int ClassId, Type Target), Type> DuckTypes = new();
+        private static readonly HashSet<Type> DuckTypeSet = new();
+
+        /// <summary>The JS object behind a duck typed implementation (see <see cref="Implement"/>)</summary>
+        public static bool TryGetDuckJs(object instance, out JSObject js)
+        {
+            js = null;
+            if (!DuckTypeSet.Contains(instance.GetType())) return false;
+            var binding = BindingOf(instance);
+            if (binding == null) return false;
+            js = binding.Js;
+            return true;
+        }
+        private static readonly ConditionalWeakTable<JSObject, Dictionary<Type, object>> DuckInstances = new();
+
+        /// <summary>
+        /// Wraps a duck typed JS object (instance of a class without managed base) into an emitted implementation of
+        /// <paramref name="target"/> (an interface, or an abstract class with a parameterless constructor); the same JS
+        /// object gets the same managed wrapper for the same target
+        /// </summary>
+        public static object Implement(Type target, JSObject js)
+        {
+            var perTarget = DuckInstances.GetOrCreateValue(js);
+            if (perTarget.TryGetValue(target, out var existing)) return existing;
+            var info = Host.DuckClass(js);
+            var sep = info.IndexOf('|');
+            var classId = int.Parse(info.Substring(0, sep));
+            var name = info.Substring(sep + 1);
+            if (!DuckTypes.TryGetValue((classId, target), out var type))
+            {
+                type = Emit(target, classId, name);
+                DuckTypes[(classId, target)] = type;
+                DuckTypeSet.Add(type);
+                ClassIdByType[type] = classId;
+            }
+            _pendingJs = js;
+            _pendingClassId = classId;
+            try
+            {
+                var instance = MemberResolver.Construct(type, Array.Empty<object>());
+                if (_pendingJs != null) Attach(instance, js, classId);
+                perTarget[target] = instance;
+                if (MemberResolver.Trace) Host.Log("debug", $"JsSubclass: {name} implements {target.Name} (duck typed)");
+                return instance;
+            }
+            finally
+            {
+                _pendingJs = null;
+            }
+        }
+
         private static void Attach(object instance, JSObject js, int classId)
         {
             Bindings.AddOrUpdate(instance, new Binding { Js = js, ClassId = classId });
@@ -175,6 +226,27 @@ namespace QuantConnect.Node.Bridge
                 throw;
             }
         }
+
+        /// <summary>Invokes a JS override of a method with out parameters: the result must be an array of <paramref name="expected"/> values</summary>
+        public static object[] InvokeTuple(object self, string jsName, object[] args, int expected)
+        {
+            var result = Invoke(self, jsName, args);
+            object[] items = result switch
+            {
+                null => null,
+                Marshal.HandleArray handles => handles.Items,
+                double[] doubles => doubles.Cast<object>().ToArray(),
+                object[] array => array,
+                _ => expected == 1 ? new[] { result } : null,
+            };
+            if (items == null || items.Length != expected)
+            {
+                throw new InvalidCastException($"{jsName}() must return an array of {expected} values [result, out parameters...], got {(result == null ? "null" : result.GetType().Name)}");
+            }
+            return items;
+        }
+
+        public static T ConvertOut<T>(object value, string jsName) => Convert<T>(value, jsName);
 
         public static R GetProperty<R>(object self, string jsName)
         {
@@ -296,7 +368,8 @@ namespace QuantConnect.Node.Bridge
                     if (m.Name == "Finalize" || m.Name == "Equals" || m.Name == "GetHashCode" || m.Name == "MemberwiseClone") continue;
                 }
                 if (m.IsGenericMethodDefinition) continue;
-                if (m.GetParameters().Any(p => p.ParameterType.IsByRef || p.ParameterType.IsPointer) || m.ReturnType.IsByRef || m.ReturnType.IsPointer) continue;
+                // `out` parameters are supported (the JS override returns [result, out1, ...] like a Python tuple); `ref` ones are not
+                if (m.GetParameters().Any(p => (p.ParameterType.IsByRef && !p.IsOut) || p.ParameterType.IsPointer) || m.ReturnType.IsByRef || m.ReturnType.IsPointer) continue;
                 // obsolete overloads (BaseData.Reader(..., DataFeedEndpoint)) are never called by the engine
                 if (m.IsDefined(typeof(ObsoleteAttribute), true)) continue;
                 // stream based overloads (BaseData.Reader(config, StreamReader, ...)) stay managed: declaring them would make
@@ -379,26 +452,70 @@ namespace QuantConnect.Node.Bridge
             EmitLdcI4(il, parameters.Length);
             il.Emit(OpCodes.Newarr, typeof(object));
             il.Emit(OpCodes.Stloc, array);
+            var outs = parameters.Select((p, i) => (Parameter: p, Index: i)).Where(x => x.Parameter.IsOut).ToArray();
             for (var i = 0; i < parameters.Length; i++)
             {
                 il.Emit(OpCodes.Ldloc, array);
                 EmitLdcI4(il, i);
-                EmitLdarg(il, i + 1);
-                if (parameters[i].ParameterType.IsValueType) il.Emit(OpCodes.Box, parameters[i].ParameterType);
+                if (parameters[i].IsOut)
+                {
+                    il.Emit(OpCodes.Ldnull); // the JS override sees the out parameter as a null placeholder (Python passes None)
+                }
+                else
+                {
+                    EmitLdarg(il, i + 1);
+                    if (parameters[i].ParameterType.IsValueType) il.Emit(OpCodes.Box, parameters[i].ParameterType);
+                }
                 il.Emit(OpCodes.Stelem_Ref);
             }
-            il.Emit(OpCodes.Ldarg_0);
-            il.Emit(OpCodes.Ldstr, js);
-            il.Emit(OpCodes.Ldloc, array);
-            if (method.ReturnType == typeof(void))
+            if (outs.Length == 0)
             {
-                il.Emit(OpCodes.Call, typeof(JsSubclass).GetMethod(nameof(InvokeVoid)));
+                il.Emit(OpCodes.Ldarg_0);
+                il.Emit(OpCodes.Ldstr, js);
+                il.Emit(OpCodes.Ldloc, array);
+                if (method.ReturnType == typeof(void))
+                {
+                    il.Emit(OpCodes.Call, typeof(JsSubclass).GetMethod(nameof(InvokeVoid)));
+                }
+                else
+                {
+                    il.Emit(OpCodes.Call, typeof(JsSubclass).GetMethods().First(x => x.Name == nameof(Invoke) && x.IsGenericMethodDefinition && x.IsPublic).MakeGenericMethod(method.ReturnType));
+                }
+                il.Emit(OpCodes.Ret);
             }
             else
             {
-                il.Emit(OpCodes.Call, typeof(JsSubclass).GetMethods().First(x => x.Name == nameof(Invoke) && x.IsGenericMethodDefinition && x.IsPublic).MakeGenericMethod(method.ReturnType));
+                // JS returns [result, out1, out2, ...] (outs only for a void method), like the Python tuple `return False, message`
+                var hasResult = method.ReturnType != typeof(void);
+                var tuple = il.DeclareLocal(typeof(object[]));
+                il.Emit(OpCodes.Ldarg_0);
+                il.Emit(OpCodes.Ldstr, js);
+                il.Emit(OpCodes.Ldloc, array);
+                EmitLdcI4(il, outs.Length + (hasResult ? 1 : 0));
+                il.Emit(OpCodes.Call, typeof(JsSubclass).GetMethod(nameof(InvokeTuple)));
+                il.Emit(OpCodes.Stloc, tuple);
+                var convert = typeof(JsSubclass).GetMethod(nameof(ConvertOut));
+                for (var k = 0; k < outs.Length; k++)
+                {
+                    var elementType = outs[k].Parameter.ParameterType.GetElementType();
+                    EmitLdarg(il, outs[k].Index + 1);
+                    il.Emit(OpCodes.Ldloc, tuple);
+                    EmitLdcI4(il, k + (hasResult ? 1 : 0));
+                    il.Emit(OpCodes.Ldelem_Ref);
+                    il.Emit(OpCodes.Ldstr, js);
+                    il.Emit(OpCodes.Call, convert.MakeGenericMethod(elementType));
+                    il.Emit(OpCodes.Stobj, elementType);
+                }
+                if (hasResult)
+                {
+                    il.Emit(OpCodes.Ldloc, tuple);
+                    EmitLdcI4(il, 0);
+                    il.Emit(OpCodes.Ldelem_Ref);
+                    il.Emit(OpCodes.Ldstr, js);
+                    il.Emit(OpCodes.Call, convert.MakeGenericMethod(method.ReturnType));
+                }
+                il.Emit(OpCodes.Ret);
             }
-            il.Emit(OpCodes.Ret);
 
             il.MarkLabel(toBase);
             EmitBaseCallOrThrow(il, method, js);
@@ -411,7 +528,7 @@ namespace QuantConnect.Node.Bridge
             if (method.DeclaringType.IsInterface) attributes |= MethodAttributes.NewSlot | MethodAttributes.Final;
             var parameters = method.GetParameters();
             var defined = builder.DefineMethod(method.Name, attributes, method.ReturnType, parameters.Select(p => p.ParameterType).ToArray());
-            for (var i = 0; i < parameters.Length; i++) defined.DefineParameter(i + 1, ParameterAttributes.None, parameters[i].Name);
+            for (var i = 0; i < parameters.Length; i++) defined.DefineParameter(i + 1, parameters[i].IsOut ? ParameterAttributes.Out : ParameterAttributes.None, parameters[i].Name);
             builder.DefineMethodOverride(defined, method);
             return defined;
         }

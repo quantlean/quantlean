@@ -34,7 +34,7 @@ const priority = new Map(NAMESPACE_PRIORITY.map((ns, i) => [ns, i]));
 const hidden = (ns) => HIDDEN_NAMESPACES.some((h) => ns === h || ns.startsWith(h + '.'));
 const chosen = new Map();
 for (const t of raw.types) {
-  if (t.typeParams || hidden(t.ns)) continue;
+  if (t.typeParams || hidden(t.ns) || t.declaringType) continue; // nested types are reached through their declaring type
   const rank = priority.get(t.ns) ?? 1000 + t.ns.length;
   const existing = chosen.get(t.name);
   if (!existing || rank < existing.rank) chosen.set(t.name, { fullName: t.fullName, rank });

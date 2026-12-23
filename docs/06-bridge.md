@@ -21,12 +21,18 @@ JS → C#: `Interop.Call(handle, name, values[], kinds[])`. `values` марша�
 | 4 string array | JSON | `string[]` |
 | 5 undefined | — | `Missing` → параметр по умолчанию |
 | 6 function | id в реестре колбэков | `JsFunctionRef` → делегат любой сигнатуры до 6 параметров (`JsFunction`) |
+| 7 entries | JSON пар `[key, value]` (`Map` или plain-object; скаляры как есть, handle `{$h}`, тип `{$t}`, дата `{$d}`, вложенные `{$entries}`) | `JsEntries` → `Dictionary<K,V>` для параметра `Dictionary`/`IDictionary`/`IReadOnlyDictionary`/`IEnumerable<KeyValuePair>`/`object`: `setParameters({...})`, `defaultMarkets = new Map(...)` |
+| 8 duck | `JSObject` экземпляра обычного JS-класса (не наследника managed-типа) | `JsDuck` → `JsSubclass.Implement(target, js)`: эмитится реализация интерфейса (или абстрактного класса с пустым конструктором), каждый член переадресуется JS-объекту — pythonnet-подобная duck-типизация `setSettlementModel(new CustomSettlementModel())` |
 
 Функции нельзя передать как `JSObject` в `Any`-массиве (рантайм бросает «JSObject proxy is not supported for function»), поэтому они живут в JS-реестре и передаются по id; C# зовёт `[JSImport] invokeCallback(id, args)`.
 
 C# → JS (`Marshal.Encode`): числа всех типов и `decimal` → `double`; enum → число; `DateTime` → `Date` (UTC-поля = локальное время алгоритма); `string`, `bool`, `byte[]`, `double[]`, `string[]` — как есть; `Type` → `Int32Array [3, typeId]`; **любой другой объект** → `Int32Array [1, handle, typeId]`; перечисления объектов (`ToArray`) → `Int32Array [2, h0, t0, h1, t1, …]`. JS декодирует тег по первому элементу.
 
-Хуки и колбэки C# → JS: `[JSImport] invokeMember(instance, "onData", args)` / `invokeCallback(id, args)` с уже закодированными аргументами; результат декодируется `Marshal.DecodeJsResult`.
+Хуки и колбэки C# → JS: `[JSImport] invokeMember(instance, "onData", args)` / `invokeCallback(id, args)` с уже закодированными аргументами; результат декодируется `Marshal.DecodeJsResult`. Те же формы работают и на обратном пути (результат JS → C#): `Map`/plain-object приходит как `{ $entries: json }`, экземпляр JS-класса — `{ $duck: obj }`, смешанный массив — `{ $tuple: json }`. Duck-объект, вернувшийся из C# в JS (`security.settlementModel`), декодируется в исходный JS-объект, а не в прокси его managed-обёртки (`JsSubclass.TryGetDuckJs`).
+
+### `out`-параметры
+
+Метод с `out`-параметрами (`CanSubmitOrder(security, order, out BrokerageMessageEvent message)`) ведёт себя как в pythonnet: вызов из JS возвращает массив `[result, out1, …]` (для `void` — только `out`'ы), сам параметр — заглушка (`null`). Переопределение в JS-подклассе получает `null` на месте `out`-параметра и **обязано** вернуть такой же массив (`return [false, message]`, как `return False, message` в Python): эмитированный код раскладывает его по `out`-ссылкам (`JsSubclass.InvokeTuple`). `ref`-параметры по-прежнему не поддерживаются. В манифесте параметр помечен `out: true`, в d.ts тип возврата — кортеж `[boolean, BrokerageMessageEvent | null]`.
 
 ## Разрешение членов (MemberResolver)
 
@@ -71,6 +77,10 @@ C# → JS (`Marshal.Encode`): числа всех типов и `decimal` → `d
 | `coin["High"] = float(data[2])` (PythonData) | `coin.high = Number(data[2])` (`declare high: number` в классе `extends JsData`) |
 | `datetime.strptime(data[1], "%Y-%m-%d")` | `new Date(Date.UTC(y, m - 1, d))` (поля UTC = время данных) |
 
+### Вложенные типы и protected-члены
+
+Публичные вложенные типы (`Futures.Indices`, `Futures.Metals`, `OptionPriceModels.QuantLib`) — статические члены объявляющего типа: `MemberResolver.MemberKind` возвращает `"type"`, `Interop.NestedType(typeId, name)` даёт id вложенного типа, прокси ставит на класс геттер, возвращающий класс вложенного типа; глобалами они не становятся (в d.ts — `Futures_Indices`, доступ `Futures.Indices.SP500EMINI`). Protected (`IsFamily`) члены видны резолверу — JS-подкласс может вызвать `super.shouldEmitInsight(...)` и движок вызывает его переопределение; private/internal члены, поля и события остаются недоступны.
+
 ## JS-подклассы managed-типов (JsSubclass.cs)
 
 `class X extends ManagedType` для любого не-sealed типа (кроме `QCAlgorithm`, который идёт через `AlgorithmJsWrapper`) получает **настоящий managed-подкласс**, собранный в рантайме через `System.Reflection.Emit` (`Bridge/JsSubclass.cs`; пробы `TestReflectionEmit`/`TestEmitOverride` показали, что в browser-wasm работают и `TypeBuilder`, и тела методов через `ILGenerator`). Поэтому движок видит обычный C#-объект: `Activator.CreateInstance`, `Clone()`, `GetBaseDataInstance()`, `SecurityIdentifier.TypeMapping` — всё работает без специальных обёрток.
@@ -97,4 +107,7 @@ C# → JS (`Marshal.Encode`): числа всех типов и `decimal` → `d
 ## Разрешение перегрузок: уроки
 
 - Явные type-аргументы generic-метода (`addData(Bitcoin, 'BTC', res)` → `AddData<Bitcoin>(string, Resolution?)`) засчитываются как точные совпадения (+10 каждый), иначе побеждала перегрузка `AddData(Type, Symbol underlying, …)` через неявное `string → Symbol` (оценка 3), а алгоритм получал кастомные данные «с базовым активом» и сидирование через `GetLastKnownPrices` возвращало пусто.
+- Enum-параметр, которому передано число — определённый член перечисления, оценивается 9 (выше `decimal` 8): `ema(symbol, 30, Resolution.Daily)` привязывался к `EMA(Symbol, int, decimal smoothingFactor)` и давал мусор `-6.3e14` вместо `EMA(Symbol, int, Resolution?)`. Число вне перечисления по-прежнему 5.
+- Необязательный параметр без значения по умолчанию (`[Optional]`) получает `default(T)`, а не `Type.Missing`: иначе эмитированный конструктор подкласса получал `System.Reflection.Missing` на месте `Nullable<double>`.
+- `Interop.Equals` (`py.eq`, `equals()`) при разных типах операндов пробует `op_Equality` с неявными преобразованиями: `symbol == optionContract` в Python истинно через `implicit operator Symbol(OptionContract)`.
 - JS-функция подходит любому делегату; при равенстве перегрузок предпочитается та, чей результат шире (`Func<Security, IEnumerable<BaseData>>` над `Func<Security, BaseData>`), чтобы функция, возвращающая массив, не привязалась к скалярной перегрузке `FuncSecuritySeeder`.

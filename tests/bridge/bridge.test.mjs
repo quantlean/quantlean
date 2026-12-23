@@ -35,7 +35,7 @@ describe('bridge', () => {
     expect(error?.packet?.Message).toContain('boom from onData');
   }, 120_000);
 
-  test('member naming: camelCase, acronym methods, C# constant names, enums, string → Symbol, events, collections', async () => {
+  test('member naming: camelCase, acronym methods, C# constant names, enums, string → Symbol, events, collections, Map/object → Dictionary', async () => {
     const { summary, packets, log } = await run('MemberNamingAlgorithm');
     const error = packets.find((p) => p.type === 'RuntimeError');
     expect(error?.packet?.Message ?? '').toBe('');

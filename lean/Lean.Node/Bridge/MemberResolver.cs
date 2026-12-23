@@ -22,6 +22,7 @@ namespace QuantConnect.Node.Bridge
             public const string ReadOnlyProperty = "readonly";
             public const string Field = "field";
             public const string Event = "event";
+            public const string Type = "type";
         }
 
         private sealed class MemberGroup
@@ -68,6 +69,7 @@ namespace QuantConnect.Node.Bridge
             var group = Resolve(type, jsName, isStatic);
             if (group.IsEmpty)
             {
+                if (isStatic && NestedType(type, jsName) != null) return Kind.Type;
                 return jsName == "get" || jsName == "set" ? (Indexers(type).Length > 0 ? Kind.Method : Kind.None) : Kind.None;
             }
             if (group.Property != null) return group.Property.CanWrite && group.Property.GetSetMethod() != null ? Kind.Property : Kind.ReadOnlyProperty;
@@ -120,15 +122,64 @@ namespace QuantConnect.Node.Bridge
             return group;
         }
 
+        /// <summary>`a == b` through a user defined operator == of either type, converting the other operand implicitly</summary>
+        public static bool OperatorEquals(object a, object b)
+        {
+            foreach (var type in new[] { a.GetType(), b.GetType() })
+            {
+                for (var t = type; t != null && t != typeof(object); t = t.BaseType)
+                {
+                    foreach (var op in t.GetMethods(BindingFlags.Public | BindingFlags.Static | BindingFlags.DeclaredOnly).Where(m => m.Name == "op_Equality" && m.GetParameters().Length == 2))
+                    {
+                        var p = op.GetParameters();
+                        if (Marshal.TryConvert(a, p[0].ParameterType, out var left, out _) && Marshal.TryConvert(b, p[1].ParameterType, out var right, out _))
+                        {
+                            try { return (bool)op.Invoke(null, new[] { left, right }); } catch (TargetInvocationException) { }
+                        }
+                    }
+                }
+            }
+            return false;
+        }
+
+        /// <summary>Nested public type reachable as a static member (Futures.Indices, OptionPriceModels.QuantLib)</summary>
+        public static Type NestedType(Type type, string jsName)
+        {
+            for (var t = type; t != null; t = t.BaseType)
+            {
+                var nested = t.GetNestedType(ToPascal(jsName), BindingFlags.Public) ?? t.GetNestedType(jsName, BindingFlags.Public);
+                if (nested != null) return nested;
+            }
+            return null;
+        }
+
         private static MemberInfo[] GetMembers(Type type, string name, BindingFlags flags)
         {
-            var members = type.GetMember(name, flags);
+            // protected (family) members are visible to JS subclasses: `super.shouldEmitInsight(...)`; private/internal ones are not
+            flags |= BindingFlags.NonPublic;
+            var members = type.GetMember(name, flags).Where(IsVisible).ToArray();
             if (type.IsInterface)
             {
                 // interface members are not flattened by reflection
-                members = members.Concat(type.GetInterfaces().SelectMany(i => i.GetMember(name, flags))).ToArray();
+                members = members.Concat(type.GetInterfaces().SelectMany(i => i.GetMember(name, flags).Where(IsVisible))).ToArray();
             }
             return members;
+        }
+
+        private static bool IsVisible(MemberInfo member)
+        {
+            switch (member)
+            {
+                case MethodBase m: return m.IsPublic || m.IsFamily || m.IsFamilyOrAssembly;
+                case PropertyInfo p:
+                    var accessor = p.GetGetMethod(true) ?? p.GetSetMethod(true);
+                    return accessor != null && (accessor.IsPublic || accessor.IsFamily || accessor.IsFamilyOrAssembly);
+                case FieldInfo f: return f.IsPublic || f.IsFamily || f.IsFamilyOrAssembly;
+                case EventInfo e:
+                    var add = e.GetAddMethod(true);
+                    return add != null && (add.IsPublic || add.IsFamily || add.IsFamilyOrAssembly);
+                default: return false;
+            }
         }
 
         private static readonly Dictionary<Type, PropertyInfo[]> IndexerCache = new();
@@ -278,7 +329,17 @@ namespace QuantConnect.Node.Bridge
         {
             try
             {
-                return method.Invoke(method.IsStatic ? null : target, args);
+                var result = method.Invoke(method.IsStatic ? null : target, args);
+                var parameters = method.GetParameters();
+                if (parameters.Any(p => p.IsOut))
+                {
+                    // like pythonnet: a method with out parameters returns [result, out1, ...] (outs only when void)
+                    var tuple = new List<object>();
+                    if (method is MethodInfo info && info.ReturnType != typeof(void)) tuple.Add(result);
+                    for (var i = 0; i < parameters.Length; i++) if (parameters[i].IsOut) tuple.Add(args[i]);
+                    return tuple.ToArray();
+                }
+                return result;
             }
             catch (TargetInvocationException e) when (e.InnerException != null)
             {
@@ -344,7 +405,7 @@ namespace QuantConnect.Node.Bridge
                 }
 
                 var parameters = method.GetParameters();
-                if (parameters.Any(p => p.ParameterType.FullName == "Python.Runtime.PyObject" || p.ParameterType.IsByRef)) { Reject(method, "PyObject/byref parameter"); continue; }
+                if (parameters.Any(p => p.ParameterType.FullName == "Python.Runtime.PyObject" || (p.ParameterType.IsByRef && !p.IsOut))) { Reject(method, "PyObject/ref parameter"); continue; }
 
                 var isParams = parameters.Length > 0 && parameters[^1].IsDefined(typeof(ParamArrayAttribute), false);
                 var fixedCount = isParams ? parameters.Length - 1 : parameters.Length;
@@ -355,6 +416,13 @@ namespace QuantConnect.Node.Bridge
                 var ok = true;
                 for (var i = 0; i < fixedCount && ok; i++)
                 {
+                    if (parameters[i].IsOut)
+                    {
+                        // out parameter: the caller passes a placeholder (or nothing); the value comes back in the result tuple
+                        converted[i] = null;
+                        score += 1;
+                        continue;
+                    }
                     if (i < callCount && !(callArgs[i] is Marshal.Missing))
                     {
                         if (Marshal.TryConvert(callArgs[i], parameters[i].ParameterType, out var value, out var s))
@@ -379,7 +447,11 @@ namespace QuantConnect.Node.Bridge
                     }
                     else if (parameters[i].IsOptional)
                     {
-                        converted[i] = Type.Missing;
+                        // emitted JS subclass constructors keep [Optional] but not the default (TypeBuilder cannot store null for a Nullable<T>):
+                        // MethodBase.Invoke does not substitute Type.Missing, so pass the type's default
+                        var pt = parameters[i].ParameterType;
+                        converted[i] = pt.IsValueType && Nullable.GetUnderlyingType(pt) == null ? Activator.CreateInstance(pt) : null;
+                        score += 1;
                     }
                     else
                     {

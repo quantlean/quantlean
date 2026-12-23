@@ -129,6 +129,14 @@ namespace QuantConnect.Node.Bridge
             return MemberResolver.MemberKind(TypeRegistry.Get(typeId), member, isStatic);
         }
 
+        /// <summary>Type id of a nested public type reached as a static member (Futures.Indices); 0 when there is none</summary>
+        [JSExport]
+        public static int NestedType(int typeId, string member)
+        {
+            var nested = MemberResolver.NestedType(TypeRegistry.Get(typeId), member);
+            return nested == null ? 0 : TypeRegistry.IdOf(nested);
+        }
+
         [JSExport]
         public static void Release(int handle) => ObjectRegistry.Release(handle);
 
@@ -288,9 +296,19 @@ namespace QuantConnect.Node.Bridge
         [JSExport]
         public static string Stringify(int handle) => ObjectRegistry.Get(handle)?.ToString();
 
-        /// <summary>Equals of two handles</summary>
+        /// <summary>
+        /// Equals of two handles. Like pythonnet's `==`, falls back to the types' `operator ==` with implicit conversions
+        /// (Symbol == OptionContract, Indicator == decimal), so `py.eq(symbol, contract)` means what the Python port meant
+        /// </summary>
         [JSExport]
-        public static bool Equals(int left, int right) => Equals(ObjectRegistry.Get(left), ObjectRegistry.Get(right));
+        public static bool Equals(int left, int right)
+        {
+            var a = ObjectRegistry.Get(left);
+            var b = ObjectRegistry.Get(right);
+            if (Equals(a, b)) return true;
+            if (a == null || b == null || a.GetType() == b.GetType()) return false;
+            return MemberResolver.OperatorEquals(a, b);
+        }
 
         /// <summary>Hash code of an object (for JS maps keyed by managed objects)</summary>
         [JSExport]
