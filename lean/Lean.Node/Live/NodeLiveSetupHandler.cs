@@ -14,7 +14,7 @@ namespace QuantConnect.Node.Live
     /// <summary>
     /// <see cref="BrokerageSetupHandler"/> creating the algorithm from the JavaScript strategy registered by the host (or a C#
     /// algorithm by name), on the <see cref="LiveClock"/>, with the step based <see cref="NodeBrokerageMessageHandler"/>.
-    /// The brokerage comes from the LEAN factory named by 'live-mode-brokerage' (PaperBrokerage in phase 7).
+    /// The brokerage comes from the LEAN factory named by 'live-mode-brokerage': PaperBrokerage, or JsBrokerage for a JavaScript brokerage.
     /// </summary>
     public class NodeLiveSetupHandler : BrokerageSetupHandler
     {
@@ -32,7 +32,9 @@ namespace QuantConnect.Node.Live
             // the engine installed the factory's DefaultBrokerageMessageHandler (sleeping task on disconnect): use the step based one
             if (parameters.Algorithm != null && parameters.Algorithm.BrokerageMessageHandler is DefaultBrokerageMessageHandler or null)
             {
-                parameters.Algorithm.BrokerageMessageHandler = new NodeBrokerageMessageHandler(parameters.Algorithm);
+                parameters.Algorithm.BrokerageMessageHandler = new NodeBrokerageMessageHandler(parameters.Algorithm,
+                    TimeSpan.FromSeconds(Config.GetDouble("live-brokerage-reconnect-initial-delay-seconds", 15 * 60)),
+                    TimeSpan.FromSeconds(Config.GetDouble("live-brokerage-reconnect-open-threshold-seconds", 5 * 60)));
             }
 
             // the base handler would create LiveOptionChainProvider/LiveFutureChainProvider (HTTP through ServicePointManager:
@@ -49,7 +51,12 @@ namespace QuantConnect.Node.Live
                 futureChainProvider.Initialize(new ChainProviderInitializeParameters(parameters.MapFileProvider, parameters.Algorithm.HistoryProvider));
                 Composer.Instance.AddPart<IFutureChainProvider>(new CachingFutureChainProvider(futureChainProvider));
             }
-            return base.Setup(parameters);
+            // LEAN live mode waits up to 5 s for a market order to fill (MarketOrder(..., asynchronous: false)); fills of a
+            // JavaScript brokerage arrive through the host event loop, which a blocking wait on the wasm thread would starve
+            parameters.Algorithm.Transactions.MarketOrderFillTimeout = TimeSpan.Zero;
+            var ok = base.Setup(parameters);
+            parameters.Algorithm.Transactions.MarketOrderFillTimeout = TimeSpan.Zero;
+            return ok;
         }
 
         protected override DateTime GetUtcNow() => LiveClock.UtcNow;

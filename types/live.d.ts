@@ -1,7 +1,7 @@
 /**
  * Live trading surface of qc-lean: data providers (phase 7) feed the engine with ticks/bars; JavaScript brokerages
- * (LeanBrokerage, phase 8) will execute orders. `import { LeanDataProvider } from 'qc-lean/live'` inside a strategy
- * workspace resolves to this module (the ClientLoader aliases it, the package exports it as `./live`).
+ * (LeanBrokerage, phase 8) execute orders and report account/order events. `import { LeanDataProvider, LeanBrokerage } from
+ * 'qc-lean/live'` inside a strategy workspace resolves to this module (the ClientLoader aliases it, the package exports it as `./live`).
  */
 
 /** A data stream the algorithm subscribed to (one SubscriptionDataConfig of LEAN) */
@@ -130,6 +130,187 @@ export class LeanDataProvider {
   pushTradeBars(symbolId: string, bars: TradeBarInput[], options?: PushOptions): number;
   pushQuoteBars(symbolId: string, bars: QuoteBarInput[], options?: PushOptions): number;
   pushTicks(symbolId: string, ticks: TickInput[], options?: Pick<PushOptions, 'exchangeTime'>): number;
+}
+
+// ---- brokerages (phase 8) --------------------------------------------------------------------------------------------
+
+/** A LEAN symbol as seen by JavaScript brokerages (`id` is the SecurityIdentifier string, enough to rebuild the symbol) */
+export interface SymbolSnapshot {
+  value: string;
+  id?: string;
+  market?: string;
+  securityType?: LiveSubscription['securityType'];
+}
+
+export type OrderTypeName = 'Market' | 'Limit' | 'StopMarket' | 'StopLimit' | 'MarketOnOpen' | 'MarketOnClose' | 'OptionExercise' | 'LimitIfTouched' | 'ComboMarket' | 'ComboLimit' | 'ComboLegLimit' | 'TrailingStop';
+export type OrderStatusName = 'New' | 'Submitted' | 'PartiallyFilled' | 'Filled' | 'Canceled' | 'None' | 'Invalid' | 'CancelPending' | 'UpdateSubmitted';
+export type TimeInForceInput = 'GoodTilCanceled' | 'Day' | { expiry: TimeInput };
+
+/** A LEAN order crossing the boundary (placeOrder/updateOrder/cancelOrder arguments, getOpenOrders results) */
+export interface OrderSnapshot {
+  /** LEAN order id (0 / negative for orders LEAN does not know yet) */
+  id: number;
+  brokerIds: string[];
+  symbol: SymbolSnapshot;
+  type: OrderTypeName;
+  direction?: 'Buy' | 'Sell' | 'Hold';
+  /** signed */
+  quantity: number;
+  absoluteQuantity?: number;
+  price?: number;
+  priceCurrency?: string;
+  limitPrice?: number;
+  stopPrice?: number;
+  triggerPrice?: number;
+  trailingAmount?: number;
+  trailingAsPercentage?: boolean;
+  stopTriggered?: boolean;
+  status: OrderStatusName;
+  /** UTC ms */
+  time: number;
+  tag?: string;
+  timeInForce?: TimeInForceInput;
+  contingentId?: number;
+  securityType?: string;
+  group?: { id: number; quantity: number; count: number; limitPrice: number; direction: string };
+}
+
+/** What a brokerage reports about an order (emitOrderEvent) */
+export interface OrderEventInput {
+  orderId: number;
+  status: OrderStatusName;
+  fillPrice?: number;
+  /** signed */
+  fillQuantity?: number;
+  fee?: number;
+  feeCurrency?: string;
+  message?: string;
+  /** UTC ms (default now) */
+  time?: TimeInput;
+  /** brokerage ids learnt with this event (LEAN's order gets them) */
+  brokerIds?: string[];
+  /** for events of orders LEAN does not know */
+  symbol?: SymbolSnapshot;
+  direction?: 'Buy' | 'Sell' | 'Hold';
+  isAssignment?: boolean;
+}
+
+export interface HoldingSnapshot {
+  symbol: SymbolSnapshot;
+  quantity: number;
+  averagePrice: number;
+  marketPrice?: number;
+  currency?: string;
+}
+
+export interface CashAmountInput {
+  currency: string;
+  amount: number;
+}
+
+/** LEAN history request handed to getHistory */
+export interface HistoryRequestSnapshot {
+  symbol: Required<SymbolSnapshot>;
+  /** UTC ms */
+  start: number;
+  end: number;
+  resolution: LiveSubscription['resolution'];
+  periodMs: number;
+  tickType: LiveSubscription['tickType'];
+  dataType: string;
+  includeExtendedMarketHours: boolean;
+  exchangeTimeZone: string;
+  dataTimeZone: string;
+}
+
+/** getHistory answers: bars/ticks (times UTC by default), or wrapped with exchangeTime when the times are exchange wall clock */
+export type HistoryAnswer = TradeBarInput[] | QuoteBarInput[] | TickInput[] | { bars?: TradeBarInput[] | QuoteBarInput[]; ticks?: TickInput[]; exchangeTime?: boolean } | null;
+
+export interface LookupRequest {
+  symbol: Required<SymbolSnapshot>;
+  includeExpired: boolean;
+  securityCurrency: string | null;
+}
+
+/** A setting of a brokerage: `qc-lean live deploy --<name> VALUE`, else env, else lean.json key, else default, else a prompt */
+export interface BrokerageOption {
+  name: string;
+  /** CLI flag (default --<name>) */
+  flag?: string;
+  env?: string;
+  /** lean.json key (default <brokerage-name-slug>-<name>) */
+  configKey?: string;
+  help?: string;
+  prompt?: string;
+  metavar?: string;
+  choices?: string[];
+  default?: string;
+  /** default true: missing → prompt (TTY) or error */
+  required?: boolean;
+  /** hidden when prompted */
+  secret?: boolean;
+}
+
+export type BrokerageMessageTypeName = 'Information' | 'Warning' | 'Error' | 'Reconnect' | 'Disconnect' | 'ActionRequired';
+
+/**
+ * Base class of JavaScript brokerages (modules/<name>.brokerage.ts, `--brokerage <name>`). Runs in its own thread next to
+ * the engine: order methods are asynchronous and report through emitOrderEvent, account methods answer LEAN's synchronous
+ * calls (the engine waits for the promise), market data uses the LeanDataProvider half unless a --data-provider-live module
+ * is given. See docs/10-brokerage.md.
+ */
+export class LeanBrokerage extends LeanDataProvider {
+  /** value for --brokerage */
+  static brokerageName: string;
+  static options: BrokerageOption[];
+  /** QuantConnect.Brokerages.BrokerageName value applied as the algorithm's brokerage model (default 'Default') */
+  static brokerageModel: string;
+  static accountType: 'Margin' | 'Cash';
+  /** streams market data (default true) */
+  static providesData: boolean;
+  /** getHistory answers LEAN history requests before the data folder is tried */
+  static providesHistory: boolean;
+  /** lookupSymbols answers option/future chain requests */
+  static providesSymbolLookup: boolean;
+  /** after emitReconnected: LEAN open orders missing at the brokerage are cancelled, unknown ones reported */
+  static reconcileOnReconnect: boolean;
+  /** engine thread lost: 'cancel-orders' (default) | 'liquidate' | 'none' */
+  static killSwitch: 'cancel-orders' | 'liquidate' | 'none';
+
+  constructor(settings?: Record<string, string>);
+  /** the resolved `static options` values */
+  readonly settings: Record<string, string>;
+  readonly name: string;
+  accountBaseCurrency: string;
+  accountInstantlyUpdated: boolean;
+
+  connect(): Promise<void>;
+  disconnect(): Promise<void>;
+  isConnected(): boolean;
+  /** false (or a rejection) → the order is reported Invalid to LEAN */
+  placeOrder(order: OrderSnapshot): Promise<boolean>;
+  updateOrder(order: OrderSnapshot): Promise<boolean>;
+  cancelOrder(order: OrderSnapshot): Promise<boolean>;
+  getCashBalance(): Promise<CashAmountInput[]>;
+  getAccountHoldings(): Promise<HoldingSnapshot[]>;
+  getOpenOrders(): Promise<OrderSnapshot[]>;
+  getHistory(request: HistoryRequestSnapshot): Promise<HistoryAnswer>;
+  lookupSymbols(request: LookupRequest): Promise<SymbolSnapshot[]>;
+  /** engine thread lost: default cancels open orders (or liquidates) per `static killSwitch` */
+  killSwitch(): Promise<void>;
+
+  emitOrderEvent(e: OrderEventInput): void;
+  emitOrderEvents(events: OrderEventInput[]): void;
+  emitOrderIdChanged(orderId: number, brokerIds: string[]): void;
+  emitAccountChanged(currency: string, cashBalance: number): void;
+  emitMessage(type: BrokerageMessageTypeName, code: string | number, text: string): void;
+  emitDisconnected(text?: string): void;
+  emitReconnected(text?: string): void;
+  emitOptionAssignment(e: OrderEventInput): void;
+  emitDelisting(symbol: SymbolSnapshot): void;
+  emitNewBrokerageOrder(order: OrderSnapshot): void;
+  /** a line in the deployment log */
+  log(message: string): void;
 }
 
 /** Entries of a zip file (LEAN data files): name → bytes */

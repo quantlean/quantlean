@@ -13,5 +13,6 @@
 | [07-cli.md](07-cli.md) | CLI `qc-lean` (init, create-project, backtest, logs, config), ClientLoader (Babel, require-прокси, .env, config/*.config), отладка через inspector |
 | [08-parity-corpus.md](08-parity-corpus.md) | Корпус паритета Python → TS: объём, конвейер «py2ts → tsc → прогон», что делает транслятор, дыры моста, найденные корпусом |
 | [09-live.md](09-live.md) | Live-контур фазы 7: шаговый цикл без потоков (RunAsync + гейт), JS-провайдеры данных, PaperBrokerage, команды, паритет replay ↔ бэктест, CLI `live` |
+| [10-brokerage.md](10-brokerage.md) | Брокер на JS (фаза 8): `LeanBrokerage`, транспорт-воркер, SyncBridge (SAB + Atomics), асинхронные ордера, события, сверка, kill switch, динамические флаги CLI, симулятор биржи |
 
 Состояние фаз плана ведётся в [05-worklog.md](05-worklog.md), раздел «Статус фаз».

@@ -41,5 +41,8 @@
 | `Live/NodeLiveTransactionHandler : BacktestingTransactionHandler` | `BacktestingTransactionHandler` | `SynchronousProcessing => true` (иначе в live с `PaperBrokerage` стартует `OrderRequestProcessingPool`) |
 | `Live/NodeBrokerageMessageHandler : IBrokerageMessageHandler` | `DefaultBrokerageMessageHandler` | дедлайн реконнекта проверяется `CheckDeadlines(now)` на шаге вместо `Task.Run` + `Thread.Sleep` |
 | `Live/NodeCommandHandler : BaseCommandHandler` | `FileCommandHandler` | очередь команд от хоста (`[JSExport] LiveCommand`), результат — пакет `CommandResult` хосту; файлы `command-*.json` обслуживает JS-драйвер в папке запуска |
+| `Live/JsBrokerage : Brokerage`, `Live/JsBrokerageFactory` | брокерские плагины LEAN | фаза 8: абстрактные члены → `[JSImport] brokerInvoke` (синхронные — через SyncBridge, ордера — fire-and-forget), события из JS через `[JSExport] BrokerEvent`; сверка ордеров после reconnect; модель брокера по `js-brokerage-model` |
+| `Live/NodeBrokerageTransactionHandler : BrokerageTransactionHandler` | `BrokerageTransactionHandler` + `OrderRequestProcessingPool` | синхронная обработка запросов прямо в `WaitForOrderSubmission` (как у Backtesting-обработчика), часы `LiveClock` |
+| `Live/LiveSnapshots`, `Live/DataCodec` | — | плоские JSON-снимки Symbol/Order/OrderEvent/Holding/CashAmount/HistoryRequest и декодер `Float64Array`-раскладок (push-данные и история) |
 | `Live/LiveRuntime`, `Live/LiveClock` | — | `[JSExport] LiveStart/LiveStep/LiveStop/LiveSetTime/LiveUseRealTime/LiveState`; реальные или ручные часы для всех live-компонентов |
 | `Testing/RegressionResultHandler`, `Testing/NullDataMonitor`, `Testing/TestFundamentalDataProvider` | одноимённые классы из `Tests/` | нужны харнесу регрессионных тестов (см. 03-testing.md) |

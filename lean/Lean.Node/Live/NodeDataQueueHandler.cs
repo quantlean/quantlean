@@ -84,78 +84,27 @@ namespace QuantConnect.Node.Live
 
         public IEnumerable<Symbol> LookupSymbols(Symbol symbol, bool includeExpired, string securityCurrency = null)
         {
-            // phase 8: symbol lookup through the JS brokerage
-            return Enumerable.Empty<Symbol>();
+            return JsBrokerage.Current?.LookupSymbols(symbol, includeExpired, securityCurrency) ?? Enumerable.Empty<Symbol>();
         }
 
-        public bool CanPerformSelection() => false;
+        public bool CanPerformSelection() => JsBrokerage.Current?.CanLookupSymbols == true;
 
-        /// <summary>
-        /// Trade bars pushed by the host: 7 values per bar (time, period ms, open, high, low, close, volume).
-        /// Times are unix milliseconds: UTC, or the exchange wall clock encoded as if it were UTC when <paramref name="exchangeTime"/> is set.
-        /// </summary>
-        public int PushTradeBars(string symbolId, double[] values, bool exchangeTime)
+        /// <summary>Trade bars pushed by the host: 7 values per bar (see <see cref="DataCodec.TradeBars"/>)</summary>
+        public int PushTradeBars(string symbolId, double[] values, bool exchangeTime) => Push("tradeBars", symbolId, values, exchangeTime);
+
+        /// <summary>Quote bars pushed by the host: 12 values per bar (see <see cref="DataCodec.QuoteBars"/>)</summary>
+        public int PushQuoteBars(string symbolId, double[] values, bool exchangeTime) => Push("quoteBars", symbolId, values, exchangeTime);
+
+        /// <summary>Ticks pushed by the host: 8 values per tick (see <see cref="DataCodec.Ticks"/>)</summary>
+        public int PushTicks(string symbolId, double[] values, bool exchangeTime) => Push("ticks", symbolId, values, exchangeTime);
+
+        private int Push(string kind, string symbolId, double[] values, bool exchangeTime)
         {
             if (!TryGetEntry(symbolId, out var entry)) return 0;
             var count = 0;
-            for (var i = 0; i + 7 <= values.Length; i += 7)
+            foreach (var data in DataCodec.Decode(kind, entry.Symbol, entry.ExchangeTimeZone, values, exchangeTime))
             {
-                var time = LocalTime(values[i], entry, exchangeTime);
-                var bar = new TradeBar(time, entry.Symbol, (decimal)values[i + 2], (decimal)values[i + 3], (decimal)values[i + 4], (decimal)values[i + 5],
-                    (decimal)values[i + 6], TimeSpan.FromMilliseconds(values[i + 1]));
-                _aggregator.Update(bar);
-                count++;
-            }
-            if (count > 0) DataPushed?.Invoke(this, EventArgs.Empty);
-            return count;
-        }
-
-        /// <summary>
-        /// Quote bars pushed by the host: 12 values per bar (time, period ms, bid open/high/low/close, last bid size, ask open/high/low/close, last ask size).
-        /// A side with a zero close is left empty (like LEAN's quote files).
-        /// </summary>
-        public int PushQuoteBars(string symbolId, double[] values, bool exchangeTime)
-        {
-            if (!TryGetEntry(symbolId, out var entry)) return 0;
-            var count = 0;
-            for (var i = 0; i + 12 <= values.Length; i += 12)
-            {
-                var time = LocalTime(values[i], entry, exchangeTime);
-                var bid = values[i + 5] == 0 ? null : new Bar((decimal)values[i + 2], (decimal)values[i + 3], (decimal)values[i + 4], (decimal)values[i + 5]);
-                var ask = values[i + 10] == 0 ? null : new Bar((decimal)values[i + 7], (decimal)values[i + 8], (decimal)values[i + 9], (decimal)values[i + 10]);
-                var bar = new QuoteBar(time, entry.Symbol, bid, (decimal)values[i + 6], ask, (decimal)values[i + 11], TimeSpan.FromMilliseconds(values[i + 1]));
-                _aggregator.Update(bar);
-                count++;
-            }
-            if (count > 0) DataPushed?.Invoke(this, EventArgs.Empty);
-            return count;
-        }
-
-        /// <summary>
-        /// Ticks pushed by the host: 8 values per tick (time, tick type 0 trade/1 quote/2 open interest, price (last/open interest), quantity,
-        /// bid price, bid size, ask price, ask size)
-        /// </summary>
-        public int PushTicks(string symbolId, double[] values, bool exchangeTime)
-        {
-            if (!TryGetEntry(symbolId, out var entry)) return 0;
-            var count = 0;
-            for (var i = 0; i + 8 <= values.Length; i += 8)
-            {
-                var time = LocalTime(values[i], entry, exchangeTime);
-                Tick tick;
-                switch ((int)values[i + 1])
-                {
-                    case 1:
-                        tick = new Tick(time, entry.Symbol, (decimal)values[i + 5], (decimal)values[i + 4], (decimal)values[i + 7], (decimal)values[i + 6]);
-                        break;
-                    case 2:
-                        tick = new Tick(time, entry.Symbol, (decimal)values[i + 2]);
-                        break;
-                    default:
-                        tick = new Tick(time, entry.Symbol, string.Empty, string.Empty, (decimal)values[i + 3], (decimal)values[i + 2]);
-                        break;
-                }
-                _aggregator.Update(tick);
+                _aggregator.Update(data);
                 count++;
             }
             if (count > 0) DataPushed?.Invoke(this, EventArgs.Empty);
@@ -183,12 +132,6 @@ namespace QuantConnect.Node.Live
                 Log.Trace($"NodeDataQueueHandler.Push(): ignoring data for '{symbolId}', not subscribed");
             }
             return false;
-        }
-
-        private static DateTime LocalTime(double unixMs, Entry entry, bool exchangeTime)
-        {
-            var utc = LiveClock.FromUnixMilliseconds(unixMs);
-            return exchangeTime ? DateTime.SpecifyKind(utc, DateTimeKind.Unspecified) : utc.ConvertFromUtc(entry.ExchangeTimeZone);
         }
 
         private static bool CanSubscribe(Symbol symbol)

@@ -60,9 +60,13 @@ qc-lean logs --live [--project PROJECT] [-f]
 
 Папка запуска `PROJECT/live/<timestamp>/`: `config`, `log.txt`, `pid` (удаляется по завершении), `detached.log` (при `-d`), файлы `LiveTradingResultHandler` (`<id>.json`, `<id>-log.txt`, `<id>-<date>_minute.json`, …), `command-*.json` → `result-*.json`. Названия рынков в командах — строчные, как в LEAN (`usa`); `--market USA` приводится к нижнему регистру.
 
+## Брокер на JavaScript
+
+С фазы 8 исполнение может идти не через `PaperBrokerage`, а через брокера на TS/JS (`--brokerage <имя|модуль>`): `JsBrokerage : Brokerage` в C#, транспорт-воркер с экземпляром брокера, SyncBridge для блокирующих вызовов LEAN, асинхронные ордера с событиями. Шаг цикла тот же; `transaction-handler` меняется на `NodeBrokerageTransactionHandler`. Подробно — [10-brokerage.md](10-brokerage.md).
+
 ## Что не вошло / дальше
 
-- Реальные часы покрыты только архитектурно (таймер шага, `step-on-data`, `Tick` между срезами); интеграционный тест на настенных часах появится с JS-брокером фазы 8 (ему нужен источник данных в реальном времени).
-- `LookupSymbols`/`CanPerformSelection` (`IDataQueueUniverseProvider`) — заглушки до JS-брокера.
+- Реальные часы покрыты тестом фазы 8 (симулятор биржи на настенных часах, `tests/live/brokerage.test.mjs`).
+- `LookupSymbols`/`CanPerformSelection` (`IDataQueueUniverseProvider`) — через `lookupSymbols` JS-брокера (`static providesSymbolLookup`), иначе пусто.
 - Опционы/фьючерсы в live берут цепочки из папки данных (`BacktestingOptionChainProvider` регистрируется в Composer: `LiveOptionChainProvider` ломается на `ServicePointManager` в wasm).
 - `add-security` в replay с удержанными часами вступает в силу только при следующем движении часов (юниверс пользователя пересчитывается по времени) — см. комментарий в тесте.

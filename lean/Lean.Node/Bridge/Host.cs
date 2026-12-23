@@ -78,5 +78,10 @@ namespace QuantConnect.Node.Bridge
         /// <summary>Live mode: the engine dropped a data stream (same JSON as <see cref="DataSubscribe"/>)</summary>
         [JSImport("dataUnsubscribe", "lean-host")]
         public static partial void DataUnsubscribe(string configJson);
+
+        /// <summary>Calls the JavaScript brokerage (JsBrokerage): synchronous methods block the engine until the transport answers (SyncBridge),
+        /// order methods are posted and answered with order events. Returns the JSON result.</summary>
+        [JSImport("brokerInvoke", "lean-host")]
+        public static partial string BrokerInvoke(string method, string json);
     }
 }

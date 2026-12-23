@@ -79,3 +79,5 @@ qc-lean backtest "My Project"     # результаты в "My Project/backtest
 ## Группа `live` (фаза 7)
 
 `qc-lean live deploy PROJECT --brokerage "Paper Trading" --data-provider-live <module> [-d]` и команды к запущенному деплою `stop | liquidate | submit-order | cancel-order | update-order | add-security | command --data JSON` — `lib/cli/commands/live.mjs`. Деплой пишет `PROJECT/live/<ts>/{config,log.txt,pid}`; команды находят последний каталог с живым `pid`, кладут `command-<uuid>.json` (формат файлов команд LEAN) и ждут `result-<uuid>.json`. Конфигурация — `liveEngineConfig` (`lib/cli/engine-config.mjs`), таблица брокеров `LIVE_BROKERAGES` (пока только `Paper Trading`). Подробности — [09-live.md](09-live.md).
+
+`--brokerage` принимает и JavaScript-брокера (фаза 8): `brokerageName` или модуль `modules/<name>.brokerage.ts`; его `static options` становятся флагами команды (`lib/cli/brokerage-modules.mjs`, `extendLiveDeployOptions` в `main.mjs` до разбора argv), значения — флаг → env → `lean.json` → default → prompt. См. [10-brokerage.md](10-brokerage.md).

@@ -60,6 +60,10 @@ namespace QuantConnect.Node.Bridge
         public static void LiveCommand(string json) => Live.NodeCommandHandler.Enqueue(json);
 
         /// <summary>Live mode: trade bars for a subscribed symbol id, 7 doubles per bar (see NodeDataQueueHandler.PushTradeBars)</summary>
+        /// <summary>An event of the JavaScript brokerage (orderEvent, orderIdChanged, accountChanged, message, disconnected, reconnected, ...)</summary>
+        [JSExport]
+        public static void BrokerEvent(string kind, string json) => Live.JsBrokerage.DispatchEvent(kind, json);
+
         [JSExport]
         public static int PushTradeBars(string symbolId, double[] values, bool exchangeTime)
             => Live.NodeDataQueueHandler.Current?.PushTradeBars(symbolId, values, exchangeTime) ?? 0;
