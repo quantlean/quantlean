@@ -67,3 +67,34 @@ C# → JS (`Marshal.Encode`): числа всех типов и `decimal` → `d
 | `consolidator.data_consolidated += self.handler` | `consolidator.dataConsolidated.add((s, bar) => …)` |
 | `raise RegressionTestException("…")` | `throw new RegressionTestException('…')` (или любой JS `Error`) |
 | `order_event.status == OrderStatus.FILLED` | `orderEvent.status === OrderStatus.Filled` (enum'ы — числа) |
+| `FuncSecuritySeeder(self.get_last_known_prices)` | `new FuncSecuritySeeder((s: Security) => this.getLastKnownPrices(s))` |
+| `coin["High"] = float(data[2])` (PythonData) | `coin.high = Number(data[2])` (`declare high: number` в классе `extends JsData`) |
+| `datetime.strptime(data[1], "%Y-%m-%d")` | `new Date(Date.UTC(y, m - 1, d))` (поля UTC = время данных) |
+
+## JS-подклассы managed-типов (JsSubclass.cs)
+
+`class X extends ManagedType` для любого не-sealed типа (кроме `QCAlgorithm`, который идёт через `AlgorithmJsWrapper`) получает **настоящий managed-подкласс**, собранный в рантайме через `System.Reflection.Emit` (`Bridge/JsSubclass.cs`; пробы `TestReflectionEmit`/`TestEmitOverride` показали, что в browser-wasm работают и `TypeBuilder`, и тела методов через `ILGenerator`). Поэтому движок видит обычный C#-объект: `Activator.CreateInstance`, `Clone()`, `GetBaseDataInstance()`, `SecurityIdentifier.TypeMapping` — всё работает без специальных обёрток.
+
+- **Имя типа** — `QuantConnect.Node.Js.<ИмяJSКласса>` (без суффиксов: LEAN кладёт `Type.Name` в символ кастомных данных — `BTC.Bitcoin` — и в `TypeMapping`; суффикс `_2` получает только второй *другой* JS-класс с тем же именем).
+- **Переопределение**: для каждого виртуального метода/свойства базы эмитируется override, который спрашивает `Host.HasMember(js, name)` (собственные свойства JS-объекта и его прототипов до прокси-прототипа managed-типа) и либо вызывает JS-метод (`Host.InvokeMember`), либо `call base`; абстрактный член без JS-реализации → `NotImplementedException` с понятным текстом. Перегрузки различаются арностью (`Host.MemberArity`). `super.x()` из JS не зацикливается: `Interop.Call/Get/Set` ставят маркер `EnterBaseCall(target, member)`, и override при нём идёт в базу.
+- **Пропускаются**: `Equals/GetHashCode/Finalize/MemberwiseClone`, generic-методы, byref-параметры, `[Obsolete]`-перегрузки и перегрузки с `TextReader/Stream` (иначе эмитированный `Reader(config, StreamReader, …)` заставлял `ImplementsStreamReader()` выбрать потоковый путь, и JS получал `StreamReader` вместо строки — `line.trim is not a function` на каждой строке файла).
+- **Экземпляры, созданные из C#** (`Clone`, `Reader`, `Activator`): конструктор эмитированного типа зовёт `JsSubclass.OnConstructed`, который через `Host.CreateInstance(classId, handle)` создаёт JS-двойник (`new cls()` с `pendingAdopt`), так что JS-методы видят `this` своего класса. Один managed-объект ↔ один JS-объект (как и для обычных прокси).
+- **Передача в API**: `encodeArgs` отдаёт пользовательский класс как `KIND_TYPE` с id эмитированного типа, поэтому `addData(Bitcoin, 'BTC')`, `history(Bitcoin, …)`, `slice.get(Bitcoin)` работают с ним как с C#-типом.
+- **DynamicData**: для наследников (в т.ч. `JsData`) неизвестные свойства прокси (`coin.high = 1`) идут в `setProperty/getProperty` managed-объекта — они переживают `Clone()` и fill-forward (аналог `coin["High"]` в PythonData).
+
+Базовые классы для частых случаев — `Api/JsBases.cs` (пространство `QuantConnect.Node`, глобалы):
+
+| Python | TypeScript | Замечания |
+|---|---|---|
+| `class Bitcoin(PythonData)` + `get_source`, `reader` | `class Bitcoin extends JsData` + `getSource`, `reader` | `EndTime` независим от `Time` (как в PythonData); динамические поля — `declare high: number` |
+| `class CSMA(PythonIndicator)` + `update(input) -> bool`, `self.value`, `self.warm_up_period` | `class CSMA extends JsIndicator` + `update(input: IBaseData): boolean`, `this.value`, `this.warmUpPeriod` | `JsIndicator` запечатывает `Update(IBaseData)` ради учёта `Samples/Current/Updated`; `update` из JS — это хук `ComputeNextValue`; `isReady` — возврат `update` или поле `isReady` |
+| `class Model(AlphaModel)` + `update(algorithm, data)` | `class Model extends AlphaModel` + `update(algorithm, data): Insight[]` | виртуальные методы в `.d.ts` возвращают `Iterable<T>`, чтобы можно было вернуть массив |
+
+Типизация переопределений: в `.d.ts` невиртуальные перегрузки группы, где есть виртуальная, **расширяются** (`update(time: Date | IBaseData, value: number)`), иначе TS не позволил бы объявить в подклассе одну сигнатуру `update(input: IBaseData)` (метод должен подходить под все перегрузки базы). Виртуальность считается по всей иерархии — `JsIndicator` запечатывает `Update`, но хук остаётся.
+
+Пока **не поддержано**: duck-typing plain-объектов как реализаций интерфейсов (`{ update(...) {} }` вместо класса), `QuantBook` (сборка Research не подключена).
+
+## Разрешение перегрузок: уроки
+
+- Явные type-аргументы generic-метода (`addData(Bitcoin, 'BTC', res)` → `AddData<Bitcoin>(string, Resolution?)`) засчитываются как точные совпадения (+10 каждый), иначе побеждала перегрузка `AddData(Type, Symbol underlying, …)` через неявное `string → Symbol` (оценка 3), а алгоритм получал кастомные данные «с базовым активом» и сидирование через `GetLastKnownPrices` возвращало пусто.
+- JS-функция подходит любому делегату; при равенстве перегрузок предпочитается та, чей результат шире (`Func<Security, IEnumerable<BaseData>>` над `Func<Security, BaseData>`), чтобы функция, возвращающая массив, не привязалась к скалярной перегрузке `FuncSecuritySeeder`.

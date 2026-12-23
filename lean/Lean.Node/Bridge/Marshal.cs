@@ -282,7 +282,12 @@ namespace QuantConnect.Node.Bridge
                     if (typeof(Delegate).IsAssignableFrom(target))
                     {
                         result = JsFunction.CreateDelegate(fn, target);
-                        score = 6;
+                        // a JS function fits every delegate; when overloads tie, prefer the one whose result type accepts more
+                        // (IEnumerable<T> over T: a function returning an array must not bind to the scalar overload)
+                        var invoke = target.GetMethod("Invoke");
+                        var returns = invoke?.ReturnType;
+                        var general = returns != null && (returns == typeof(object) || returns != typeof(string) && typeof(System.Collections.IEnumerable).IsAssignableFrom(returns));
+                        score = general ? 7 : 6;
                         return true;
                     }
                     return false;

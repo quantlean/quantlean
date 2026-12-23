@@ -53,5 +53,15 @@ namespace QuantConnect.Node.Bridge
         /// </summary>
         [JSImport("memberArity", "lean-host")]
         public static partial int MemberArity(JSObject target, string name);
+
+        [JSImport("getMember", "lean-host")]
+        [return: JSMarshalAs<JSType.Any>]
+        public static partial object GetMember(JSObject target, string name);
+
+        [JSImport("setMember", "lean-host")]
+        public static partial void SetMember(JSObject target, string name, [JSMarshalAs<JSType.Any>] object value);
+
+        [JSImport("createInstance", "lean-host")]
+        public static partial JSObject CreateInstance(int classId, int handle);
     }
 }

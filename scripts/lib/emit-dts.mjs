@@ -186,7 +186,7 @@ function ref(r, ctx, mode = 'return', tps = new Set()) {
   if (r.arr) {
     const inner = ref(r.arr, ctx, mode, tps);
     if (r.arr.n === 'System.Byte') return 'Uint8Array';
-    return mode === 'param' ? `Iterable<${inner}>` : `${arrayElement(inner)}[]`;
+    return mode === 'param' ? `Iterable<${inner}>` : `${arrayElement(inner)}[]`; // 'virtual' returns stay arrays
   }
   const n = r.n;
   if (NUMBERS.has(n)) return 'number';
@@ -207,10 +207,11 @@ function ref(r, ctx, mode = 'return', tps = new Set()) {
   if (n === 'System.EventHandler') return `(sender: any, e: any) => void`;
   if (n === 'System.Collections.Generic.IEnumerable`1' || ITERABLE_PARAMS.has(n)) {
     const inner = ref(r.a[0], ctx, 'return', tps);
-    if (mode === 'param') return `Iterable<${inner}>`;
+    // parameters and the results of overridable methods accept plain arrays too; results of other methods are managed collections
+    if (mode === 'param' || mode === 'virtual') return `Iterable<${inner}>`;
     return LIST_RETURNS.has(n) ? `ManagedList<${inner}>` : `Enumerable<${inner}>`;
   }
-  if (n === 'System.Collections.IEnumerable') return mode === 'param' ? 'Iterable<any>' : 'Enumerable<any>';
+  if (n === 'System.Collections.IEnumerable') return mode === 'return' ? 'Enumerable<any>' : 'Iterable<any>';
   if (DICTIONARIES.has(n)) return `ManagedDictionary<${ref(r.a[0], ctx, 'return', tps)}, ${ref(r.a[1], ctx, 'return', tps)}>`;
   if (n === 'NodaTime.DateTimeZone') return 'DateTimeZone';
   if (n.startsWith('System.ValueTuple`') || n.startsWith('System.Tuple`')) {
@@ -370,6 +371,16 @@ function emitType(t, ctx) {
         overloads.push(m);
       }
     }
+    // A JS subclass overrides a virtual overload by defining the method once (`update(input: IBaseData)`), which in TypeScript must
+    // be assignable to *every* overload of the group. Non-virtual overloads (`update(time: Date, value: number)`) are therefore
+    // widened position by position with the virtual signatures, and padded with the virtual parameters they lack as optional ones.
+    // "virtual" is a property of the method group across the hierarchy: JsIndicator seals Update(IBaseData), yet a JS subclass
+    // still implements update(input) as its hook, so an overload counts as virtual when it is virtual in the type or any ancestor
+    const virtualKeys = new Set();
+    for (const a of [t, ...ancestors]) {
+      for (const m of a.methods ?? []) if (m.virtual && !m.static && camel(m.name) === n) virtualKeys.add(signatureKey(m));
+    }
+    const virtuals = isInterface ? [] : overloads.filter((m) => !m.static && !(m.typeParams?.length) && (m.virtual || virtualKeys.has(signatureKey(m))));
     const emitted = new Set();
     for (const m of overloads) {
       const mtps = new Set([...(m.static ? [] : tps), ...(m.typeParams ?? []).map((p) => p.name)]);
@@ -377,7 +388,7 @@ function emitType(t, ctx) {
       if (emitted.has(mapped)) continue; // int/decimal/double overloads collapse to number
       emitted.add(mapped);
       const doc = jsdoc(indent + '  ', m.doc, ctx, { params: m.params, deprecated: m.obsolete });
-      const ret = ref(m.returns, ctx, 'return', mtps);
+      const ret = ref(m.returns, ctx, m.virtual || isInterface ? 'virtual' : 'return', mtps);
       const stat = m.static && !isInterface ? 'static ' : '';
       if (m.typeParams && m.typeParams.length > 0) {
         // explicit type arguments first (history(TradeBar, symbol, 10)), then inferred (consolidate(symbol, span, handler))
@@ -386,6 +397,8 @@ function emitType(t, ctx) {
         const rest = params(m.params, ctx, mtps);
         body.push(`${doc}${indent}  ${stat}${n}${tpl}(${typeArgs}${rest ? ', ' + rest : ''}): ${ret};`);
         body.push(`${indent}  ${stat}${n}${tpl}(${rest}): ${ret};`);
+      } else if (!m.static && virtuals.length > 0 && !virtuals.includes(m)) {
+        body.push(`${doc}${indent}  ${n}(${widenedParams(m, virtuals, ctx, mtps)}): ${ret};`);
       } else {
         body.push(`${doc}${indent}  ${stat}${n}(${params(m.params, ctx, mtps)}): ${ret};`);
       }
@@ -457,6 +470,23 @@ function inheritedProperty(ancestors, name) {
     if (p) return p;
   }
   return null;
+}
+
+/**
+ * Parameters of a non-virtual overload, widened so that an implementation of any virtual overload of the same group is
+ * assignable to it: each position becomes the union with the virtual parameters at that position, extra virtual parameters
+ * are appended as optional, and nothing after the overload's own last required parameter stays required.
+ */
+function widenedParams(m, virtuals, ctx, tps) {
+  const own = m.params.map((p) => ({ name: p.name, types: [ref(p.type, ctx, 'param', tps)], optional: !!p.optional, rest: !!p.params }));
+  if (own.some((p) => p.rest)) return params(m.params, ctx, tps); // params arrays: leave as is
+  const longest = Math.max(...virtuals.map((v) => v.params.length));
+  for (let i = 0; i < longest; i++) {
+    const vtypes = virtuals.filter((v) => i < v.params.length).map((v) => ref(v.params[i].type, ctx, 'param', tps));
+    if (i < own.length) own[i].types.push(...vtypes);
+    else own.push({ name: `arg${i}`, types: vtypes, optional: true, rest: false });
+  }
+  return own.map((p) => `${paramName(p.name)}${p.optional ? '?' : ''}: ${[...new Set(p.types)].join(' | ')}`).join(', ');
 }
 
 function signatureKey(m) {

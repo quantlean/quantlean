@@ -130,6 +130,7 @@ namespace QuantConnect.Node.Bridge
                     ["doc"] = XmlDocId.For(method),
                 };
                 if (method.IsStatic) m["static"] = true;
+                if (method.IsVirtual && !method.IsFinal || type.IsInterface) m["virtual"] = true;
                 if (method.IsGenericMethodDefinition) m["typeParams"] = new JArray(method.GetGenericArguments().Select(DescribeTypeParameter));
                 var mo = method.GetCustomAttribute<ObsoleteAttribute>();
                 if (mo != null) m["obsolete"] = mo.Message ?? "";

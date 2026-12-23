@@ -34,12 +34,30 @@ namespace QuantConnect.Node.Providers
         /// </summary>
         public static IAlgorithm CreateManagedAlgorithm(string typeName)
         {
-            var type = Composer.Instance.GetExportedTypes<IAlgorithm>().FirstOrDefault(t => t.MatchesTypeName(typeName));
+            // Composer only sees public types; LEAN's Loader enumerates Assembly.GetTypes(), so internal algorithm
+            // classes (e.g. WarmupMinuteResolutionRegressionAlgorithm) are legal and must be found here as well
+            var type = Composer.Instance.GetExportedTypes<IAlgorithm>().FirstOrDefault(t => t.MatchesTypeName(typeName))
+                ?? AlgorithmTypes().FirstOrDefault(t => t.MatchesTypeName(typeName));
             if (type == null)
             {
                 throw new AlgorithmSetupException($"Unable to find an algorithm named '{typeName}' in the loaded assemblies");
             }
             return (IAlgorithm)Activator.CreateInstance(type);
+        }
+
+        private static System.Collections.Generic.IEnumerable<Type> AlgorithmTypes()
+        {
+            foreach (var assembly in AppDomain.CurrentDomain.GetAssemblies())
+            {
+                Type[] types;
+                try { types = assembly.GetTypes(); }
+                catch (System.Reflection.ReflectionTypeLoadException e) { types = e.Types.Where(t => t != null).ToArray(); }
+                catch { continue; }
+                foreach (var type in types)
+                {
+                    if (!type.IsAbstract && !type.IsInterface && typeof(IAlgorithm).IsAssignableFrom(type)) yield return type;
+                }
+            }
         }
     }
 }

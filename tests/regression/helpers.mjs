@@ -17,6 +17,21 @@ export const repoRoot = path.resolve(testsRoot, '..', '..');
 export const leanRoot = process.env.QC_LEAN_ROOT ?? path.join(repoRoot, 'lean', 'upstream');
 export const dataFolder = process.env.QC_DATA_FOLDER ?? path.join(leanRoot, 'Data');
 export const runsRoot = process.env.QC_RUNS_ROOT ?? path.join(repoRoot, 'tests', '.runs');
+/** Shared download cache (remote custom data), stable across runs and independent of the working directory */
+export const cacheDir = process.env.QC_CACHE_DIR ?? path.join(repoRoot, 'cache');
+
+/**
+ * LEAN's regression tests run with the working directory at Tests/bin/<Configuration> and several algorithms rely on it:
+ * FillForwardStrictEndTime*RegressionAlgorithm reads `../../TestData/<Name>.zip` and PersistentCustomDataUniverseRegressionAlgorithm
+ * reads `../../../Tests/TestData/daily-stock-picker-backtest.csv`. The wasm file system (NODERAWFS) resolves relative paths against
+ * process.cwd(), so the harness moves there too (vitest's default `forks` pool runs test files in child processes, where chdir is allowed).
+ */
+export const workingDir = path.join(leanRoot, 'Tests', 'bin', 'Debug');
+export function enterLeanTestsWorkingDirectory() {
+  if (typeof process.chdir !== 'function' || process.cwd() === workingDir) return;
+  fs.mkdirSync(workingDir, { recursive: true });
+  process.chdir(workingDir);
+}
 
 /** A fast, representative subset used by default (QC_REGRESSION=smoke) */
 export const SMOKE = [
@@ -119,7 +134,8 @@ export async function runRegressionCase(entry, { language = 'CSharp', timeoutMs 
   };
   // Launcher/config.json ships sample parameters ("ema-fast": 10, "ema-slow": 20) which ParameterizedAlgorithm relies on
   const parameters = { 'ema-fast': 10, 'ema-slow': 20 };
-  const config = buildEngineConfig({ dataFolder, outputDir, algorithmTypeName: entry.name, algorithmLocation, parameters, overrides });
+  const config = buildEngineConfig({ dataFolder, outputDir, cacheDir, algorithmTypeName: entry.name, algorithmLocation, parameters, overrides });
+  enterLeanTestsWorkingDirectory();
 
   const log = [];
   const packets = [];

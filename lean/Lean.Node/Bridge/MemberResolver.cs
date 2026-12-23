@@ -323,7 +323,10 @@ namespace QuantConnect.Node.Bridge
                         }
                         callArgs = args.Skip(typeParameters).ToArray();
                         callCount -= typeParameters;
-                        genericPenalty = -1;
+                        // the Type arguments count as exact matches (as they would for a `Type dataType` parameter), so that
+                        // addData(Bitcoin, 'BTC', res) binds AddData<T>(string, Resolution?) rather than the AddData(Type, Symbol, ...)
+                        // overload which only fits through the user defined string -> Symbol conversion
+                        genericPenalty = 10 * typeParameters - 1;
                     }
                     else
                     {

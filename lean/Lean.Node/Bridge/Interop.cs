@@ -28,7 +28,47 @@ namespace QuantConnect.Node.Bridge
         public static object Call(int handle, string member, [JSMarshalAs<JSType.Array<JSType.Any>>] object[] args, int[] kinds)
         {
             var target = ObjectRegistry.Get(handle);
+            // a JS subclass calling super.member(...) must reach the managed implementation, not its own override
+            using (JsSubclass.EnterBaseCall(target, member))
+            {
+                return Marshal.Encode(MemberResolver.Invoke(target, target.GetType(), member, Marshal.DecodeArgs(args, kinds), false));
+            }
+        }
+
+        /// <summary>Calls a member with managed virtual dispatch (as the engine would), bypassing the super-call guard; for tests</summary>
+        [JSExport]
+        [return: JSMarshalAs<JSType.Any>]
+        public static object CallVirtual(int handle, string member, [JSMarshalAs<JSType.Array<JSType.Any>>] object[] args, int[] kinds)
+        {
+            var target = ObjectRegistry.Get(handle);
             return Marshal.Encode(MemberResolver.Invoke(target, target.GetType(), member, Marshal.DecodeArgs(args, kinds), false));
+        }
+
+        /// <summary>Diagnostics for JS subclasses: emitted type name, binding presence and the JS-implemented members asked so far</summary>
+        [JSExport]
+        public static string DescribeSubclass(int handle)
+        {
+            var target = ObjectRegistry.Get(handle);
+            var binding = JsSubclass.BindingOf(target);
+            var type = target.GetType();
+            var overrides = type.GetMethods(System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.DeclaredOnly).Select(m => m.Name).Distinct().OrderBy(n => n);
+            return $"{type.FullName} : {type.BaseType?.FullName}; emitted={JsSubclass.IsEmitted(type)}; binding={(binding == null ? "none" : $"class {binding.ClassId}, members [{string.Join(",", binding.Members.Keys)}]")}; overrides [{string.Join(",", overrides)}]";
+        }
+
+        /// <summary>Creates the managed twin of a JS object whose class extends a managed type (see <see cref="JsSubclass"/>)</summary>
+        [JSExport]
+        [return: JSMarshalAs<JSType.Any>]
+        public static object ConstructSubclass(int classId, int baseTypeId, string name, JSObject instance, [JSMarshalAs<JSType.Array<JSType.Any>>] object[] args, int[] kinds)
+        {
+            var baseType = TypeRegistry.Get(baseTypeId);
+            return Marshal.Encode(JsSubclass.Construct(classId, baseType, name, instance, Marshal.DecodeArgs(args, kinds)));
+        }
+
+        /// <summary>The type id of the managed type emitted for a JS class (used when the class itself is passed as a value: addData(MyData, ...))</summary>
+        [JSExport]
+        public static int SubclassType(int classId, int baseTypeId, string name)
+        {
+            return TypeRegistry.IdOf(JsSubclass.TypeFor(classId, TypeRegistry.Get(baseTypeId), name));
         }
 
         [JSExport]
@@ -44,14 +84,20 @@ namespace QuantConnect.Node.Bridge
         public static object Get(int handle, string member)
         {
             var target = ObjectRegistry.Get(handle);
-            return Marshal.Encode(MemberResolver.GetMember(target, target.GetType(), member, false));
+            using (JsSubclass.EnterBaseCall(target, member))
+            {
+                return Marshal.Encode(MemberResolver.GetMember(target, target.GetType(), member, false));
+            }
         }
 
         [JSExport]
         public static void Set(int handle, string member, [JSMarshalAs<JSType.Any>] object value, int kind)
         {
             var target = ObjectRegistry.Get(handle);
-            MemberResolver.SetMember(target, target.GetType(), member, Marshal.DecodeArg(value, kind), false);
+            using (JsSubclass.EnterBaseCall(target, member))
+            {
+                MemberResolver.SetMember(target, target.GetType(), member, Marshal.DecodeArg(value, kind), false);
+            }
         }
 
         [JSExport]

@@ -91,6 +91,29 @@ declare global {
     /** The live bridge instance (handles, callbacks, type catalog) */
     const bridge: any;
 
+    class JsData extends DynamicData {
+      endTime: Date;
+      getSource(config: SubscriptionDataConfig, date: Date, isLiveMode: boolean): SubscriptionDataSource;
+      reader(config: SubscriptionDataConfig, line: string, date: Date, isLiveMode: boolean): BaseData;
+      constructor();
+    }
+    class JsIndicator extends IndicatorsIndicatorBase<IBaseData> {
+      readonly isReady: boolean;
+      warmUpPeriod: number;
+      reset(): void;
+      update(input: IBaseData): boolean;
+      /**
+       * Updates the state of this indicator with the given value and returns true
+       * if this indicator is ready, false otherwise
+       * @param time The time associated with the value
+       * @param value The value to use to update this indicator
+       * @returns True if this indicator is ready, false otherwise
+       */
+      update(time: Date | IBaseData, value: number): boolean;
+      constructor();
+      constructor(name: string);
+    }
+    interface JsIndicator extends Iterable<IndicatorDataPoint> { toArray(): IndicatorDataPoint[]; }
     /**
      * Account type: margin or cash
      */
@@ -5223,11 +5246,11 @@ declare global {
        * @param low Candlestick low price
        * @param close Candlestick close price
        */
-      addPoint(time: Date, open: number, high: number, low: number, close: number): void;
+      addPoint(time: Date | ISeriesPoint, open: number | Iterable<number>, high: number, low: number, close: number): void;
       /**
        * Add a new point to this series
        */
-      addPoint(bar: TradeBar): void;
+      addPoint(bar: TradeBar | ISeriesPoint | Date, arg1?: Iterable<number>): void;
       /**
        * Add a new point to this series
        * @param point The data point to add
@@ -5718,7 +5741,7 @@ declare global {
        * Process any commands in the queue
        * @returns The command result packet of each command executed if any
        */
-      processCommands(): Enumerable<CommandResultPacket>;
+      processCommands(): Iterable<CommandResultPacket>;
     }
     /**
      * Represents a command that will liquidate the entire algorithm
@@ -7423,7 +7446,7 @@ declare global {
        * @param other An object to compare with this object.
        * @returns true if the current object is equal to the `other` parameter; otherwise, false.
        */
-      equals(other: MapFileRow): boolean;
+      equals(other: MapFileRow | any): boolean;
       /**
        * Determines whether the specified `Object` is equal to the current `Object`.
        * @param obj The object to compare with the current object.
@@ -7820,7 +7843,7 @@ declare global {
        * Gets the supported resolution for this data and security type
        * Relies on the `Symbol` property value
        */
-      supportedResolutions(): ManagedList<Resolution>;
+      supportedResolutions(): Iterable<Resolution>;
       /**
        * Formats a string with the symbol and value.
        * @returns string - a string formatted as SPY: 167.753
@@ -7921,7 +7944,7 @@ declare global {
        * @param other An object to compare with this object.
        * @returns true if the current object is equal to the `other` parameter; otherwise, false.
        */
-      equals(other: Channel): boolean;
+      equals(other: Channel | any): boolean;
       /**
        * Determines whether the specified object is equal to the current object.
        * @param obj The object to compare with the current object.
@@ -8156,7 +8179,7 @@ declare global {
        * Type safe shim method.
        * @param data The new data for the consolidator
        */
-      update(data: Arg<TInput>): void;
+      update(data: Arg<TInput> | IBaseData): void;
       /**
        * Updates this consolidator with the specified data
        * @param data The new data for the consolidator
@@ -8734,7 +8757,7 @@ declare global {
        * Type safe shim method.
        * @param data The new data for the consolidator
        */
-      update(data: Arg<TInput>): void;
+      update(data: Arg<TInput> | IBaseData): void;
       /**
        * Updates this consolidator with the specified data
        * @param data The new data for the consolidator
@@ -9151,7 +9174,7 @@ declare global {
        * Gets a list of all the supported Resolutions
        * @returns All resolutions
        */
-      supportedResolutions(): ManagedList<Resolution>;
+      supportedResolutions(): Iterable<Resolution>;
       constructor();
     }
     /**
@@ -9214,7 +9237,7 @@ declare global {
        * Gets a list of all the supported Resolutions
        * @returns All resolutions
        */
-      supportedResolutions(): ManagedList<Resolution>;
+      supportedResolutions(): Iterable<Resolution>;
       constructor();
     }
     /**
@@ -9260,7 +9283,7 @@ declare global {
        * Gets a list of all the supported Resolutions
        * @returns All resolutions
        */
-      supportedResolutions(): ManagedList<Resolution>;
+      supportedResolutions(): Iterable<Resolution>;
       constructor();
     }
     /**
@@ -9318,7 +9341,7 @@ declare global {
        * Gets a list of all the supported Resolutions
        * @returns All resolutions
        */
-      supportedResolutions(): ManagedList<Resolution>;
+      supportedResolutions(): Iterable<Resolution>;
       constructor();
     }
     /**
@@ -9373,7 +9396,7 @@ declare global {
        * Gets a list of all the supported Resolutions
        * @returns All resolutions
        */
-      supportedResolutions(): ManagedList<Resolution>;
+      supportedResolutions(): Iterable<Resolution>;
       /**
        * Creates a new instance of an UnlinkedTradeBar
        */
@@ -9596,7 +9619,7 @@ declare global {
       /**
        * Gets the supported resolution for this data and security type
        */
-      supportedResolutions(): ManagedList<Resolution>;
+      supportedResolutions(): Iterable<Resolution>;
       /**
        * Initializes an instance of the `TiingoPrice` class.
        */
@@ -29828,7 +29851,7 @@ declare global {
       /**
        * This is a daily data set
        */
-      supportedResolutions(): ManagedList<Resolution>;
+      supportedResolutions(): Iterable<Resolution>;
       /**
        * Creates a new empty instance
        */
@@ -65046,7 +65069,7 @@ declare global {
        * @param sliceTimeZone The time zone used when time stamping the slice instances
        * @returns An enumerable of the slices of data covering the span specified in each request
        */
-      getHistory(requests: Iterable<HistoryRequest>, sliceTimeZone: DateTimeZone): Enumerable<Slice>;
+      getHistory(requests: Iterable<HistoryRequest>, sliceTimeZone: DateTimeZone): Iterable<Slice>;
       /**
        * Initializes this history provider to work for the specified job
        * @param parameters The initialization parameters
@@ -65884,7 +65907,7 @@ declare global {
        * Gets all the items in the dictionary
        * @returns All the items in the dictionary
        */
-      getItems(): Enumerable<KeyValuePair<QCSymbol, T>>;
+      getItems(): Iterable<KeyValuePair<QCSymbol, T>>;
       /**
        * Gets the value associated with the specified key.
        */
@@ -67238,7 +67261,7 @@ declare global {
        * @param currentValue The current value
        * @param volumeSinceLastUpdate The volume since the last update call on this instance
        */
-      update(time: Date, currentValue: number, volumeSinceLastUpdate: number): void;
+      update(time: Date | number, currentValue: number, volumeSinceLastUpdate: number, arg3?: number, arg4?: number, arg5?: number): void;
       /**
        * Update the tradebar - build the bar from this pricing information:
        * @param lastTrade This trade price
@@ -67302,7 +67325,7 @@ declare global {
        * @param volumeSinceLastUpdate The volume since the last update call on this instance
        * @returns True if this bar `IsClosed`
        */
-      update(time: Date, currentValue: number, volumeSinceLastUpdate: number): boolean;
+      update(time: Date | number, currentValue: number, volumeSinceLastUpdate: number, arg3?: number, arg4?: number, arg5?: number): boolean;
       /**
        * Update the tradebar - build the bar from this pricing information:
        * @param lastTrade This trade price
@@ -67462,7 +67485,7 @@ declare global {
        * @param data The new data to update the session with
        * @param consolidated The current consolidated session bar
        */
-      update(data: BaseData, consolidated: IBaseData): void;
+      update(data: BaseData | number, consolidated: IBaseData | number, arg2?: number, arg3?: number, arg4?: number, arg5?: number): void;
       /**
        * Update the tradebar - build the bar from this pricing information:
        * @param lastTrade This trade price
@@ -68162,7 +68185,7 @@ declare global {
        * @param volume The current data volume
        * @returns The excess volume that the current bar cannot absorb
        */
-      update(time: Date, high: number, low: number, close: number, volume: number): number;
+      update(time: Date | number, high: number, low: number, close: number, volume: number, arg5?: number): number;
       /**
        * Update the tradebar - build the bar from this pricing information:
        * @param lastTrade This trade price
@@ -68441,7 +68464,7 @@ declare global {
        * Gets all the items in the dictionary
        * @returns All the items in the dictionary
        */
-      getItems(): Enumerable<KeyValuePair<QCSymbol, any>>;
+      getItems(): Iterable<KeyValuePair<QCSymbol, any>>;
       /**
        * Merge two slices with same Time
        * Will change the input collection for re-use
@@ -68700,7 +68723,7 @@ declare global {
        * @param other An object to compare with this object.
        * @returns true if the current object is equal to the `other` parameter; otherwise, false.
        */
-      equals(other: SubscriptionDataConfig): boolean;
+      equals(other: SubscriptionDataConfig | any): boolean;
       /**
        * Determines whether the specified object is equal to the current object.
        * @param obj The object to compare with the current object.
@@ -68888,7 +68911,7 @@ declare global {
        * @param other An object to compare with this object.
        * @returns true if the current object is equal to the `other` parameter; otherwise, false.
        */
-      equals(other: SubscriptionDataSource): boolean;
+      equals(other: SubscriptionDataSource | any): boolean;
       /**
        * Determines whether the specified instance is equal to the current instance.
        * @param obj The object to compare with the current object.
@@ -69366,7 +69389,7 @@ declare global {
        * @param data The symbols to remain in the universe
        * @returns The data that passes the filter
        */
-      selectSymbols(utcTime: Date, data: BaseDataCollection): Enumerable<QCSymbol>;
+      selectSymbols(utcTime: Date, data: BaseDataCollection): Iterable<QCSymbol>;
       /**
        * Initializes a new instance of the `CoarseFundamentalUniverse` class
        * @param universeSettings The settings used for new subscriptions generated by this universe
@@ -69449,7 +69472,7 @@ declare global {
        * Gets the supported resolution for this data and security type
        * Relies on the `Symbol` property value
        */
-      supportedResolutions(): ManagedList<Resolution>;
+      supportedResolutions(): Iterable<Resolution>;
       /**
        * Initializes a new instance of the `CoarseFundamental` class
        */
@@ -69504,7 +69527,7 @@ declare global {
        * @param subscriptionService Instance which implements `ISubscriptionDataConfigService` interface
        * @returns All subscriptions required by this security
        */
-      getSubscriptionRequests(security: Security, currentTimeUtc: Date, maximumEndTimeUtc: Date, subscriptionService: ISubscriptionDataConfigService): Enumerable<SubscriptionRequest>;
+      getSubscriptionRequests(security: Security, currentTimeUtc: Date, maximumEndTimeUtc: Date, subscriptionService: ISubscriptionDataConfigService): Iterable<SubscriptionRequest>;
       /**
        * Gets the subscription requests to be added for the specified security
        * @param security The security to get subscriptions for
@@ -69513,7 +69536,7 @@ declare global {
        * @returns All subscriptions required by this security
        * @deprecated This overload is obsolete and will not be called. It was not capable of creating new SubscriptionDataConfig due to lack of information
        */
-      getSubscriptionRequests(security: Security, currentTimeUtc: Date, maximumEndTimeUtc: Date): Enumerable<SubscriptionRequest>;
+      getSubscriptionRequests(security: Security, currentTimeUtc: Date, maximumEndTimeUtc: Date): Iterable<SubscriptionRequest>;
       /**
        * Each tradeable day of the future we trigger a new selection.
        * Allows us to select the current contract
@@ -69525,7 +69548,7 @@ declare global {
        * @param data Empty data
        * @returns The symbols to use
        */
-      selectSymbols(utcTime: Date, data: BaseDataCollection): Enumerable<QCSymbol>;
+      selectSymbols(utcTime: Date, data: BaseDataCollection): Iterable<QCSymbol>;
       /**
        * Creates a new instance
        */
@@ -69665,7 +69688,7 @@ declare global {
        * Gets the supported resolution for this data and security type
        * Relies on the `Symbol` property value
        */
-      supportedResolutions(): ManagedList<Resolution>;
+      supportedResolutions(): Iterable<Resolution>;
       constructor();
     }
     interface ETFConstituentUniverse extends Iterable<BaseData> { toArray(): BaseData[]; }
@@ -69712,7 +69735,7 @@ declare global {
        * @param data The symbols to remain in the universe
        * @returns The data that passes the filter
        */
-      selectSymbols(utcTime: Date, data: BaseDataCollection): Enumerable<QCSymbol>;
+      selectSymbols(utcTime: Date, data: BaseDataCollection): Iterable<QCSymbol>;
       /**
        * Initializes a new instance of the `FineFundamentalUniverse` class
        * @param universeSettings The settings used for new subscriptions generated by this universe
@@ -69749,7 +69772,7 @@ declare global {
        * @param data The coarse fundamental data
        * @returns The data that passes the filter
        */
-      selectSymbols(utcTime: Date, data: BaseDataCollection): Enumerable<QCSymbol>;
+      selectSymbols(utcTime: Date, data: BaseDataCollection): Iterable<QCSymbol>;
       /**
        * Initializes a new instance of the `FuncUniverse`1` class
        * @param configuration The configuration used to resolve the data for universe selection
@@ -69814,7 +69837,7 @@ declare global {
        * @param data The symbols to remain in the universe
        * @returns The data that passes the filter
        */
-      selectSymbols(utcTime: Date, data: BaseDataCollection): Enumerable<QCSymbol>;
+      selectSymbols(utcTime: Date, data: BaseDataCollection): Iterable<QCSymbol>;
       /**
        * Initializes a new instance of the `FundamentalUniverseFactory` class
        * @param market The target market
@@ -69903,7 +69926,7 @@ declare global {
        * @param data The symbols to remain in the universe
        * @returns The data that passes the filter
        */
-      selectSymbols(utcTime: Date, data: BaseDataCollection): Enumerable<QCSymbol>;
+      selectSymbols(utcTime: Date, data: BaseDataCollection): Iterable<QCSymbol>;
       /**
        * Initializes a new instance of the `FuturesChainUniverse` class
        * @param future The canonical future chain security
@@ -69922,7 +69945,7 @@ declare global {
        * @param maximumEndTimeUtc The max end time
        * @returns All subscriptions required by this security
        */
-      getSubscriptionRequests(security: Security, currentTimeUtc: Date, maximumEndTimeUtc: Date): Enumerable<SubscriptionRequest>;
+      getSubscriptionRequests(security: Security, currentTimeUtc: Date, maximumEndTimeUtc: Date): Iterable<SubscriptionRequest>;
       /**
        * Gets the subscription requests to be added for the specified security
        * @param security The security to get subscriptions for
@@ -69931,7 +69954,7 @@ declare global {
        * @param subscriptionService Instance which implements `ISubscriptionDataConfigService` interface
        * @returns All subscriptions required by this security
        */
-      getSubscriptionRequests(security: Security, currentTimeUtc: Date, maximumEndTimeUtc: Date, subscriptionService: ISubscriptionDataConfigService): Enumerable<SubscriptionRequest>;
+      getSubscriptionRequests(security: Security, currentTimeUtc: Date, maximumEndTimeUtc: Date, subscriptionService: ISubscriptionDataConfigService): Iterable<SubscriptionRequest>;
       /**
        * Initializes a new instance of the `GetSubscriptionRequestsUniverseDecorator` class
        * @param universe The universe to be decorated
@@ -69956,7 +69979,7 @@ declare global {
        * Returns an enumerator that defines when this user defined universe will be invoked
        * @returns An enumerator of DateTime that defines when this universe will be invoked
        */
-      getTriggerTimes(startTimeUtc: Date, endTimeUtc: Date, marketHoursDatabase: MarketHoursDatabase): Enumerable<Date>;
+      getTriggerTimes(startTimeUtc: Date, endTimeUtc: Date, marketHoursDatabase: MarketHoursDatabase): Iterable<Date>;
     }
     /**
      * Defines a universe for a single option chain
@@ -69982,7 +70005,7 @@ declare global {
        * @param subscriptionService Instance which implements `ISubscriptionDataConfigService` interface
        * @returns All subscriptions required by this security
        */
-      getSubscriptionRequests(security: Security, currentTimeUtc: Date, maximumEndTimeUtc: Date, subscriptionService: ISubscriptionDataConfigService): Enumerable<SubscriptionRequest>;
+      getSubscriptionRequests(security: Security, currentTimeUtc: Date, maximumEndTimeUtc: Date, subscriptionService: ISubscriptionDataConfigService): Iterable<SubscriptionRequest>;
       /**
        * Gets the subscription requests to be added for the specified security
        * @param security The security to get subscriptions for
@@ -69991,14 +70014,14 @@ declare global {
        * @returns All subscriptions required by this security
        * @deprecated This overload is obsolete and will not be called. It was not capable of creating new SubscriptionDataConfig due to lack of information
        */
-      getSubscriptionRequests(security: Security, currentTimeUtc: Date, maximumEndTimeUtc: Date): Enumerable<SubscriptionRequest>;
+      getSubscriptionRequests(security: Security, currentTimeUtc: Date, maximumEndTimeUtc: Date): Iterable<SubscriptionRequest>;
       /**
        * Performs universe selection using the data specified
        * @param utcTime The current utc time
        * @param data The symbols to remain in the universe
        * @returns The data that passes the filter
        */
-      selectSymbols(utcTime: Date, data: BaseDataCollection): Enumerable<QCSymbol>;
+      selectSymbols(utcTime: Date, data: BaseDataCollection): Iterable<QCSymbol>;
       /**
        * Initializes a new instance of the `OptionChainUniverse` class
        * @param option The canonical option chain security
@@ -70102,7 +70125,7 @@ declare global {
        * @param data The symbols to remain in the universe
        * @returns The data that passes the filter
        */
-      selectSymbols(utcTime: Date, data: BaseDataCollection): Enumerable<QCSymbol>;
+      selectSymbols(utcTime: Date, data: BaseDataCollection): Iterable<QCSymbol>;
       /**
        * Initializes a new instance of the `ScheduledUniverse` class
        * @param timeZone The time zone the date/time rules are in
@@ -70210,7 +70233,7 @@ declare global {
        * @param data The symbols to remain in the universe
        * @returns The data that passes the filter
        */
-      selectSymbols(utcTime: Date, data: BaseDataCollection): Enumerable<QCSymbol>;
+      selectSymbols(utcTime: Date, data: BaseDataCollection): Iterable<QCSymbol>;
       /**
        * Initializes a new instance of the `SelectSymbolsUniverseDecorator` class
        * @param universe The universe to be decorated
@@ -70348,7 +70371,7 @@ declare global {
        * @returns All subscriptions required by this security
        * @deprecated This overload is obsolete and will not be called. It was not capable of creating new SubscriptionDataConfig due to lack of information
        */
-      getSubscriptionRequests(security: Security, currentTimeUtc: Date, maximumEndTimeUtc: Date): Enumerable<SubscriptionRequest>;
+      getSubscriptionRequests(security: Security, currentTimeUtc: Date, maximumEndTimeUtc: Date): Iterable<SubscriptionRequest>;
       /**
        * Gets the subscription requests to be added for the specified security
        * @param security The security to get subscriptions for
@@ -70357,7 +70380,7 @@ declare global {
        * @param subscriptionService Instance which implements `ISubscriptionDataConfigService` interface
        * @returns All subscriptions required by this security
        */
-      getSubscriptionRequests(security: Security, currentTimeUtc: Date, maximumEndTimeUtc: Date, subscriptionService: ISubscriptionDataConfigService): Enumerable<SubscriptionRequest>;
+      getSubscriptionRequests(security: Security, currentTimeUtc: Date, maximumEndTimeUtc: Date, subscriptionService: ISubscriptionDataConfigService): Iterable<SubscriptionRequest>;
       /**
        * Performs universe selection using the data specified
        * @param utcTime The current utc time
@@ -70371,7 +70394,7 @@ declare global {
        * @param data The symbols to remain in the universe
        * @returns The data that passes the filter
        */
-      selectSymbols(utcTime: Date, data: BaseDataCollection): Enumerable<QCSymbol>;
+      selectSymbols(utcTime: Date, data: BaseDataCollection): Iterable<QCSymbol>;
     }
     /**
      * Provides an implementation of `Universe` that redirects all calls to a
@@ -70417,7 +70440,7 @@ declare global {
        * @returns All subscriptions required by this security
        * @deprecated This overload is obsolete and will not be called. It was not capable of creating new SubscriptionDataConfig due to lack of information
        */
-      getSubscriptionRequests(security: Security, currentTimeUtc: Date, maximumEndTimeUtc: Date): Enumerable<SubscriptionRequest>;
+      getSubscriptionRequests(security: Security, currentTimeUtc: Date, maximumEndTimeUtc: Date): Iterable<SubscriptionRequest>;
       /**
        * Gets the subscription requests to be added for the specified security
        * @param security The security to get subscriptions for
@@ -70426,14 +70449,14 @@ declare global {
        * @param subscriptionService Instance which implements `ISubscriptionDataConfigService` interface
        * @returns All subscriptions required by this security
        */
-      getSubscriptionRequests(security: Security, currentTimeUtc: Date, maximumEndTimeUtc: Date, subscriptionService: ISubscriptionDataConfigService): Enumerable<SubscriptionRequest>;
+      getSubscriptionRequests(security: Security, currentTimeUtc: Date, maximumEndTimeUtc: Date, subscriptionService: ISubscriptionDataConfigService): Iterable<SubscriptionRequest>;
       /**
        * Performs universe selection using the data specified
        * @param utcTime The current utc time
        * @param data The symbols to remain in the universe
        * @returns The data that passes the filter
        */
-      selectSymbols(utcTime: Date, data: BaseDataCollection): Enumerable<QCSymbol>;
+      selectSymbols(utcTime: Date, data: BaseDataCollection): Iterable<QCSymbol>;
     }
     /**
      * Provides extension methods for the `Universe` class
@@ -70506,7 +70529,7 @@ declare global {
        * @param subscriptionService Instance which implements `ISubscriptionDataConfigService` interface
        * @returns All subscriptions required by this security
        */
-      getSubscriptionRequests(security: Security, currentTimeUtc: Date, maximumEndTimeUtc: Date, subscriptionService: ISubscriptionDataConfigService): Enumerable<SubscriptionRequest>;
+      getSubscriptionRequests(security: Security, currentTimeUtc: Date, maximumEndTimeUtc: Date, subscriptionService: ISubscriptionDataConfigService): Iterable<SubscriptionRequest>;
       /**
        * Gets the subscription requests to be added for the specified security
        * @param security The security to get subscriptions for
@@ -70515,14 +70538,14 @@ declare global {
        * @returns All subscriptions required by this security
        * @deprecated This overload is obsolete and will not be called. It was not capable of creating new SubscriptionDataConfig due to lack of information
        */
-      getSubscriptionRequests(security: Security, currentTimeUtc: Date, maximumEndTimeUtc: Date): Enumerable<SubscriptionRequest>;
+      getSubscriptionRequests(security: Security, currentTimeUtc: Date, maximumEndTimeUtc: Date): Iterable<SubscriptionRequest>;
       /**
        * Performs universe selection using the data specified
        * @param utcTime The current utc time
        * @param data The symbols to remain in the universe
        * @returns The data that passes the filter
        */
-      selectSymbols(utcTime: Date, data: BaseDataCollection): Enumerable<QCSymbol>;
+      selectSymbols(utcTime: Date, data: BaseDataCollection): Iterable<QCSymbol>;
     }
     /**
      * Defines settings required when adding a subscription
@@ -70641,7 +70664,7 @@ declare global {
        * @param subscriptionService Instance which implements `ISubscriptionDataConfigService` interface
        * @returns All subscriptions required by this security
        */
-      getSubscriptionRequests(security: Security, currentTimeUtc: Date, maximumEndTimeUtc: Date, subscriptionService: ISubscriptionDataConfigService): Enumerable<SubscriptionRequest>;
+      getSubscriptionRequests(security: Security, currentTimeUtc: Date, maximumEndTimeUtc: Date, subscriptionService: ISubscriptionDataConfigService): Iterable<SubscriptionRequest>;
       /**
        * Gets the subscription requests to be added for the specified security
        * @param security The security to get subscriptions for
@@ -70650,12 +70673,12 @@ declare global {
        * @returns All subscriptions required by this security
        * @deprecated This overload is obsolete and will not be called. It was not capable of creating new SubscriptionDataConfig due to lack of information
        */
-      getSubscriptionRequests(security: Security, currentTimeUtc: Date, maximumEndTimeUtc: Date): Enumerable<SubscriptionRequest>;
+      getSubscriptionRequests(security: Security, currentTimeUtc: Date, maximumEndTimeUtc: Date): Iterable<SubscriptionRequest>;
       /**
        * Returns an enumerator that defines when this user defined universe will be invoked
        * @returns An enumerator of DateTime that defines when this universe will be invoked
        */
-      getTriggerTimes(startTimeUtc: Date, endTimeUtc: Date, marketHoursDatabase: MarketHoursDatabase): Enumerable<Date>;
+      getTriggerTimes(startTimeUtc: Date, endTimeUtc: Date, marketHoursDatabase: MarketHoursDatabase): Iterable<Date>;
       /**
        * Removes the specified `Symbol` from this universe
        * @param symbol The symbol to be removed
@@ -70668,7 +70691,7 @@ declare global {
        * @param data The symbols to remain in the universe
        * @returns The data that passes the filter
        */
-      selectSymbols(utcTime: Date, data: BaseDataCollection): Enumerable<QCSymbol>;
+      selectSymbols(utcTime: Date, data: BaseDataCollection): Iterable<QCSymbol>;
       /**
        * Initializes a new instance of the `UserDefinedUniverse` class
        * @param configuration The configuration used to resolve the data for universe selection
@@ -71674,7 +71697,7 @@ declare global {
        * Gets all the items in the dictionary
        * @returns All the items in the dictionary
        */
-      getItems(): Enumerable<KeyValuePair<TKey, TValue>>;
+      getItems(): Iterable<KeyValuePair<TKey, TValue>>;
       /**
        * Removes the value with the specified key
        * @param key The key object of the element to remove.
@@ -73123,7 +73146,7 @@ declare global {
        * @param dataDownloaderGetParameters model class for passing in parameters for historical data
        * @returns Enumerable of base data for this symbol
        */
-      get(dataDownloaderGetParameters: DataDownloaderGetParameters): Enumerable<BaseData>;
+      get(dataDownloaderGetParameters: DataDownloaderGetParameters): Iterable<BaseData>;
     }
     /**
      * Provides an abstraction for managing isolator limit results.
@@ -73283,7 +73306,7 @@ declare global {
        * @param other An object to compare with this object.
        * @returns true if the current object is equal to the `other` parameter; otherwise, false.
        */
-      equals(other: IndicatorDataPoint): boolean;
+      equals(other: IndicatorDataPoint | any): boolean;
       /**
        * Indicates whether this instance and a specified object are equal.
        * @param obj Another object to compare to.
@@ -73796,7 +73819,7 @@ declare global {
        * Get the chart updates since the last request:
        * @returns List of Chart Updates
        */
-      getChartUpdates(clearChartData?: boolean): Enumerable<Chart>;
+      getChartUpdates(clearChartData?: boolean): Iterable<Chart>;
       /**
        * Get the last known price using the history provider.
        * Useful for seeding securities with the correct price
@@ -73809,7 +73832,7 @@ declare global {
        * @param symbol The symbol for which to retrieve historical data
        * @returns Securities historical data
        */
-      getLastKnownPrices(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string): Enumerable<BaseData>;
+      getLastKnownPrices(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string): Iterable<BaseData>;
       /**
        * Yields data to warm up multiple securities for all their subscribed data types
        * @param symbols The symbols we want to get seed data for
@@ -73851,7 +73874,7 @@ declare global {
        * @param tag Custom tag to know who is calling this
        * @param orderProperties Order properties to use
        */
-      liquidate(symbol?: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, asynchronous?: boolean, tag?: string, orderProperties?: IOrderProperties): ManagedList<OrderTicket>;
+      liquidate(symbol?: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, asynchronous?: boolean, tag?: string, orderProperties?: IOrderProperties): Iterable<OrderTicket>;
       /**
        * Save entry to the Log
        * @param message String message
@@ -74493,7 +74516,7 @@ declare global {
        * @param projectId Project id we'd like to get a list of optimizations for
        * @returns A list of BaseOptimization objects, `BaseOptimization`
        */
-      listOptimizations(projectId: number): ManagedList<OptimizationSummary>;
+      listOptimizations(projectId: number): Iterable<OptimizationSummary>;
       /**
        * Read back a list of all projects on the account for a user.
        * @param start Starting (inclusive, zero-based) index of the projects to be fetched
@@ -74858,23 +74881,23 @@ declare global {
        * Gets all holdings for the account
        * @returns The current holdings from the account
        */
-      getAccountHoldings(): ManagedList<Holding>;
+      getAccountHoldings(): Iterable<Holding>;
       /**
        * Gets the current cash balance for each currency held in the brokerage account
        * @returns The current cash balance for each currency available for trading
        */
-      getCashBalance(): ManagedList<CashAmount>;
+      getCashBalance(): Iterable<CashAmount>;
       /**
        * Gets the history for the requested security
        * @param request The historical data request
        * @returns An enumerable of bars covering the span specified in the request
        */
-      getHistory(request: HistoryRequest): Enumerable<BaseData>;
+      getHistory(request: HistoryRequest): Iterable<BaseData>;
       /**
        * Gets all open orders on the account
        * @returns The open orders returned from IB
        */
-      getOpenOrders(): ManagedList<Order>;
+      getOpenOrders(): Iterable<Order>;
       /**
        * Places a new order and assigns a new broker ID to the order
        * @param order The order to be placed
@@ -74978,13 +75001,13 @@ declare global {
        * Provides a consuming enumerable for items in this collection.
        * @returns An enumerable that removes and returns items from the collection
        */
-      getConsumingEnumerable(): Enumerable<T>;
+      getConsumingEnumerable(): Iterable<T>;
       /**
        * Provides a consuming enumerable for items in this collection.
        * @param cancellationToken A cancellation token to observe
        * @returns An enumerable that removes and returns items from the collection
        */
-      getConsumingEnumerable(cancellationToken: any): Enumerable<T>;
+      getConsumingEnumerable(cancellationToken: any): Iterable<T>;
     }
     /**
      * Defines a cache for data
@@ -75003,7 +75026,7 @@ declare global {
       /**
        * Returns a list of zip entries in a provided zip file
        */
-      getZipEntries(zipFile: string): ManagedList<string>;
+      getZipEntries(zipFile: string): Iterable<string>;
       /**
        * Store the data in the cache
        * @param key The source of the data, used as a key to retrieve data in the cache
@@ -75150,7 +75173,7 @@ declare global {
        * @param securityCurrency Expected security currency(if any)
        * @returns Enumerable of Symbols, that are associated with the provided Symbol
        */
-      lookupSymbols(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, includeExpired: boolean, securityCurrency?: string): Enumerable<QCSymbol>;
+      lookupSymbols(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, includeExpired: boolean, securityCurrency?: string): Iterable<QCSymbol>;
     }
     /**
      * Wrapper on the API for downloading data for an algorithm.
@@ -75251,7 +75274,7 @@ declare global {
        * @param date The date for which to request the future chain (only used in backtesting)
        * @returns The list of future contracts
        */
-      getFutureContractList(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, date: Date): Enumerable<QCSymbol>;
+      getFutureContractList(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, date: Date): Iterable<QCSymbol>;
     }
     /**
      * Provides historical data to an algorithm at runtime
@@ -75267,7 +75290,7 @@ declare global {
        * @param sliceTimeZone The time zone used when time stamping the slice instances
        * @returns An enumerable of the slices of data covering the span specified in each request
        */
-      getHistory(requests: Iterable<HistoryRequest>, sliceTimeZone: DateTimeZone): Enumerable<Slice>;
+      getHistory(requests: Iterable<HistoryRequest>, sliceTimeZone: DateTimeZone): Iterable<Slice>;
       /**
        * Initializes this history provider to work for the specified job
        * @param parameters The initialization parameters
@@ -75412,7 +75435,7 @@ declare global {
        * @param date The date for which to request the option chain (only used in backtesting)
        * @returns The list of option contracts
        */
-      getOptionContractList(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, date: Date): Enumerable<QCSymbol>;
+      getOptionContractList(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, date: Date): Iterable<QCSymbol>;
     }
     /**
      * Reduced interface for accessing `Option`
@@ -75670,7 +75693,7 @@ declare global {
        * else will return the whole list of subscriptions
        * Will not return internal subscriptions by default
        */
-      getSubscriptionDataConfigs(symbol?: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, includeInternalConfigs?: boolean): ManagedList<SubscriptionDataConfig>;
+      getSubscriptionDataConfigs(symbol?: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, includeInternalConfigs?: boolean): Iterable<SubscriptionDataConfig>;
     }
     /**
      * This interface exposes methods for creating a list of `SubscriptionDataConfig` for a given
@@ -75692,7 +75715,7 @@ declare global {
        * Can optionally pass in desired subscription data types to use.
        * If the config already existed will return existing instance instead
        */
-      add(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, fillForward?: boolean, extendedMarketHours?: boolean, isFilteredSubscription?: boolean, isInternalFeed?: boolean, isCustomData?: boolean, subscriptionDataTypes?: Iterable<{ item1: ManagedType; item2: TickType }>, dataNormalizationMode?: DataNormalizationMode, dataMappingMode?: DataMappingMode, contractDepthOffset?: number): ManagedList<SubscriptionDataConfig>;
+      add(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, fillForward?: boolean, extendedMarketHours?: boolean, isFilteredSubscription?: boolean, isInternalFeed?: boolean, isCustomData?: boolean, subscriptionDataTypes?: Iterable<{ item1: ManagedType; item2: TickType }>, dataNormalizationMode?: DataNormalizationMode, dataMappingMode?: DataMappingMode, contractDepthOffset?: number): Iterable<SubscriptionDataConfig>;
       /**
        * Get the data feed types for a given `SecurityType` `Resolution`
        * @param symbolSecurityType The `SecurityType` used to determine the types
@@ -75700,7 +75723,7 @@ declare global {
        * @param isCanonical Indicates whether the security is Canonical (futures and options)
        * @returns Types that should be added to the `SubscriptionDataConfig`
        */
-      lookupSubscriptionConfigDataTypes(symbolSecurityType: SecurityType, resolution: Resolution, isCanonical: boolean): ManagedList<{ item1: ManagedType; item2: TickType }>;
+      lookupSubscriptionConfigDataTypes(symbolSecurityType: SecurityType, resolution: Resolution, isCanonical: boolean): Iterable<{ item1: ManagedType; item2: TickType }>;
     }
     /**
      * Handles the time in force for an order
@@ -76954,7 +76977,7 @@ declare global {
        * @param other An object to compare with this object.
        * @returns true if the current object is equal to the `other` parameter; otherwise, false.
        */
-      equals(other: OptimizationParameter): boolean;
+      equals(other: OptimizationParameter | any): boolean;
       /**
        * Determines whether the specified object is equal to the current object.
        * @param obj The object to compare with the current object.
@@ -78520,21 +78543,21 @@ declare global {
        * @param parameters Fill parameters for the order
        * @returns Order fill information detailing the average price and quantity filled for each leg. If any of the fills fails, none of the orders will be filled and the returned list will be empty
        */
-      comboLegLimitFill(order: Order, parameters: FillModelParameters): ManagedList<OrderEvent>;
+      comboLegLimitFill(order: Order, parameters: FillModelParameters): Iterable<OrderEvent>;
       /**
        * Default combo limit fill model for the base security class. Fills at the sum of prices for the assets of every leg.
        * @param order Order to fill
        * @param parameters Fill parameters for the order
        * @returns Order fill information detailing the average price and quantity filled for each leg. If any of the fills fails, none of the orders will be filled and the returned list will be empty
        */
-      comboLimitFill(order: Order, parameters: FillModelParameters): ManagedList<OrderEvent>;
+      comboLimitFill(order: Order, parameters: FillModelParameters): Iterable<OrderEvent>;
       /**
        * Default combo market fill model for the base security class. Fills at the last traded price for each leg.
        * @param order Order to fill
        * @param parameters Fill parameters for the order
        * @returns Order fill information detailing the average price and quantity filled for each leg. If any of the fills fails, none of the orders will be filled and the returned list will be empty
        */
-      comboMarketFill(order: Order, parameters: FillModelParameters): ManagedList<OrderEvent>;
+      comboMarketFill(order: Order, parameters: FillModelParameters): Iterable<OrderEvent>;
       /**
        * Return an order event with the fill details
        * @param parameters A `FillModelParameters` object containing the security and order
@@ -79273,7 +79296,7 @@ declare global {
        * @param option Option we're trading with this order
        * @param order Order to update
        */
-      optionExercise(option: Option, order: OptionExerciseOrder): Enumerable<OrderEvent>;
+      optionExercise(option: Option, order: OptionExerciseOrder): Iterable<OrderEvent>;
       constructor();
     }
     /**
@@ -79286,7 +79309,7 @@ declare global {
        * @param order Order to update
        * @returns Order fill information detailing the average price and quantity filled.
        */
-      optionExercise(option: Option, order: OptionExerciseOrder): Enumerable<OrderEvent>;
+      optionExercise(option: Option, order: OptionExerciseOrder): Iterable<OrderEvent>;
     }
     /**
      * Python wrapper for custom option exercise models
@@ -79464,7 +79487,7 @@ declare global {
        * returning a position for each 'leg' of the order.
        * @returns An enumerable of positions matching the results of executing this order
        */
-      createPositions(securities: SecurityManager): Enumerable<IPosition>;
+      createPositions(securities: SecurityManager): Iterable<IPosition>;
       /**
        * Gets the default tag for this order
        * @returns The default tag
@@ -83533,7 +83556,7 @@ declare global {
        * @param end The end of the interval to produce dates for
        * @returns All dates in the interval matching this date rule
        */
-      getDates(start: Date, end: Date): Enumerable<Date>;
+      getDates(start: Date, end: Date): Iterable<Date>;
     }
     /**
      * Provides the ability to add/remove scheduled events from the real time handler
@@ -83666,7 +83689,7 @@ declare global {
        * @param dates The dates to apply times to
        * @returns An enumerable of date times that is the result of applying this rule to the specified dates
        */
-      createUtcEventTimes(dates: Iterable<Date>): Enumerable<Date>;
+      createUtcEventTimes(dates: Iterable<Date>): Iterable<Date>;
     }
     /**
      * Provides access to the real time handler's event scheduling feature
@@ -84442,7 +84465,7 @@ declare global {
        * @param underlying The current underlying's last data point
        * @param localTime The current local time
        */
-      refresh(allContractsData: Iterable<TData>, underlying: BaseData, localTime: Date): void;
+      refresh(allContractsData: Iterable<TData>, underlying: BaseData | Date, localTime: Date): void;
       /**
        * Refreshes this filter universe
        * @param allData All data for contracts in the Universe
@@ -85045,7 +85068,7 @@ declare global {
        * Gets all the items in the dictionary
        * @returns All the items in the dictionary
        */
-      getItems(): Enumerable<KeyValuePair<string, Cash>>;
+      getItems(): Iterable<KeyValuePair<string, Cash>>;
       /**
        * Remove the Cash item corresponding to the specified symbol
        * @param symbol The symbol to be removed
@@ -85055,7 +85078,7 @@ declare global {
        * Remove the specified item.
        * @param item Item.
        */
-      remove(item: KeyValuePair<string, Cash>): boolean;
+      remove(item: KeyValuePair<string, Cash> | string | any): boolean;
       /**
        * Removes the value with the specified key
        * @param key The key object of the element to remove.
@@ -85363,13 +85386,13 @@ declare global {
        * @param maxExpiryDays The maximum time, expressed in days, until expiry to include, for example, 10 would exclude contracts expiring in more than 10 days
        * @returns Universe with filter applied
        */
-      expiration(minExpiryDays: number, maxExpiryDays: number): T;
+      expiration(minExpiryDays: number | TimeSpan, maxExpiryDays: number | TimeSpan): T;
       /**
        * Applies filter selecting the contracts expiring on any of the given dates. Time of day is ignored
        * @param expiries The expiration dates
        * @returns Universe with filter applied
        */
-      expiration(expiries: Iterable<Date>): T;
+      expiration(expiries: Iterable<Date> | TimeSpan, arg1?: TimeSpan): T;
       /**
        * Applies filter selecting the contracts expiring after the given date, excluding it. Time of day is ignored
        * @param date The date the expirations must be after
@@ -85825,7 +85848,7 @@ declare global {
        * @param generatedMarginCallOrders These are the margin call orders that were generated by individual security margin models.
        * @returns The list of orders that were actually executed
        */
-      executeMarginCall(generatedMarginCallOrders: Iterable<SubmitOrderRequest>): ManagedList<OrderTicket>;
+      executeMarginCall(generatedMarginCallOrders: Iterable<SubmitOrderRequest>): Iterable<OrderTicket>;
       /**
        * Initializes a new instance of the `DefaultMarginCallModel` class
        * @param portfolio The portfolio object to receive margin calls
@@ -87569,7 +87592,7 @@ declare global {
        * @param generatedMarginCallOrders These are the margin call orders that were generated by individual security margin models.
        * @returns The list of orders that were actually executed
        */
-      executeMarginCall(generatedMarginCallOrders: Iterable<SubmitOrderRequest>): ManagedList<OrderTicket>;
+      executeMarginCall(generatedMarginCallOrders: Iterable<SubmitOrderRequest>): Iterable<OrderTicket>;
     }
     /**
      * The responsibility of this model is to apply margin interest rate cash flows to the portfolio
@@ -87793,14 +87816,14 @@ declare global {
        * @param filter The filter predicate used to find the required order tickets. If null is specified then all tickets are returned
        * @returns An enumerable of opened `OrderTicket` matching the specified `filter`
        */
-      getOpenOrderTickets(filter?: (arg0: OrderTicket) => boolean): Enumerable<OrderTicket>;
+      getOpenOrderTickets(filter?: (arg0: OrderTicket) => boolean): Iterable<OrderTicket>;
       /**
        * Gets open orders matching the specified filter. Specifying null will return an enumerable
        * of all open orders.
        * @param filter Delegate used to filter the orders
        * @returns All filtered open orders this order provider currently holds
        */
-      getOpenOrders(filter?: (arg0: Order) => boolean): ManagedList<Order>;
+      getOpenOrders(filter?: (arg0: Order) => boolean): Iterable<Order>;
       /**
        * Get the order by its id
        * @param orderId Order id to fetch
@@ -87818,20 +87841,20 @@ declare global {
        * @param filter The filter predicate used to find the required order tickets. If null is specified then all tickets are returned
        * @returns An enumerable of `OrderTicket` matching the specified `filter`
        */
-      getOrderTickets(filter?: (arg0: OrderTicket) => boolean): Enumerable<OrderTicket>;
+      getOrderTickets(filter?: (arg0: OrderTicket) => boolean): Iterable<OrderTicket>;
       /**
        * Gets all orders matching the specified filter. Specifying null will return an enumerable
        * of all orders.
        * @param filter Delegate used to filter the orders
        * @returns All orders this order provider currently holds by the specified filter
        */
-      getOrders(filter?: (arg0: Order) => boolean): Enumerable<Order>;
+      getOrders(filter?: (arg0: Order) => boolean): Iterable<Order>;
       /**
        * Gets the Lean orders by their brokerage id
        * @param brokerageId The brokerage id to fetch
        * @returns The orders matching the brokerage id, or null if no match is found
        */
-      getOrdersByBrokerageId(brokerageId: string): ManagedList<Order>;
+      getOrdersByBrokerageId(brokerageId: string): Iterable<Order>;
       /**
        * Calculates the projected holdings for the specified security based on the current open orders.
        * @param security The security
@@ -87944,7 +87967,7 @@ declare global {
        * @param utcTime The date/time of the request
        * @returns History request object list, or empty if no requirements
        */
-      getHistoryRequirements(security: Security, utcTime: Date): Enumerable<HistoryRequest>;
+      getHistoryRequirements(security: Security, utcTime: Date): Iterable<HistoryRequest>;
       /**
        * Updates this model using the new price information in
        * the specified security instance
@@ -90305,7 +90328,7 @@ declare global {
        * Enumerates the provided `positions`. Positions enumerated first are more
        * likely to be matched than those appearing later in the enumeration.
        */
-      enumerate(positions: OptionPositionCollection): Enumerable<OptionPosition>;
+      enumerate(positions: OptionPositionCollection): Iterable<OptionPosition>;
     }
     /**
      * Enumerates `OptionStrategyDefinition` for the purposes of providing a bias towards definitions
@@ -90315,7 +90338,7 @@ declare global {
       /**
        * Enumerates the `definitions` according to the implementation's own concept of favorability.
        */
-      enumerate(definitions: Iterable<OptionStrategyDefinition>): Enumerable<OptionStrategyDefinition>;
+      enumerate(definitions: Iterable<OptionStrategyDefinition>): Iterable<OptionStrategyDefinition>;
     }
     /**
      * When decoding leg predicates, we extract the value we're comparing against
@@ -90414,7 +90437,7 @@ declare global {
        * @param other An object to compare with this object.
        * @returns true if the current object is equal to the `other` parameter; otherwise, false.
        */
-      equals(other: OptionPosition): boolean;
+      equals(other: OptionPosition | any): boolean;
       /**
        * Indicates whether this instance and a specified object are equal.
        * @param obj The object to compare with the current instance.
@@ -90710,7 +90733,7 @@ declare global {
        * @param other An object to compare with this object.
        * @returns true if the current object is equal to the `other` parameter; otherwise, false.
        */
-      equals(other: OptionStrategyDefinitionMatch): boolean;
+      equals(other: OptionStrategyDefinitionMatch | any): boolean;
       /**
        * Determines whether the specified object is equal to the current object.
        * @param obj The object to compare with the current object.
@@ -91046,7 +91069,7 @@ declare global {
        * @param other An object to compare with this object.
        * @returns true if the current object is equal to the `other` parameter; otherwise, false.
        */
-      equals(other: OptionStrategyLegDefinitionMatch): boolean;
+      equals(other: OptionStrategyLegDefinitionMatch | any): boolean;
       /**
        * Indicates whether this instance and a specified object are equal.
        * @param obj The object to compare with the current instance.
@@ -91792,7 +91815,7 @@ declare global {
        * @param positions The positions being changed
        * @returns An enumerable containing the position groups that could be impacted by the specified position changes
        */
-      getImpactedGroups(groups: PositionGroupCollection, positions: Iterable<IPosition>): Enumerable<IPositionGroup>;
+      getImpactedGroups(groups: PositionGroupCollection, positions: Iterable<IPosition>): Iterable<IPositionGroup>;
       /**
        * Resolves the position groups that exist within the specified collection of positions.
        * @param positions The collection of positions
@@ -92383,7 +92406,7 @@ declare global {
        * @param other An object to compare with this object.
        * @returns true if the current object is equal to the `other` parameter; otherwise, false.
        */
-      equals(other: PositionGroupKey): boolean;
+      equals(other: PositionGroupKey | any): boolean;
       /**
        * Determines whether the specified object is equal to the current object.
        * @param obj The object to compare with the current object.
@@ -92631,7 +92654,7 @@ declare global {
        * Gets all the items in the dictionary
        * @returns All the items in the dictionary
        */
-      getItems(): Enumerable<KeyValuePair<PositionGroupKey, IPositionGroup>>;
+      getItems(): Iterable<KeyValuePair<PositionGroupKey, IPositionGroup>>;
       /**
        * Gets or creates the default position group for the specified `security`
        * TODO: position group used here is the default, is this what callers want?
@@ -92736,7 +92759,7 @@ declare global {
        * @param utcTime The date/time of the request
        * @returns History request object list, or empty if no requirements
        */
-      getHistoryRequirements(security: Security, utcTime: Date): Enumerable<HistoryRequest>;
+      getHistoryRequirements(security: Security, utcTime: Date): Iterable<HistoryRequest>;
       /**
        * Gets history requests required for warming up the greeks with the provided resolution
        * @param security Security to get history for
@@ -93387,7 +93410,7 @@ declare global {
        * @param other An object to compare with this object.
        * @returns true if the current object is equal to the `other` parameter; otherwise, false.
        */
-      equals(other: SecurityDatabaseKey): boolean;
+      equals(other: SecurityDatabaseKey | any): boolean;
       /**
        * Determines whether the specified object is equal to the current object.
        * @param obj The object to compare with the current object.
@@ -94105,14 +94128,14 @@ declare global {
        * Gets all the items in the dictionary
        * @returns All the items in the dictionary
        */
-      getItems(): Enumerable<KeyValuePair<QCSymbol, Security>>;
+      getItems(): Iterable<KeyValuePair<QCSymbol, Security>>;
       /**
        * Remove a key value of symbol-securities from the collections.
        * IDictionary implementation
        * @param pair Key Value pair of symbol-security to remove
        * @returns Boolean true on success
        */
-      remove(pair: KeyValuePair<QCSymbol, Security>): boolean;
+      remove(pair: KeyValuePair<QCSymbol, Security> | QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string | any): boolean;
       /**
        * Remove this symbol security: Dictionary interface implementation.
        * @param symbol Symbol we're searching for
@@ -94371,7 +94394,7 @@ declare global {
        * Gets all the items in the dictionary
        * @returns All the items in the dictionary
        */
-      getItems(): Enumerable<KeyValuePair<QCSymbol, SecurityHolding>>;
+      getItems(): Iterable<KeyValuePair<QCSymbol, SecurityHolding>>;
       /**
        * Gets the remaining margin on the account in the account's currency
        * for the given total portfolio value
@@ -94415,7 +94438,7 @@ declare global {
        * This method is not implemented and using it will throw an exception
        * @param pair Key value pair of dictionary
        */
-      remove(pair: KeyValuePair<QCSymbol, SecurityHolding>): boolean;
+      remove(pair: KeyValuePair<QCSymbol, SecurityHolding> | QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string | any): boolean;
       /**
        * Remove this symbol from the portfolio.
        * This method is not implemented and using it will throw an exception
@@ -94793,7 +94816,7 @@ declare global {
        * @param utcTime The date of the request
        * @returns History request object list, or empty if no requirements
        */
-      getHistoryRequirements(security: Security, utcTime: Date): Enumerable<HistoryRequest>;
+      getHistoryRequirements(security: Security, utcTime: Date): Iterable<HistoryRequest>;
       /**
        * Gets history requests required for warming up the greeks with the provided resolution
        * @param security Security to get history for
@@ -95054,7 +95077,7 @@ declare global {
        * @param utcTime The date/time of the request
        * @returns History request object list, or empty if no requirements
        */
-      getHistoryRequirements(security: Security, utcTime: Date): Enumerable<HistoryRequest>;
+      getHistoryRequirements(security: Security, utcTime: Date): Iterable<HistoryRequest>;
       /**
        * Gets history requests required for warming up the greeks with the provided resolution
        * @param security Security to get history for
@@ -95224,7 +95247,7 @@ declare global {
        * @param other An object to compare with this object.
        * @returns true if the current object is equal to the `other` parameter; otherwise, false.
        */
-      equals(other: SecurityIdentifier): boolean;
+      equals(other: SecurityIdentifier | any): boolean;
       /**
        * Determines whether the specified `Object` is equal to the current `Object`.
        * @param obj The object to compare with the current object.
@@ -95422,7 +95445,7 @@ declare global {
        * @param time Time of the chart point
        * @param value Value of the chart point
        */
-      addPoint(time: Date, value: number): void;
+      addPoint(time: Date | ISeriesPoint, value: number | Iterable<number>): void;
       /**
        * Add a new point to this series
        * @param point The data point to add
@@ -96966,7 +96989,7 @@ declare global {
        * @param other An object to compare with this object.
        * @returns true if the current object is equal to the `other` parameter; otherwise, false.
        */
-      equals(other: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string): boolean;
+      equals(other: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string | any): boolean;
       /**
        * Centralized helper method to resolve alias for a symbol
        */
@@ -98017,7 +98040,7 @@ declare global {
        * Gets all the items in the dictionary
        * @returns All the items in the dictionary
        */
-      getItems(): Enumerable<KeyValuePair<TKey, TValue>>;
+      getItems(): Iterable<KeyValuePair<TKey, TValue>>;
       /**
        * Removes the value with the specified key
        * @param key The key of the element to remove
@@ -101073,7 +101096,7 @@ declare global {
        * @param data The new data available
        * @returns The new insights generated
        */
-      update(algorithm: QCAlgorithm, data: Slice): Enumerable<Insight>;
+      update(algorithm: QCAlgorithm, data: Slice): Iterable<Insight>;
       /**
        * Initialize new `AlphaModel`
        */
@@ -101109,7 +101132,7 @@ declare global {
        * @param data The new data available
        * @returns The new insights generated
        */
-      update(algorithm: QCAlgorithm, data: Slice): Enumerable<Insight>;
+      update(algorithm: QCAlgorithm, data: Slice): Iterable<Insight>;
     }
     /**
      * Provides an implementation of `IAlphaModel` that combines multiple alpha
@@ -101136,7 +101159,7 @@ declare global {
        * @param data The new data available
        * @returns The new insights generated
        */
-      update(algorithm: QCAlgorithm, data: Slice): Enumerable<Insight>;
+      update(algorithm: QCAlgorithm, data: Slice): Iterable<Insight>;
       /**
        * Initializes a new instance of the `CompositeAlphaModel` class
        * @param alphaModels The individual alpha models defining this composite model
@@ -101154,7 +101177,7 @@ declare global {
        * @param data The new data available
        * @returns The new insights generated
        */
-      update(algorithm: QCAlgorithm, data: Slice): Enumerable<Insight>;
+      update(algorithm: QCAlgorithm, data: Slice): Iterable<Insight>;
     }
     /**
      * Provides a marker interface allowing models to define their own names.
@@ -101179,7 +101202,7 @@ declare global {
        * @param data The new data available
        * @returns The new insights generated
        */
-      update(algorithm: QCAlgorithm, data: Slice): Enumerable<Insight>;
+      update(algorithm: QCAlgorithm, data: Slice): Iterable<Insight>;
       constructor();
     }
     /**
@@ -101309,7 +101332,7 @@ declare global {
        * @param insights The insights to create portfolio targets from
        * @returns An enumerable of portfolio targets to be sent to the execution model
        */
-      createTargets(algorithm: QCAlgorithm, insights: Iterable<Insight>): Enumerable<IPortfolioTarget>;
+      createTargets(algorithm: QCAlgorithm, insights: Iterable<Insight>): Iterable<IPortfolioTarget>;
     }
     /**
      * Interface for portfolio optimization algorithms
@@ -101332,7 +101355,7 @@ declare global {
        * Create Targets; Does nothing in this implementation and returns an empty IEnumerable
        * @returns Empty IEnumerable of `IPortfolioTarget`s
        */
-      createTargets(algorithm: QCAlgorithm, insights: Iterable<Insight>): Enumerable<IPortfolioTarget>;
+      createTargets(algorithm: QCAlgorithm, insights: Iterable<Insight>): Iterable<IPortfolioTarget>;
       constructor();
     }
     /**
@@ -101361,7 +101384,7 @@ declare global {
        * @param insights The insights to create portfolio targets from
        * @returns An enumerable of portfolio targets to be sent to the execution model
        */
-      createTargets(algorithm: QCAlgorithm, insights: Iterable<Insight>): Enumerable<IPortfolioTarget>;
+      createTargets(algorithm: QCAlgorithm, insights: Iterable<Insight>): Iterable<IPortfolioTarget>;
       /**
        * Event fired each time we add/remove securities from the data feed
        * @param algorithm The algorithm instance that experienced the change in securities
@@ -101397,7 +101420,7 @@ declare global {
        * @param insights The insights to create portfolio targets from
        * @returns An enumerable of portfolio targets to be sent to the execution model
        */
-      createTargets(algorithm: QCAlgorithm, insights: Iterable<Insight>): Enumerable<IPortfolioTarget>;
+      createTargets(algorithm: QCAlgorithm, insights: Iterable<Insight>): Iterable<IPortfolioTarget>;
       /**
        * Event fired each time we add/remove securities from the data feed
        * @param algorithm The algorithm instance that experienced the change in securities
@@ -101422,7 +101445,7 @@ declare global {
        * @param targets The current portfolio targets to be assessed for risk
        * @returns The new portfolio targets
        */
-      manageRisk(algorithm: QCAlgorithm, targets: Iterable<IPortfolioTarget>): Enumerable<IPortfolioTarget>;
+      manageRisk(algorithm: QCAlgorithm, targets: Iterable<IPortfolioTarget>): Iterable<IPortfolioTarget>;
       /**
        * Event fired each time we add/remove securities from the data feed.
        * This method patches this call through each of the wrapped models.
@@ -101450,7 +101473,7 @@ declare global {
        * @param algorithm The algorithm instance
        * @param targets The current portfolio targets to be assessed for risk
        */
-      manageRisk(algorithm: QCAlgorithm, targets: Iterable<IPortfolioTarget>): Enumerable<IPortfolioTarget>;
+      manageRisk(algorithm: QCAlgorithm, targets: Iterable<IPortfolioTarget>): Iterable<IPortfolioTarget>;
     }
     /**
      * Provides an implementation of `IRiskManagementModel` that does nothing
@@ -101461,7 +101484,7 @@ declare global {
        * @param algorithm The algorithm instance
        * @param targets The current portfolio targets to be assessed for risk
        */
-      manageRisk(algorithm: QCAlgorithm, targets: Iterable<IPortfolioTarget>): Enumerable<IPortfolioTarget>;
+      manageRisk(algorithm: QCAlgorithm, targets: Iterable<IPortfolioTarget>): Iterable<IPortfolioTarget>;
       constructor();
     }
     /**
@@ -101473,7 +101496,7 @@ declare global {
        * @param algorithm The algorithm instance
        * @param targets The current portfolio targets to be assessed for risk
        */
-      manageRisk(algorithm: QCAlgorithm, targets: Iterable<IPortfolioTarget>): Enumerable<IPortfolioTarget>;
+      manageRisk(algorithm: QCAlgorithm, targets: Iterable<IPortfolioTarget>): Iterable<IPortfolioTarget>;
       /**
        * Event fired each time we add/remove securities from the data feed
        * @param algorithm The algorithm instance that experienced the change in securities
@@ -101491,7 +101514,7 @@ declare global {
        * @param algorithm The algorithm instance
        * @param targets The current portfolio targets to be assessed for risk
        */
-      manageRisk(algorithm: QCAlgorithm, targets: Iterable<IPortfolioTarget>): Enumerable<IPortfolioTarget>;
+      manageRisk(algorithm: QCAlgorithm, targets: Iterable<IPortfolioTarget>): Iterable<IPortfolioTarget>;
       /**
        * Event fired each time we add/remove securities from the data feed
        * @param algorithm The algorithm instance that experienced the change in securities
@@ -101514,7 +101537,7 @@ declare global {
        * @param algorithm The algorithm instance to create universes for
        * @returns The universes to be used by the algorithm
        */
-      createUniverses(algorithm: QCAlgorithm): Enumerable<Universe>;
+      createUniverses(algorithm: QCAlgorithm): Iterable<Universe>;
       /**
        * Gets the next time the framework should invoke the `CreateUniverses` method to refresh the set of universes.
        */
@@ -101537,7 +101560,7 @@ declare global {
        * @param subscriptionService Instance which implements `ISubscriptionDataConfigService` interface
        * @returns All subscriptions required by this security
        */
-      getSubscriptionRequests(security: Security, currentTimeUtc: Date, maximumEndTimeUtc: Date, subscriptionService: ISubscriptionDataConfigService): Enumerable<SubscriptionRequest>;
+      getSubscriptionRequests(security: Security, currentTimeUtc: Date, maximumEndTimeUtc: Date, subscriptionService: ISubscriptionDataConfigService): Iterable<SubscriptionRequest>;
       /**
        * Gets the subscription requests to be added for the specified security
        * @param security The security to get subscriptions for
@@ -101546,7 +101569,7 @@ declare global {
        * @returns All subscriptions required by this security
        * @deprecated This overload is obsolete and will not be called. It was not capable of creating new SubscriptionDataConfig due to lack of information
        */
-      getSubscriptionRequests(security: Security, currentTimeUtc: Date, maximumEndTimeUtc: Date): Enumerable<SubscriptionRequest>;
+      getSubscriptionRequests(security: Security, currentTimeUtc: Date, maximumEndTimeUtc: Date): Iterable<SubscriptionRequest>;
       /**
        * Creates a new instance of the `CustomUniverse`
        */
@@ -101561,8 +101584,8 @@ declare global {
        * Creates the universes for this algorithm. Called at algorithm start.
        * @returns The universes defined by this model
        */
-      createUniverses(algorithm: QCAlgorithm): Enumerable<Universe>;
-      select(algorithm: QCAlgorithm, date: Date): Enumerable<string>;
+      createUniverses(algorithm: QCAlgorithm): Iterable<Universe>;
+      select(algorithm: QCAlgorithm, date: Date): Iterable<string>;
       /**
        * Returns a string that represents the current object
        */
@@ -101595,7 +101618,7 @@ declare global {
        * @param algorithm The algorithm instance to create universes for
        * @returns The universes to be used by the algorithm
        */
-      createUniverses(algorithm: QCAlgorithm): Enumerable<Universe>;
+      createUniverses(algorithm: QCAlgorithm): Iterable<Universe>;
       /**
        * Gets the next time the framework should invoke the `CreateUniverses` method to refresh the set of universes.
        */
@@ -101616,7 +101639,7 @@ declare global {
        * @param subscriptionService Instance which implements `ISubscriptionDataConfigService` interface
        * @returns All subscriptions required by this security
        */
-      getSubscriptionRequests(security: Security, currentTimeUtc: Date, maximumEndTimeUtc: Date, subscriptionService: ISubscriptionDataConfigService): Enumerable<SubscriptionRequest>;
+      getSubscriptionRequests(security: Security, currentTimeUtc: Date, maximumEndTimeUtc: Date, subscriptionService: ISubscriptionDataConfigService): Iterable<SubscriptionRequest>;
       /**
        * Gets the subscription requests to be added for the specified security
        * @param security The security to get subscriptions for
@@ -101625,7 +101648,7 @@ declare global {
        * @returns All subscriptions required by this security
        * @deprecated This overload is obsolete and will not be called. It was not capable of creating new SubscriptionDataConfig due to lack of information
        */
-      getSubscriptionRequests(security: Security, currentTimeUtc: Date, maximumEndTimeUtc: Date): Enumerable<SubscriptionRequest>;
+      getSubscriptionRequests(security: Security, currentTimeUtc: Date, maximumEndTimeUtc: Date): Iterable<SubscriptionRequest>;
       /**
        * Creates a new instance of the `ManualUniverse`
        */
@@ -101645,7 +101668,7 @@ declare global {
        * Called at algorithm start.
        * @returns The universes defined by this model
        */
-      createUniverses(algorithm: QCAlgorithm): Enumerable<Universe>;
+      createUniverses(algorithm: QCAlgorithm): Iterable<Universe>;
       /**
        * Initializes a new instance of the `ManualUniverseSelectionModel` class using the algorithm's
        * security initializer and universe settings
@@ -101679,7 +101702,7 @@ declare global {
        * Called at algorithm start.
        * @returns The universes defined by this model
        */
-      createUniverses(algorithm: QCAlgorithm): Enumerable<Universe>;
+      createUniverses(algorithm: QCAlgorithm): Iterable<Universe>;
       constructor();
     }
     /**
@@ -101691,7 +101714,7 @@ declare global {
        * @param algorithm The algorithm instance to create universes for
        * @returns The universes to be used by the algorithm
        */
-      createUniverses(algorithm: QCAlgorithm): Enumerable<Universe>;
+      createUniverses(algorithm: QCAlgorithm): Iterable<Universe>;
       /**
        * Gets the next time the framework should invoke the `CreateUniverses` method to refresh the set of universes.
        */
@@ -101710,7 +101733,7 @@ declare global {
        * @param algorithm The algorithm instance to create universes for
        * @returns The universes to be used by the algorithm
        */
-      createUniverses(algorithm: QCAlgorithm): Enumerable<Universe>;
+      createUniverses(algorithm: QCAlgorithm): Iterable<Universe>;
       /**
        * Gets the next time the framework should invoke the `CreateUniverses` method to refresh the set of universes.
        */
@@ -106241,7 +106264,7 @@ declare global {
        * @param algorithm The algorithm instance to create universes for
        * @returns The universes to be used by the algorithm
        */
-      createUniverses(algorithm: QCAlgorithm): Enumerable<Universe>;
+      createUniverses(algorithm: QCAlgorithm): Iterable<Universe>;
       /**
        * Gets the next time the framework should invoke the `CreateUniverses` method to refresh the set of universes.
        */
@@ -106278,7 +106301,7 @@ declare global {
        * @param data The symbols to remain in the universe
        * @returns The data that passes the filter
        */
-      selectSymbols(utcTime: Date, data: BaseDataCollection): Enumerable<QCSymbol>;
+      selectSymbols(utcTime: Date, data: BaseDataCollection): Iterable<QCSymbol>;
       /**
        * Creates a new empty instance
        * @param configuration The universe configuration to use
@@ -110995,7 +111018,7 @@ declare global {
        * @param value The value to use to update this indicator
        * @returns True if this indicator is ready, false otherwise
        */
-      update(time: Date, value: number): boolean;
+      update(time: Date | IBaseData, value: number): boolean;
     }
     interface IndicatorsIndicatorBase<T> extends Iterable<IndicatorDataPoint> { toArray(): IndicatorDataPoint[]; }
     /**
@@ -115038,7 +115061,7 @@ declare global {
        * @param data The new data available
        * @returns The new insights generated
        */
-      update(algorithm: QCAlgorithm, data: Slice): Enumerable<Insight>;
+      update(algorithm: QCAlgorithm, data: Slice): Iterable<Insight>;
       /**
        * Initializes a new instance of the `BasePairsTradingAlphaModel` class
        * @param lookback Lookback period of the analysis
@@ -115063,7 +115086,7 @@ declare global {
        * @param data The new data available
        * @returns The new insights generated
        */
-      update(algorithm: QCAlgorithm, data: Slice): Enumerable<Insight>;
+      update(algorithm: QCAlgorithm, data: Slice): Iterable<Insight>;
       /**
        * Initializes a new instance of the `ConstantAlphaModel` class
        * @param type The type of insight
@@ -115092,7 +115115,7 @@ declare global {
        * @param data The new data available
        * @returns The new insights generated
        */
-      update(algorithm: QCAlgorithm, data: Slice): Enumerable<Insight>;
+      update(algorithm: QCAlgorithm, data: Slice): Iterable<Insight>;
       /**
        * Initializes a new instance of the `EmaCrossAlphaModel` class
        * @param fastPeriod The fast EMA period
@@ -115118,7 +115141,7 @@ declare global {
        * @param data The new data available
        * @returns The new insights generated
        */
-      update(algorithm: QCAlgorithm, data: Slice): Enumerable<Insight>;
+      update(algorithm: QCAlgorithm, data: Slice): Iterable<Insight>;
       /**
        * Initializes a new instance of the `HistoricalReturnsAlphaModel` class
        * @param lookback Historical return lookback period
@@ -115145,7 +115168,7 @@ declare global {
        * @param data The new data available
        * @returns The new insights generated
        */
-      update(algorithm: QCAlgorithm, data: Slice): Enumerable<Insight>;
+      update(algorithm: QCAlgorithm, data: Slice): Iterable<Insight>;
       /**
        * Initializes a new instance of the `MacdAlphaModel` class
        * @param fastPeriod The MACD fast period
@@ -115204,7 +115227,7 @@ declare global {
        * @param data The new data available
        * @returns The new insights generated
        */
-      update(algorithm: QCAlgorithm, data: Slice): Enumerable<Insight>;
+      update(algorithm: QCAlgorithm, data: Slice): Iterable<Insight>;
       /**
        * Initializes a new instance of the `RsiAlphaModel` class
        * @param period The RSI indicator period
@@ -115403,7 +115426,7 @@ declare global {
        * @param insights The insights to create portfolio targets from
        * @returns An enumerable of portfolio targets to be sent to the execution model
        */
-      createTargets(algorithm: QCAlgorithm, insights: Iterable<Insight>): Enumerable<IPortfolioTarget>;
+      createTargets(algorithm: QCAlgorithm, insights: Iterable<Insight>): Iterable<IPortfolioTarget>;
       /**
        * Gets the weight for an alpha
        * @param alphaId The algorithm instance that experienced the change in securities
@@ -116015,7 +116038,7 @@ declare global {
        * @param algorithm The algorithm instance
        * @param targets The current portfolio targets to be assessed for risk
        */
-      manageRisk(algorithm: QCAlgorithm, targets: Iterable<IPortfolioTarget>): Enumerable<IPortfolioTarget>;
+      manageRisk(algorithm: QCAlgorithm, targets: Iterable<IPortfolioTarget>): Iterable<IPortfolioTarget>;
       /**
        * Initializes a new instance of the `MaximumDrawdownPercentPerSecurity` class
        * @param maximumDrawdownPercent The maximum percentage drawdown allowed for any single security holding, defaults to 5% drawdown per security
@@ -116032,7 +116055,7 @@ declare global {
        * @param algorithm The algorithm instance
        * @param targets The current portfolio targets to be assessed for risk
        */
-      manageRisk(algorithm: QCAlgorithm, targets: Iterable<IPortfolioTarget>): Enumerable<IPortfolioTarget>;
+      manageRisk(algorithm: QCAlgorithm, targets: Iterable<IPortfolioTarget>): Iterable<IPortfolioTarget>;
       /**
        * Initializes a new instance of the `MaximumDrawdownPercentPortfolio` class
        * @param maximumDrawdownPercent The maximum percentage drawdown allowed for algorithm portfolio compared with starting value, defaults to 5% drawdown
@@ -116050,7 +116073,7 @@ declare global {
        * @param algorithm The algorithm instance
        * @param targets The current portfolio targets to be assessed for risk
        */
-      manageRisk(algorithm: QCAlgorithm, targets: Iterable<IPortfolioTarget>): Enumerable<IPortfolioTarget>;
+      manageRisk(algorithm: QCAlgorithm, targets: Iterable<IPortfolioTarget>): Iterable<IPortfolioTarget>;
       /**
        * Event fired each time we add/remove securities from the data feed
        * @param algorithm The algorithm instance that experienced the change in securities
@@ -116073,7 +116096,7 @@ declare global {
        * @param algorithm The algorithm instance
        * @param targets The current portfolio targets to be assessed for risk
        */
-      manageRisk(algorithm: QCAlgorithm, targets: Iterable<IPortfolioTarget>): Enumerable<IPortfolioTarget>;
+      manageRisk(algorithm: QCAlgorithm, targets: Iterable<IPortfolioTarget>): Iterable<IPortfolioTarget>;
       /**
        * Initializes a new instance of the `MaximumUnrealizedProfitPercentPerSecurity` class
        * @param maximumUnrealizedProfitPercent The maximum percentage unrealized profit allowed for any single security holding, defaults to 5% drawdown per security
@@ -116090,7 +116113,7 @@ declare global {
        * @param algorithm The algorithm instance
        * @param targets The current portfolio targets to be assessed for risk
        */
-      manageRisk(algorithm: QCAlgorithm, targets: Iterable<IPortfolioTarget>): Enumerable<IPortfolioTarget>;
+      manageRisk(algorithm: QCAlgorithm, targets: Iterable<IPortfolioTarget>): Iterable<IPortfolioTarget>;
       /**
        * Initializes a new instance of the `TrailingStopRiskManagementModel` class
        * @param maximumDrawdownPercent The maximum percentage relative drawdown allowed for algorithm portfolio compared with the highest unrealized profit, defaults to 5% drawdown per security
@@ -116101,7 +116124,7 @@ declare global {
      * Portfolio selection model that uses coarse selectors. For US equities only.
      */
     class CoarseFundamentalUniverseSelectionModel extends FundamentalUniverseSelectionModel {
-      selectCoarse(algorithm: QCAlgorithm, coarse: Iterable<CoarseFundamental>): Enumerable<QCSymbol>;
+      selectCoarse(algorithm: QCAlgorithm, coarse: Iterable<CoarseFundamental>): Iterable<QCSymbol>;
       /**
        * Initializes a new instance of the `CoarseFundamentalUniverseSelectionModel` class
        * @param coarseSelector Selects symbols from the provided coarse data set
@@ -116118,7 +116141,7 @@ declare global {
        * @param algorithm The algorithm instance to create universes for
        * @returns The universe defined by this model
        */
-      createUniverses(algorithm: QCAlgorithm): Enumerable<Universe>;
+      createUniverses(algorithm: QCAlgorithm): Iterable<Universe>;
       /**
        * Initializes a new instance of the `ETFConstituentsUniverseSelectionModel` class
        * @param etfSymbol Symbol of the ETF to get constituents for
@@ -116157,7 +116180,7 @@ declare global {
        * @param coarse The coarse fundamental data used to perform filtering
        * @returns An enumerable of symbols passing the filter
        */
-      selectCoarse(algorithm: QCAlgorithm, coarse: Iterable<CoarseFundamental>): Enumerable<QCSymbol>;
+      selectCoarse(algorithm: QCAlgorithm, coarse: Iterable<CoarseFundamental>): Iterable<QCSymbol>;
       /**
        * Initializes a new instance of the `EmaCrossUniverseSelectionModel` class
        * @param fastPeriod Fast EMA period
@@ -116199,8 +116222,8 @@ declare global {
      * Portfolio selection model that uses coarse/fine selectors. For US equities only.
      */
     class FineFundamentalUniverseSelectionModel extends FundamentalUniverseSelectionModel {
-      selectCoarse(algorithm: QCAlgorithm, coarse: Iterable<CoarseFundamental>): Enumerable<QCSymbol>;
-      selectFine(algorithm: QCAlgorithm, fine: Iterable<FineFundamental>): Enumerable<QCSymbol>;
+      selectCoarse(algorithm: QCAlgorithm, coarse: Iterable<CoarseFundamental>): Iterable<QCSymbol>;
+      selectFine(algorithm: QCAlgorithm, fine: Iterable<FineFundamental>): Iterable<QCSymbol>;
       /**
        * Initializes a new instance of the `FineFundamentalUniverseSelectionModel` class
        * @param coarseSelector Selects symbols from the provided coarse data set
@@ -116232,7 +116255,7 @@ declare global {
        * @param algorithm The algorithm instance to create universes for
        * @returns The universe defined by this model
        */
-      createUniverses(algorithm: QCAlgorithm): Enumerable<Universe>;
+      createUniverses(algorithm: QCAlgorithm): Iterable<Universe>;
       /**
        * Convenience method for creating a selection model that uses coarse and fine data
        * @param coarseSelector Selects symbols from the provided coarse data set
@@ -116253,7 +116276,7 @@ declare global {
        * @param fundamental The fundamental data used to perform filtering
        * @returns An enumerable of symbols passing the filter
        */
-      select(algorithm: QCAlgorithm, fundamental: Iterable<Fundamental>): Enumerable<QCSymbol>;
+      select(algorithm: QCAlgorithm, fundamental: Iterable<Fundamental>): Iterable<QCSymbol>;
       /**
        * Defines the coarse fundamental selection function.
        * @param algorithm The algorithm instance
@@ -116261,7 +116284,7 @@ declare global {
        * @returns An enumerable of symbols passing the filter
        * @deprecated Fine and Coarse selection are merged, please use 'Select(QCAlgorithm, IEnumerable<Fundamental>)'
        */
-      selectCoarse(algorithm: QCAlgorithm, coarse: Iterable<CoarseFundamental>): Enumerable<QCSymbol>;
+      selectCoarse(algorithm: QCAlgorithm, coarse: Iterable<CoarseFundamental>): Iterable<QCSymbol>;
       /**
        * Defines the fine fundamental selection function.
        * @param algorithm The algorithm instance
@@ -116269,7 +116292,7 @@ declare global {
        * @returns An enumerable of symbols passing the filter
        * @deprecated Fine and Coarse selection are merged, please use 'Select(QCAlgorithm, IEnumerable<Fundamental>)'
        */
-      selectFine(algorithm: QCAlgorithm, fine: Iterable<FineFundamental>): Enumerable<QCSymbol>;
+      selectFine(algorithm: QCAlgorithm, fine: Iterable<FineFundamental>): Iterable<QCSymbol>;
       /**
        * Initializes a new instance of the `FundamentalUniverseSelectionModel` class
        */
@@ -116308,7 +116331,7 @@ declare global {
        * @param algorithm The algorithm instance to create universes for
        * @returns The universes to be used by the algorithm
        */
-      createUniverses(algorithm: QCAlgorithm): Enumerable<Universe>;
+      createUniverses(algorithm: QCAlgorithm): Iterable<Universe>;
       /**
        * Gets the next time the framework should invoke the `CreateUniverses` method to refresh the set of universes.
        */
@@ -116353,7 +116376,7 @@ declare global {
       /**
        * Returns all tickers that are trading at current algorithm Time
        */
-      select(algorithm: QCAlgorithm, date: Date): Enumerable<string>;
+      select(algorithm: QCAlgorithm, date: Date): Iterable<string>;
       /**
        * Initializes a new instance of the `InceptionDateUniverseSelectionModel` class
        * @param name A unique name for this universe
@@ -116445,7 +116468,7 @@ declare global {
        * @param algorithm The algorithm instance to create universes for
        * @returns The universes to be used by the algorithm
        */
-      createUniverses(algorithm: QCAlgorithm): Enumerable<Universe>;
+      createUniverses(algorithm: QCAlgorithm): Iterable<Universe>;
       /**
        * Gets the next time the framework should invoke the `CreateUniverses` method to refresh the set of universes.
        */
@@ -116475,7 +116498,7 @@ declare global {
        * The stock must have positive previous-day close price
        * The stock must have positive volume on the previous trading day
        */
-      selectCoarse(algorithm: QCAlgorithm, coarse: Iterable<CoarseFundamental>): Enumerable<QCSymbol>;
+      selectCoarse(algorithm: QCAlgorithm, coarse: Iterable<CoarseFundamental>): Iterable<QCSymbol>;
       /**
        * Performs fine selection for the QC500 constituents
        * The company's headquarters must be in the U.S.
@@ -116483,7 +116506,7 @@ declare global {
        * At least half a year since its initial public offering
        * The stock's market cap must be greater than 500 million
        */
-      selectFine(algorithm: QCAlgorithm, fine: Iterable<FineFundamental>): Enumerable<QCSymbol>;
+      selectFine(algorithm: QCAlgorithm, fine: Iterable<FineFundamental>): Iterable<QCSymbol>;
       /**
        * Initializes a new default instance of the `QC500UniverseSelectionModel`
        */
@@ -116521,7 +116544,7 @@ declare global {
        * @param algorithm The algorithm instance to create universes for
        * @returns The universes to be used by the algorithm
        */
-      createUniverses(algorithm: QCAlgorithm): Enumerable<Universe>;
+      createUniverses(algorithm: QCAlgorithm): Iterable<Universe>;
       /**
        * Initializes a new instance of the `ScheduledUniverseSelectionModel` class using the algorithm's time zone
        * @param dateRule Date rule defines what days the universe selection function will be invoked
@@ -116844,7 +116867,7 @@ declare global {
        * @param date The date for which to request the future chain (only used in backtesting)
        * @returns The list of future contracts
        */
-      getFutureContractList(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, date: Date): Enumerable<QCSymbol>;
+      getFutureContractList(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, date: Date): Iterable<QCSymbol>;
       constructor();
     }
     /**
@@ -116857,7 +116880,7 @@ declare global {
        * @param date The date for which to request the option chain (only used in backtesting)
        * @returns The list of option contracts
        */
-      getOptionContractList(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, date: Date): Enumerable<QCSymbol>;
+      getOptionContractList(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, date: Date): Iterable<QCSymbol>;
       constructor();
     }
     /**
@@ -116869,7 +116892,7 @@ declare global {
        * @param source The source to be read
        * @returns An `IEnumerable`1` that contains the data in the source
        */
-      read(source: SubscriptionDataSource): Enumerable<BaseData>;
+      read(source: SubscriptionDataSource): Iterable<BaseData>;
       /**
        * Initializes a new instance of the `TextSubscriptionDataSourceReader` class
        * @param dataCacheProvider This provider caches files if needed
@@ -116955,7 +116978,7 @@ declare global {
        * @param source The source to be read
        * @returns An `IEnumerable`1` that contains the data in the source
        */
-      read(source: SubscriptionDataSource): Enumerable<BaseData>;
+      read(source: SubscriptionDataSource): Iterable<BaseData>;
     }
     /**
      * An implementation of `IFutureChainProvider` that will cache by date future contracts returned by another future chain provider.
@@ -117023,7 +117046,7 @@ declare global {
        * @param source The source to be read
        * @returns An `IEnumerable`1` that contains the data in the source
        */
-      read(source: SubscriptionDataSource): Enumerable<BaseData>;
+      read(source: SubscriptionDataSource): Iterable<BaseData>;
       /**
        * Initializes a new instance of the `CollectionSubscriptionDataSourceReader` class
        * @param dataCacheProvider Used to cache data requested from the IDataProvider
@@ -117566,7 +117589,7 @@ declare global {
        * @param eventArgs The new tradable day event arguments
        * @returns New delisting event if any
        */
-      getEvents(eventArgs: NewTradableDateEventArgs): Enumerable<BaseData>;
+      getEvents(eventArgs: NewTradableDateEventArgs): Iterable<BaseData>;
       /**
        * Initializes this instance
        * @param config The `SubscriptionDataConfig`
@@ -117586,7 +117609,7 @@ declare global {
        * @param eventArgs The new tradable day event arguments
        * @returns New Dividend event if any
        */
-      getEvents(eventArgs: NewTradableDateEventArgs): Enumerable<BaseData>;
+      getEvents(eventArgs: NewTradableDateEventArgs): Iterable<BaseData>;
       /**
        * Initializes this instance
        * @param config The `SubscriptionDataConfig`
@@ -117895,7 +117918,7 @@ declare global {
        * @param eventArgs The new tradable day event arguments
        * @returns New corporate event if any
        */
-      getEvents(eventArgs: NewTradableDateEventArgs): Enumerable<BaseData>;
+      getEvents(eventArgs: NewTradableDateEventArgs): Iterable<BaseData>;
       /**
        * Initializes the event provider instance
        * @param config The `SubscriptionDataConfig`
@@ -117986,7 +118009,7 @@ declare global {
        * @param eventArgs The new tradable day event arguments
        * @returns New delisting event if any
        */
-      getEvents(eventArgs: NewTradableDateEventArgs): Enumerable<BaseData>;
+      getEvents(eventArgs: NewTradableDateEventArgs): Iterable<BaseData>;
       constructor();
     }
     /**
@@ -117999,7 +118022,7 @@ declare global {
        * @param eventArgs The new tradable day event arguments
        * @returns New Dividend event if any
        */
-      getEvents(eventArgs: NewTradableDateEventArgs): Enumerable<BaseData>;
+      getEvents(eventArgs: NewTradableDateEventArgs): Iterable<BaseData>;
       constructor();
     }
     /**
@@ -118040,7 +118063,7 @@ declare global {
       /**
        * Check for new mappings
        */
-      getEvents(eventArgs: NewTradableDateEventArgs): Enumerable<BaseData>;
+      getEvents(eventArgs: NewTradableDateEventArgs): Iterable<BaseData>;
       constructor();
     }
     /**
@@ -118053,7 +118076,7 @@ declare global {
        * @param eventArgs The new tradable day event arguments
        * @returns New Dividend event if any
        */
-      getEvents(eventArgs: NewTradableDateEventArgs): Enumerable<BaseData>;
+      getEvents(eventArgs: NewTradableDateEventArgs): Iterable<BaseData>;
       constructor();
     }
     /**
@@ -118090,7 +118113,7 @@ declare global {
        * @param eventArgs The new tradable day event arguments
        * @returns New mapping event if any
        */
-      getEvents(eventArgs: NewTradableDateEventArgs): Enumerable<BaseData>;
+      getEvents(eventArgs: NewTradableDateEventArgs): Iterable<BaseData>;
       /**
        * Initializes this instance
        * @param config The `SubscriptionDataConfig`
@@ -118348,7 +118371,7 @@ declare global {
        * @param eventArgs The new tradable day event arguments
        * @returns New split event if any
        */
-      getEvents(eventArgs: NewTradableDateEventArgs): Enumerable<BaseData>;
+      getEvents(eventArgs: NewTradableDateEventArgs): Iterable<BaseData>;
       /**
        * Initializes this instance
        * @param config The `SubscriptionDataConfig`
@@ -118664,7 +118687,7 @@ declare global {
        * @param source The source to be read
        * @returns An `IEnumerable`1` that contains the data in the source
        */
-      read(source: SubscriptionDataSource): Enumerable<BaseData>;
+      read(source: SubscriptionDataSource): Iterable<BaseData>;
     }
     /**
      * Provides the ability to synchronize subscriptions into time slices
@@ -118680,7 +118703,7 @@ declare global {
        * @param subscriptions The subscriptions to sync
        * @param cancellationToken The cancellation token to stop enumeration
        */
-      sync(subscriptions: Iterable<Subscription>, cancellationToken: any): Enumerable<TimeSlice>;
+      sync(subscriptions: Iterable<Subscription>, cancellationToken: any): Iterable<TimeSlice>;
     }
     /**
      * Interface which provides the data to stream to the algorithm
@@ -118689,7 +118712,7 @@ declare global {
       /**
        * Returns an enumerable which provides the data to stream to the algorithm
        */
-      streamData(cancellationToken: any): Enumerable<TimeSlice>;
+      streamData(cancellationToken: any): Iterable<TimeSlice>;
     }
     /**
      * This `ISubscriptionDataSourceReader` implementation supports
@@ -118703,7 +118726,7 @@ declare global {
        * @param source The source to be read
        * @returns An `IEnumerable`1` that contains the data in the source
        */
-      read(source: SubscriptionDataSource): Enumerable<BaseData>;
+      read(source: SubscriptionDataSource): Iterable<BaseData>;
       /**
        * Creates a new instance of this `ISubscriptionDataSourceReader`
        */
@@ -118768,7 +118791,7 @@ declare global {
        * @param date The date for which to request the future chain (only used in backtesting)
        * @returns The list of future contracts
        */
-      getFutureContractList(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, date: Date): Enumerable<QCSymbol>;
+      getFutureContractList(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, date: Date): Iterable<QCSymbol>;
       constructor();
     }
     /**
@@ -118782,7 +118805,7 @@ declare global {
        * @param date The date to ask for the option contract list for
        * @returns Option chain
        */
-      getOptionContractList(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, date: Date): Enumerable<QCSymbol>;
+      getOptionContractList(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, date: Date): Iterable<QCSymbol>;
       constructor();
     }
     /**
@@ -118808,7 +118831,7 @@ declare global {
       /**
        * Returns an enumerable which provides the data to stream to the algorithm
        */
-      streamData(cancellationToken: any): Enumerable<TimeSlice>;
+      streamData(cancellationToken: any): Iterable<TimeSlice>;
       constructor();
     }
     /**
@@ -119572,7 +119595,7 @@ declare global {
       /**
        * Returns an enumerable which provides the data to stream to the algorithm
        */
-      streamData(cancellationToken: any): Enumerable<TimeSlice>;
+      streamData(cancellationToken: any): Iterable<TimeSlice>;
       constructor();
     }
     /**
@@ -119596,7 +119619,7 @@ declare global {
        * @param source The source to be read
        * @returns An `IEnumerable`1` that contains the data in the source
        */
-      read(source: SubscriptionDataSource): Enumerable<BaseData>;
+      read(source: SubscriptionDataSource): Iterable<BaseData>;
       /**
        * Set the cache size to use
        * How to size this cache: Take worst case scenario, BTCUSD hour, 60k QuoteBar entries, which are roughly 200 bytes in size -> 11 MB * CacheSize
@@ -120061,7 +120084,7 @@ declare global {
        * @param source The source to be read
        * @returns An `IEnumerable`1` that contains the data in the source
        */
-      read(source: SubscriptionDataSource): Enumerable<BaseData>;
+      read(source: SubscriptionDataSource): Iterable<BaseData>;
       /**
        * Initializes a new instance of the `ZipEntryNameSubscriptionDataSourceReader` class
        * @param dataProvider Used to fetch data
@@ -120113,7 +120136,7 @@ declare global {
        * @param sliceTimeZone The time zone used when time stamping the slice instances
        * @returns An enumerable of the slices of data covering the span specified in each request
        */
-      getHistory(requests: Iterable<HistoryRequest>, sliceTimeZone: DateTimeZone): Enumerable<Slice>;
+      getHistory(requests: Iterable<HistoryRequest>, sliceTimeZone: DateTimeZone): Iterable<Slice>;
       /**
        * Initializes this history provider to work for the specified job
        * @param parameters The initialization parameters
@@ -120140,7 +120163,7 @@ declare global {
        * @param sliceTimeZone The time zone used when time stamping the slice instances
        * @returns An enumerable of the slices of data covering the span specified in each request
        */
-      getHistory(requests: Iterable<HistoryRequest>, sliceTimeZone: DateTimeZone): Enumerable<Slice>;
+      getHistory(requests: Iterable<HistoryRequest>, sliceTimeZone: DateTimeZone): Iterable<Slice>;
       /**
        * Initializes this history provider to work for the specified job
        * @param parameters The initialization parameters
@@ -120163,7 +120186,7 @@ declare global {
        * @param sliceTimeZone The time zone used when time stamping the slice instances
        * @returns An enumerable of the slices of data covering the span specified in each request
        */
-      getHistory(requests: Iterable<HistoryRequest>, sliceTimeZone: DateTimeZone): Enumerable<Slice>;
+      getHistory(requests: Iterable<HistoryRequest>, sliceTimeZone: DateTimeZone): Iterable<Slice>;
       /**
        * Initializes this history provider to work for the specified job
        * @param parameters The initialization parameters
@@ -120187,14 +120210,14 @@ declare global {
        * @param request The resolved history request.
        * @returns The historical data.
        */
-      getHistory(request: HistoryRequest): Enumerable<BaseData>;
+      getHistory(request: HistoryRequest): Iterable<BaseData>;
       /**
        * Gets the history for the requested securities
        * @param requests The historical data requests
        * @param sliceTimeZone The time zone used when time stamping the slice instances
        * @returns An enumerable of the slices of data covering the span specified in each request
        */
-      getHistory(requests: Iterable<HistoryRequest>, sliceTimeZone: DateTimeZone): Enumerable<Slice>;
+      getHistory(requests: Iterable<HistoryRequest>, sliceTimeZone: DateTimeZone): Iterable<Slice>;
     }
     /**
      * Implements a History provider that always returns an IEnumerable of Slice with prices following a sine function
@@ -120210,7 +120233,7 @@ declare global {
        * @param sliceTimeZone The time zone used when time stamping the slice instances
        * @returns An enumerable of the slices of data covering the span specified in each request
        */
-      getHistory(requests: Iterable<HistoryRequest>, sliceTimeZone: DateTimeZone): Enumerable<Slice>;
+      getHistory(requests: Iterable<HistoryRequest>, sliceTimeZone: DateTimeZone): Iterable<Slice>;
       /**
        * Initializes this history provider to work for the specified job
        * @param parameters The initialization parameters
@@ -120233,7 +120256,7 @@ declare global {
        * @param sliceTimeZone The time zone used when time stamping the slice instances
        * @returns An enumerable of the slices of data covering the span specified in each request
        */
-      getHistory(requests: Iterable<HistoryRequest>, sliceTimeZone: DateTimeZone): Enumerable<Slice>;
+      getHistory(requests: Iterable<HistoryRequest>, sliceTimeZone: DateTimeZone): Iterable<Slice>;
       /**
        * Initializes this history provider to work for the specified job
        * @param parameters The initialization parameters
@@ -120795,7 +120818,7 @@ declare global {
        * Runs the algorithm speed analysis against the speed metrics tracked for the backtest,
        * falling back to the completion log line when they cannot measure the speed.
        */
-      run(parameters: ResultsAnalysisRunParameters): ManagedList<Analysis>;
+      run(parameters: ResultsAnalysisRunParameters): Iterable<Analysis>;
       /**
        * Runs the algorithm speed analysis against the given speed metrics.
        * Each detected condition is reported as its own sub-finding. Every condition must hold for
@@ -120810,7 +120833,7 @@ declare global {
        * @param performanceTrackingEnabled Whether the algorithm already has performance tracking enabled, so the findings don't suggest enabling it again.
        * @returns The failed sub-findings, or empty when no speed condition failed or none could be measured.
        */
-      run(speed: AlgorithmSpeedTracker, logs?: Iterable<string>, language?: Language, performanceTrackingEnabled?: boolean): ManagedList<Analysis>;
+      run(speed: AlgorithmSpeedTracker | ResultsAnalysisRunParameters, logs?: Iterable<string>, language?: Language, performanceTrackingEnabled?: boolean): ManagedList<Analysis>;
       constructor();
     }
     /**
@@ -120858,7 +120881,7 @@ declare global {
       /**
        * Runs the analysis against all backtest data provided in `parameters`.
        */
-      run(parameters: ResultsAnalysisRunParameters): ManagedList<Analysis>;
+      run(parameters: ResultsAnalysisRunParameters): Iterable<Analysis>;
     }
     /**
      * Detects brokerage-model-refused-to-submit-order errors and dispatches to
@@ -120880,16 +120903,16 @@ declare global {
        * @param language The programming language the algorithm is written in.
        * @returns Aggregated analysis results from all sub-analyses that detected a matching message.
        */
-      run(orderEvents: Iterable<OrderEvent>, language: Language): ManagedList<Analysis>;
+      run(orderEvents: Iterable<OrderEvent>, language: Language): Iterable<Analysis>;
       /**
        * Overrides the log-based default from `MessageAnalysis` to scan order events instead.
        */
-      run(parameters: ResultsAnalysisRunParameters): ManagedList<Analysis>;
+      run(parameters: ResultsAnalysisRunParameters): Iterable<Analysis>;
       /**
        * Runs the analysis by scanning `messages` for the expected pattern or
        * text fragments and returns results with solutions when matches are found.
        */
-      run(messages: Iterable<string>, language: Language): ManagedList<Analysis>;
+      run(messages: Iterable<string>, language: Language): Iterable<Analysis>;
       constructor();
     }
     /**
@@ -120911,16 +120934,16 @@ declare global {
        * @param language The programming language the algorithm is written in.
        * @returns Aggregated analysis results from all sub-analyses that detected a matching message.
        */
-      run(orderEvents: Iterable<OrderEvent>, language: Language): ManagedList<Analysis>;
+      run(orderEvents: Iterable<OrderEvent>, language: Language): Iterable<Analysis>;
       /**
        * Overrides the log-based default from `MessageAnalysis` to scan order events instead.
        */
-      run(parameters: ResultsAnalysisRunParameters): ManagedList<Analysis>;
+      run(parameters: ResultsAnalysisRunParameters): Iterable<Analysis>;
       /**
        * Runs the analysis by scanning `messages` for the expected pattern or
        * text fragments and returns results with solutions when matches are found.
        */
-      run(messages: Iterable<string>, language: Language): ManagedList<Analysis>;
+      run(messages: Iterable<string>, language: Language): Iterable<Analysis>;
       constructor();
     }
     /**
@@ -120944,7 +120967,7 @@ declare global {
       /**
        * Runs the crisis events analysis against the provided backtest parameters.
        */
-      run(parameters: ResultsAnalysisRunParameters): ManagedList<Analysis>;
+      run(parameters: ResultsAnalysisRunParameters): Iterable<Analysis>;
       /**
        * Compares the strategy's Sharpe ratio to the benchmark's across all crisis events
        * that fall entirely within the backtest period.
@@ -120953,7 +120976,7 @@ declare global {
        * @param benchmarkEquity Daily equity values for the benchmark (SPY), keyed by date.
        * @returns Analysis results listing crisis periods where the strategy underperformed the benchmark.
        */
-      run(algorithm: QCAlgorithm, backtestEquity: any, benchmarkEquity: any): ManagedList<Analysis>;
+      run(algorithm: QCAlgorithm | ResultsAnalysisRunParameters, backtestEquity: any, benchmarkEquity: any): ManagedList<Analysis>;
       constructor();
     }
     /**
@@ -121000,14 +121023,14 @@ declare global {
       /**
        * Runs the exceeds shortable quantity analysis against the provided backtest parameters.
        */
-      run(parameters: ResultsAnalysisRunParameters): ManagedList<Analysis>;
+      run(parameters: ResultsAnalysisRunParameters): Iterable<Analysis>;
       /**
        * Searches order events for exceeds-shortable-quantity rejection messages.
        * @param orderEvents The order events from the backtest result.
        * @param language The programming language the algorithm is written in.
        * @returns Analysis results when shortable quantity violations are detected.
        */
-      run(orderEvents: Iterable<OrderEvent>, language: Language): ManagedList<Analysis>;
+      run(orderEvents: Iterable<OrderEvent> | ResultsAnalysisRunParameters, language: Language): ManagedList<Analysis>;
       constructor();
     }
     /**
@@ -121026,7 +121049,7 @@ declare global {
       /**
        * Runs the exchange not open analysis against the provided backtest parameters.
        */
-      run(parameters: ResultsAnalysisRunParameters): ManagedList<Analysis>;
+      run(parameters: ResultsAnalysisRunParameters): Iterable<Analysis>;
       /**
        * Runs the first sub-analysis that produces a match, covering exercise-while-closed
        * and MOC-on-Futures scenarios.
@@ -121034,7 +121057,7 @@ declare global {
        * @param language The programming language the algorithm is written in.
        * @returns The results of the first matching sub-analysis, or a single empty response when none match.
        */
-      run(logs: Iterable<string>, language: Language): ManagedList<Analysis>;
+      run(logs: Iterable<string> | ResultsAnalysisRunParameters, language: Language): ManagedList<Analysis>;
       constructor();
     }
     /**
@@ -121056,13 +121079,13 @@ declare global {
       /**
        * Runs the flat equity curve analysis against the provided backtest parameters.
        */
-      run(parameters: ResultsAnalysisRunParameters): ManagedList<Analysis>;
+      run(parameters: ResultsAnalysisRunParameters): Iterable<Analysis>;
       /**
        * Scans the equity curve for consecutive flat (unchanged) segments.
        * @param equityCurve Daily equity values from the backtest, keyed by date.
        * @returns Analysis results describing any detected flat segments.
        */
-      run(equityCurve: any): ManagedList<Analysis>;
+      run(equityCurve: any | ResultsAnalysisRunParameters): ManagedList<Analysis>;
       constructor();
     }
     /**
@@ -121284,12 +121307,12 @@ declare global {
      * for one or more expected text fragments.
      */
     abstract class MessageAnalysis extends BaseResultsAnalysis {
-      run(parameters: ResultsAnalysisRunParameters): ManagedList<Analysis>;
+      run(parameters: ResultsAnalysisRunParameters): Iterable<Analysis>;
       /**
        * Runs the analysis by scanning `messages` for the expected pattern or
        * text fragments and returns results with solutions when matches are found.
        */
-      run(messages: Iterable<string>, language: Language): ManagedList<Analysis>;
+      run(messages: Iterable<string>, language: Language): Iterable<Analysis>;
     }
     /**
      * Detects RBI brokerage model rejections due to an unsupported order type.
@@ -121402,13 +121425,13 @@ declare global {
       /**
        * Runs the Monte Carlo percentile analysis against the provided backtest parameters.
        */
-      run(parameters: ResultsAnalysisRunParameters): ManagedList<Analysis>;
+      run(parameters: ResultsAnalysisRunParameters): Iterable<Analysis>;
       /**
        * Runs the Monte Carlo percentile test against the given equity curve.
        * @param backtestEquity Daily equity values from the backtest, keyed by date.
        * @returns Analysis results indicating whether the strategy's return is suspiciously high.
        */
-      run(backtestEquity: any): ManagedList<Analysis>;
+      run(backtestEquity: any | ResultsAnalysisRunParameters): ManagedList<Analysis>;
       constructor();
     }
     /**
@@ -121458,7 +121481,7 @@ declare global {
       /**
        * Runs the extended market hours order fill analysis against the provided backtest parameters.
        */
-      run(parameters: ResultsAnalysisRunParameters): ManagedList<Analysis>;
+      run(parameters: ResultsAnalysisRunParameters): Iterable<Analysis>;
       /**
        * Iterates filled order events and flags those that occurred when the exchange was not open.
        * @param algorithm The algorithm instance used to check market-open status at the fill time.
@@ -121466,7 +121489,7 @@ declare global {
        * @param language The programming language the algorithm is written in.
        * @returns Analysis results when fills outside regular hours are detected.
        */
-      run(algorithm: QCAlgorithm, orderEvents: Iterable<OrderEvent>, language: Language): ManagedList<Analysis>;
+      run(algorithm: QCAlgorithm | ResultsAnalysisRunParameters, orderEvents: Iterable<OrderEvent>, language: Language): ManagedList<Analysis>;
       constructor();
     }
     /**
@@ -121505,7 +121528,7 @@ declare global {
       /**
        * Overrides the log-based default from `MessageAnalysis` to scan order events instead.
        */
-      run(parameters: ResultsAnalysisRunParameters): ManagedList<Analysis>;
+      run(parameters: ResultsAnalysisRunParameters): Iterable<Analysis>;
       /**
        * Runs the analysis against a list of order events, extracting matching invalid-event messages
        * and delegating to the message-based `Run` overload.
@@ -121513,12 +121536,12 @@ declare global {
        * @param language The programming language the algorithm is written in.
        * @returns Analysis results when any matching order response errors are found.
        */
-      run(orderEvents: Iterable<OrderEvent>, language: Language): ManagedList<Analysis>;
+      run(orderEvents: Iterable<OrderEvent>, language: Language): Iterable<Analysis>;
       /**
        * Runs the analysis by scanning `messages` for the expected pattern or
        * text fragments and returns results with solutions when matches are found.
        */
-      run(messages: Iterable<string>, language: Language): ManagedList<Analysis>;
+      run(messages: Iterable<string>, language: Language): Iterable<Analysis>;
     }
     /**
      * Warns when too many numeric parameters are detected in the algorithm.
@@ -121540,14 +121563,14 @@ declare global {
       /**
        * Runs the parameter count analysis against the provided backtest parameters.
        */
-      run(parameters: ResultsAnalysisRunParameters): ManagedList<Analysis>;
+      run(parameters: ResultsAnalysisRunParameters): Iterable<Analysis>;
       /**
        * Counts the algorithm's parameters and flags the backtest when more than 10 are detected.
        * @param algorithm The algorithm instance whose parameters are inspected.
        * @param language The programming language the algorithm is written in.
        * @returns Analysis results when the parameter count exceeds the threshold.
        */
-      run(algorithm: QCAlgorithm, language: Language): ManagedList<Analysis>;
+      run(algorithm: QCAlgorithm | ResultsAnalysisRunParameters, language: Language): ManagedList<Analysis>;
       constructor();
     }
     /**
@@ -121569,7 +121592,7 @@ declare global {
       /**
        * Runs the performance relative to benchmark analysis against the provided backtest parameters.
        */
-      run(parameters: ResultsAnalysisRunParameters): ManagedList<Analysis>;
+      run(parameters: ResultsAnalysisRunParameters): Iterable<Analysis>;
       /**
        * Calculates the Sharpe ratio of the strategy over the full backtest period and compares it to the benchmark.
        * @param algorithm The algorithm instance used to obtain the risk-free rate model.
@@ -121577,7 +121600,7 @@ declare global {
        * @param benchmarkEquity Daily equity values for the benchmark (SPY), keyed by date.
        * @returns Analysis results when the strategy's Sharpe ratio is lower than the benchmark's.
        */
-      run(algorithm: QCAlgorithm, backtestEquity: any, benchmarkEquity: any): ManagedList<Analysis>;
+      run(algorithm: QCAlgorithm | ResultsAnalysisRunParameters, backtestEquity: any, benchmarkEquity: any): ManagedList<Analysis>;
       constructor();
     }
     /**
@@ -121601,14 +121624,14 @@ declare global {
       /**
        * Runs the portfolio margin usage analysis against the provided backtest parameters.
        */
-      run(parameters: ResultsAnalysisRunParameters): ManagedList<Analysis>;
+      run(parameters: ResultsAnalysisRunParameters): Iterable<Analysis>;
       /**
        * Reads the "Portfolio Margin" chart from the backtest result and counts trading days
        * where the 3-day SMA of total margin usage drops below 50%.
        * @param backtestResult The backtest result whose charts are inspected.
        * @returns Analysis results when any such days are detected.
        */
-      run(backtestResult: Result): ManagedList<Analysis>;
+      run(backtestResult: Result | ResultsAnalysisRunParameters): ManagedList<Analysis>;
       constructor();
     }
     /**
@@ -121631,13 +121654,13 @@ declare global {
       /**
        * Runs the portfolio value positivity analysis against the provided backtest parameters.
        */
-      run(parameters: ResultsAnalysisRunParameters): ManagedList<Analysis>;
+      run(parameters: ResultsAnalysisRunParameters): Iterable<Analysis>;
       /**
        * Checks whether the backtest's ending equity is positive.
        * @param result The backtest result containing portfolio statistics.
        * @returns Analysis results flagging the issue when ending equity is zero or negative.
        */
-      run(result: Result): ManagedList<Analysis>;
+      run(result: Result | ResultsAnalysisRunParameters): ManagedList<Analysis>;
       constructor();
     }
     /**
@@ -121681,7 +121704,7 @@ declare global {
       /**
        * Runs the runtime error analysis against the provided backtest parameters.
        */
-      run(parameters: ResultsAnalysisRunParameters): ManagedList<Analysis>;
+      run(parameters: ResultsAnalysisRunParameters): Iterable<Analysis>;
       /**
        * Runs the runtime error analysis against the algorithm state and logs.
        * @param state The algorithm state of the result, holding the runtime error message if any.
@@ -121689,7 +121712,7 @@ declare global {
        * @param language The programming language the algorithm is written in.
        * @returns A single response with the matched error message and solutions, or without them when the error is not found.
        */
-      run(state: ManagedDictionary<string, string>, logs: Iterable<string>, language: Language): ManagedList<Analysis>;
+      run(state: ManagedDictionary<string, string> | ResultsAnalysisRunParameters, logs: Iterable<string>, language: Language): ManagedList<Analysis>;
       constructor();
     }
     /**
@@ -121707,14 +121730,14 @@ declare global {
       /**
        * Runs the stale order fills analysis against the provided backtest parameters.
        */
-      run(parameters: ResultsAnalysisRunParameters): ManagedList<Analysis>;
+      run(parameters: ResultsAnalysisRunParameters): Iterable<Analysis>;
       /**
        * Searches order events for fill messages that contain a stale-price warning.
        * @param orderEvents The list of order events from the backtest result.
        * @param language The programming language the algorithm is written in.
        * @returns Analysis results when stale fill events are detected.
        */
-      run(orderEvents: Iterable<OrderEvent>, language: Language): ManagedList<Analysis>;
+      run(orderEvents: Iterable<OrderEvent> | ResultsAnalysisRunParameters, language: Language): ManagedList<Analysis>;
       constructor();
     }
     /**
@@ -121738,7 +121761,7 @@ declare global {
       /**
        * Runs the statistical significance of daily returns analysis against the provided backtest parameters.
        */
-      run(parameters: ResultsAnalysisRunParameters): ManagedList<Analysis>;
+      run(parameters: ResultsAnalysisRunParameters): Iterable<Analysis>;
       /**
        * Computes excess daily returns (strategy minus benchmark) and applies a one-tailed
        * one-sample t-test at the 5 % significance level.
@@ -121746,7 +121769,7 @@ declare global {
        * @param benchmarkEquity Daily equity values for the benchmark (SPY), keyed by date.
        * @returns Analysis results when the strategy's excess returns are not statistically significant.
        */
-      run(backtestEquity: any, benchmarkEquity: any): ManagedList<Analysis>;
+      run(backtestEquity: any | ResultsAnalysisRunParameters, benchmarkEquity: any): ManagedList<Analysis>;
       constructor();
     }
     /**
@@ -121770,7 +121793,7 @@ declare global {
       /**
        * Runs the take-profit and stop-loss orders analysis against the provided backtest parameters.
        */
-      run(parameters: ResultsAnalysisRunParameters): ManagedList<Analysis>;
+      run(parameters: ResultsAnalysisRunParameters): Iterable<Analysis>;
       /**
        * Groups orders into TP/SL pairs by symbol, quantity, and creation time, then
        * delegates to sub-analyses that check for both-filled and dangling-order scenarios.
@@ -121778,7 +121801,7 @@ declare global {
        * @param language The programming language the algorithm is written in.
        * @returns Aggregated analysis results from all sub-analyses that detected issues.
        */
-      run(orders: Iterable<Order>, language: Language): ManagedList<Analysis>;
+      run(orders: Iterable<Order> | ResultsAnalysisRunParameters, language: Language): ManagedList<Analysis>;
       constructor();
     }
     /**
@@ -122019,7 +122042,7 @@ declare global {
       /**
        * Run over all the data and break it into smaller packets to ensure they all arrive at the terminal
        */
-      splitPackets(deltaCharts: ManagedDictionary<string, Chart>, deltaOrders: ManagedDictionary<number, Order>, runtimeStatistics: ManagedDictionary<string, string>, progress: number, serverStatistics: ManagedDictionary<string, string>, algorithmPerformance: AlgorithmPerformance): Enumerable<BacktestResultPacket>;
+      splitPackets(deltaCharts: ManagedDictionary<string, Chart>, deltaOrders: ManagedDictionary<number, Order>, runtimeStatistics: ManagedDictionary<string, string>, progress: number, serverStatistics: ManagedDictionary<string, string>, algorithmPerformance: AlgorithmPerformance): Iterable<BacktestResultPacket>;
       /**
        * Calculates and gets the current statistics for the algorithm
        * @returns The current statistics
@@ -123497,17 +123520,17 @@ declare global {
        * Gets all holdings for the account
        * @returns The current holdings from the account
        */
-      getAccountHoldings(): ManagedList<Holding>;
+      getAccountHoldings(): Iterable<Holding>;
       /**
        * Gets the current cash balance for each currency held in the brokerage account
        * @returns The current cash balance for each currency available for trading
        */
-      getCashBalance(): ManagedList<CashAmount>;
+      getCashBalance(): Iterable<CashAmount>;
       /**
        * Gets all open orders on the account
        * @returns The open orders returned from IB
        */
-      getOpenOrders(): ManagedList<Order>;
+      getOpenOrders(): Iterable<Order>;
       /**
        * Places a new order and assigns a new broker ID to the order
        * @param order The order to be placed
@@ -123706,24 +123729,24 @@ declare global {
        * Gets all holdings for the account
        * @returns The current holdings from the account
        */
-      getAccountHoldings(): ManagedList<Holding>;
+      getAccountHoldings(): Iterable<Holding>;
       /**
        * Gets the current cash balance for each currency held in the brokerage account
        * @returns The current cash balance for each currency available for trading
        */
-      getCashBalance(): ManagedList<CashAmount>;
+      getCashBalance(): Iterable<CashAmount>;
       /**
        * Gets the history for the requested security
        * @param request The historical data request
        * @returns An enumerable of bars covering the span specified in the request
        */
-      getHistory(request: HistoryRequest): Enumerable<BaseData>;
+      getHistory(request: HistoryRequest): Iterable<BaseData>;
       /**
        * Gets all open orders on the account.
        * NOTE: The order objects returned do not have QC order IDs.
        * @returns The open orders returned from IB
        */
-      getOpenOrders(): ManagedList<Order>;
+      getOpenOrders(): Iterable<Order>;
       /**
        * Synchronizes the cashbook with the brokerage account
        * @param algorithm The algorithm instance
@@ -124444,12 +124467,12 @@ declare global {
        * Gets all holdings for the account
        * @returns The current holdings from the account
        */
-      getAccountHoldings(): ManagedList<Holding>;
+      getAccountHoldings(): Iterable<Holding>;
       /**
        * Gets the current cash balance for each currency held in the brokerage account
        * @returns The current cash balance for each currency available for trading
        */
-      getCashBalance(): ManagedList<CashAmount>;
+      getCashBalance(): Iterable<CashAmount>;
       /**
        * Scans all the outstanding orders and applies the algorithm model fills to generate the order events.
        * This override adds dividend detection and application
@@ -129036,6 +129059,10 @@ declare global {
   const IWebSocket: Lean.ManagedType;
   const JobQueue: typeof Lean.JobQueue;
   type JobQueue = Lean.JobQueue;
+  const JsData: typeof Lean.JsData;
+  type JsData = Lean.JsData;
+  const JsIndicator: typeof Lean.JsIndicator;
+  type JsIndicator = Lean.JsIndicator;
   const JsonRoundingConverter: typeof Lean.JsonRoundingConverter;
   type JsonRoundingConverter = Lean.JsonRoundingConverter;
   const KaufmanAdaptiveMovingAverage: typeof Lean.KaufmanAdaptiveMovingAverage;

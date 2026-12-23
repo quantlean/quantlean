@@ -1,1 +1,6 @@
-{ "CSharp": {}, "TypeScript": {} }
+{
+  "CSharp": {
+    "VBaseSignalExportDemonstrationAlgorithm": "VBaseSignalExport posts over HttpClient.SendAsync(...).Result; blocking HTTP is PlatformNotSupported in browser-wasm (needs a Node backed HttpMessageHandler, planned with the live loop)"
+  },
+  "TypeScript": {}
+}

@@ -40,6 +40,8 @@ QC_INCLUDE_KNOWN=1 ...                            # запускать и алг
 
 Аналог ветки `Language.Python` в `RegressionTests.cs`: для каждой папки `tests/parity/<Name>/main.ts` берётся запись каталога `<Name>` и её `ExpectedStatistics` из C#; алгоритм исполняется через мост (`lib/engine/algorithm-loader.mjs`), сравнение — тем же `compareRun`. Порт — перевод `Algorithm.Python/<Name>.py` по таблице PLAN.md §8 и дополнениям в 06-bridge.md. Запуск: `node_modules/.bin/vitest run tests/regression/typescript.test.mjs` (`QC_REGRESSION=Name1,Name2`, `QC_BRIDGE_TRACE=1` для диагностики перегрузок). Артефакты — `tests/.runs/typescript/<Name>/`.
 
+Порты с JS-подклассами (06-bridge.md): `AddAlphaModelAlgorithm` (`extends AlphaModel`), `CustomDataRegressionAlgorithm` (`extends JsData`, удалённый CSV), `CustomWarmUpPeriodIndicatorAlgorithm` (`extends JsIndicator`, в т.ч. `warmUpIndicator` и 360 точек истории) — статистика совпадает с C# по всем ключам.
+
 `tests/bridge/bridge.test.mjs` — поведение моста, которое статистикой не проверить (исключение из JS → `RuntimeError` с текстом ошибки), на fixtures из `tests/bridge/fixtures/`.
 
 ## Стабильный рантайм для длинных прогонов
@@ -49,6 +51,10 @@ QC_INCLUDE_KNOWN=1 ...                            # запускать и алг
 ## Конфигурация прогона
 
 Харнес повторяет `AlgorithmRunner.RunLocalBacktest`: `RegressionResultHandler` (без `ResultsAnalyzer`), `NullDataMonitor`, `TestFundamentalDataProvider`, `regression-test: true`, `debug-mode: true`, `customConfigurations` алгоритма поверх. Параметры алгоритма — `{"ema-fast": 10, "ema-slow": 20}` из `Launcher/config.json` (на них опирается `ParameterizedAlgorithm`). Удалённые кастомные данные (`CustomDataRegressionAlgorithm`, `ConsolidateRegressionAlgorithm` и др.) качаются с внешних URL через хост (ADR-7) и кэшируются в `./cache/data` — прогон требует сети при первом запуске.
+
+Рабочий каталог: харнес LEAN запускается из `Tests/bin/<Configuration>`, и несколько алгоритмов на это опираются (`FillForwardStrictEndTime*RegressionAlgorithm` читают `../../TestData/<Name>.zip`, `PersistentCustomDataUniverseRegressionAlgorithm` — `../../../Tests/TestData/daily-stock-picker-backtest.csv`). NODERAWFS разрешает относительные пути от `process.cwd()`, поэтому `runRegressionCase` делает `process.chdir(lean/upstream/Tests/bin/Debug)` (vitest по умолчанию использует пул `forks`, где `chdir` разрешён); все остальные пути харнеса абсолютные, кэш загрузок закреплён `cache-location` = `<repo>/cache`.
+
+Поиск алгоритма по имени: `Composer` видит только публичные типы, а `Loader` LEAN перебирает `Assembly.GetTypes()`, поэтому `NodeSetupHandler` после `Composer` ищет и среди `internal`-классов (`WarmupMinuteResolutionRegressionAlgorithm`, `BacktestingBrokerageRegressionAlgorithm`).
 
 Артефакты каждого кейса — в `tests/.runs/<lang>/<Name>/`: `engine.log` (все строки лога LEAN), `packets.json`, `verdict.json` (список расхождений), `config`, результат бэктеста `<Name>.json`.
 

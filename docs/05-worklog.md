@@ -8,9 +8,9 @@
 |---|---|---|
 | 0. Каркас, интероп | ✅ | `Ping`, `Date`, `byte[]`, колбэк JS→C#→JS, исключения в обе стороны, `new Thread` → `PlatformNotSupportedException`; тот же бандл в `worker_threads` |
 | 1. Ядро LEAN в wasm | ✅ | `dotnet publish -r browser-wasm` всех проектов ядра без ошибок, бандл 51 МБ, старт 250 мс, `typeof(QCAlgorithm/Engine/Brokerage)` резолвятся |
-| 2. Бэктест C# без потоков | ✅ (полный прогон — в работе) | smoke 16/16; полный прогон 768 алгоритмов на снимке рантайма — результаты ниже |
+| 2. Бэктест C# без потоков | ✅ | полный прогон 768 алгоритмов: 761 совпали, 7 расхождений разобраны и исправлены (1 — известное ограничение, `VBaseSignalExport`); контрольный прогон после правок — в работе |
 | 3. Мост JS↔C# | ✅ | `BasicTemplateAlgorithm` на TS = статистика C#; `schedule.on`, `consolidate` с колбэками, исключение в `onData` → `RuntimeError`; 5 TS-портов проходят |
-| 4. ApiGen, глобалы | ⏳ | |
+| 4. ApiGen, глобалы, JS-подклассы | ✅ | `api-manifest.json` + `types/globals.d.ts` (tsc strict = 0 ошибок), `tests/typings`; `extends AlphaModel/JsData/JsIndicator` — 3 порта со статистикой C#; 8/8 TS-портов, 12/12 тестов `test:bridge` |
 | 5. CLI и загрузчик | ⏳ | |
 | 6. Корпус паритета TS | ⏳ | |
 | 7. Live-контур C# | ⏳ | |
@@ -66,3 +66,19 @@
 - Тесты: `tests/typings` (имена глобалов в манифесте = имена в рантайме; `tsc -p tsconfig.json` по портам и фикстурам), фикстура `MemberNamingAlgorithm` (ema/sma, `Market.USA`, enum'ы, `string → Symbol`, события `.add`, `toArray`, `TimeSpan`).
 - Урок: поле TS-класса с именем члена API (`private ema!: ...`) затеняет метод (`this.ema` становится `undefined` — семантика define для полей класса); typecheck это ловит.
 - Проверено: `System.Reflection.Emit` работает в browser-wasm, включая тела методов через `ILGenerator` (пробы `TestReflectionEmit`, `TestEmitOverride`) — основа для JS-подклассов managed-типов.
+
+### Фаза 2 — полный прогон C# (768 алгоритмов, 66 мин, `QC_JOBS=4`)
+- **761 совпали, 7 расхождений**, все разобраны:
+  - `BacktestingBrokerageRegressionAlgorithm`, `WarmupMinuteResolutionRegressionAlgorithm` — «Unable to find an algorithm named …»: классы `internal`, а `Composer` отдаёт только публичные типы. `NodeSetupHandler` теперь, как `Loader` LEAN, ищет и по `Assembly.GetTypes()`.
+  - `FillForwardStrictEndTime{Daily,Hour,Minute}RegressionAlgorithm` — читают `../../TestData/<Name>.zip`; `PersistentCustomDataUniverseRegressionAlgorithm` — `../../../Tests/TestData/daily-stock-picker-backtest.csv`. Харнес LEAN работает из `Tests/bin/Debug`, наш — из корня репозитория. Теперь `runRegressionCase` делает `process.chdir(lean/upstream/Tests/bin/Debug)` (пул `forks`), кэш загрузок закреплён через `cache-location` ([03-testing.md](03-testing.md)).
+  - `VBaseSignalExportDemonstrationAlgorithm` — `HttpClient.SendAsync(...).Result` → `PlatformNotSupported` в browser-wasm (блокирующее ожидание). Записан в `known-failures.json`; нужен Node-ориентированный `HttpMessageHandler` поверх синхронного `download` — сделаем вместе с live-контуром, где HTTP нужен брокерам.
+- Все 6 исправленных кейсов проходят; контрольный полный прогон запущен на свежем снимке рантайма (`tests/.runs/full-csharp-2.json`).
+
+### Фаза 4 — JS-подклассы managed-типов ([ADR-9](02-architecture-decisions.md), [06-bridge.md](06-bridge.md))
+- Вместо ручных `*JsWrapper` — `Reflection.Emit`-подклассы для любого `class X extends ManagedType` (`Bridge/JsSubclass.cs`): override-ы виртуальных членов с диспетчеризацией в JS, `super`-guard, JS-двойники для экземпляров, созданных из C# (`Clone`, `Reader`). Базовые классы `JsData`/`JsIndicator` в `Api/JsBases.cs`.
+- Порты и что они вскрыли:
+  - `AddAlphaModelAlgorithm` (`extends AlphaModel`) — совпал сразу; потребовал в `.d.ts` возвращать `Iterable<T>` из виртуальных методов (JS возвращает массив).
+  - `CustomWarmUpPeriodIndicatorAlgorithm` (`extends JsIndicator`) — совпал (360 точек истории, 85 с). Типизация: подкласс объявляет одну сигнатуру `update(input: IBaseData)`, а база имеет перегрузку `update(time, value)` → в генераторе невиртуальные перегрузки группы с виртуальной расширяются (`time: Date | IBaseData`), виртуальность считается по иерархии.
+  - `CustomDataRegressionAlgorithm` (`extends JsData`) — четыре причины расхождений по очереди: (1) эмитированный `Reader(config, StreamReader, …)` включал потоковый путь `ImplementsStreamReader()` — пропускаем перегрузки с `TextReader/Stream` и `[Obsolete]`; (2) `Func<Security, IEnumerable<BaseData>>` против `Func<Security, BaseData>` в `FuncSecuritySeeder` — при равных перегрузках делегатов предпочитаем более широкий результат; (3) `addData(Bitcoin, 'BTC', res)` привязывался к `AddData(Type, Symbol underlying, …)` через `string → Symbol`, а не к `AddData<T>(string, Resolution?)` — символ получал базовый актив и `GetLastKnownPrices` возвращал пусто; явные type-аргументы теперь засчитываются как точные совпадения; (4) `coin.endTime = time + 1 день` двигал `Time` (в `BaseData` `EndTime` — псевдоним `Time`), последний бар выпадал за конец бэктеста (DataPoints 49 вместо 50, End Equity по цене предыдущего дня) — `JsData.EndTime` независим, как в `PythonData`; (5) имя эмитированного типа попадало в символ (`BTC.Bitcoin_1`) — теперь тип зовётся как JS-класс.
+- Диагностика, которая помогла: `QC_BRIDGE_TRACE=1` теперь печатает и вызовы JS из эмитированных подклассов (`JsSubclass: -> JS Bitcoin.reader`), экспорты `Interop.CallVirtual`/`DescribeSubclass` для проверки подкласса вне движка; сравнение «тот же алгоритм с C#-типом `Bitcoin` из JS» сразу отделило проблемы подкласса от проблем привязки перегрузок.
+- Итог: `test:bridge` — 12/12 (8 TS-портов, мост, типизация), `tsc --strict` — 0 ошибок.
