@@ -1,3 +1,7 @@
 node_modules/
 *.tgz
 .DS_Store
+lean/upstream/
+lean/**/bin/
+lean/**/obj/
+runtime/
