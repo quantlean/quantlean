@@ -29,7 +29,7 @@
 - `tsc` стартового проекта: `"types": ["qc-lean/types/globals"]` не разрешался (TS ищет пакет, а не файл) → `exports["./types/globals"]` в `package.json` + ссылка `node_modules/qc-lean` в workspace от `init`. После этого `tsc -p tsconfig.json` = 0 ошибок; проверяется в `cli.test.mjs`.
 - `--debug inspector`: воркер с `execArgv: ['--inspect-brk']` не печатает `Debugger listening` и снаружи не доступен → исполнитель задания вынесен в `lib/engine/job.mjs`, добавлен `process-host.mjs` для `child_process.fork` с `--inspect-brk=9229`. Урок из теста: убитый `SIGKILL` CLI оставлял хост, замерший на `--inspect-brk`, и он держал порт — следующий запуск молча шёл без отладчика («address already in use»). Теперь CLI снимает хост по SIGINT/SIGTERM и при выходе, тест убивает группу процессов.
 - Debug/SystemDebug-пакеты LEAN сериализуются с PascalCase (`Message`), а не `sMessage`; они и ошибки пишутся и в консоль, и в `log.txt` (в lean-cli `log.txt` — весь вывод контейнера).
-- Не реализовано из фазы 5 (отложено к фазам 7–9, когда появятся ObjectStore-команды, QuantBook и отчёт): `object-store *`, `library add/remove`, `report`, `research`.
+- Отложено при закрытии фазы 5 и добрано после фазы 10: `object-store *`, `library add/remove`, `report`, `research` — см. раздел «Остаток фазы 5» ниже и [13-research-report-tools.md](13-research-report-tools.md).
 
 
 ### Фаза 0
