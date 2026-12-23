@@ -36,6 +36,16 @@ QC_INCLUDE_KNOWN=1 ...                            # запускать и алг
 
 Артефакты каждого прогона: `tests/.runs/<lang>/<Name>/` — `engine.log` (лог движка), `packets.json` (пакеты, кроме результата), `verdict.json` (вердикт и расхождения), `config` (конфиг, переданный движку) и файлы результата LEAN (`<Name>.json`, `-order-events.json`, `-log.txt`).
 
+## TypeScript-порты (`tests/regression/typescript.test.mjs`)
+
+Аналог ветки `Language.Python` в `RegressionTests.cs`: для каждой папки `tests/parity/<Name>/main.ts` берётся запись каталога `<Name>` и её `ExpectedStatistics` из C#; алгоритм исполняется через мост (`lib/engine/algorithm-loader.mjs`), сравнение — тем же `compareRun`. Порт — перевод `Algorithm.Python/<Name>.py` по таблице PLAN.md §8 и дополнениям в 06-bridge.md. Запуск: `node_modules/.bin/vitest run tests/regression/typescript.test.mjs` (`QC_REGRESSION=Name1,Name2`, `QC_BRIDGE_TRACE=1` для диагностики перегрузок). Артефакты — `tests/.runs/typescript/<Name>/`.
+
+`tests/bridge/bridge.test.mjs` — поведение моста, которое статистикой не проверить (исключение из JS → `RuntimeError` с текстом ошибки), на fixtures из `tests/bridge/fixtures/`.
+
+## Стабильный рантайм для длинных прогонов
+
+`dotnet publish` переписывает `AppBundle` на месте; воркеры, стартующие в этот момент, падают на загрузке `dotnet.js` (первый полный прогон дал 488 ложных `Crashed`). Для длинных прогонов рантайм копируется (`cp -r lean/Lean.Node/bin/Release/net10.0/browser-wasm/AppBundle tests/.runs/runtime-snapshot`) и указывается через `QC_LEAN_RUNTIME=…/runtime-snapshot`; сборка продолжается независимо.
+
 ## Конфигурация прогона
 
 Харнес повторяет `AlgorithmRunner.RunLocalBacktest`: `RegressionResultHandler` (без `ResultsAnalyzer`), `NullDataMonitor`, `TestFundamentalDataProvider`, `regression-test: true`, `debug-mode: true`, `customConfigurations` алгоритма поверх. Параметры алгоритма — `{"ema-fast": 10, "ema-slow": 20}` из `Launcher/config.json` (на них опирается `ParameterizedAlgorithm`). Удалённые кастомные данные (`CustomDataRegressionAlgorithm`, `ConsolidateRegressionAlgorithm` и др.) качаются с внешних URL через хост (ADR-7) и кэшируются в `./cache/data` — прогон требует сети при первом запуске.

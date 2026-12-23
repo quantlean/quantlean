@@ -8,8 +8,8 @@
 |---|---|---|
 | 0. Каркас, интероп | ✅ | `Ping`, `Date`, `byte[]`, колбэк JS→C#→JS, исключения в обе стороны, `new Thread` → `PlatformNotSupportedException`; тот же бандл в `worker_threads` |
 | 1. Ядро LEAN в wasm | ✅ | `dotnet publish -r browser-wasm` всех проектов ядра без ошибок, бандл 51 МБ, старт 250 мс, `typeof(QCAlgorithm/Engine/Brokerage)` резолвятся |
-| 2. Бэктест C# без потоков | 🔄 | `BasicTemplateAlgorithm` даёт точные `ExpectedStatistics`; харнес регрессии на vitest; smoke-набор — см. записи ниже |
-| 3. Мост JS↔C# | ⏳ | |
+| 2. Бэктест C# без потоков | ✅ (полный прогон — в работе) | smoke 16/16; полный прогон 768 алгоритмов на снимке рантайма — результаты ниже |
+| 3. Мост JS↔C# | ✅ | `BasicTemplateAlgorithm` на TS = статистика C#; `schedule.on`, `consolidate` с колбэками, исключение в `onData` → `RuntimeError`; 5 TS-портов проходят |
 | 4. ApiGen, глобалы | ⏳ | |
 | 5. CLI и загрузчик | ⏳ | |
 | 6. Корпус паритета TS | ⏳ | |
@@ -47,3 +47,14 @@
 - **Smoke-набор vitest: 16 из 16 за 82 с (`QC_JOBS=4`).** Самый долгий — `BasicTemplateFuturesHistoryAlgorithm`, 56 с.
 - Патчи форка экспортированы в `lean/patches/lean-browser.patch` (`scripts/export-patches.mjs`, обратная проверка `git apply --check -R` проходит); `scripts/apply-patches.mjs` воспроизводит форк на чистом клоне. Добавлен `global.json` (SDK 10.0.405).
 - Запущен полный прогон C# (`QC_REGRESSION=all`, 768 алгоритмов, `QC_JOBS=4`) — отчёт `tests/.runs/full-csharp.json`; результаты — следующей записью.
+
+### Фаза 3 — мост JS ↔ C# ([06-bridge.md](06-bridge.md))
+- Отказ от ручного набора прокси (PLAN §9 фаза 3) в пользу универсальных ленивых прокси на `Proxy`-ловушке + `MemberKind`: любой член любого типа доступен сразу, генератор нужен только для `.d.ts`.
+- Протокол аргументов `(values, kinds)` вместо JSON; результаты — тегированные `Int32Array`. Выяснилось: `JSType.Any` не пропускает JS-функции как `JSObject` («JSObject proxy is not supported for function») — функции идут по id из JS-реестра.
+- `AlgorithmJsWrapper` сгенерирован из `AlgorithmPythonWrapper.cs` (`scripts/gen-algorithm-js-wrapper.py`), чтобы 80 делегирующих членов не расходились с upstream.
+- Первый запуск TS-алгоритма: `Please override the Initialize() method` — `hasMember` обрывал обход на самом экземпляре (унаследованный маркер прокси-прототипа), нужен `hasOwnProperty`. Затем `NullReferenceException` в `BrokerageTransactionHandler.Initialize`: движок делает `_algorithm as AlgorithmPythonWrapper` — введён `IAlgorithmWrapper` (патч в 4 файлах движка).
+- **`BasicTemplateAlgorithm` на TypeScript даёт статистику C# полностью** (End Equity 101691.92 и т.д.). 1 ордер, 3 943 точки, 2,6 с.
+- Generic-методы без явных типов (`consolidate(symbol, period, tickType, handler)` — `Consolidate<T>` где T только в `Action<T>`): добавлен `GenericInference` — унификация по runtime-типам аргументов, а для `T : IBaseData` тип подписки по правилу PyObject-перегрузок (бары — как есть, иначе `BaseData`; первая версия брала `Tick` и ломалась на «consolidator's output type is QuoteBar but the handler's input type is Tick»).
+- Порты: `BasicTemplateAlgorithm`, `BasicTemplateFrameworkAlgorithm` (конструкторы моделей фреймворка, массив `Symbol`, `TimeSpan`, enum'ы), `SecurityToSymbolRegressionAlgorithm` и `DefaultSchedulingSymbolRegressionAlgorithm` (`schedule.on`, строка→`Symbol`, `RegressionTestException` из JS), `CorrectConsolidatedBarTypeForTickTypesAlgorithm` (`consolidate`, `instanceof`, `quit`). **5/5 проходят**, плюс `tests/bridge` (исключение из `onData` → `RuntimeError`).
+- Диагностика перегрузок `QC_BRIDGE_TRACE=1`, экспорт `Interop.SetTrace`.
+- Полный прогон C# перезапущен на снимке рантайма (`tests/.runs/runtime-snapshot`): первый прогон был испорчен пересборками (`dotnet publish` переписывает бандл под работающими воркерами → 488 ложных `Crashed`).

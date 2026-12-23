@@ -27,5 +27,31 @@ namespace QuantConnect.Node.Bridge
         /// </summary>
         [JSImport("download", "lean-host")]
         public static partial byte[] Download(string url, string headersJson, string userName, string password);
+
+        /// <summary>
+        /// Invokes a JS function with already encoded arguments (see <see cref="Marshal.Encode"/>); the result is a raw JS value
+        /// </summary>
+        [JSImport("invokeCallback", "lean-host")]
+        [return: JSMarshalAs<JSType.Any>]
+        public static partial object InvokeCallback(int functionId, [JSMarshalAs<JSType.Array<JSType.Any>>] object[] args);
+
+        /// <summary>
+        /// Invokes a method of a JS object (the user's algorithm / model instance) with already encoded arguments
+        /// </summary>
+        [JSImport("invokeMember", "lean-host")]
+        [return: JSMarshalAs<JSType.Any>]
+        public static partial object InvokeMember(JSObject target, string name, [JSMarshalAs<JSType.Array<JSType.Any>>] object[] args);
+
+        /// <summary>
+        /// Tells whether the JS object defines (itself or through its prototype chain, excluding the managed proxy base) the member
+        /// </summary>
+        [JSImport("hasMember", "lean-host")]
+        public static partial bool HasMember(JSObject target, string name);
+
+        /// <summary>
+        /// Number of declared parameters of a JS member function (fn.length), -1 if not a function
+        /// </summary>
+        [JSImport("memberArity", "lean-host")]
+        public static partial int MemberArity(JSObject target, string name);
     }
 }

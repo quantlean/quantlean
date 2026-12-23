@@ -1,0 +1,69 @@
+# Мост JS ↔ C# (фаза 3)
+
+Код: C# — `lean/Lean.Node/Bridge/` (`ObjectRegistry`, `TypeRegistry`, `Marshal`, `MemberResolver`, `GenericInference`, `JsFunction`, `Interop`, `Host`), `lean/Lean.Node/Wrappers/AlgorithmJsWrapper.cs`; JS — `lib/bridge/index.mjs` (прокси), `lib/bridge/globals.mjs` (глобалы), `lib/engine/algorithm-loader.mjs` (загрузка модуля стратегии).
+
+## Принцип
+
+JS никогда не держит managed-объект — только целочисленный handle (`ObjectRegistry`, таблица со свободным списком, дедупликация по ссылке) и id типа (`TypeRegistry`). На каждый managed-тип JS лениво строит **прокси-класс** (`classFor(typeId)`), наследование повторяет C#-иерархию (`TradeBar → Bar → BaseData → Managed`). Члены прокси определяются при первом обращении: `Proxy`-ловушка в корне цепочки прототипов спрашивает `Interop.MemberKind(typeId, name)` и **определяет** метод/аксессор на прототипе класса — дальше это обычный поиск по прототипу без ловушек. Статические члены — так же через цепочку прототипов самого конструктора (`TimeSpan.fromMinutes`, `QCSymbol.create`, `Market.USA`). Enum'ы — замороженные объекты имя↔значение (`Resolution.Minute === 2`).
+
+Поэтому **генератор не нужен для работы** — любой публичный член любого типа LEAN доступен из JS сразу. Генератор (фаза 4) даёт только типы `.d.ts` для `tsc`.
+
+## Протокол (Marshal.cs ↔ index.mjs)
+
+JS → C#: `Interop.Call(handle, name, values[], kinds[])`. `values` маршалится рантаймом как `JSType.Any` (number→double, string, bool, `Date`→`DateTime`, typed arrays→массивы, объект→`JSObject`), `kinds[i]` говорит, как трактовать `values[i]`:
+
+| kind | значение | C# |
+|---|---|---|
+| 0 plain | примитив, `Date`, typed array, `null` | как есть (`Date` → `DateTime` c Kind=Unspecified, UTC-поля = wall clock LEAN) |
+| 1 handle | число | объект из `ObjectRegistry` |
+| 2 type | число | `Type` из `TypeRegistry` (класс-прокси передан как значение: `history(TradeBar, …)`) |
+| 3 handle array | `Int32Array` handle'ов | `HandleArray` → конвертируется в `T[]`/`IEnumerable<T>`/`List<T>` |
+| 4 string array | JSON | `string[]` |
+| 5 undefined | — | `Missing` → параметр по умолчанию |
+| 6 function | id в реестре колбэков | `JsFunctionRef` → делегат любой сигнатуры до 6 параметров (`JsFunction`) |
+
+Функции нельзя передать как `JSObject` в `Any`-массиве (рантайм бросает «JSObject proxy is not supported for function»), поэтому они живут в JS-реестре и передаются по id; C# зовёт `[JSImport] invokeCallback(id, args)`.
+
+C# → JS (`Marshal.Encode`): числа всех типов и `decimal` → `double`; enum → число; `DateTime` → `Date` (UTC-поля = локальное время алгоритма); `string`, `bool`, `byte[]`, `double[]`, `string[]` — как есть; `Type` → `Int32Array [3, typeId]`; **любой другой объект** → `Int32Array [1, handle, typeId]`; перечисления объектов (`ToArray`) → `Int32Array [2, h0, t0, h1, t1, …]`. JS декодирует тег по первому элементу.
+
+Хуки и колбэки C# → JS: `[JSImport] invokeMember(instance, "onData", args)` / `invokeCallback(id, args)` с уже закодированными аргументами; результат декодируется `Marshal.DecodeJsResult`.
+
+## Разрешение членов (MemberResolver)
+
+- Имя: `camelCase → PascalCase` (`setHoldings → SetHoldings`), также принимается исходное имя. Алиасы: `has → ContainsKey/Contains`, `length/size → Count/Length`, `toString`, `equals`; `get(key)`/`set(key, v)` → индексатор (если первый аргумент не класс-тип — тогда это generic `Get<T>`).
+- Перегрузки: все кандидаты с подходящей арностью (учитываются параметры по умолчанию и `params`), каждому аргументу — оценка конверсии (`Marshal.TryConvert`): точное соответствие 10, double→double 9, →decimal 8, →int 7, →enum 5, `op_Implicit/op_Explicit` (например `string → Symbol`) 3, `object` 2, `null` 1. Побеждает максимальная сумма; перегрузки с `PyObject`/`ref`/`out` исключаются. Результаты поиска членов кэшируются по `(Type, имя, static)`.
+- Generic-методы: явные типы-аргументы первыми параметрами (`history(TradeBar, symbol, 10)`, `addData(MyData, "BTC")`) или вывод (`GenericInference`): унификация типов параметров с runtime-типами аргументов (`IndicatorBase<T>` ← `SimpleMovingAverage`), а для `T : IBaseData` с JS-функцией-обработчиком (`consolidate(symbol, period, handler)`) — тип подписки символа по правилу PyObject-перегрузок LEAN: `TradeBar`/`QuoteBar` сохраняются, иначе `BaseData`.
+- События: `obj.someEvent.add(fn)`; присваивание свойства `obj.prop = v` → сеттер с конверсией.
+- Диагностика: `QC_BRIDGE_TRACE=1` (воркер зовёт `Interop.SetTrace(true)`) пишет в лог каждую отвергнутую перегрузку с причиной.
+
+## AlgorithmJsWrapper
+
+Генерируется скриптом `scripts/gen-algorithm-js-wrapper.py` из `AlgorithmPythonWrapper.cs` (1343 строки): делегирующие члены `IAlgorithm` берутся дословно, конструктор и 20 хуков переписаны. При создании обёртка спрашивает у хоста (`hasMember`), какие хуки определены в JS-классе **самом** (цепочка прототипов до прокси-прототипа), и зовёт их через JS; остальные идут в managed-базу. `onEndOfDay` различается по `fn.length` (0 → без символа, 1 → с символом) — как в Python по числу аргументов.
+
+Движок LEAN в 4 местах приводил `IAlgorithm` к `AlgorithmPythonWrapper` (`BrokerageTransactionHandler`, `BacktestingResultHandler`, `BaseRealTimeHandler`, `Engine.Dispose`). Патч вводит интерфейс `QuantConnect.Algorithm.IAlgorithmWrapper` (`BaseAlgorithm`, `SignalExport`, `Execution`, `IsOnEndOfDay*Implemented`, `IDisposable`), который реализуют обе обёртки — см. 04-lean-patches.md.
+
+## Создание стратегии
+
+`class MyAlgo extends QCAlgorithm` — конструктор прокси-класса сразу создаёт managed `QCAlgorithm` (`Interop.Construct`) и запоминает handle в `this[HANDLE]`. Загрузчик (`bindJsAlgorithm`) импортирует модуль (Node 22 сам снимает типы TS — «erasable syntax only»: без `enum`, `namespace`, parameter properties), выбирает класс (`default` → единственный наследник `QCAlgorithm` → по имени), создаёт экземпляр и регистрирует его `Interop.CreateAlgorithm(instance, handle)` → `NodeSetupHandler.AlgorithmFactory` вернёт `AlgorithmJsWrapper`.
+
+## Исключения
+
+- C# → JS: исключение в `Interop.*` приходит как JS `Error` (`ManagedError`) с `message` и `managed_stack`; прокси его не ловят.
+- JS → C#: ошибка в хуке/колбэке → `JSException` с сообщением и JS-стеком → LEAN помечает `RuntimeError` (тест `tests/bridge/bridge.test.mjs`). Если из JS выброшен **прокси managed-исключения** (`throw new RegressionTestException("…")`), хост перед пробросом регистрирует его (`Interop.SetPendingException`), а `Marshal.GuardJsCall` на C#-стороне перебрасывает оригинальный объект.
+
+## Время жизни объектов
+
+Бэктест — один синхронный вызов `RunBacktest()`, event loop не крутится, поэтому `FinalizationRegistry` не сработал бы. Вместо этого: `Map<handle, WeakRef<proxy>>`; каждые 20 000 новых handle'ов JS включает `--expose-gc` на лету (`v8.setFlagsFromString` + `vm.runInNewContext('gc')`), вызывает `gc()` и освобождает handle'ы, чьи `WeakRef` опустели (`Interop.Release`). Один и тот же managed-объект (по ссылке) всегда получает один handle и один прокси, пока прокси жив.
+
+## Имена в TS
+
+Глобалы ставит `installGlobals`: все публичные типы сборок `QuantConnect.*` по короткому имени с приоритетом пространств имён (`QuantConnect` → `.Algorithm` → `.Data` → `.Data.Market` → … см. список в `globals.mjs`), плюс `System.TimeSpan/DateTime/Guid/Math/DayOfWeek`; объект `Lean` — те же имена, `Lean.type('Full.Name')` — любой тип. Коллизия с JS: managed `Symbol` доступен как **`QCSymbol`** (и `Lean.Symbol`). Дополнения к таблице переноса PLAN.md §8:
+
+| Python | TypeScript |
+|---|---|
+| `Symbol.create("SPY", SecurityType.EQUITY, Market.USA)` | `QCSymbol.create('SPY', SecurityType.Equity, Market.USA)` |
+| `self.time.time() != time(9, 30)` | `this.time.getUTCHours() !== 9 \|\| this.time.getUTCMinutes() !== 30` (поля UTC = локальное время алгоритма) |
+| `isinstance(bar, QuoteBar)` / `type(bar) == QuoteBar` | `bar instanceof QuoteBar` (прокси-классы наследуют как C#) |
+| `consolidator.data_consolidated += self.handler` | `consolidator.dataConsolidated.add((s, bar) => …)` |
+| `raise RegressionTestException("…")` | `throw new RegressionTestException('…')` (или любой JS `Error`) |
+| `order_event.status == OrderStatus.FILLED` | `orderEvent.status === OrderStatus.Filled` (enum'ы — числа) |

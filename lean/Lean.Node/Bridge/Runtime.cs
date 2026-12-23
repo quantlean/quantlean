@@ -30,27 +30,32 @@ namespace QuantConnect.Node.Bridge
             Globals.Reset();
             Log.DebuggingEnabled = Config.GetBool("debug-mode", false);
 
-            if (!_initialized)
-            {
-                _initialized = true;
-                // make sure every LEAN assembly is loaded before the composer enumerates the app domain
-                _ = new[]
-                {
-                    typeof(QuantConnect.Algorithm.QCAlgorithm).Assembly,
-                    typeof(QuantConnect.Algorithm.Framework.Alphas.AlphaModel).Assembly,
-                    typeof(QuantConnect.Algorithm.CSharp.BasicTemplateAlgorithm).Assembly,
-                    typeof(QuantConnect.Indicators.SimpleMovingAverage).Assembly,
-                    typeof(QuantConnect.Lean.Engine.Engine).Assembly,
-                    typeof(QuantConnect.Brokerages.Brokerage).Assembly,
-                    typeof(QuantConnect.Api.Api).Assembly,
-                    typeof(QuantConnect.AlgorithmFactory.Loader).Assembly,
-                    typeof(QuantConnect.Queues.JobQueue).Assembly,
-                    typeof(QuantConnect.Compression).Assembly,
-                    typeof(Runtime).Assembly,
-                };
-                Log.Trace($"Runtime.Initialize(): wasm single threaded runtime, LEAN v{Globals.Version}, data folder '{Globals.DataFolder}'");
-            }
+            EnsureAssembliesLoaded();
+            Log.Trace($"Runtime.Initialize(): wasm single threaded runtime, LEAN v{Globals.Version}, data folder '{Globals.DataFolder}'");
             Composer.Instance.Reset();
+        }
+
+        /// <summary>
+        /// Makes sure every LEAN assembly is loaded (the composer and the type catalog enumerate the app domain)
+        /// </summary>
+        public static void EnsureAssembliesLoaded()
+        {
+            if (_initialized) return;
+            _initialized = true;
+            _ = new[]
+            {
+                typeof(QuantConnect.Algorithm.QCAlgorithm).Assembly,
+                typeof(QuantConnect.Algorithm.Framework.Alphas.AlphaModel).Assembly,
+                typeof(QuantConnect.Algorithm.CSharp.BasicTemplateAlgorithm).Assembly,
+                typeof(QuantConnect.Indicators.SimpleMovingAverage).Assembly,
+                typeof(QuantConnect.Lean.Engine.Engine).Assembly,
+                typeof(QuantConnect.Brokerages.Brokerage).Assembly,
+                typeof(QuantConnect.Api.Api).Assembly,
+                typeof(QuantConnect.AlgorithmFactory.Loader).Assembly,
+                typeof(QuantConnect.Queues.JobQueue).Assembly,
+                typeof(QuantConnect.Compression).Assembly,
+                typeof(Runtime).Assembly,
+            };
         }
 
         /// <summary>

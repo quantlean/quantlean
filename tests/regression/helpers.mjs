@@ -92,8 +92,16 @@ export function compareRun(entry, { summary, statistics }) {
 
 /**
  * Runs one regression case. language 'CSharp' runs the compiled algorithm from QuantConnect.Algorithm.CSharp;
- * 'TypeScript' runs tests/parity/<name>/main.ts through the JS bridge (later phases).
+ * 'TypeScript' runs tests/parity/<name>/main.ts through the JS bridge (expected statistics are the C# ones).
  */
+export const parityRoot = path.join(repoRoot, 'tests', 'parity');
+
+/** Path of the TypeScript port of an algorithm, or null when it has not been ported yet */
+export function parityEntry(name) {
+  const entry = path.join(parityRoot, name, 'main.ts');
+  return fs.existsSync(entry) ? entry : null;
+}
+
 export async function runRegressionCase(entry, { language = 'CSharp', timeoutMs = 25 * 60 * 1000, algorithmLocation } = {}) {
   const outputDir = path.join(runsRoot, language.toLowerCase(), entry.name);
   fs.rmSync(outputDir, { recursive: true, force: true });
@@ -118,9 +126,11 @@ export async function runRegressionCase(entry, { language = 'CSharp', timeoutMs 
   const t0 = Date.now();
   let run;
   try {
+    const algorithm = language === 'TypeScript' ? { entry: parityEntry(entry.name) ?? (() => { throw new Error(`no TypeScript port: tests/parity/${entry.name}/main.ts`); })() } : undefined;
     run = await runBacktest({
       config,
       timeoutMs,
+      algorithm,
       onLog: (level, message) => log.push(`${level}: ${message}`),
       onPacket: (type, packet) => { if (type !== 'BacktestResult') packets.push({ type, packet }); },
     });

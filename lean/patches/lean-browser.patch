@@ -1,3 +1,76 @@
+diff --git a/Algorithm/IAlgorithmWrapper.cs b/Algorithm/IAlgorithmWrapper.cs
+new file mode 100644
+index 0000000..05a1666
+--- /dev/null
++++ b/Algorithm/IAlgorithmWrapper.cs
+@@ -0,0 +1,54 @@
++/*
++ * QUANTCONNECT.COM - Democratizing Finance, Empowering Individuals.
++ * Lean Algorithmic Trading Engine v2.0. Copyright 2014 QuantConnect Corporation.
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++*/
++
++using System;
++using QuantConnect.Algorithm.Framework.Execution;
++using QuantConnect.Algorithm.Framework.Portfolio.SignalExports;
++using QuantConnect.Interfaces;
++
++namespace QuantConnect.Algorithm
++{
++    /// <summary>
++    /// An <see cref="IAlgorithm"/> implemented in another language (Python, JavaScript) wrapping a managed <see cref="QCAlgorithm"/>.
++    /// Lets the engine reach the managed base without knowing the concrete wrapper type.
++    /// </summary>
++    public interface IAlgorithmWrapper : IAlgorithm, IDisposable
++    {
++        /// <summary>
++        /// The wrapped managed algorithm instance
++        /// </summary>
++        QCAlgorithm BaseAlgorithm { get; }
++
++        /// <summary>
++        /// Signal export manager of the wrapped algorithm
++        /// </summary>
++        SignalExportManager SignalExport { get; }
++
++        /// <summary>
++        /// Execution model of the wrapped algorithm
++        /// </summary>
++        IExecutionModel Execution { get; }
++
++        /// <summary>
++        /// True if the user algorithm implements the parameterless end of day hook
++        /// </summary>
++        bool IsOnEndOfDayImplemented { get; }
++
++        /// <summary>
++        /// True if the user algorithm implements the end of day hook taking a symbol
++        /// </summary>
++        bool IsOnEndOfDaySymbolImplemented { get; }
++    }
++}
+diff --git a/AlgorithmFactory/Python/Wrappers/AlgorithmPythonWrapper.cs b/AlgorithmFactory/Python/Wrappers/AlgorithmPythonWrapper.cs
+index a0014c5..e0da3e0 100644
+--- a/AlgorithmFactory/Python/Wrappers/AlgorithmPythonWrapper.cs
++++ b/AlgorithmFactory/Python/Wrappers/AlgorithmPythonWrapper.cs
+@@ -47,7 +47,7 @@ namespace QuantConnect.AlgorithmFactory.Python.Wrappers
+     /// <summary>
+     /// Creates and wraps the algorithm written in python.
+     /// </summary>
+-    public class AlgorithmPythonWrapper : BasePythonWrapper<IAlgorithm>, IAlgorithm
++    public class AlgorithmPythonWrapper : BasePythonWrapper<IAlgorithm>, IAlgorithmWrapper
+     {
+         private readonly dynamic _onData;
+         private readonly dynamic _onMarginCall;
 diff --git a/Common/Data/DataMonitor.cs b/Common/Data/DataMonitor.cs
 index f2b9f0d..7a45a71 100644
 --- a/Common/Data/DataMonitor.cs
@@ -416,10 +489,18 @@ index 5f9c5b0..e809ac6 100644
              ScheduleEnumerator(symbol, enumerator, enqueueable, data => data, endOnNullDataPoint: true);
              return enqueueable;
 diff --git a/Engine/Engine.cs b/Engine/Engine.cs
-index c237069..7294983 100644
+index c237069..556e25a 100644
 --- a/Engine/Engine.cs
 +++ b/Engine/Engine.cs
-@@ -74,7 +74,10 @@ namespace QuantConnect.Lean.Engine
+@@ -20,6 +20,7 @@ using System.Linq;
+ using System.Runtime.CompilerServices;
+ using System.Threading;
+ using System.Threading.Tasks;
++using QuantConnect.Algorithm;
+ using QuantConnect.AlgorithmFactory.Python.Wrappers;
+ using QuantConnect.Brokerages;
+ using QuantConnect.Configuration;
+@@ -74,7 +75,10 @@ namespace QuantConnect.Lean.Engine
              _liveMode = liveMode;
              SystemHandlers = systemHandlers;
              AlgorithmHandlers = algorithmHandlers;
@@ -431,7 +512,7 @@ index c237069..7294983 100644
          }
  
          /// <summary>
-@@ -435,7 +438,8 @@ namespace QuantConnect.Lean.Engine
+@@ -435,7 +439,8 @@ namespace QuantConnect.Lean.Engine
                  //Wait for the threads to complete:
                  var millisecondInterval = 10;
                  var millisecondTotalWait = 0;
@@ -441,10 +522,61 @@ index c237069..7294983 100644
                      || (AlgorithmHandlers.Transactions != null && AlgorithmHandlers.Transactions.IsActive)
                      || (AlgorithmHandlers.DataFeed != null && AlgorithmHandlers.DataFeed.IsActive)
                      || (AlgorithmHandlers.RealTime != null && AlgorithmHandlers.RealTime.IsActive))
+@@ -478,7 +483,7 @@ namespace QuantConnect.Lean.Engine
+                 AlgorithmHandlers.Transactions.Exit();
+                 AlgorithmHandlers.RealTime.Exit();
+                 AlgorithmHandlers.DataMonitor.Exit();
+-                (algorithm as AlgorithmPythonWrapper)?.DisposeSafely();
++                (algorithm as IAlgorithmWrapper)?.DisposeSafely();
+             }
+         }
+ 
+diff --git a/Engine/RealTime/BaseRealTimeHandler.cs b/Engine/RealTime/BaseRealTimeHandler.cs
+index b9f959b..9847f3e 100644
+--- a/Engine/RealTime/BaseRealTimeHandler.cs
++++ b/Engine/RealTime/BaseRealTimeHandler.cs
+@@ -123,7 +123,13 @@ namespace QuantConnect.Lean.Engine.RealTime
+             TimeMonitor = new TimeMonitor(GetTimeMonitorTimeout()) { UserWarningHandler = message => ResultHandler?.DebugMessage(message) };
+             IsolatorLimitProvider = isolatorLimitProvider;
+ 
+-            if (job.Language == Language.CSharp)
++            if (Algorithm is IAlgorithmWrapper algorithmWrapper)
++            {
++                // algorithm implemented in another language (Python, JavaScript): the wrapper knows which hooks the user defined
++                _implementsOnEndOfDaySymbol = algorithmWrapper.IsOnEndOfDaySymbolImplemented;
++                _implementsOnEndOfDay = algorithmWrapper.IsOnEndOfDayImplemented;
++            }
++            else if (job.Language == Language.CSharp)
+             {
+                 var method = Algorithm.GetType().GetMethod("OnEndOfDay", new[] { typeof(Symbol) });
+                 var method2 = Algorithm.GetType().GetMethod("OnEndOfDay", new[] { typeof(string) });
+@@ -143,12 +149,7 @@ namespace QuantConnect.Lean.Engine.RealTime
+             }
+             else if (job.Language == Language.Python)
+             {
+-                var wrapper = Algorithm as AlgorithmPythonWrapper;
+-                if (wrapper != null)
+-                {
+-                    _implementsOnEndOfDaySymbol = wrapper.IsOnEndOfDaySymbolImplemented;
+-                    _implementsOnEndOfDay = wrapper.IsOnEndOfDayImplemented;
+-                }
++                // a Python algorithm always comes wrapped (handled above)
+             }
+             else
+             {
 diff --git a/Engine/Results/BacktestingResultHandler.cs b/Engine/Results/BacktestingResultHandler.cs
-index bc5eb24..627733a 100644
+index bc5eb24..f6fde71 100644
 --- a/Engine/Results/BacktestingResultHandler.cs
 +++ b/Engine/Results/BacktestingResultHandler.cs
+@@ -67,7 +67,7 @@ namespace QuantConnect.Lean.Engine.Results
+ 
+         private QCAlgorithm _algorithmInstance;
+ 
+-        private QCAlgorithm AlgorithmInstance => _algorithmInstance ??= _job.Language == Language.Python ? (Algorithm as AlgorithmPythonWrapper)?.BaseAlgorithm : Algorithm as QCAlgorithm;
++        private QCAlgorithm AlgorithmInstance => _algorithmInstance ??= Algorithm is IAlgorithmWrapper wrapper ? wrapper.BaseAlgorithm : Algorithm as QCAlgorithm;
+ 
+         /// <summary>
+         /// Whether or not to run the results analysis at the end of the backtest.
 @@ -799,6 +799,11 @@ namespace QuantConnect.Lean.Engine.Results
  
                  SendFinalResult();
@@ -513,3 +645,22 @@ index aa5d62c..2eeb923 100644
          /// <summary>
          /// Gets the algorithm net return
          /// </summary>
+diff --git a/Engine/TransactionHandlers/BrokerageTransactionHandler.cs b/Engine/TransactionHandlers/BrokerageTransactionHandler.cs
+index de59f2f..7334d42 100644
+--- a/Engine/TransactionHandlers/BrokerageTransactionHandler.cs
++++ b/Engine/TransactionHandlers/BrokerageTransactionHandler.cs
+@@ -231,10 +231,10 @@ namespace QuantConnect.Lean.Engine.TransactionHandlers
+             }
+             else
+             {
+-                var pyAlgorithmWrapper = _algorithm as AlgorithmPythonWrapper;
+-                _qcAlgorithmInstance = pyAlgorithmWrapper.BaseAlgorithm;
+-                _signalExport = pyAlgorithmWrapper.SignalExport;
+-                _executionModel = pyAlgorithmWrapper.Execution;
++                var algorithmWrapper = (IAlgorithmWrapper)_algorithm;
++                _qcAlgorithmInstance = algorithmWrapper.BaseAlgorithm;
++                _signalExport = algorithmWrapper.SignalExport;
++                _executionModel = algorithmWrapper.Execution;
+             }
+ 
+             NewOrderEvent += (s, e) => _signalExport.OnOrderEvent(e);

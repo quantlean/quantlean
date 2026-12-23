@@ -1,0 +1,218 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
+using System.Runtime.InteropServices.JavaScript;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
+
+namespace QuantConnect.Node.Bridge
+{
+    /// <summary>
+    /// Generic object access entry points used by the JavaScript proxies (lib/bridge).
+    /// Arguments: values marshaled as JSType.Any + parallel kind codes (<see cref="Marshal.ArgKind"/>).
+    /// Results: encoded with <see cref="Marshal.Encode"/>.
+    /// </summary>
+    public static partial class Interop
+    {
+        [JSExport]
+        [return: JSMarshalAs<JSType.Any>]
+        public static object Construct(int typeId, [JSMarshalAs<JSType.Array<JSType.Any>>] object[] args, int[] kinds)
+        {
+            var type = TypeRegistry.Get(typeId);
+            return Marshal.Encode(MemberResolver.Construct(type, Marshal.DecodeArgs(args, kinds)));
+        }
+
+        [JSExport]
+        [return: JSMarshalAs<JSType.Any>]
+        public static object Call(int handle, string member, [JSMarshalAs<JSType.Array<JSType.Any>>] object[] args, int[] kinds)
+        {
+            var target = ObjectRegistry.Get(handle);
+            return Marshal.Encode(MemberResolver.Invoke(target, target.GetType(), member, Marshal.DecodeArgs(args, kinds), false));
+        }
+
+        [JSExport]
+        [return: JSMarshalAs<JSType.Any>]
+        public static object CallStatic(int typeId, string member, [JSMarshalAs<JSType.Array<JSType.Any>>] object[] args, int[] kinds)
+        {
+            var type = TypeRegistry.Get(typeId);
+            return Marshal.Encode(MemberResolver.Invoke(null, type, member, Marshal.DecodeArgs(args, kinds), true));
+        }
+
+        [JSExport]
+        [return: JSMarshalAs<JSType.Any>]
+        public static object Get(int handle, string member)
+        {
+            var target = ObjectRegistry.Get(handle);
+            return Marshal.Encode(MemberResolver.GetMember(target, target.GetType(), member, false));
+        }
+
+        [JSExport]
+        public static void Set(int handle, string member, [JSMarshalAs<JSType.Any>] object value, int kind)
+        {
+            var target = ObjectRegistry.Get(handle);
+            MemberResolver.SetMember(target, target.GetType(), member, Marshal.DecodeArg(value, kind), false);
+        }
+
+        [JSExport]
+        [return: JSMarshalAs<JSType.Any>]
+        public static object GetStatic(int typeId, string member)
+        {
+            var type = TypeRegistry.Get(typeId);
+            return Marshal.Encode(MemberResolver.GetMember(null, type, member, true));
+        }
+
+        [JSExport]
+        public static void SetStatic(int typeId, string member, [JSMarshalAs<JSType.Any>] object value, int kind)
+        {
+            var type = TypeRegistry.Get(typeId);
+            MemberResolver.SetMember(null, type, member, Marshal.DecodeArg(value, kind), true);
+        }
+
+        [JSExport]
+        public static void AddEventHandler(int handle, string member, int functionId)
+        {
+            var target = ObjectRegistry.Get(handle);
+            MemberResolver.AddEventHandler(target, target.GetType(), member, functionId, false);
+        }
+
+        /// <summary>Kind of the member on the object's runtime type (see <see cref="MemberResolver.Kind"/>)</summary>
+        [JSExport]
+        public static string MemberKind(int typeId, string member, bool isStatic)
+        {
+            return MemberResolver.MemberKind(TypeRegistry.Get(typeId), member, isStatic);
+        }
+
+        [JSExport]
+        public static void Release(int handle) => ObjectRegistry.Release(handle);
+
+        /// <summary>Enables/disables overload resolution tracing (debug log lines)</summary>
+        [JSExport]
+        public static void SetTrace(bool enabled) => MemberResolver.Trace = enabled;
+
+        [JSExport]
+        public static int LiveHandles() => ObjectRegistry.Count;
+
+        /// <summary>Type id of a type by full name (0 if not found)</summary>
+        [JSExport]
+        public static int ResolveType(string fullName)
+        {
+            var type = TypeRegistry.Find(fullName);
+            return type == null ? 0 : TypeRegistry.IdOf(type);
+        }
+
+        /// <summary>Closes a generic type definition with the given type arguments</summary>
+        [JSExport]
+        public static int MakeGenericType(int typeId, int[] argumentIds)
+        {
+            var type = TypeRegistry.Get(typeId).MakeGenericType(argumentIds.Select(TypeRegistry.Get).ToArray());
+            return TypeRegistry.IdOf(type);
+        }
+
+        /// <summary>
+        /// JSON description of a type: {id, name, fullName, baseType, isEnum, isInterface, isAbstract, isValueType, isEnumerable, isDictionary, enumValues}
+        /// </summary>
+        [JSExport]
+        public static string TypeInfo(int typeId)
+        {
+            var type = TypeRegistry.Get(typeId);
+            var info = new JObject
+            {
+                ["id"] = typeId,
+                ["name"] = type.Name,
+                ["fullName"] = type.FullName,
+                ["baseType"] = type.BaseType == null || type.BaseType == typeof(object) || type.BaseType == typeof(ValueType) || type.BaseType == typeof(Enum) ? 0 : TypeRegistry.IdOf(type.BaseType),
+                ["isEnum"] = type.IsEnum,
+                ["isInterface"] = type.IsInterface,
+                ["isAbstract"] = type.IsAbstract,
+                ["isValueType"] = type.IsValueType,
+                ["isDelegate"] = typeof(Delegate).IsAssignableFrom(type),
+                ["isEnumerable"] = type != typeof(string) && typeof(IEnumerable).IsAssignableFrom(type),
+                ["isDictionary"] = typeof(IDictionary).IsAssignableFrom(type) || type.GetInterfaces().Any(i => i.IsGenericType && (i.GetGenericTypeDefinition() == typeof(IDictionary<,>) || i.GetGenericTypeDefinition() == typeof(IReadOnlyDictionary<,>))),
+                ["isDisposable"] = typeof(IDisposable).IsAssignableFrom(type),
+            };
+            if (type.IsEnum)
+            {
+                var values = new JObject();
+                foreach (var name in Enum.GetNames(type))
+                {
+                    values[name] = Convert.ToDouble(Enum.Parse(type, name));
+                }
+                info["enumValues"] = values;
+                info["isFlags"] = type.IsDefined(typeof(FlagsAttribute), false);
+            }
+            return info.ToString(Formatting.None);
+        }
+
+        /// <summary>
+        /// All public types of the API assemblies: JSON array of [fullName, typeId]. Used to populate globalThis.
+        /// </summary>
+        [JSExport]
+        public static string TypeCatalog()
+        {
+            var array = new JArray();
+            foreach (var assembly in TypeRegistry.ApiAssemblies)
+            {
+                Type[] types;
+                try { types = assembly.GetExportedTypes(); } catch { continue; }
+                foreach (var type in types)
+                {
+                    if (type.IsNested || type.Namespace == null) continue;
+                    array.Add(new JArray(type.FullName, TypeRegistry.IdOf(type), type.IsGenericTypeDefinition));
+                }
+            }
+            return array.ToString(Formatting.None);
+        }
+
+        /// <summary>Materializes an enumerable: primitives → typed arrays / string[], objects → tagged handle array</summary>
+        [JSExport]
+        [return: JSMarshalAs<JSType.Any>]
+        public static object ToArray(int handle)
+        {
+            var target = ObjectRegistry.Get(handle);
+            if (target is string) return new[] { target };
+            if (target is not IEnumerable enumerable) throw new InvalidOperationException($"{target.GetType().Name} is not enumerable");
+            var items = enumerable.Cast<object>().ToList();
+            if (items.Count > 0 && items.All(i => i is string)) return items.Cast<string>().ToArray();
+            if (items.Count > 0 && items.All(i => i != null && IsNumeric(i)))
+            {
+                return items.Select(i => Convert.ToDouble(i, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
+            }
+            return Marshal.EncodeRefArray(items);
+        }
+
+        private static bool IsNumeric(object value) => value is double or int or long or decimal or float or short or byte or uint or ulong or ushort or sbyte || value is Enum;
+
+        /// <summary>Managed ToString of an object</summary>
+        [JSExport]
+        public static string Stringify(int handle) => ObjectRegistry.Get(handle)?.ToString();
+
+        /// <summary>Equals of two handles</summary>
+        [JSExport]
+        public static bool Equals(int left, int right) => Equals(ObjectRegistry.Get(left), ObjectRegistry.Get(right));
+
+        /// <summary>Hash code of an object (for JS maps keyed by managed objects)</summary>
+        [JSExport]
+        public static int HashCode(int handle) => ObjectRegistry.Get(handle)?.GetHashCode() ?? 0;
+
+        /// <summary>
+        /// Called by the JS host right before it rethrows a managed exception proxy out of a hook/callback, so the managed
+        /// side can surface the original exception instead of a JSException wrapping its string form
+        /// </summary>
+        [JSExport]
+        public static void SetPendingException(int handle)
+        {
+            Marshal.PendingException = ObjectRegistry.Get(handle) as Exception;
+        }
+
+        /// <summary>Registers the JS algorithm instance; the next backtest uses an <see cref="Wrappers.AlgorithmJsWrapper"/> around it</summary>
+        [JSExport]
+        public static int CreateAlgorithm(JSObject instance, int baseHandle)
+        {
+            var baseAlgorithm = (QuantConnect.Algorithm.QCAlgorithm)ObjectRegistry.Get(baseHandle);
+            var wrapper = new Wrappers.AlgorithmJsWrapper(instance, baseAlgorithm);
+            Providers.NodeSetupHandler.AlgorithmFactory = _ => wrapper;
+            return ObjectRegistry.Add(wrapper);
+        }
+    }
+}

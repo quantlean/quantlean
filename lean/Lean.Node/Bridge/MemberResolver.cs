@@ -1,0 +1,437 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using System.Runtime.ExceptionServices;
+
+namespace QuantConnect.Node.Bridge
+{
+    /// <summary>
+    /// Resolves camelCase member names coming from JavaScript to managed members and picks overloads by the runtime
+    /// argument types (the role pythonnet's MethodBinder plays for Python algorithms).
+    /// </summary>
+    public static class MemberResolver
+    {
+        /// <summary>Kinds reported to JS so it can define the right proxy member</summary>
+        public static class Kind
+        {
+            public const string None = "none";
+            public const string Method = "method";
+            public const string Property = "property";
+            public const string ReadOnlyProperty = "readonly";
+            public const string Field = "field";
+            public const string Event = "event";
+        }
+
+        private sealed class MemberGroup
+        {
+            public string Name;
+            public MethodInfo[] Methods = Array.Empty<MethodInfo>();
+            public PropertyInfo Property;
+            public FieldInfo Field;
+            public EventInfo Event;
+            public PropertyInfo[] Indexers = Array.Empty<PropertyInfo>();
+            public bool IsEmpty => Methods.Length == 0 && Property == null && Field == null && Event == null && Indexers.Length == 0;
+        }
+
+        private static readonly Dictionary<(Type, string, bool), MemberGroup> Cache = new();
+
+        /// <summary>When true every rejected overload candidate is logged (debug level) with the reason</summary>
+        public static bool Trace { get; set; }
+
+        private static void Reject(MethodBase method, string reason)
+        {
+            if (Trace) Host.Log("debug", $"MemberResolver: rejected {method.DeclaringType?.Name}.{method.Name}({string.Join(", ", method.GetParameters().Select(p => p.ParameterType.Name))}): {reason}");
+        }
+
+        private static readonly Dictionary<string, string[]> Aliases = new(StringComparer.Ordinal)
+        {
+            ["has"] = new[] { "ContainsKey", "Contains" },
+            ["containsKey"] = new[] { "ContainsKey" },
+            ["length"] = new[] { "Count", "Length" },
+            ["size"] = new[] { "Count", "Length" },
+            ["toString"] = new[] { "ToString" },
+            ["equals"] = new[] { "Equals" },
+        };
+
+        /// <summary>camelCase → PascalCase</summary>
+        public static string ToPascal(string name)
+        {
+            if (string.IsNullOrEmpty(name) || char.IsUpper(name[0])) return name;
+            return char.ToUpperInvariant(name[0]) + name.Substring(1);
+        }
+
+        /// <summary>Reports the kind of member a JS name resolves to on a type</summary>
+        public static string MemberKind(Type type, string jsName, bool isStatic)
+        {
+            var group = Resolve(type, jsName, isStatic);
+            if (group.IsEmpty)
+            {
+                return jsName == "get" || jsName == "set" ? (Indexers(type).Length > 0 ? Kind.Method : Kind.None) : Kind.None;
+            }
+            if (group.Property != null) return group.Property.CanWrite && group.Property.GetSetMethod() != null ? Kind.Property : Kind.ReadOnlyProperty;
+            if (group.Field != null) return group.Field.IsInitOnly || group.Field.IsLiteral ? Kind.ReadOnlyProperty : Kind.Field;
+            if (group.Event != null) return Kind.Event;
+            return Kind.Method;
+        }
+
+        private static MemberGroup Resolve(Type type, string jsName, bool isStatic)
+        {
+            var key = (type, jsName, isStatic);
+            if (Cache.TryGetValue(key, out var cached)) return cached;
+
+            var flags = BindingFlags.Public | BindingFlags.FlattenHierarchy | (isStatic ? BindingFlags.Static : BindingFlags.Instance);
+            var candidates = new List<string> { ToPascal(jsName) };
+            if (jsName != candidates[0]) candidates.Add(jsName);
+            if (Aliases.TryGetValue(jsName, out var aliases)) candidates.AddRange(aliases);
+
+            var group = new MemberGroup { Name = jsName };
+            foreach (var name in candidates)
+            {
+                var members = GetMembers(type, name, flags);
+                if (members.Length == 0) continue;
+                group.Name = name;
+                group.Methods = members.OfType<MethodInfo>().Where(m => !m.IsSpecialName).Distinct(MethodSignatureComparer.Instance).ToArray();
+                group.Property = members.OfType<PropertyInfo>().FirstOrDefault(p => p.GetIndexParameters().Length == 0);
+                group.Field = members.OfType<FieldInfo>().FirstOrDefault();
+                group.Event = members.OfType<EventInfo>().FirstOrDefault();
+                if (!group.IsEmpty) break;
+            }
+            if (!isStatic && (jsName == "get" || jsName == "set"))
+            {
+                group.Indexers = Indexers(type);
+            }
+            Cache[key] = group;
+            return group;
+        }
+
+        private static MemberInfo[] GetMembers(Type type, string name, BindingFlags flags)
+        {
+            var members = type.GetMember(name, flags);
+            if (type.IsInterface)
+            {
+                // interface members are not flattened by reflection
+                members = members.Concat(type.GetInterfaces().SelectMany(i => i.GetMember(name, flags))).ToArray();
+            }
+            return members;
+        }
+
+        private static readonly Dictionary<Type, PropertyInfo[]> IndexerCache = new();
+
+        private static PropertyInfo[] Indexers(Type type)
+        {
+            if (IndexerCache.TryGetValue(type, out var cached)) return cached;
+            var indexers = type.GetProperties(BindingFlags.Public | BindingFlags.Instance | BindingFlags.FlattenHierarchy)
+                .Where(p => p.GetIndexParameters().Length > 0)
+                .Concat(type.GetInterfaces().SelectMany(i => i.GetProperties().Where(p => p.GetIndexParameters().Length > 0)))
+                .ToArray();
+            IndexerCache[type] = indexers;
+            return indexers;
+        }
+
+        /// <summary>Invokes a method (or indexer / generic method) by JS name</summary>
+        public static object Invoke(object target, Type type, string jsName, object[] args, bool isStatic)
+        {
+            var group = Resolve(type, jsName, isStatic);
+
+            // dictionary style access: get(key) / set(key, value) → indexer, unless a type argument selects a generic Get<T>
+            if (group.Indexers.Length > 0 && !(args.Length > 0 && args[0] is Type))
+            {
+                if (jsName == "get")
+                {
+                    if (TryBind(group.Indexers.Select(i => i.GetGetMethod()).Where(m => m != null), args, out var getter, out var getterArgs))
+                    {
+                        return Call(getter, target, getterArgs);
+                    }
+                }
+                else if (jsName == "set")
+                {
+                    if (TryBind(group.Indexers.Select(i => i.GetSetMethod()).Where(m => m != null), args, out var setter, out var setterArgs))
+                    {
+                        return Call(setter, target, setterArgs);
+                    }
+                }
+            }
+
+            if (group.Methods.Length > 0)
+            {
+                if (TryBind(group.Methods, args, out var method, out var converted, target))
+                {
+                    return Call(method, target, converted);
+                }
+                throw new MissingMethodException(Describe(type, group.Name, args, group.Methods));
+            }
+
+            if (group.Property != null && args.Length == 0)
+            {
+                return group.Property.GetValue(target);
+            }
+            if (group.Field != null && args.Length == 0)
+            {
+                return group.Field.GetValue(target);
+            }
+            if (group.Property != null && args.Length == 1 && group.Property.CanWrite)
+            {
+                SetMember(target, type, jsName, args[0], isStatic);
+                return null;
+            }
+            if (group.Event != null && args.Length == 1 && args[0] is Marshal.JsFunctionRef fn)
+            {
+                group.Event.AddEventHandler(target, JsFunction.CreateDelegate(fn, group.Event.EventHandlerType));
+                return null;
+            }
+
+            throw new MissingMemberException(type.FullName, jsName);
+        }
+
+        /// <summary>Reads a property or field by JS name</summary>
+        public static object GetMember(object target, Type type, string jsName, bool isStatic)
+        {
+            var group = Resolve(type, jsName, isStatic);
+            if (group.Property != null) return group.Property.GetValue(target);
+            if (group.Field != null) return group.Field.GetValue(target);
+            if (group.Methods.Length > 0) throw new InvalidOperationException($"{type.Name}.{jsName} is a method, call it");
+            throw new MissingMemberException(type.FullName, jsName);
+        }
+
+        /// <summary>Writes a property or field by JS name</summary>
+        public static void SetMember(object target, Type type, string jsName, object value, bool isStatic)
+        {
+            var group = Resolve(type, jsName, isStatic);
+            if (group.Property != null)
+            {
+                var setter = group.Property.GetSetMethod() ?? throw new InvalidOperationException($"{type.Name}.{group.Name} is read-only");
+                if (!Marshal.TryConvert(value, group.Property.PropertyType, out var converted, out _))
+                {
+                    throw new ArgumentException($"Cannot assign {Describe(value)} to {type.Name}.{group.Name} ({group.Property.PropertyType.Name})");
+                }
+                Call(setter, target, new[] { converted });
+                return;
+            }
+            if (group.Field != null)
+            {
+                if (!Marshal.TryConvert(value, group.Field.FieldType, out var converted, out _))
+                {
+                    throw new ArgumentException($"Cannot assign {Describe(value)} to {type.Name}.{group.Name} ({group.Field.FieldType.Name})");
+                }
+                group.Field.SetValue(target, converted);
+                return;
+            }
+            throw new MissingMemberException(type.FullName, jsName);
+        }
+
+        /// <summary>Subscribes a JS function to an event</summary>
+        public static void AddEventHandler(object target, Type type, string jsName, int functionId, bool isStatic)
+        {
+            var group = Resolve(type, jsName, isStatic);
+            if (group.Event == null) throw new MissingMemberException(type.FullName, jsName);
+            group.Event.AddEventHandler(target, JsFunction.CreateDelegate(new Marshal.JsFunctionRef(functionId), group.Event.EventHandlerType));
+        }
+
+        /// <summary>Creates an instance picking the best constructor for the arguments</summary>
+        public static object Construct(Type type, object[] args)
+        {
+            if (type.IsAbstract) throw new InvalidOperationException($"Cannot construct abstract type {type.FullName}");
+            if (type.IsGenericTypeDefinition)
+            {
+                var typeArguments = args.TakeWhile(a => a is Type).Cast<Type>().ToArray();
+                if (typeArguments.Length != type.GetGenericArguments().Length)
+                {
+                    throw new ArgumentException($"{type.Name} needs {type.GetGenericArguments().Length} type argument(s)");
+                }
+                type = type.MakeGenericType(typeArguments);
+                args = args.Skip(typeArguments.Length).ToArray();
+            }
+            var constructors = type.GetConstructors(BindingFlags.Public | BindingFlags.Instance);
+            if (TryBind(constructors, args, out var constructor, out var converted))
+            {
+                try
+                {
+                    return ((ConstructorInfo)constructor).Invoke(converted);
+                }
+                catch (TargetInvocationException e) when (e.InnerException != null)
+                {
+                    ExceptionDispatchInfo.Capture(e.InnerException).Throw();
+                    throw;
+                }
+            }
+            if (type.IsValueType && args.Length == 0) return Activator.CreateInstance(type);
+            throw new MissingMethodException(Describe(type, ".ctor", args, constructors));
+        }
+
+        private static object Call(MethodBase method, object target, object[] args)
+        {
+            try
+            {
+                return method.Invoke(method.IsStatic ? null : target, args);
+            }
+            catch (TargetInvocationException e) when (e.InnerException != null)
+            {
+                ExceptionDispatchInfo.Capture(e.InnerException).Throw();
+                throw;
+            }
+        }
+
+        /// <summary>
+        /// Picks the overload with the best conversion score. Generic method definitions are closed with leading Type arguments.
+        /// </summary>
+        private static bool TryBind(IEnumerable<MethodBase> candidates, object[] args, out MethodBase best, out object[] bestArgs, object target = null)
+        {
+            best = null;
+            bestArgs = null;
+            var bestScore = int.MinValue;
+            // trailing undefined arguments count as omitted
+            var argCount = args.Length;
+            while (argCount > 0 && args[argCount - 1] is Marshal.Missing) argCount--;
+
+            foreach (var candidate in candidates)
+            {
+                var method = candidate;
+                var callArgs = args;
+                var callCount = argCount;
+                var genericPenalty = 0;
+
+                if (method is MethodInfo mi && mi.IsGenericMethodDefinition)
+                {
+                    var typeParameters = mi.GetGenericArguments().Length;
+                    if (callCount >= typeParameters && args.Take(typeParameters).All(a => a is Type))
+                    {
+                        // explicit type arguments: history(TradeBar, symbol, 10)
+                        try
+                        {
+                            method = mi.MakeGenericMethod(args.Take(typeParameters).Cast<Type>().ToArray());
+                        }
+                        catch (ArgumentException)
+                        {
+                            Reject(method, "type arguments violate the constraints");
+                            continue;
+                        }
+                        callArgs = args.Skip(typeParameters).ToArray();
+                        callCount -= typeParameters;
+                        genericPenalty = -1;
+                    }
+                    else
+                    {
+                        // inferred type arguments: consolidate(symbol, period, handler)
+                        var closed = GenericInference.TryClose(mi, target, args);
+                        if (closed == null) { Reject(method, "type arguments could not be inferred"); continue; }
+                        method = closed;
+                        genericPenalty = -2;
+                    }
+                }
+                else if (callCount > 0 && args[0] is Type && !(method.GetParameters().FirstOrDefault()?.ParameterType == typeof(Type)))
+                {
+                    Reject(method, "type argument given to a non generic method");
+                    continue;
+                }
+
+                var parameters = method.GetParameters();
+                if (parameters.Any(p => p.ParameterType.FullName == "Python.Runtime.PyObject" || p.ParameterType.IsByRef)) { Reject(method, "PyObject/byref parameter"); continue; }
+
+                var isParams = parameters.Length > 0 && parameters[^1].IsDefined(typeof(ParamArrayAttribute), false);
+                var fixedCount = isParams ? parameters.Length - 1 : parameters.Length;
+                if (callCount > parameters.Length && !isParams) { Reject(method, $"too many arguments ({callCount})"); continue; }
+
+                var converted = new object[parameters.Length];
+                var score = genericPenalty;
+                var ok = true;
+                for (var i = 0; i < fixedCount && ok; i++)
+                {
+                    if (i < callCount && !(callArgs[i] is Marshal.Missing))
+                    {
+                        if (Marshal.TryConvert(callArgs[i], parameters[i].ParameterType, out var value, out var s))
+                        {
+                            converted[i] = value;
+                            score += s;
+                        }
+                        else
+                        {
+                            Reject(method, $"argument {i} ({Describe(callArgs[i])}) does not convert to {parameters[i].ParameterType.Name}");
+                            ok = false;
+                        }
+                    }
+                    else if (parameters[i].HasDefaultValue)
+                    {
+                        converted[i] = parameters[i].DefaultValue;
+                        if (converted[i] == null && parameters[i].ParameterType.IsValueType && Nullable.GetUnderlyingType(parameters[i].ParameterType) == null)
+                        {
+                            converted[i] = Activator.CreateInstance(parameters[i].ParameterType);
+                        }
+                        score += 1;
+                    }
+                    else if (parameters[i].IsOptional)
+                    {
+                        converted[i] = Type.Missing;
+                    }
+                    else
+                    {
+                        Reject(method, $"missing argument {i} ({parameters[i].Name})");
+                        ok = false;
+                    }
+                }
+                if (!ok) continue;
+
+                if (isParams)
+                {
+                    var elementType = parameters[^1].ParameterType.GetElementType();
+                    var rest = callArgs.Skip(fixedCount).Take(Math.Max(0, callCount - fixedCount)).ToArray();
+                    if (rest.Length == 1 && Marshal.TryConvert(rest[0], parameters[^1].ParameterType, out var whole, out var wholeScore))
+                    {
+                        converted[^1] = whole;
+                        score += wholeScore;
+                    }
+                    else
+                    {
+                        var array = Array.CreateInstance(elementType, rest.Length);
+                        for (var i = 0; i < rest.Length && ok; i++)
+                        {
+                            if (Marshal.TryConvert(rest[i], elementType, out var value, out var s))
+                            {
+                                array.SetValue(value, i);
+                                score += s;
+                            }
+                            else ok = false;
+                        }
+                        if (!ok) continue;
+                        converted[^1] = array;
+                        score -= 1;
+                    }
+                }
+
+                // fewer defaulted parameters and exact arity win ties
+                score = score * 4 - (parameters.Length - callCount);
+                if (score > bestScore)
+                {
+                    bestScore = score;
+                    best = method;
+                    bestArgs = converted;
+                }
+            }
+            return best != null;
+        }
+
+        private static string Describe(object value) => value == null ? "null" : value is Type t ? $"type {t.Name}" : value.GetType().Name;
+
+        private static string Describe(Type type, string name, object[] args, IEnumerable<MethodBase> overloads)
+        {
+            var signature = string.Join(", ", args.Select(Describe));
+            var available = string.Join("\n  ", overloads.Select(m => $"{m.Name}({string.Join(", ", m.GetParameters().Select(p => p.ParameterType.Name + " " + p.Name))})"));
+            return $"No overload of {type.Name}.{name} accepts ({signature}). Available:\n  {available}";
+        }
+
+        private sealed class MethodSignatureComparer : IEqualityComparer<MethodInfo>
+        {
+            public static readonly MethodSignatureComparer Instance = new();
+            public bool Equals(MethodInfo x, MethodInfo y)
+            {
+                if (ReferenceEquals(x, y)) return true;
+                if (x == null || y == null || x.Name != y.Name) return false;
+                var px = x.GetParameters();
+                var py = y.GetParameters();
+                return px.Length == py.Length && px.Zip(py).All(pair => pair.First.ParameterType == pair.Second.ParameterType) && x.IsGenericMethodDefinition == y.IsGenericMethodDefinition;
+            }
+            public int GetHashCode(MethodInfo obj) => HashCode.Combine(obj.Name, obj.GetParameters().Length);
+        }
+    }
+}
