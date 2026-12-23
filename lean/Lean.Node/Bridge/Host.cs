@@ -67,5 +67,16 @@ namespace QuantConnect.Node.Bridge
         /// <summary>"classId|name" of the JS class of a duck typed object (registering the class on first use)</summary>
         [JSImport("duckClass", "lean-host")]
         public static partial string DuckClass(JSObject target);
+
+        /// <summary>
+        /// Live mode: the engine subscribed to a data stream, the host's data provider must feed it (JSON: id, value, market,
+        /// securityType, resolution, tickType, dataType, exchangeTimeZone, dataTimeZone, extendedMarketHours)
+        /// </summary>
+        [JSImport("dataSubscribe", "lean-host")]
+        public static partial void DataSubscribe(string configJson);
+
+        /// <summary>Live mode: the engine dropped a data stream (same JSON as <see cref="DataSubscribe"/>)</summary>
+        [JSImport("dataUnsubscribe", "lean-host")]
+        public static partial void DataUnsubscribe(string configJson);
     }
 }

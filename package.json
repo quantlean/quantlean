@@ -52,6 +52,11 @@
       "types": "./types/live.d.ts"
     },
     "./types/live.d.ts": "./types/live.d.ts",
+    "./live": {
+      "types": "./types/live.d.ts",
+      "import": "./lib/live/index.mjs",
+      "default": "./lib/live/index.mjs"
+    },
     "./lib/*": "./lib/*",
     "./package.json": "./package.json"
   },
@@ -78,7 +83,8 @@
     "typecheck": "tsc -p tsconfig.json",
     "test:bridge": "vitest run tests/bridge tests/typings tests/regression/typescript.test.mjs",
     "test:cli": "vitest run tests/cli",
-    "sample-data": "node scripts/build-sample-data.mjs"
+    "sample-data": "node scripts/build-sample-data.mjs",
+    "test:live": "vitest run tests/live"
   },
   "sideEffects": false,
   "publishConfig": {

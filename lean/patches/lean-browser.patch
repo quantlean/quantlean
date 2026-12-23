@@ -336,6 +336,188 @@ index 0000000..f7791ba
 +        }
 +    }
 +}
+diff --git a/Engine/AlgorithmManager.cs b/Engine/AlgorithmManager.cs
+index 166927a..ed4730d 100644
+--- a/Engine/AlgorithmManager.cs
++++ b/Engine/AlgorithmManager.cs
+@@ -18,6 +18,7 @@ using System;
+ using System.Collections.Generic;
+ using System.Linq;
+ using System.Threading;
++using System.Threading.Tasks;
+ using Fasterflect;
+ using QuantConnect.Util;
+ using QuantConnect.Algorithm;
+@@ -120,6 +121,24 @@ namespace QuantConnect.Lean.Engine
+         /// <remarks>Modify with caution</remarks>
+         public void Run(AlgorithmNodePacket job, IAlgorithm algorithm, ISynchronizer synchronizer, ITransactionHandler transactions, IResultHandler results, IRealTimeHandler realtime,
+             ILeanManager leanManager, CancellationTokenSource cancellationTokenSource, PerformanceTrackingTool performanceTrackingTool)
++        {
++            // only suspends when 'WaitForDataAsync' is set and the synchronizer reports it has no data (single threaded runtimes), elsewhere completes synchronously
++            RunAsync(job, algorithm, synchronizer, transactions, results, realtime, leanManager, cancellationTokenSource, performanceTrackingTool).GetAwaiter().GetResult();
++        }
++
++        /// <summary>
++        /// Single threaded runtimes (wasm) set this handler: when the synchronizer yields a null time slice, meaning it has no
++        /// data for now, the loop awaits the returned task instead of blocking a thread, handing control back to the host
++        /// until the next step. Null (the default) treats a null time slice as the end of the stream.
++        /// </summary>
++        public Func<Task> WaitForDataAsync { get; set; }
++
++        /// <summary>
++        /// Launch the algorithm manager to run this strategy, see <see cref="Run"/>. The returned task completes when the algorithm ends;
++        /// it only suspends while waiting for live data through <see cref="WaitForDataAsync"/>.
++        /// </summary>
++        public async Task RunAsync(AlgorithmNodePacket job, IAlgorithm algorithm, ISynchronizer synchronizer, ITransactionHandler transactions, IResultHandler results, IRealTimeHandler realtime,
++            ILeanManager leanManager, CancellationTokenSource cancellationTokenSource, PerformanceTrackingTool performanceTrackingTool)
+         {
+             //Initialize:
+             _algorithm = algorithm;
+@@ -190,6 +209,23 @@ namespace QuantConnect.Lean.Engine
+ 
+             foreach (var timeSlice in Stream(algorithm, synchronizer, results, token))
+             {
++                if (timeSlice == null)
++                {
++                    // the synchronizer has no data for now (single threaded live loop): park until the host runs the next step
++                    if (algorithm.RunTimeError != null)
++                    {
++                        Log.Error($"AlgorithmManager.Run(): Stopping, encountered a runtime error at {algorithm.UtcTime} UTC.");
++                        return;
++                    }
++                    if (WaitForDataAsync == null || token.IsCancellationRequested || _algorithm.Status != AlgorithmStatus.Running)
++                    {
++                        Log.Trace($"AlgorithmManager.Run(): No more data, algorithm state {_algorithm.Status}");
++                        break;
++                    }
++                    await WaitForDataAsync().ConfigureAwait(false);
++                    continue;
++                }
++
+                 // reset our timer on each loop
+                 TimeLimit.StartNewTimeStep();
+ 
+@@ -727,7 +763,7 @@ namespace QuantConnect.Lean.Engine
+ 
+             foreach (var timeSlice in synchronizer.StreamData(cancellationToken))
+             {
+-                if (algorithm.IsWarmingUp)
++                if (timeSlice != null && algorithm.IsWarmingUp)
+                 {
+                     var now = DateTime.UtcNow;
+                     if (now > nextWarmupStatusTime)
+diff --git a/Engine/DataFeeds/BaseDataExchange.cs b/Engine/DataFeeds/BaseDataExchange.cs
+index a2d7d91..b8b486e 100644
+--- a/Engine/DataFeeds/BaseDataExchange.cs
++++ b/Engine/DataFeeds/BaseDataExchange.cs
+@@ -143,6 +143,12 @@ namespace QuantConnect.Lean.Engine.DataFeeds
+         /// </summary>
+         public void Start()
+         {
++            if (OperatingSystem.IsBrowser())
++            {
++                // single threaded runtime: no consumer thread, the host calls 'PumpOnce' on each step
++                Log.Trace($"BaseDataExchange({Name}) Starting (single threaded, pumped by the host)...");
++                return;
++            }
+             var manualEvent = new ManualResetEventSlim(false);
+             _thread = new Thread(() =>
+             {
+@@ -161,9 +167,57 @@ namespace QuantConnect.Lean.Engine.DataFeeds
+         /// </summary>
+         public void Stop()
+         {
++            if (_thread == null)
++            {
++                _cancellationTokenSource.Cancel();
++                return;
++            }
+             _thread.StopSafely(TimeSpan.FromSeconds(5), _cancellationTokenSource);
+         }
+ 
++        /// <summary>
++        /// Advances every enumerator once, invoking the handlers of the data they produce. Returns true if any data was handled.
++        /// Used instead of the consumer thread on single threaded runtimes.
++        /// </summary>
++        public bool PumpOnce()
++        {
++            var handled = false;
++            foreach (var kvp in _enumerators)
++            {
++                if (_cancellationTokenSource.Token.IsCancellationRequested)
++                {
++                    return handled;
++                }
++                var enumeratorHandler = kvp.Value;
++                var enumerator = enumeratorHandler.Enumerator;
++
++                // check to see if we should advance this enumerator
++                if (!enumeratorHandler.ShouldMoveNext()) continue;
++
++                if (!enumerator.MoveNext())
++                {
++                    enumeratorHandler.OnEnumeratorFinished();
++                    enumeratorHandler.Enumerator.Dispose();
++                    _enumerators.TryRemove(enumeratorHandler.Symbol, out enumeratorHandler);
++                    continue;
++                }
++
++                if (enumerator.Current == null) continue;
++
++                handled = true;
++                enumeratorHandler.HandleData(enumerator.Current);
++            }
++            return handled;
++        }
++
++        /// <summary>
++        /// True if the given error is fatal for this exchange (see <see cref="SetErrorHandler"/>)
++        /// </summary>
++        public bool IsFatalError(Exception error)
++        {
++            return _isFatalError(error);
++        }
++
+         /// <summary> Entry point for queue consumption </summary>
+         /// <remarks> This function only returns after <see cref="Stop"/> is called or the token is cancelled</remarks>
+         private void ConsumeEnumerators()
+@@ -174,32 +228,11 @@ namespace QuantConnect.Lean.Engine.DataFeeds
+                 {
+                     // call move next on each enumerator and invoke the appropriate handlers
+                     _manualResetEventSlim.Reset();
+-                    var handled = false;
+-                    foreach (var kvp in _enumerators)
++                    var handled = PumpOnce();
++                    if (_cancellationTokenSource.Token.IsCancellationRequested)
+                     {
+-                        if (_cancellationTokenSource.Token.IsCancellationRequested)
+-                        {
+-                            Log.Trace($"BaseDataExchange({Name}).ConsumeQueue(): Exiting...");
+-                            return;
+-                        }
+-                        var enumeratorHandler = kvp.Value;
+-                        var enumerator = enumeratorHandler.Enumerator;
+-
+-                        // check to see if we should advance this enumerator
+-                        if (!enumeratorHandler.ShouldMoveNext()) continue;
+-
+-                        if (!enumerator.MoveNext())
+-                        {
+-                            enumeratorHandler.OnEnumeratorFinished();
+-                            enumeratorHandler.Enumerator.Dispose();
+-                            _enumerators.TryRemove(enumeratorHandler.Symbol, out enumeratorHandler);
+-                            continue;
+-                        }
+-
+-                        if (enumerator.Current == null) continue;
+-
+-                        handled = true;
+-                        enumeratorHandler.HandleData(enumerator.Current);
++                        Log.Trace($"BaseDataExchange({Name}).ConsumeQueue(): Exiting...");
++                        return;
+                     }
+ 
+                     if (!handled)
 diff --git a/Engine/DataFeeds/SubscriptionUtils.cs b/Engine/DataFeeds/SubscriptionUtils.cs
 index 5f9c5b0..e809ac6 100644
 --- a/Engine/DataFeeds/SubscriptionUtils.cs
@@ -489,7 +671,7 @@ index 5f9c5b0..e809ac6 100644
              ScheduleEnumerator(symbol, enumerator, enqueueable, data => data, endOnNullDataPoint: true);
              return enqueueable;
 diff --git a/Engine/Engine.cs b/Engine/Engine.cs
-index c237069..556e25a 100644
+index c237069..4083576 100644
 --- a/Engine/Engine.cs
 +++ b/Engine/Engine.cs
 @@ -20,6 +20,7 @@ using System.Linq;
@@ -512,7 +694,62 @@ index c237069..556e25a 100644
          }
  
          /// <summary>
-@@ -435,7 +439,8 @@ namespace QuantConnect.Lean.Engine
+@@ -85,6 +89,20 @@ namespace QuantConnect.Lean.Engine
+         /// <param name="assemblyPath">The path to the algorithm's assembly</param>
+         /// <param name="workerThread">The worker thread instance</param>
+         public void Run(AlgorithmNodePacket job, AlgorithmManager manager, string assemblyPath, WorkerThread workerThread)
++        {
++            // the asynchronous variant only suspends on single threaded runtimes (see AlgorithmManager.RunAsync), elsewhere it completes synchronously
++            RunAsync(job, manager, assemblyPath, workerThread).GetAwaiter().GetResult();
++        }
++
++        /// <summary>
++        /// Runs a single backtest/live job from the job queue. On single threaded runtimes (wasm) the live algorithm loop is
++        /// driven step by step by the host: the returned task completes when the job ends.
++        /// </summary>
++        /// <param name="job">The algorithm job to be processed</param>
++        /// <param name="manager">The algorithm manager instance</param>
++        /// <param name="assemblyPath">The path to the algorithm's assembly</param>
++        /// <param name="workerThread">The worker thread instance</param>
++        public async Task RunAsync(AlgorithmNodePacket job, AlgorithmManager manager, string assemblyPath, WorkerThread workerThread)
+         {
+             var algorithm = default(IAlgorithm);
+             var algorithmManager = manager;
+@@ -113,7 +131,7 @@ namespace QuantConnect.Lean.Engine
+ 
+                 IBrokerage brokerage = null;
+                 DataManager dataManager = null;
+-                var synchronizer = _liveMode ? new LiveSynchronizer() : new Synchronizer();
++                var synchronizer = CreateSynchronizer();
+                 try
+                 {
+                     // we get the mhdb before creating the algorithm instance,
+@@ -352,7 +370,23 @@ namespace QuantConnect.Lean.Engine
+                         var isolator = new Isolator();
+ 
+                         // Execute the Algorithm Code:
+-                        var complete = isolator.ExecuteWithTimeLimit(AlgorithmHandlers.Setup.MaximumRuntime, algorithmManager.TimeLimit.IsWithinLimit, () =>
++                        bool complete;
++                        if (OperatingSystem.IsBrowser())
++                        {
++                            // single threaded runtime: no isolator thread, the algorithm manager yields to the host while waiting for live data
++                            try
++                            {
++                                await algorithmManager.RunAsync(job, algorithm, synchronizer, AlgorithmHandlers.Transactions, AlgorithmHandlers.Results, AlgorithmHandlers.RealTime, SystemHandlers.LeanManager, isolator.CancellationTokenSource, performanceTrackingTool).ConfigureAwait(false);
++                                Log.Trace("Engine.Run(): Exiting Algorithm Manager");
++                            }
++                            catch (Exception err)
++                            {
++                                algorithm.SetRuntimeError(err, "AlgorithmManager.Run");
++                            }
++                            complete = true;
++                        }
++                        else
++                        complete = isolator.ExecuteWithTimeLimit(AlgorithmHandlers.Setup.MaximumRuntime, algorithmManager.TimeLimit.IsWithinLimit, () =>
+                         {
+                             try
+                             {
+@@ -435,7 +469,8 @@ namespace QuantConnect.Lean.Engine
                  //Wait for the threads to complete:
                  var millisecondInterval = 10;
                  var millisecondTotalWait = 0;
@@ -522,7 +759,7 @@ index c237069..556e25a 100644
                      || (AlgorithmHandlers.Transactions != null && AlgorithmHandlers.Transactions.IsActive)
                      || (AlgorithmHandlers.DataFeed != null && AlgorithmHandlers.DataFeed.IsActive)
                      || (AlgorithmHandlers.RealTime != null && AlgorithmHandlers.RealTime.IsActive))
-@@ -478,7 +483,7 @@ namespace QuantConnect.Lean.Engine
+@@ -478,10 +513,18 @@ namespace QuantConnect.Lean.Engine
                  AlgorithmHandlers.Transactions.Exit();
                  AlgorithmHandlers.RealTime.Exit();
                  AlgorithmHandlers.DataMonitor.Exit();
@@ -531,6 +768,17 @@ index c237069..556e25a 100644
              }
          }
  
++        /// <summary>
++        /// Creates the synchronizer feeding the algorithm manager: <see cref="LiveSynchronizer"/> in live mode, <see cref="Synchronizer"/> otherwise
++        /// </summary>
++        protected virtual Synchronizer CreateSynchronizer()
++        {
++            return _liveMode ? new LiveSynchronizer() : new Synchronizer();
++        }
++
+         /// <summary>
+         /// Handle an error in the algorithm.Run method.
+         /// </summary>
 diff --git a/Engine/RealTime/BaseRealTimeHandler.cs b/Engine/RealTime/BaseRealTimeHandler.cs
 index b9f959b..9847f3e 100644
 --- a/Engine/RealTime/BaseRealTimeHandler.cs
@@ -564,6 +812,39 @@ index b9f959b..9847f3e 100644
              }
              else
              {
+diff --git a/Engine/RealTime/LiveTradingRealTimeHandler.cs b/Engine/RealTime/LiveTradingRealTimeHandler.cs
+index efbc4f7..d92daff 100644
+--- a/Engine/RealTime/LiveTradingRealTimeHandler.cs
++++ b/Engine/RealTime/LiveTradingRealTimeHandler.cs
+@@ -129,8 +129,10 @@ namespace QuantConnect.Lean.Engine.RealTime
+         /// <param name="time"></param>
+         public override void SetTime(DateTime time)
+         {
+-            if (Algorithm.IsWarmingUp)
++            if (Algorithm.IsWarmingUp || OperatingSystem.IsBrowser())
+             {
++                // single threaded runtime: no real time thread, the events due at the time slice fire here (like backtesting)
++                // and the host fires the ones falling between slices (see Lean.Node NodeLiveRealTimeHandler.Tick)
+                 base.SetTime(time);
+             }
+             else if (_realTimeThread == null)
+@@ -161,7 +163,15 @@ namespace QuantConnect.Lean.Engine.RealTime
+         /// </summary>
+         public override void Exit()
+         {
+-            _realTimeThread.StopSafely(TimeSpan.FromMinutes(1), _cancellationTokenSource);
++            if (_realTimeThread != null)
++            {
++                _realTimeThread.StopSafely(TimeSpan.FromMinutes(1), _cancellationTokenSource);
++            }
++            else if (!_cancellationTokenSource.IsCancellationRequested)
++            {
++                // no real time thread (single threaded runtime): Exit can be called twice (engine run + finally)
++                _cancellationTokenSource.Cancel();
++            }
+             _cancellationTokenSource.DisposeSafely();
+             base.Exit();
+         }
 diff --git a/Engine/Results/BacktestingResultHandler.cs b/Engine/Results/BacktestingResultHandler.cs
 index bc5eb24..f6fde71 100644
 --- a/Engine/Results/BacktestingResultHandler.cs
@@ -645,6 +926,76 @@ index aa5d62c..2eeb923 100644
          /// <summary>
          /// Gets the algorithm net return
          /// </summary>
+diff --git a/Engine/Results/LiveTradingResultHandler.cs b/Engine/Results/LiveTradingResultHandler.cs
+index 3e50387..6f0c071 100644
+--- a/Engine/Results/LiveTradingResultHandler.cs
++++ b/Engine/Results/LiveTradingResultHandler.cs
+@@ -158,7 +158,7 @@ namespace QuantConnect.Lean.Engine.Results
+         /// <summary>
+         /// Every so often send an update to the browser with the current state of the algorithm.
+         /// </summary>
+-        private void Update()
++        protected void Update()
+         {
+             //Error checks if the algorithm & threads have not loaded yet, or are closing down.
+             if (Algorithm?.Transactions == null || TransactionHandler.Orders == null || !Algorithm.GetLocked())
+diff --git a/Engine/Setup/BrokerageSetupHandler.cs b/Engine/Setup/BrokerageSetupHandler.cs
+index f4da219..5ac9ab0 100644
+--- a/Engine/Setup/BrokerageSetupHandler.cs
++++ b/Engine/Setup/BrokerageSetupHandler.cs
+@@ -97,7 +97,7 @@ namespace QuantConnect.Lean.Engine.Setup
+         /// <param name="assemblyPath">The path to the assembly's location</param>
+         /// <param name="algorithmNodePacket">Details of the task required</param>
+         /// <returns>A new instance of IAlgorithm, or throws an exception if there was an error</returns>
+-        public IAlgorithm CreateAlgorithmInstance(AlgorithmNodePacket algorithmNodePacket, string assemblyPath)
++        public virtual IAlgorithm CreateAlgorithmInstance(AlgorithmNodePacket algorithmNodePacket, string assemblyPath)
+         {
+             string error;
+             IAlgorithm algorithm;
+@@ -117,7 +117,7 @@ namespace QuantConnect.Lean.Engine.Setup
+         /// <param name="uninitializedAlgorithm">The algorithm instance before Initialize has been called</param>
+         /// <param name="factory">The brokerage factory</param>
+         /// <returns>The brokerage instance, or throws if error creating instance</returns>
+-        public IBrokerage CreateBrokerage(AlgorithmNodePacket algorithmNodePacket, IAlgorithm uninitializedAlgorithm, out IBrokerageFactory factory)
++        public virtual IBrokerage CreateBrokerage(AlgorithmNodePacket algorithmNodePacket, IAlgorithm uninitializedAlgorithm, out IBrokerageFactory factory)
+         {
+             var liveJob = algorithmNodePacket as LiveNodePacket;
+             if (liveJob == null)
+@@ -145,7 +145,15 @@ namespace QuantConnect.Lean.Engine.Setup
+         /// </summary>
+         /// <param name="parameters">The parameters object to use</param>
+         /// <returns>True on successfully setting up the algorithm state, or false on error.</returns>
+-        public bool Setup(SetupHandlerParameters parameters)
++        /// <summary>
++        /// Current UTC time used to initialize the algorithm clock; overridable so replays can run the live setup on a manual clock
++        /// </summary>
++        protected virtual DateTime GetUtcNow()
++        {
++            return DateTime.UtcNow;
++        }
++
++        public virtual bool Setup(SetupHandlerParameters parameters)
+         {
+             var algorithm = parameters.Algorithm;
+             var brokerage = parameters.Brokerage;
+@@ -186,7 +194,7 @@ namespace QuantConnect.Lean.Engine.Setup
+ 
+                 // messages the brokerage raises while connecting are logged with the algorithm time,
+                 // which is otherwise still the default start date
+-                algorithm.SetDateTime(DateTime.UtcNow);
++                algorithm.SetDateTime(GetUtcNow());
+ 
+                 Log.Trace("BrokerageSetupHandler.Setup(): Connecting to brokerage...");
+                 try
+@@ -253,7 +261,7 @@ namespace QuantConnect.Lean.Engine.Setup
+                         algorithm.SetAlgorithmMode(liveJob.AlgorithmMode);
+ 
+                         //Initialize the algorithm's starting date
+-                        algorithm.SetDateTime(DateTime.UtcNow);
++                        algorithm.SetDateTime(GetUtcNow());
+ 
+                         //Set the source impl for the event scheduling
+                         algorithm.Schedule.SetEventSchedule(parameters.RealTimeHandler);
 diff --git a/Engine/TransactionHandlers/BrokerageTransactionHandler.cs b/Engine/TransactionHandlers/BrokerageTransactionHandler.cs
 index de59f2f..7334d42 100644
 --- a/Engine/TransactionHandlers/BrokerageTransactionHandler.cs

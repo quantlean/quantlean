@@ -44,11 +44,17 @@ namespace QuantConnect.Node.Providers
                         }.ToString(Formatting.None);
                         break;
                     case LiveResultPacket live:
+                        // charts stay on disk (result handler); orders, holdings, cash and order events are small enough to send
                         json = new JObject
                         {
                             ["statistics"] = live.Results?.Statistics == null ? null : JObject.FromObject(live.Results.Statistics),
                             ["runtimeStatistics"] = live.Results?.RuntimeStatistics == null ? null : JObject.FromObject(live.Results.RuntimeStatistics),
                             ["serverStatistics"] = live.Results?.ServerStatistics == null ? null : JObject.FromObject(live.Results.ServerStatistics),
+                            ["orders"] = live.Results?.Orders == null ? null : JToken.Parse(JsonConvert.SerializeObject(live.Results.Orders)),
+                            ["orderEvents"] = live.Results?.OrderEvents == null ? null : JToken.Parse(JsonConvert.SerializeObject(live.Results.OrderEvents)),
+                            ["holdings"] = live.Results?.Holdings == null ? null : JToken.Parse(JsonConvert.SerializeObject(live.Results.Holdings)),
+                            ["cash"] = live.Results?.Cash == null ? null : JToken.Parse(JsonConvert.SerializeObject(live.Results.Cash)),
+                            ["state"] = live.Results?.State == null ? null : JToken.Parse(JsonConvert.SerializeObject(live.Results.State)),
                             ["deployId"] = live.DeployId,
                         }.ToString(Formatting.None);
                         break;

@@ -31,6 +31,49 @@ namespace QuantConnect.Node.Bridge
         [JSExport]
         public static string RunBacktest() => Runtime.RunBacktest();
 
+        /// <summary>Live mode: starts the job (runs until the loop first waits for data), returns the state JSON</summary>
+        [JSExport]
+        public static string LiveStart() => Live.LiveRuntime.Start();
+
+        /// <summary>Live mode: one step of the loop at the current clock, returns the state JSON</summary>
+        [JSExport]
+        public static string LiveStep() => Live.LiveRuntime.Step();
+
+        /// <summary>Live mode: stops the algorithm (OnEndOfAlgorithm, final results), returns the state JSON</summary>
+        [JSExport]
+        public static string LiveStop() => Live.LiveRuntime.Stop();
+
+        /// <summary>Live mode: switches the engine clock to a manual time (unix milliseconds), used by replays</summary>
+        [JSExport]
+        public static void LiveSetTime(double unixMilliseconds) => Live.LiveRuntime.SetTime(unixMilliseconds);
+
+        /// <summary>Live mode: back to the real clock</summary>
+        [JSExport]
+        public static void LiveUseRealTime() => Live.LiveRuntime.UseRealTime();
+
+        /// <summary>Live mode: the state JSON</summary>
+        [JSExport]
+        public static string LiveState() => Live.LiveRuntime.State();
+
+        /// <summary>Live mode: queues a command (LEAN command JSON or a user payload for onCommand), run on the next step</summary>
+        [JSExport]
+        public static void LiveCommand(string json) => Live.NodeCommandHandler.Enqueue(json);
+
+        /// <summary>Live mode: trade bars for a subscribed symbol id, 7 doubles per bar (see NodeDataQueueHandler.PushTradeBars)</summary>
+        [JSExport]
+        public static int PushTradeBars(string symbolId, double[] values, bool exchangeTime)
+            => Live.NodeDataQueueHandler.Current?.PushTradeBars(symbolId, values, exchangeTime) ?? 0;
+
+        /// <summary>Live mode: quote bars for a subscribed symbol id, 12 doubles per bar</summary>
+        [JSExport]
+        public static int PushQuoteBars(string symbolId, double[] values, bool exchangeTime)
+            => Live.NodeDataQueueHandler.Current?.PushQuoteBars(symbolId, values, exchangeTime) ?? 0;
+
+        /// <summary>Live mode: ticks for a subscribed symbol id, 8 doubles per tick</summary>
+        [JSExport]
+        public static int PushTicks(string symbolId, double[] values, bool exchangeTime)
+            => Live.NodeDataQueueHandler.Current?.PushTicks(symbolId, values, exchangeTime) ?? 0;
+
         /// <summary>
         /// JSON description of every regression algorithm in QuantConnect.Algorithm.CSharp (test harness)
         /// </summary>

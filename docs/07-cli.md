@@ -75,3 +75,7 @@ qc-lean backtest "My Project"     # результаты в "My Project/backtest
 - `tests/cli/args.test.mjs` — парсер: позиционные, `nargs: 2` + `multiple`, `--opt=value`, env-умолчания, ошибки использования, точный текст `--help` и `Usage/Try … --help/Error:` при ошибке.
 - `tests/cli/client-loader.test.mjs` — fixtures `tests/cli/fixtures/workspace`: `.env` с переопределением, три `config/*.config.ts`, алиасы папок workspace, относительные импорты, JSON, цикл модулей, `node_modules`, `import.meta`, enum/parameter properties/TSX, выбор класса стратегии и сообщения об ошибках — всё без wasm (библиотека-заглушка).
 - `tests/cli/cli.test.mjs` — реальный движок во временном workspace: сценарий приёмки, `--backtest-name`/`--parameter`/`--output`/путь к файлу, runtime error → exit 1, синтаксическая ошибка TS с именем файла и строкой, `logs`, `config`, `delete-project`, `--help`, `--debug inspector`.
+
+## Группа `live` (фаза 7)
+
+`qc-lean live deploy PROJECT --brokerage "Paper Trading" --data-provider-live <module> [-d]` и команды к запущенному деплою `stop | liquidate | submit-order | cancel-order | update-order | add-security | command --data JSON` — `lib/cli/commands/live.mjs`. Деплой пишет `PROJECT/live/<ts>/{config,log.txt,pid}`; команды находят последний каталог с живым `pid`, кладут `command-<uuid>.json` (формат файлов команд LEAN) и ждут `result-<uuid>.json`. Конфигурация — `liveEngineConfig` (`lib/cli/engine-config.mjs`), таблица брокеров `LIVE_BROKERAGES` (пока только `Paper Trading`). Подробности — [09-live.md](09-live.md).

@@ -12,5 +12,6 @@
 | [06-bridge.md](06-bridge.md) | Мост JS ↔ C#: протокол, прокси-классы, разрешение перегрузок, обёртка алгоритма, время жизни объектов, имена в TS |
 | [07-cli.md](07-cli.md) | CLI `qc-lean` (init, create-project, backtest, logs, config), ClientLoader (Babel, require-прокси, .env, config/*.config), отладка через inspector |
 | [08-parity-corpus.md](08-parity-corpus.md) | Корпус паритета Python → TS: объём, конвейер «py2ts → tsc → прогон», что делает транслятор, дыры моста, найденные корпусом |
+| [09-live.md](09-live.md) | Live-контур фазы 7: шаговый цикл без потоков (RunAsync + гейт), JS-провайдеры данных, PaperBrokerage, команды, паритет replay ↔ бэктест, CLI `live` |
 
 Состояние фаз плана ведётся в [05-worklog.md](05-worklog.md), раздел «Статус фаз».

@@ -74,3 +74,11 @@ QC_INCLUDE_KNOWN=1 ...                            # запускать и алг
 - `client-loader.test.mjs` — ClientLoader на fixtures `tests/cli/fixtures/workspace` с библиотекой-заглушкой вместо wasm: `.env`, `config/*.config.ts`, алиасы папок, циклы, TSX, выбор класса стратегии (мс).
 - `cli.test.mjs` — реальный движок во временной папке (`fs.mkdtemp`), `QC_LEAN_HOME` указывает на временный каталог, чтобы не трогать `~/.qc-lean`; сценарий приёмки фазы 5 целиком, ~30 с. Тесты файла зависят друг от друга по порядку (init → create-project → backtest → logs), поэтому запускать файл целиком, а не `-t`.
 - Если `--debug inspector`-тест падает с текстом статистики вместо `Debugger listening` — порт 9229 занят зависшим `process-host.mjs` от предыдущего прерванного запуска: `pkill -f process-host.mjs`.
+
+## Тесты live-контура (`npm run test:live`, `tests/live/`)
+
+- `replay.test.mjs`, фикстура `tests/live/fixtures/replay-project` (`main.ts` — `ReplayParity`, `modules/replay.data.ts` — провайдер replay на ручных часах). Две части:
+  1. Паритет через API движка (`runEngineJob`): бэктест 2013-10-07…11 и live-replay того же периода параллельно в двух воркерах. Сравниваются строки `Debug` стратегии: `Fill <id> <utc> <qty> @ <price> fee=<fee>` (11 штук), `Scheduled <time> price=<price>` (5), `End <time> equity= cash= fees= qty=`. Плюс `Total Orders` из status-файла `<id>.json`, пакеты `OrderEvent`/`LiveResult`, `<id>-log.txt`.
+  2. CLI во временном workspace (`qc-lean init`, копия фикстуры): `live stop` без деплоя — ошибка; `live deploy --brokerage "Paper Trading" --data-provider-live replay -d` с `QC_REPLAY_HOLD=1` и `QC_REPLAY_END=2013-10-08` (замороженные часы после последнего бара), затем `live submit-order`, `live liquidate`, `live command` (AddSecurityCommand) и `live stop` через файлы команд; проверяется `result-*.json`, `End 2013-10-08T16:00:00` в логе (`onEndOfAlgorithm` по ручным часам), исчезновение `pid`, статистика в `detached.log`; `logs --live`.
+- Время: ~50 с на 4 CPU (replay 5 дней SPY minute — 4583 слота баров, 4619 шагов, ~15 с). Переменные провайдера: `QC_REPLAY_START`, `QC_REPLAY_END` (UTC-полночь календарного дня биржи), `QC_REPLAY_HOLD`.
+- `afterAll` убивает отвязанный процесс движка, если `pid` остался, — иначе он держал бы workspace.
