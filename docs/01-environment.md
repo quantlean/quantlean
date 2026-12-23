@@ -59,7 +59,7 @@ dotnet publish -c Release
 
 ## Запуск движка под Node
 
-Рантайм ищется в порядке: `QC_LEAN_RUNTIME` → ключ `engine-runtime` пользовательского конфига → `<пакет>/runtime/` → `lean/Lean.Node/bin/Release/net10.0/browser-wasm/AppBundle` (см. `lib/engine/runtime-path.mjs`).
+Рантайм ищется в порядке: `QC_LEAN_RUNTIME` → ключ `engine-runtime` пользовательского конфига → `lean/Lean.Node/bin/Release/net10.0/browser-wasm/AppBundle` (свежая публикация в checkout) → `<пакет>/runtime/` (npm-пакет) (см. `lib/engine/runtime-path.mjs`).
 
 Быстрая проверка одного C#-алгоритма на данных репозитория LEAN:
 

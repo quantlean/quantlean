@@ -96,3 +96,7 @@ QC_INCLUDE_KNOWN=1 ...                            # запускать и алг
 
 - `tests/dist/pack.test.mjs` (`npm run test:dist`, `QC_DIST_TEST=0` — пропуск): `npm pack --json` → `npm install -g --prefix <tmp>` → установленный `qc-lean` с `PATH` без dotnet и без checkout: `--version`, `init`, `create-project`, `backtest`, `tsc --noEmit` проекта по типам установленного пакета, `live deploy` (Paper Trading + replay) до первого `Filled`, `live stop`. Проверяет также состав тарбола (есть `runtime/_framework/dotnet.js`, нет `runtime/docs/`, `lean/`, `scripts/`, `tests/`, `docs/`). Требует доступ к реестру npm (Babel). ~40 с.
 - `scripts/check-dist.mjs` — prepack-проверка готовности пакета (запускается `npm pack`/`npm publish`, вручную — `npm run check:dist`).
+
+## Остаток фазы 5: research, report, object-store, library
+
+- `tests/cli/tools.test.mjs` — object-store (CLI ↔ `this.objectStore` стратегии через `storage/`), library (`add ms` → стратегия импортирует пакет; локальная папка → `file:`; `remove`), report (отчёт последнего бэктеста: имя/описание из проекта, все плейсхолдеры, ≥12 SVG, KPI, параметры; `--overwrite`; `--pdf` через Playwright, если доступен), research (`--script` по датам, REPL через stdin с TS, ошибка импорта не роняет REPL). ~40 с.

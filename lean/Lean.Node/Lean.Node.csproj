@@ -42,5 +42,7 @@
     <Compile Include="$(LeanRoot)ToolBox/RandomDataGenerator/*.cs" Exclude="$(LeanRoot)ToolBox/RandomDataGenerator/RandomDataGeneratorProgram.cs" />
     <Compile Include="$(LeanRoot)ToolBox/CoarseUniverseGenerator/*.cs" />
     <Compile Include="$(LeanRoot)ToolBox/TickAggregator.cs" />
+    <!-- QuantBook for `qc-lean research` (the Research project itself pulls Plotly.NET/F#, the sources alone do not) -->
+    <Compile Include="$(LeanRoot)Research/*.cs" />
   </ItemGroup>
 </Project>

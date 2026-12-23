@@ -41,7 +41,7 @@ qc-lean backtest "My Project"     # результаты в "My Project/backtest
 | `logs [--backtest\|--live\|--optimization] [--project P] [-f]` | `log.txt` последнего прогона (по всему workspace или проекту), `-f` — пока жив процесс из `pid` | |
 | `config get/set/unset/list` | `~/.qc-lean/config` (переопределяется `QC_LEAN_HOME`): `default-language`, `engine-runtime`, `file-permissions`, `default-output-folder` | ключи свои, формат lean-cli |
 
-Ещё не реализованы из плана фазы 5: `object-store *`, `library add/remove`, `report`, `research` (REPL + `--script`) — они зависят от ObjectStore/QuantBook и HTML-отчёта и пойдут вместе с фазами 7–9.
+Команды `object-store *`, `library add/remove`, `report`, `research` (REPL + `--script`) сделаны после фаз 7–10 — см. [13-research-report-tools.md](13-research-report-tools.md) и пойдут вместе с фазами 7–9.
 
 ## Конфигурация движка
 
@@ -92,3 +92,14 @@ qc-lean backtest "My Project"     # результаты в "My Project/backtest
 | `build [--output DIR] [--source DIR] [--configuration Release\|Debug] [--skip-publish] [--skip-api]` | `dotnet publish` `lean/Lean.Node` + копия AppBundle и XML-доков + ApiGen; `config set engine-runtime` для нестандартного `--output` | своя команда (в lean-cli нет) |
 
 Подробности — [11-optimize-data-build.md](11-optimize-data-build.md).
+
+## Остаток фазы 5: research, report, object-store, library
+
+| Команда | Что делает | Отличия от lean-cli |
+|---|---|---|
+| `research PROJECT [--script [--file FILE]]` | wasm-движок в процессе CLI, глобалы LEAN, `qb = new QuantBook()`; Node REPL с TypeScript построчно или запуск `research.ts` | вместо Jupyter Lab в Docker; `--port`, `--no-open`, `-d`, `--data-provider-historical`, `--image`, `--update` игнорируются с предупреждением; `history` — по датам (часы QuantBook = сейчас) |
+| `report [--backtest-results FILE] [--live-results FILE] [--report-destination FILE] [--strategy-name/-version/-description] [--css] [--html] [--overwrite] [--pdf]` | HTML из результата бэктеста: шаблон и CSS LEAN Report Creator, SVG-графики на JS; PDF через Playwright | без Docker; плечо/экспозиция/распределение активов — из серий результата (см. 13) |
+| `object-store get\|set\|list\|ls\|delete\|properties` | файлы `storage/` workspace в раскладке `LocalObjectStore` | у lean-cli локальные команды только открывают папку |
+| `library add PROJECT NAME [--version] [--no-local]` / `remove` | npm-пакет или локальная папка в `package.json` проекта + `npm install` | вместо NuGet/PyPI |
+
+Подробности — [13-research-report-tools.md](13-research-report-tools.md).

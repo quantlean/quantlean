@@ -35,7 +35,7 @@ npm pack                         # prepack = scripts/check-dist.mjs
 
 ## Поиск рантайма в установленном пакете
 
-`lib/engine/runtime-path.mjs`: `QC_LEAN_RUNTIME` → `engine-runtime` пользовательского конфига → `<пакет>/runtime` → `lean/Lean.Node/bin/.../AppBundle` (только checkout). При глобальной установке `<пакет>` = `<prefix>/lib/node_modules/qc-lean`, третий кандидат срабатывает без настройки. `qc-lean build --output DIR` на машине с SDK сохраняет `engine-runtime` для нестандартного места.
+`lib/engine/runtime-path.mjs`: `QC_LEAN_RUNTIME` → `engine-runtime` пользовательского конфига → `lean/Lean.Node/bin/.../AppBundle` (только checkout: свежая публикация важнее устаревшей копии `runtime/`) → `<пакет>/runtime`. При глобальной установке `<пакет>` = `<prefix>/lib/node_modules/qc-lean`, `AppBundle` отсутствует и срабатывает `runtime/` без настройки. `qc-lean build --output DIR` на машине с SDK сохраняет `engine-runtime` для нестандартного места.
 
 ## Типы в workspace
 

@@ -1040,6 +1040,53 @@ index de59f2f..7334d42 100644
              }
  
              NewOrderEvent += (s, e) => _signalExport.OnOrderEvent(e);
+diff --git a/Research/QuantBook.cs b/Research/QuantBook.cs
+index 5aef727..599ce84 100644
+--- a/Research/QuantBook.cs
++++ b/Research/QuantBook.cs
+@@ -55,6 +55,13 @@ namespace QuantConnect.Research
+ 
+         static QuantBook()
+         {
++            if (OperatingSystem.IsBrowser())
++            {
++                // qc-lean: no Python runtime in wasm, the notebook is a Node REPL/script (JavaScript caller)
++                _isPythonNotebook = false;
++                Logging.Log.Trace("QuantBook started; wasm runtime, JavaScript caller");
++                return;
++            }
+             //Determine if we are in a Python Notebook
+             try
+             {
+@@ -94,9 +101,12 @@ namespace QuantConnect.Research
+             try
+             {
+                 Messages.SetAlgorithmLanguage(_isPythonNotebook ? Language.Python : Language.CSharp);
+-                using (Py.GIL())
++                if (!OperatingSystem.IsBrowser())
+                 {
+-                    _pandas = Py.Import("pandas");
++                    using (Py.GIL())
++                    {
++                        _pandas = Py.Import("pandas");
++                    }
+                 }
+ 
+                 // Issue #4892 : Set start time relative to NY time
+@@ -114,8 +124,11 @@ namespace QuantConnect.Research
+                     SetStartDate(newYorkTime - TimeSpan.FromDays(1));
+                 }
+ 
+-                // Sets PandasConverter
+-                SetPandasConverter();
++                // Sets PandasConverter (qc-lean: not in wasm, its static constructor imports pandas)
++                if (!OperatingSystem.IsBrowser())
++                {
++                    SetPandasConverter();
++                }
+ 
+                 // Reset our composer; needed for re-creation of QuantBook
+                 Composer.Instance.Reset();
 diff --git a/ToolBox/CoarseUniverseGenerator/CoarseUniverseGeneratorProgram.cs b/ToolBox/CoarseUniverseGenerator/CoarseUniverseGeneratorProgram.cs
 index d3de07d..9f0a647 100644
 --- a/ToolBox/CoarseUniverseGenerator/CoarseUniverseGeneratorProgram.cs

@@ -16,5 +16,6 @@
 | [10-brokerage.md](10-brokerage.md) | Брокер на JS (фаза 8): `LeanBrokerage`, транспорт-воркер, SyncBridge (SAB + Atomics), асинхронные ордера, события, сверка, kill switch, динамические флаги CLI, симулятор биржи |
 | [11-optimize-data-build.md](11-optimize-data-build.md) | Фаза 9: порт `QuantConnect.Optimizer` на JS (Grid/Euler, пул воркеров, формат lean-cli), `data generate` (RandomDataGenerator в wasm), `data download` (`getHistory` провайдера → LeanDataWriter), `build` (dotnet publish + ApiGen → runtime/) |
 | [12-distribution.md](12-distribution.md) | Фаза 10: состав npm-пакета (runtime в тарболе, 20,7 МБ), prepack-проверка, сборка релиза, тест `pack → install -g → init/backtest/live deploy` без .NET SDK, отклонение по AOT |
+| [13-research-report-tools.md](13-research-report-tools.md) | Остаток фазы 5: `research` (Node REPL с QuantBook в wasm), `report` (шаблон LEAN + SVG на JS), `object-store` (файлы `storage/`), `library` (npm-пакеты проекта) |
 
 Состояние фаз плана ведётся в [05-worklog.md](05-worklog.md), раздел «Статус фаз».

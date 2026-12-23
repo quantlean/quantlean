@@ -121,6 +121,52 @@ declare global {
       constructor(name: string);
     }
     interface JsIndicator extends Iterable<IndicatorDataPoint> { toArray(): IndicatorDataPoint[]; }
+    class FutureHistory extends DataHistory<Slice> {
+      constructor(data: Iterable<Slice>);
+    }
+    interface FutureHistory extends Iterable<Slice> { toArray(): Slice[]; }
+    class OptionHistory extends DataHistory<Slice> {
+      constructor(data: Iterable<Slice>);
+    }
+    interface OptionHistory extends Iterable<Slice> { toArray(): Slice[]; }
+    class QuantBook extends QCAlgorithm {
+      futureHistory(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, start: Date, end?: Date | null, resolution?: Resolution | null, fillForward?: boolean, extendedMarketHours?: boolean): FutureHistory;
+      /**
+       * @deprecated Please use the 'UniverseHistory()' API
+       */
+      getFundamental(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, selector?: string, start?: Date | null, end?: Date | null): Enumerable<DataDictionary<any>>;
+      /**
+       * @deprecated Please use the 'UniverseHistory()' API
+       */
+      getFundamental(ticker: string, selector?: string, start?: Date | null, end?: Date | null): any;
+      /**
+       * @deprecated Please use the 'UniverseHistory()' API
+       */
+      getFundamental(symbols: Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>, selector?: string, start?: Date | null, end?: Date | null): Enumerable<DataDictionary<any>>;
+      /**
+       * @deprecated Please use the 'UniverseHistory()' API
+       */
+      getFundamental(tickers: Iterable<string>, selector?: string, start?: Date | null, end?: Date | null): Enumerable<DataDictionary<any>>;
+      /**
+       * @deprecated Please use the 'FutureHistory()' API
+       */
+      getFutureHistory(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, start: Date, end?: Date | null, resolution?: Resolution | null, fillForward?: boolean, extendedMarketHours?: boolean): FutureHistory;
+      /**
+       * @deprecated Please use the 'OptionHistory()' API
+       */
+      getOptionHistory(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, targetOption: string, start: Date, end?: Date | null, resolution?: Resolution | null, fillForward?: boolean, extendedMarketHours?: boolean): OptionHistory;
+      /**
+       * @deprecated Please use the 'OptionHistory()' API
+       */
+      getOptionHistory(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, start: Date, end?: Date | null, resolution?: Resolution | null, fillForward?: boolean, extendedMarketHours?: boolean): OptionHistory;
+      optionHistory(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, targetOption: string, start: Date, end?: Date | null, resolution?: Resolution | null, fillForward?: boolean, extendedMarketHours?: boolean): OptionHistory;
+      optionHistory(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, start: Date, end?: Date | null, resolution?: Resolution | null, fillForward?: boolean, extendedMarketHours?: boolean): OptionHistory;
+      protected static performSelection<T1, T2>(t1Type: ManagedType<T1>, t2Type: ManagedType<T2>, history: Iterable<Arg<T2>>, processDataPointFunction: (arg0: T2) => Arg<T1>, getTime: (arg0: T2) => Date, start: Date, endDate: Date, dateRule?: IDateRule): Enumerable<T1>;
+      protected static performSelection<T1, T2>(history: Iterable<Arg<T2>>, processDataPointFunction: (arg0: T2) => Arg<T1>, getTime: (arg0: T2) => Date, start: Date, endDate: Date, dateRule?: IDateRule): Enumerable<T1>;
+      universeHistory<T1 extends BaseDataCollection, T2 extends IBaseData>(t1Type: ManagedType<T1>, t2Type: ManagedType<T2>, start: Date, end?: Date | null, func?: (arg0: Enumerable<T2>) => Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>, dateRule?: IDateRule): Enumerable<Enumerable<T2>>;
+      universeHistory(universe: Universe, start: Date, end?: Date | null, dateRule?: IDateRule): Enumerable<Enumerable<BaseData>>;
+      constructor();
+    }
     /**
      * Account type: margin or cash
      */
@@ -145975,6 +146021,8 @@ declare global {
   type FutureFilterUniverse = Lean.FutureFilterUniverse;
   const FutureFilterUniverseEx: typeof Lean.FutureFilterUniverseEx;
   type FutureFilterUniverseEx = Lean.FutureFilterUniverseEx;
+  const FutureHistory: typeof Lean.FutureHistory;
+  type FutureHistory = Lean.FutureHistory;
   const FutureHolding: typeof Lean.FutureHolding;
   type FutureHolding = Lean.FutureHolding;
   const FutureMarginModel: typeof Lean.FutureMarginModel;
@@ -147672,6 +147720,8 @@ declare global {
   type OptionGreekIndicatorsHelper = Lean.OptionGreekIndicatorsHelper;
   const OptionGreeksIndicatorBase: typeof Lean.OptionGreeksIndicatorBase;
   type OptionGreeksIndicatorBase = Lean.OptionGreeksIndicatorBase;
+  const OptionHistory: typeof Lean.OptionHistory;
+  type OptionHistory = Lean.OptionHistory;
   const OptionHolding: typeof Lean.OptionHolding;
   type OptionHolding = Lean.OptionHolding;
   const OptionIndicatorBase: typeof Lean.OptionIndicatorBase;
@@ -148226,6 +148276,8 @@ declare global {
   type QLOptionPriceModel = Lean.QLOptionPriceModel;
   const QLOptionPriceModelProvider: typeof Lean.QLOptionPriceModelProvider;
   type QLOptionPriceModelProvider = Lean.QLOptionPriceModelProvider;
+  const QuantBook: typeof Lean.QuantBook;
+  type QuantBook = Lean.QuantBook;
   const QuantBridgeBrokerageModel: typeof Lean.QuantBridgeBrokerageModel;
   type QuantBridgeBrokerageModel = Lean.QuantBridgeBrokerageModel;
   const QuantBridgeOrderProperties: typeof Lean.QuantBridgeOrderProperties;
