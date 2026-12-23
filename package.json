@@ -1,7 +1,7 @@
 {
   "name": "qc-lean",
   "version": "0.0.1",
-  "description": "QuantConnect LEAN engine for Node.js: backtesting and live trading in TypeScript via WebAssembly. Placeholder release, API under construction.",
+  "description": "QuantConnect LEAN engine for Node.js: backtesting and live trading of TypeScript strategies through a WebAssembly build of LEAN, with a lean-cli compatible command line.",
   "author": {
     "name": "Petr Tripolsky",
     "email": "tripolskypetr@gmail.com",
@@ -37,18 +37,33 @@
   "type": "module",
   "main": "./index.mjs",
   "module": "./index.mjs",
-  "types": "types/globals.d.ts",
+  "types": "./types/globals.d.ts",
   "exports": {
     ".": {
       "types": "./types.d.ts",
       "import": "./index.mjs",
       "default": "./index.mjs"
     },
+    "./types/globals": {
+      "types": "./types/globals.d.ts"
+    },
+    "./types/globals.d.ts": "./types/globals.d.ts",
+    "./types/live": {
+      "types": "./types/live.d.ts"
+    },
+    "./types/live.d.ts": "./types/live.d.ts",
+    "./lib/*": "./lib/*",
     "./package.json": "./package.json"
   },
   "files": [
     "index.mjs",
     "types.d.ts",
+    "bin/",
+    "lib/",
+    "types/",
+    "api-manifest.json",
+    "sample-data/",
+    "runtime/",
     "README.md",
     "LICENSE"
   ],
@@ -61,7 +76,9 @@
     "catalog": "node scripts/gen-regression-catalog.mjs",
     "gen:api": "node scripts/gen-api.mjs",
     "typecheck": "tsc -p tsconfig.json",
-    "test:bridge": "vitest run tests/bridge tests/typings tests/regression/typescript.test.mjs"
+    "test:bridge": "vitest run tests/bridge tests/typings tests/regression/typescript.test.mjs",
+    "test:cli": "vitest run tests/cli",
+    "sample-data": "node scripts/build-sample-data.mjs"
   },
   "sideEffects": false,
   "publishConfig": {
@@ -70,5 +87,15 @@
   "devDependencies": {
     "typescript": "^5.9.3",
     "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "@babel/core": "^8.1.9",
+    "@babel/preset-env": "^8.1.5",
+    "@babel/preset-react": "^8.1.5",
+    "@babel/preset-typescript": "^8.1.8",
+    "dotenv": "^18.0.10"
+  },
+  "bin": {
+    "qc-lean": "./bin/qc-lean.mjs"
   }
 }

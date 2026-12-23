@@ -68,3 +68,16 @@ node scripts/dev-backtest.mjs BasicTemplateAlgorithm /tmp/bt1
 ```
 
 В `/tmp/bt1` появляются файлы в формате LEAN: `BasicTemplateAlgorithm.json`, `-summary.json`, `-order-events.json`, `-log.txt`, `config`.
+
+## Зависимости пакета (runtime)
+
+`@babel/core`, `@babel/preset-env`, `@babel/preset-typescript`, `@babel/preset-react` (транспиляция стратегий в ClientLoader), `dotenv` (`.env` workspace/проекта). Парсер командной строки и всё остальное — без зависимостей. Dev: `typescript`, `vitest`.
+
+## Запуск CLI из репозитория
+
+```bash
+node bin/qc-lean.mjs --help
+mkdir /tmp/ws && cd /tmp/ws && node /path/to/leanjs/bin/qc-lean.mjs init && node /path/to/leanjs/bin/qc-lean.mjs create-project T && node /path/to/leanjs/bin/qc-lean.mjs backtest T
+```
+
+Рантайм ищется как и раньше (`QC_LEAN_RUNTIME` → `qc-lean config set engine-runtime …` → `<пакет>/runtime` → `lean/Lean.Node/bin/Release/.../AppBundle`).

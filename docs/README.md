@@ -10,5 +10,6 @@
 | [04-lean-patches.md](04-lean-patches.md) | Все правки форка LEAN (ветка `node`), по файлам, с причиной каждой |
 | [05-worklog.md](05-worklog.md) | Хронологический журнал шагов: что сделано, что проверено, что сломалось и как починено |
 | [06-bridge.md](06-bridge.md) | Мост JS ↔ C#: протокол, прокси-классы, разрешение перегрузок, обёртка алгоритма, время жизни объектов, имена в TS |
+| [07-cli.md](07-cli.md) | CLI `qc-lean` (init, create-project, backtest, logs, config), ClientLoader (Babel, require-прокси, .env, config/*.config), отладка через inspector |
 
 Состояние фаз плана ведётся в [05-worklog.md](05-worklog.md), раздел «Статус фаз».

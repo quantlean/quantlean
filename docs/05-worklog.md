@@ -11,7 +11,7 @@
 | 2. Бэктест C# без потоков | ✅ | полный прогон 768 алгоритмов: 761 совпали, 7 расхождений разобраны и исправлены (1 — известное ограничение, `VBaseSignalExport`); контрольный прогон после правок — в работе |
 | 3. Мост JS↔C# | ✅ | `BasicTemplateAlgorithm` на TS = статистика C#; `schedule.on`, `consolidate` с колбэками, исключение в `onData` → `RuntimeError`; 5 TS-портов проходят |
 | 4. ApiGen, глобалы, JS-подклассы | ✅ | `api-manifest.json` + `types/globals.d.ts` (tsc strict = 0 ошибок), `tests/typings`; `extends AlphaModel/JsData/JsIndicator` — 3 порта со статистикой C#; 8/8 TS-портов, 12/12 тестов `test:bridge` |
-| 5. CLI и загрузчик | ⏳ | |
+| 5. CLI и загрузчик | ✅ (без `object-store`, `library`, `report`, `research`) | `qc-lean init && create-project T && backtest T` в пустой папке → `T/backtests/<ts>/` в формате LEAN, статистика = BasicTemplate; стартовый проект проходит `tsc`; `--debug inspector` ждёт отладчик на 9229; 29 тестов `test:cli` |
 | 6. Корпус паритета TS | ⏳ | |
 | 7. Live-контур C# | ⏳ | |
 | 8. JS-брокер, live-команды | ⏳ | |
@@ -19,6 +19,18 @@
 | 10. Дистрибутив | ⏳ | |
 
 ## 2026-12-23
+
+### Фаза 5 — CLI `qc-lean` и ClientLoader ([07-cli.md](07-cli.md), [ADR-10](02-architecture-decisions.md))
+- Тест-first: сначала `tests/cli/client-loader.test.mjs` с fixtures-workspace (`.env`×2, `config/{setup,loader,alias}.config.ts`, папка `shared`, цикл модулей, JSON, TSX, `node_modules`), затем `lib/loader/*`. Babel 8 убрал опции `bugfixes`, `allowDeclareFields`, `allExtensions/isTSX` — пресеты теперь без них (TSX определяется по расширению файла, `preset-react` подключается отдельно).
+- Движок грузит TS-стратегии только через ClientLoader (`lib/engine/algorithm-loader.mjs` → `bindJsAlgorithm({entry, className, projectDir, workspaceDir})`), поэтому 8 TS-портов регрессионного харнеса прошли через новый загрузчик без изменений (`test:bridge` 21/21 вместе с loader-тестами).
+- Парсер команд — свой (`lib/cli/args.mjs`), `commander` снят: нужна точная форма click и `--parameter NAME VALUE` (`nargs: 2`, повторяемая). Тесты парсера сравнивают текст `--help` и ошибок побайтно.
+- `sample-data/` (1.9 МБ: SPY minute 2013-10-04…11, hour, daily, map/factor, `market-hours.json`, `symbol-properties-database.csv`) собирается `scripts/build-sample-data.mjs` из `lean/upstream/Data`; `init` копирует его в `data/`. Первый вариант брал устаревший `market-hours-database.json` — LEAN пишет об этом error в лог, заменён на `market-hours.json`.
+- Приёмочный сценарий в пустом каталоге: `init → create-project "My Project" → backtest` — 8–9 с, статистика совпала с `BasicTemplateAlgorithm` (End Equity 101691.92), результаты `MyProject.json`, `-order-events.json`, `-summary.json`, `log.txt`, `config`.
+- `tsc` стартового проекта: `"types": ["qc-lean/types/globals"]` не разрешался (TS ищет пакет, а не файл) → `exports["./types/globals"]` в `package.json` + ссылка `node_modules/qc-lean` в workspace от `init`. После этого `tsc -p tsconfig.json` = 0 ошибок; проверяется в `cli.test.mjs`.
+- `--debug inspector`: воркер с `execArgv: ['--inspect-brk']` не печатает `Debugger listening` и снаружи не доступен → исполнитель задания вынесен в `lib/engine/job.mjs`, добавлен `process-host.mjs` для `child_process.fork` с `--inspect-brk=9229`. Урок из теста: убитый `SIGKILL` CLI оставлял хост, замерший на `--inspect-brk`, и он держал порт — следующий запуск молча шёл без отладчика («address already in use»). Теперь CLI снимает хост по SIGINT/SIGTERM и при выходе, тест убивает группу процессов.
+- Debug/SystemDebug-пакеты LEAN сериализуются с PascalCase (`Message`), а не `sMessage`; они и ошибки пишутся и в консоль, и в `log.txt` (в lean-cli `log.txt` — весь вывод контейнера).
+- Не реализовано из фазы 5 (отложено к фазам 7–9, когда появятся ObjectStore-команды, QuantBook и отчёт): `object-store *`, `library add/remove`, `report`, `research`.
+
 
 ### Фаза 0
 - Поставлен .NET SDK 10.0.405 (`dotnet-install.sh`) и workload `wasm-tools`. LEAN склонирован на `b07eecfc` (HEAD upstream на эту дату совпадает с коммитом из плана).
