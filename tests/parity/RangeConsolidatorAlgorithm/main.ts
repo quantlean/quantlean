@@ -36,7 +36,7 @@ export class RangeConsolidatorAlgorithm extends QCAlgorithm {
     return new RangeConsolidator(this.getRange());
   }
 
-  onDataConsolidated(sender: object, rangeBar: RangeBar): void {
+  onDataConsolidated(sender: any, rangeBar: RangeBar): void {
     if (!this._firstDataConsolidated) {
       this._firstDataConsolidated = rangeBar;
     }

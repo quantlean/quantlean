@@ -5,6 +5,11 @@
 
 type AnyRec = Record<string, unknown>;
 const isManaged = (x: unknown): x is AnyRec => typeof x === 'object' && x !== null && typeof (x as AnyRec).toArray === 'function';
+/** the bridge's type info of a managed proxy (isEnumerable, isDictionary, …) */
+function managedTypeInfo(x: AnyRec): { isEnumerable?: boolean; isDictionary?: boolean } | undefined {
+  const bridge = (globalThis as any).Lean?.bridge;
+  return bridge ? bridge.typeInfo(x[bridge.TYPE_ID]) : undefined;
+}
 
 /** len(x): arrays/strings → length, Map/Set → size, managed collections → count (or enumerated length) */
 export function len(x: unknown): number {
@@ -58,8 +63,37 @@ export function eq(a: unknown, b: unknown): boolean {
   if (a instanceof Date && b instanceof Date) return a.getTime() === b.getTime();
   if (typeof (a as AnyRec).equals === 'function') return ((a as AnyRec).equals as (o: unknown) => boolean)(b);
   if (typeof (b as AnyRec).equals === 'function') return ((b as AnyRec).equals as (o: unknown) => boolean)(a);
+  if (Array.isArray(a) && Array.isArray(b)) return a.length === b.length && a.every((v, i) => eq(v, b[i])); // tuples
   if (typeof a === 'object' && typeof b === 'object' && typeof (a as AnyRec).toString === 'function') return String(a) === String(b);
   return false;
+}
+
+/** itertools.groupby(iterable, key): consecutive runs of equal keys, as [key, items[]] pairs */
+export function groupby<T>(iterable: Iterable<T>, key?: ((v: T) => unknown) | null): [any, T[]][] {
+  const out: [any, T[]][] = [];
+  for (const item of iter(iterable)) {
+    const k = key ? key(item) : item;
+    const last = out[out.length - 1];
+    if (last && eq(last[0], k)) last[1].push(item);
+    else out.push([k, [item]]);
+  }
+  return out;
+}
+
+/** history(..., flatten=True): one row per data point (BaseDataCollection.data, DataDictionary values), as the flattened pandas frame */
+export function flatten(history: Iterable<unknown>): any[] {
+  const out: any[] = [];
+  for (const step of iter(history)) {
+    const s = step as AnyRec;
+    if (s != null && typeof s === 'object' && s.data != null && typeof (s.data as any)[Symbol.iterator] === "function") {
+      for (const point of s.data as Iterable<unknown>) out.push(point);
+    } else if (isManaged(s) && s.values != null && s.keys != null) {
+      for (const value of iter(s.values as Iterable<unknown>)) out.push(value);
+    } else {
+      out.push(step);
+    }
+  }
+  return out;
 }
 
 /** the key a Map holds for `key`: Dates and managed proxies (Symbol) are values in Python dicts, so an equal key counts */
@@ -269,7 +303,31 @@ export function truthy(x: unknown): boolean {
   if (x == null || x === false || x === 0 || x === '') return false;
   if (Array.isArray(x)) return x.length > 0;
   if (x instanceof Map || x instanceof Set) return x.size > 0;
+  if (isManaged(x) && managedTypeInfo(x)?.isEnumerable) {
+    // a managed collection (IReadOnlyList<Security>, Dictionary): empty is falsy, as in Python
+    if (typeof x.count === 'number') return x.count > 0;
+    for (const _ of x as unknown as Iterable<unknown>) return true;
+    return false;
+  }
   return true;
+}
+
+/** set(iterable): equal managed values and Dates count once (Python set semantics), other values by identity */
+export function set<T = any>(iterable?: Iterable<T> | null): Set<T> {
+  const out = new Set<T>();
+  if (iterable == null) return out;
+  const special: T[] = [];
+  for (const item of iter(iterable)) {
+    if (item instanceof Date || isManaged(item)) {
+      if (!special.some((v) => eq(v, item))) {
+        special.push(item);
+        out.add(item);
+      }
+    } else {
+      out.add(item);
+    }
+  }
+  return out;
 }
 export function next<T>(it: Iterable<T>, dflt?: T): T {
   for (const v of it) return v;
@@ -668,9 +726,7 @@ function managedOperator(name: string, a: unknown, b: unknown): any {
 /** a + b: Date + TimeSpan, TimeSpan + TimeSpan, string concat, numbers, arrays, managed operators */
 /** a managed List/IEnumerable (not a dictionary, not a string): `a + b` concatenates as pythonnet does */
 const isManagedList = (x: unknown): boolean => {
-  if (!isManaged(x)) return false;
-  const bridge = (globalThis as any).Lean?.bridge;
-  const info = bridge?.typeInfo((x as AnyRec)[bridge.TYPE_ID]) as { isEnumerable?: boolean; isDictionary?: boolean } | undefined;
+  const info = isManaged(x) ? managedTypeInfo(x) : undefined;
   return !!info && !!info.isEnumerable && !info.isDictionary;
 };
 /** list.clear(): JS arrays, Sets/Maps and managed collections */

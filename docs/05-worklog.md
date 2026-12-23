@@ -12,7 +12,7 @@
 | 3. Мост JS↔C# | ✅ | `BasicTemplateAlgorithm` на TS = статистика C#; `schedule.on`, `consolidate` с колбэками, исключение в `onData` → `RuntimeError`; 5 TS-портов проходят |
 | 4. ApiGen, глобалы, JS-подклассы | ✅ | `api-manifest.json` + `types/globals.d.ts` (tsc strict = 0 ошибок), `tests/typings`; `extends AlphaModel/JsData/JsIndicator` — 3 порта со статистикой C#; 8/8 TS-портов, 12/12 тестов `test:bridge` |
 | 5. CLI и загрузчик | ✅ (без `object-store`, `library`, `report`, `research`) | `qc-lean init && create-project T && backtest T` в пустой папке → `T/backtests/<ts>/` в формате LEAN, статистика = BasicTemplate; стартовый проект проходит `tsc`; `--debug inspector` ждёт отладчик на 9229; 29 тестов `test:cli` |
-| 6. Корпус паритета TS | ⏳ batch 1–5 | 310 каталогов в `tests/parity/` (батчи 1–5 + ручные порты + базовые классы) проходят tsc и совпадают с C#-статистикой и счётчиками данных, кроме 2 known-failures и 1 записи с `CanRunLocally == false`: `QC_REGRESSION=all vitest run tests/regression/typescript.test.mjs`; остаётся ~130 пар X.cs+X.py ([08-parity-corpus.md](08-parity-corpus.md)) |
+| 6. Корпус паритета TS | ✅ batch 1–6 (все 344 пары) | 347 каталогов в `tests/parity/` (батчи 1–6 + ручные порты + базовые классы) проходят tsc и совпадают с C#-статистикой и счётчиками данных, кроме 2 known-failures и 1 записи с `CanRunLocally == false`: `QC_REGRESSION=all vitest run tests/regression/typescript.test.mjs`; остаётся ~130 пар X.cs+X.py ([08-parity-corpus.md](08-parity-corpus.md)) |
 | 7. Live-контур C# | ⏳ | |
 | 8. JS-брокер, live-команды | ⏳ | |
 | 9. optimize/data/build | ⏳ | |
@@ -104,6 +104,12 @@
 - Прочие наборы после правок моста: `tests/bridge`, `tests/cli`, `tests/typings` — 33/33.
 - Диагностика: `this.log()` из алгоритма теряется при runtime error до сброса результатов — для отладки порта надёжнее `console.error` (попадает в вывод vitest).
 
+
+### Фаза 6 — корпус паритета, batch 6 (финальный) ([08-parity-corpus.md](08-parity-corpus.md))
+- Batch 6 — все 37 оставшихся пар каталога (включая 33, не попавшие в первоначальный список: наследники базовых классов через `import *`, ETF-вселенные, опционные стратегии, `OrderTicketDemoAlgorithm`): черновики транслятора + 2 ручных порта (`CustomDataMultiFileObjectStoreRegressionAlgorithm` — pandas `shape/index/values` → список точек данных; `CustomPortfolioOptimizerRegressionAlgorithm` — `np.array(returns).shape[1]` → `Array.GetLength(1)`). Первый прогон 32/37, после правок 37/37.
+- Транслятор: `itertools.groupby` → `py.groupby` (последовательные группы по `py.eq`, кортежи-ключи сравниваются поэлементно), `history(..., flatten=True)` → `py.flatten(...)` (строка на точку данных `BaseDataCollection`/`DataDictionary`), `index.get_level_values("time")` → `py.list(h).map(row => row.endTime)`, `set(x)` → `py.set(x)` (равные managed-значения считаются один раз), `if <коллекция API>:` → `py.truthy` по типу свойства из манифеста (в том числе у типизированных параметров: `changes.removed_securities`), `global x` → модульный `let` и присваивание без объявления, `self.static_method()` → `ClassName.staticMethod()`, аннотация `date` → `Date`, модульные `x = []` → `any[]`.
+- Прелюдия: `py.groupby`, `py.flatten`, `py.set`, `py.truthy` для managed-коллекций (пустая — ложь), `py.eq` для массивов (кортежей).
+- Проверка: `tsc` 0 ошибок (347 каталогов), batch 6 37/37, полный прогон корпуса `QC_REGRESSION=all` — 342 прошли, 3 пропущены (2 known-failures + 1 `CanRunLocally == false`), 0 упали (29 мин при `QC_JOBS=4`); `tests/bridge`+`tests/typings`+`tests/cli` 33/33.
 
 ### Фаза 6 — корпус паритета, batch 5 ([08-parity-corpus.md](08-parity-corpus.md))
 - Batch 5 (следующие 60 пар): черновики транслятора + 5 ручных портов (`HistoryAlgorithm`, `HistoryAuxiliaryDataRegressionAlgorithm`, `DescendingCustomDataObjectStoreRegressionAlgorithm`, `ObjectStoreHelpersRegressionAlgorithm`, `OptionIndicatorsMirrorContractsRegressionAlgorithm`). Первый прогон 51/60, после правок 60/60.

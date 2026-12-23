@@ -304,8 +304,13 @@ class Module:
         self.math_names = set()  # `from math import copysign, floor`: bare calls map to Math.* / py.*
         self.json_alias = None  # `import Newtonsoft.Json as json`: json.JsonConvert.serialize_object(x) → JSON.stringify(x)
         self.class_methods = {}  # python class name → names of its plain methods (no properties)
+        self.class_static_methods = {n.name: {f.name for f in n.body if isinstance(f, ast.FunctionDef)
+                                              and any(isinstance(d, ast.Name) and d.id == 'staticmethod' for d in f.decorator_list)}
+                                     for n in self.tree.body if isinstance(n, ast.ClassDef)}
         self.class_static_attrs = {}  # python class name → class level attributes never assigned through self (emitted static)
         self.class_bases_all = {}
+        # `global x` in a function that assigns x: the module-level binding is a `let`, not a `const`
+        self.module_globals = {name for n in ast.walk(self.tree) if isinstance(n, ast.Global) for name in n.names}
         # `self.X = …` anywhere in the module's classes: an attribute read through another receiver keeps the TS field name (symbol_data.EMA)
         self.class_fields_all = {n.attr for n in ast.walk(self.tree) if isinstance(n, ast.Attribute) and isinstance(n.ctx, ast.Store)
                                  and isinstance(n.value, ast.Name) and n.value.id == 'self'}
@@ -623,7 +628,10 @@ class Module:
             ann = self.annotation(a.annotation) if a.annotation else None
             if override_types and i < len(override_types) and not ann:
                 out.append(override_types[i].replace(override_types[i].split(':')[0], ident(a.arg)))
+                scope.param_types[a.arg] = override_types[i].split(':', 1)[1].strip()
                 continue
+            if ann:
+                scope.param_types[a.arg] = ann
             d = defaults[i - n_no_default] if i >= n_no_default else None
             if d is not None:
                 out.append(f'{ident(a.arg)}: {ann or "any"} = {self.expr(d, scope)}')
@@ -640,7 +648,7 @@ class Module:
     def annotation(self, node):
         if isinstance(node, ast.Name):
             n = node.id
-            return {'str': 'string', 'int': 'number', 'float': 'number', 'bool': 'boolean', 'datetime': 'Date', 'timedelta': 'TimeSpan', 'list': 'any[]', 'dict': 'Map<any, any>',
+            return {'str': 'string', 'int': 'number', 'float': 'number', 'bool': 'boolean', 'datetime': 'Date', 'date': 'Date', 'timedelta': 'TimeSpan', 'list': 'any[]', 'dict': 'Map<any, any>',
                     'Callable': '(...args: any[]) => any', 'object': 'any', 'Any': 'any'}.get(n, TYPE_RENAMES.get(n, n))
         if isinstance(node, ast.Constant) and isinstance(node.value, str):
             return TYPE_RENAMES.get(node.value, node.value)
@@ -812,6 +820,7 @@ class Module:
             items = ', '.join(self.expr(i.context_expr, scope) for i in node.items)
             return f'{indent}{self.todo(f"with {items}", node)}\n{indent}{{\n' + '\n'.join(body) + f'\n{indent}}}'
         if isinstance(node, (ast.Global, ast.Nonlocal)):
+            scope.globals.update(node.names)
             return ''
         raise Todo(f'statement {type(node).__name__}')
 
@@ -830,7 +839,11 @@ class Module:
         if isinstance(target, ast.Name):
             if scope.is_module():
                 scope.declare(target.id, const=True)
-                return f'const {ident(target.id)} = {value};'
+                ann = ': any[]' if value == '[]' else ': Set<any>' if value == 'new Set()' else ''
+                kw = 'let' if target.id in self.module_globals else 'const'
+                return f'{kw} {ident(target.id)}{ann} = {value};'
+            if target.id in scope.declared_globals():
+                return f'{ident(target.id)} = {value};'  # `global x`: assigns the module-level binding
             if target.id in scope.single and target.id not in scope.vars and not scope.is_param_upstream(target.id) and target.id not in scope.loop_vars:
                 # assigned exactly once, at the top level of the function: a const with an inferred type
                 scope.declare(target.id, const=True)
@@ -1035,7 +1048,31 @@ class Module:
             if isinstance(node, (ast.Subscript, ast.Call)) or (isinstance(node, ast.Attribute) and node.attr in ('symbols', 'securities', 'values', 'keys', 'insights', 'orders', 'contracts')):
                 self.uses_py = True
                 return f'py.truthy({self.expr(node, scope)})'
+            if isinstance(node, ast.Attribute) and self.is_collection_typed(node, scope):
+                self.uses_py = True
+                return f'py.truthy({self.expr(node, scope)})'
         return self.expr(node, scope)
+
+    def is_collection_typed(self, node, scope):
+        """the API property has a collection type (IReadOnlyList<Security>, Dictionary, array): Python truthiness is non-emptiness"""
+        if not (isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name)):
+            return False
+        if node.value.id == 'self':
+            owner = scope.cls.owner_type if scope.cls else None
+            member = resolve_member(owner, node.attr) if owner else None
+        else:
+            ptype = scope.param_type(node.value.id)
+            t = type_info(ptype) if ptype and ptype in GLOBAL_NAMES else None
+            member = resolve_member_of(t, node.attr) if t else None
+        if not member or member[0] not in ('prop', 'field'):
+            return False
+        ref = (member[2] or {}).get('type') or {}
+        if not isinstance(ref, dict):
+            return False
+        if ref.get('arr'):
+            return True
+        n = ref.get('n') or ''
+        return n in self.ENUMERABLE_RETURNS or n.startswith('System.Collections.Generic.') and '`' in n
 
     def expr(self, node, scope):
         try:
@@ -1640,7 +1677,10 @@ class Module:
         if name == 'type':
             return f'{a(0)}.constructor'
         if name == 'set':
-            return f'new Set({a(0)})' if args else 'new Set()'
+            if args:
+                self.uses_py = True
+                return f'py.set({a(0)})'  # equal managed values (Symbol) count once, as in a Python set
+            return 'new Set()'
         if name == 'dict':
             return f'new Map({a(0)})' if args else 'new Map<any, any>()'
         if name == 'tuple':
@@ -1712,6 +1752,24 @@ class Module:
     ENUMERABLE_RETURNS = {'System.Collections.Generic.List`1', 'System.Collections.Generic.IEnumerable`1', 'System.Collections.Generic.IList`1',
                           'System.Collections.Generic.IReadOnlyList`1', 'System.Collections.Generic.IReadOnlyCollection`1'}
 
+    def static_methods_of(self, cls_name):
+        """@staticmethod names of a module class and its module bases"""
+        out, seen = set(), set()
+        while cls_name and cls_name not in seen:
+            seen.add(cls_name)
+            out |= self.class_static_methods.get(cls_name, set())
+            cls_name = self.class_bases_all.get(cls_name)
+        return out
+
+    def static_class_of(self, cls_name, method):
+        seen = set()
+        while cls_name and cls_name not in seen:
+            seen.add(cls_name)
+            if method in self.class_static_methods.get(cls_name, set()):
+                return ident(cls_name)
+            cls_name = self.class_bases_all.get(cls_name)
+        return ident(cls_name or '')
+
     def returns_enumerable(self, node, scope):
         """the call returns a managed list (order_factory.combo_limit_order(...)): `a + b` concatenates, not op_Addition"""
         if not (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)):
@@ -1729,9 +1787,16 @@ class Module:
 
     def api_prop_type(self, node, scope):
         """the manifest type of `self.<api property>` (self.market_hours_database → MarketHoursDatabase), None when unknown"""
-        if not (isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name) and node.value.id == 'self' and scope.cls and scope.cls.owner_type):
+        if not (isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name)):
             return None
-        member = resolve_member(scope.cls.owner_type, node.attr)
+        if node.value.id == 'self':
+            if not (scope.cls and scope.cls.owner_type):
+                return None
+            member = resolve_member(scope.cls.owner_type, node.attr)
+        else:
+            ptype = scope.param_type(node.value.id)
+            t = type_info(ptype) if ptype and ptype in GLOBAL_NAMES else None
+            member = resolve_member_of(t, node.attr) if t else None
         if not member or member[0] not in ('prop', 'field'):
             return None
         ref = (member[2] or {}).get('type') or {}
@@ -1921,7 +1986,16 @@ class Module:
             return 'new Date()'
         if isinstance(recv, ast.Name) and recv.id == 'random':
             return {'random': 'Math.random()', 'randint': f'Math.floor(Math.random() * ({self.args(args, [], scope).replace(", ", " - ") if len(args) == 2 else "1"} + 1))'}.get(attr, self.todo(f'random.{attr}', node))
+        if attr == 'get_level_values' and isinstance(recv, ast.Attribute) and recv.attr == 'index' and len(args) == 1 and isinstance(args[0], ast.Constant):
+            level = {'time': 'endTime', 'symbol': 'symbol', 'expiry': 'expiry', 'strike': 'strike', 'type': 'optionRight'}.get(str(args[0].value).lower(), camel(str(args[0].value)))
+            self.uses_py = True
+            return f'py.list({self.expr(recv.value, scope)}).map((row: any) => row.{level})'  # pandas MultiIndex level → one value per row
         if isinstance(recv, ast.Name) and recv.id == 'itertools':
+            if attr == 'groupby' and 1 <= len(args) <= 2:
+                self.uses_py = True
+                return f'py.groupby({self.args(args, kwargs, scope, [{"name": "iterable"}, {"name": "key"}])})'
+            if attr == 'chain':
+                return f'[{", ".join("..." + self.expr(a, scope) for a in args)}]'
             raise Todo(f'itertools.{attr}')
         if isinstance(recv, ast.Name) and recv.id == 'time' and attr == 'sleep':
             return '/* time.sleep removed */ undefined'
@@ -1962,7 +2036,13 @@ class Module:
                 if params is None and attr in self.py_signatures:
                     params = self.py_signatures[attr]
         callee = self.attribute(func, scope, callee=True)
-        return f'{callee}({self.args(args, kwargs, scope, params)})'
+        if isinstance(recv, ast.Name) and recv.id == 'self' and scope.cls and attr in self.static_methods_of(scope.cls.name):
+            callee = f'{self.static_class_of(scope.cls.name, attr)}.{ident(attr)}'  # self.static_method(...) → ClassName.staticMethod(...)
+        call = f'{callee}({self.args(args, kwargs, scope, params)})'
+        if attr == 'history' and any(kw.arg == 'flatten' and isinstance(kw.value, ast.Constant) and kw.value.value is True for kw in kwargs):
+            self.uses_py = True
+            return f'py.flatten({call})'  # history(..., flatten=True): one row per data point of each collection/dictionary step
+        return call
 
     def subscript(self, node, scope):
         value = node.value
@@ -2212,6 +2292,8 @@ class Scope:
         self.cls = cls
         self.parent = parent
         self.vars = {}
+        self.param_types = {}  # parameter → TS type (annotation or override type): `changes: SecurityChanges`
+        self.globals = set()  # names declared `global` in this function
         self.var_class = {}  # local variable → python class of the module it was constructed from
         self.loop_vars = []
         self.caught = None
@@ -2257,6 +2339,21 @@ class Scope:
         while s:
             if name in s.vars:
                 return s.vars[name]
+            s = s.parent
+        return None
+
+    def declared_globals(self):
+        s, out = self, set()
+        while s:
+            out |= s.globals
+            s = s.parent
+        return out
+
+    def param_type(self, name):
+        s = self
+        while s:
+            if name in s.param_types:
+                return s.param_types[name]
             s = s.parent
         return None
 
