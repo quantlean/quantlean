@@ -1,0 +1,65 @@
+{
+  "name": "leanjs",
+  "version": "0.0.1",
+  "description": "QuantConnect LEAN engine for Node.js: backtesting and live trading in TypeScript via WebAssembly. Placeholder release, API under construction.",
+  "author": {
+    "name": "Petr Tripolsky",
+    "email": "tripolskypetr@gmail.com",
+    "url": "https://github.com/tripolskypetr"
+  },
+  "funding": {
+    "type": "individual",
+    "url": "http://paypal.me/tripolskypetr"
+  },
+  "license": "MIT",
+  "homepage": "https://github.com/qc-lean/leanjs#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/qc-lean/leanjs.git"
+  },
+  "bugs": {
+    "url": "https://github.com/qc-lean/leanjs/issues"
+  },
+  "keywords": [
+    "quantconnect",
+    "lean",
+    "algorithmic-trading",
+    "backtesting",
+    "live-trading",
+    "quant",
+    "trading",
+    "wasm",
+    "webassembly",
+    "dotnet",
+    "typescript",
+    "nodejs"
+  ],
+  "type": "module",
+  "main": "./index.mjs",
+  "module": "./index.mjs",
+  "types": "./types.d.ts",
+  "exports": {
+    ".": {
+      "types": "./types.d.ts",
+      "import": "./index.mjs",
+      "default": "./index.mjs"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.mjs",
+    "types.d.ts",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node ./index.mjs"
+  },
+  "sideEffects": false,
+  "publishConfig": {
+    "access": "public"
+  }
+}
