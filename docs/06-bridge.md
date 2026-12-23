@@ -126,7 +126,23 @@ C# → JS (`Marshal.Encode`): числа всех типов и `decimal` → `d
 
 ## Protected-члены
 
-В манифест (и в резолвер) входят все protected instance-члены, не только virtual: pythonnet даёт Python-наследникам доступ к protected-членам базы (`self.market_hours_database` в регрессионных алгоритмах), JS-наследники получают то же через `protected` в d.ts.
+В манифест (и в резолвер) входят все protected instance-члены, не только virtual: pythonnet даёт Python-наследникам доступ к protected-членам базы (`self.market_hours_database` в регрессионных алгоритмах), JS-наследники получают то же через `protected` в d.ts. То же для protected static членов (`QCAlgorithm.DataProvider`) и protected полей. Свойство с protected-сеттером (`IndicatorBase.Name { get; protected set; }`) в резолвере — записываемое (`MemberResolver.VisibleSetter`): `this.name = "Jose"` в наследнике `PythonIndicator` работает как в Python.
+
+## Запись в read-only член
+
+Если у managed-члена нет сеттера, `set`-ловушка прокси после неудачного `Reflect.set` определяет собственное свойство на JS-объекте (`Reflect.defineProperty(receiver, …)`): Python-алгоритмы свободно затеняют атрибуты экземпляра, и TS-порт ведёт себя так же вместо `TypeError: 'set' on proxy`.
+
+## Делегаты как функции
+
+Managed-делегат, пришедший в JS (`TimeInForce.GoodTilDate` — статическое свойство типа `Func<DateTime, TimeInForce>`), оборачивается в вызываемую функцию с `HANDLE`/`TYPE_ID` (`wrapDelegate`): `TimeInForce.GoodTilDate(expiry)` → `Interop.InvokeDelegate(handle, args, kinds)` → `Marshal.TryConvert` по параметрам `Invoke` → `DynamicInvoke`. При передаче назад в C# функция с `HANDLE` кодируется как handle, а не как JS-callback.
+
+## Enum как type-аргумент
+
+`isTypeRef` принимает и enum-объекты (замороженные объекты значений с `TYPE_ID`), поэтому `new (Lean.type("QuantConnect.Util.CircularQueue`1"))(OrderType, …)` закрывает generic-определение enum-типом; экземпляры и делегаты (с `HANDLE`) type-аргументами не считаются.
+
+## JSON
+
+`JSON.stringify(managed)` зовёт `toJSON` прокси → `Interop.ToJson` (`JsonConvert.SerializeObject` с конвертерами LEAN: `Symbol` → `{"value","id","permtick"}`); при ошибке сериализации — строковое представление. Это даёт порту `json.JsonConvert.serialize_object(...)` → `JSON.stringify(...)` без расхождения формата с pythonnet.
 
 ## Статические свойства с сеттером
 

@@ -12,7 +12,7 @@
 | 3. Мост JS↔C# | ✅ | `BasicTemplateAlgorithm` на TS = статистика C#; `schedule.on`, `consolidate` с колбэками, исключение в `onData` → `RuntimeError`; 5 TS-портов проходят |
 | 4. ApiGen, глобалы, JS-подклассы | ✅ | `api-manifest.json` + `types/globals.d.ts` (tsc strict = 0 ошибок), `tests/typings`; `extends AlphaModel/JsData/JsIndicator` — 3 порта со статистикой C#; 8/8 TS-портов, 12/12 тестов `test:bridge` |
 | 5. CLI и загрузчик | ✅ (без `object-store`, `library`, `report`, `research`) | `qc-lean init && create-project T && backtest T` в пустой папке → `T/backtests/<ts>/` в формате LEAN, статистика = BasicTemplate; стартовый проект проходит `tsc`; `--debug inspector` ждёт отладчик на 9229; 29 тестов `test:cli` |
-| 6. Корпус паритета TS | ⏳ batch 1–4 | 248 каталогов в `tests/parity/` (батчи 1–4 + ручные порты + базовые классы) проходят tsc и совпадают с C#-статистикой и счётчиками данных, кроме 2 known-failures и 1 записи с `CanRunLocally == false`: `QC_REGRESSION=all vitest run tests/regression/typescript.test.mjs`; остаётся ~130 пар X.cs+X.py ([08-parity-corpus.md](08-parity-corpus.md)) |
+| 6. Корпус паритета TS | ⏳ batch 1–5 | 310 каталогов в `tests/parity/` (батчи 1–5 + ручные порты + базовые классы) проходят tsc и совпадают с C#-статистикой и счётчиками данных, кроме 2 known-failures и 1 записи с `CanRunLocally == false`: `QC_REGRESSION=all vitest run tests/regression/typescript.test.mjs`; остаётся ~130 пар X.cs+X.py ([08-parity-corpus.md](08-parity-corpus.md)) |
 | 7. Live-контур C# | ⏳ | |
 | 8. JS-брокер, live-команды | ⏳ | |
 | 9. optimize/data/build | ⏳ | |
@@ -104,6 +104,13 @@
 - Прочие наборы после правок моста: `tests/bridge`, `tests/cli`, `tests/typings` — 33/33.
 - Диагностика: `this.log()` из алгоритма теряется при runtime error до сброса результатов — для отладки порта надёжнее `console.error` (попадает в вывод vitest).
 
+
+### Фаза 6 — корпус паритета, batch 5 ([08-parity-corpus.md](08-parity-corpus.md))
+- Batch 5 (следующие 60 пар): черновики транслятора + 5 ручных портов (`HistoryAlgorithm`, `HistoryAuxiliaryDataRegressionAlgorithm`, `DescendingCustomDataObjectStoreRegressionAlgorithm`, `ObjectStoreHelpersRegressionAlgorithm`, `OptionIndicatorsMirrorContractsRegressionAlgorithm`). Первый прогон 51/60, после правок 60/60.
+- Мост ([06-bridge.md](06-bridge.md)): managed-делегаты в JS — вызываемые функции (`TimeInForce.GoodTilDate(expiry)` через `Interop.InvokeDelegate`); enum-объекты как type-аргументы generic-конструкторов (`new CircularQueue<OrderType>`); protected-сеттеры доступны JS-наследникам (`this.name = …` в `PythonIndicator`); запись в read-only член становится собственным свойством JS-объекта (как атрибут Python); `JSON.stringify(managed)` — Newtonsoft-сериализация (`Interop.ToJson`); protected static члены и protected поля в манифесте/d.ts.
+- Транслятор: `float('inf'|'nan')`, `list.clear()` → `py.clear`, поля модульных классов в верхнем регистре (`symbol_data.EMA`) сохраняют имя, `Random(seed)` → `py.Random` (генератор .NET), `from math import …` → `Math.*`/`py.copysign`, `json.JsonConvert` → `JSON`, статические члены через `self.`/свойство (`MarketHoursDatabase.getDatabaseSymbolKey`), выбор перегрузки по совпадению имён параметров и сдвиг на type-first generic-перегрузках, generic-классы `X[T](…)` → `new (Lean.type("…`1"))(T, …)`, managed-списки из API-методов складываются конкатенацией (`py.add`), `and/or` со значением (не булевым) в лямбдах → `py.and_/or_`, неизвестные исключения → `Error` с `name`.
+- Прелюдия: `py.isinf/copysign/and_/or_/brentq/clear`, `py.Random`, конкатенация managed-списков в `py.add`.
+- Проверка: `tsc` 0 ошибок (310 каталогов), batch 5 60/60, `tests/bridge`+`tests/typings`+`tests/cli` 33/33; регенерация более ранних черновиков новыми правилами меняет только типы параметров (`any` → конкретные) и аннотации `any[]`.
 
 ### Фаза 6 — корпус паритета, batch 4 ([08-parity-corpus.md](08-parity-corpus.md))
 - Batch 4 (следующие 58 пар; `CallbackCommandRegressionAlgorithm` и `OptionPriceModelForOptionStylesBaseRegressionAlgorithm` исключены как незапускаемые локально): черновики транслятора + 5 ручных портов (pandas-история, `FoldingCollection` во вселенной Dropbox). После первого прогона 49/58, затем 9 падений разобраны до 58/58.

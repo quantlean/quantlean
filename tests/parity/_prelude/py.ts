@@ -134,7 +134,7 @@ export function delItem(container: unknown, key: unknown): void {
 }
 
 /** x[-1] style access on sequences */
-export function at<T>(seq: ArrayLike<T> | Iterable<T>, index: number): T {
+export function at<T = any>(seq: ArrayLike<T> | Iterable<T> | null | undefined, index: number): T {
   const arr = Array.isArray(seq) || typeof seq === 'string' ? (seq as ArrayLike<T>) : list(seq as Iterable<T>);
   return getItem(arr, index) as T;
 }
@@ -296,6 +296,104 @@ export function mod(a: any, b: any): any {
 export function timestamp(d: Date): number { return d.getTime() / 1000; }
 export function isclose(a: number, b: number, relTol = 1e-9, absTol = 0): boolean {
   return Math.abs(a - b) <= Math.max(relTol * Math.max(Math.abs(a), Math.abs(b)), absTol);
+}
+export function isinf(x: number): boolean { return x === Infinity || x === -Infinity; }
+/** math.copysign */
+export function copysign(a: number, b: number): number { return Math.abs(a) * (b < 0 || Object.is(b, -0) ? -1 : 1); }
+/** `a and b` / `a or b` as values: the operand itself, not a boolean (lambda bar: self.called() and bar) */
+export function and_(a: any, b: () => any): any { return truthy(a) ? b() : a; }
+export function or_(a: any, b: () => any): any { return truthy(a) ? a : b(); }
+
+/**
+ * Brent's root finder (scipy.optimize.brentq / MathNet Brent.FindRoot): a root of f in [a, b] where f(a) and f(b) differ in sign
+ */
+export function brentq(f: (x: number) => number, a: number, b: number, xtol = 1e-8, maxiter = 100): number {
+  let fa = f(a), fb = f(b);
+  if (fa === 0) return a;
+  if (fb === 0) return b;
+  if (Math.sign(fa) === Math.sign(fb)) throw new Error('brentq: f(a) and f(b) must have different signs');
+  let c = a, fc = fa, d = b - a, e = d;
+  for (let i = 0; i < maxiter; i++) {
+    if (Math.sign(fb) === Math.sign(fc)) { c = a; fc = fa; d = b - a; e = d; }
+    if (Math.abs(fc) < Math.abs(fb)) { a = b; b = c; c = a; fa = fb; fb = fc; fc = fa; }
+    const tol = 2 * Number.EPSILON * Math.abs(b) + xtol / 2;
+    const m = (c - b) / 2;
+    if (Math.abs(m) <= tol || fb === 0) return b;
+    if (Math.abs(e) >= tol && Math.abs(fa) > Math.abs(fb)) {
+      const s = fb / fa;
+      let p: number, q: number;
+      if (a === c) { p = 2 * m * s; q = 1 - s; }
+      else { const qa = fa / fc, r = fb / fc; p = s * (2 * m * qa * (qa - r) - (b - a) * (r - 1)); q = (qa - 1) * (r - 1) * (s - 1); }
+      if (p > 0) q = -q; else p = -p;
+      if (2 * p < Math.min(3 * m * q - Math.abs(tol * q), Math.abs(e * q))) { e = d; d = p / q; }
+      else { d = m; e = m; }
+    } else { d = m; e = m; }
+    a = b; fa = fb;
+    b += Math.abs(d) > tol ? d : (m > 0 ? tol : -tol);
+    fb = f(b);
+  }
+  throw new Error('brentq: failed to converge');
+}
+
+/**
+ * System.Random with a seed: the .NET subtractive generator (Knuth), so `Random(387510346).Next(0, n)` gives the same
+ * sequence as in C# (CustomFillModel in CustomModelsAlgorithm)
+ */
+export class Random {
+  private readonly seedArray = new Int32Array(56);
+  private inext = 0;
+  private inextp = 21;
+  constructor(seed: number = Date.now() | 0) {
+    const MBIG = 2147483647, MSEED = 161803398;
+    const subtraction = seed === -2147483648 ? 2147483647 : Math.abs(seed | 0);
+    let mj = MSEED - subtraction;
+    this.seedArray[55] = mj;
+    let mk = 1;
+    let ii = 0;
+    for (let i = 1; i < 55; i++) {
+      if ((ii += 21) >= 55) ii -= 55;
+      this.seedArray[ii] = mk;
+      mk = mj - mk;
+      if (mk < 0) mk += MBIG;
+      mj = this.seedArray[ii];
+    }
+    for (let k = 1; k < 5; k++) {
+      for (let i = 1; i < 56; i++) {
+        let n = i + 30;
+        if (n >= 55) n -= 55;
+        this.seedArray[i] -= this.seedArray[1 + n];
+        if (this.seedArray[i] < 0) this.seedArray[i] += MBIG;
+      }
+    }
+  }
+  private internalSample(): number {
+    const MBIG = 2147483647;
+    let locINext = this.inext, locINextp = this.inextp;
+    if (++locINext >= 56) locINext = 1;
+    if (++locINextp >= 56) locINextp = 1;
+    let retVal = this.seedArray[locINext] - this.seedArray[locINextp];
+    if (retVal === MBIG) retVal--;
+    if (retVal < 0) retVal += MBIG;
+    this.seedArray[locINext] = retVal;
+    this.inext = locINext;
+    this.inextp = locINextp;
+    return retVal;
+  }
+  private sample(): number { return this.internalSample() * (1.0 / 2147483647); }
+  private sampleForLargeRange(): number {
+    let result = this.internalSample();
+    if (this.internalSample() % 2 === 0) result = -result;
+    return (result + 2147483646.0) / 4294967293.0;
+  }
+  /** Next(), Next(max), Next(min, max) */
+  next(a?: number, b?: number): number {
+    if (a === undefined) return this.internalSample();
+    if (b === undefined) return Math.trunc(this.sample() * a);
+    const range = b - a;
+    if (range <= 2147483647) return Math.trunc(this.sample() * range) + a;
+    return Math.trunc(this.sampleForLargeRange() * range) + a;
+  }
+  nextDouble(): number { return this.sample(); }
 }
 
 /** Python `isinstance` over managed proxies, JS classes and primitives */
@@ -568,7 +666,20 @@ function managedOperator(name: string, a: unknown, b: unknown): any {
   return (b as unknown as Operand)[OPERATOR](name, a, true);
 }
 /** a + b: Date + TimeSpan, TimeSpan + TimeSpan, string concat, numbers, arrays, managed operators */
+/** a managed List/IEnumerable (not a dictionary, not a string): `a + b` concatenates as pythonnet does */
+const isManagedList = (x: unknown): boolean => {
+  if (!isManaged(x)) return false;
+  const bridge = (globalThis as any).Lean?.bridge;
+  const info = bridge?.typeInfo((x as AnyRec)[bridge.TYPE_ID]) as { isEnumerable?: boolean; isDictionary?: boolean } | undefined;
+  return !!info && !!info.isEnumerable && !info.isDictionary;
+};
+/** list.clear(): JS arrays, Sets/Maps and managed collections */
+export function clear(x: unknown): void {
+  if (Array.isArray(x)) x.length = 0;
+  else ((x as AnyRec).clear as () => void)();
+}
 export function add(a: any, b: any): any {
+  if (isManagedList(a) || isManagedList(b)) return [...iter(a), ...iter(b)]; // List<T> + List<T> through pythonnet concatenates
   if ((isManaged(a) || isManaged(b)) && !isSpan(a) && !isSpan(b)) return managedOperator('op_Addition', a, b);
   if (a instanceof Date && isSpan(b)) return addSpan(a, b);
   if (isSpan(a) && b instanceof Date) return addSpan(b, a);

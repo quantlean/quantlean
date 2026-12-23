@@ -136,7 +136,7 @@ declare global {
        * Cancel the insights of the given symbols
        * @param symbols Symbols we want to cancel insights for
        */
-      cancel(symbols: Iterable<QCSymbol>): void;
+      cancel(symbols: Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>): void;
       /**
        * Cancel the given insights
        * @param insights Insights to cancel
@@ -146,7 +146,7 @@ declare global {
        * Expire the insights of the given symbols
        * @param symbols Symbols we want to expire insights for
        */
-      expire(symbols: Iterable<QCSymbol>): void;
+      expire(symbols: Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>): void;
       /**
        * Expire the given insights
        * @param insights Insights to expire
@@ -3928,6 +3928,10 @@ declare global {
        */
       getBenchmark(securities: SecurityManager): IBenchmark;
       /**
+       * Returns a readonly dictionary of binance default markets
+       */
+      protected static getDefaultMarkets(marketName: string): ManagedDictionary<SecurityType, string>;
+      /**
        * Provides Binance fee model
        */
       getFeeModel(security: Security): IFeeModel;
@@ -4512,6 +4516,12 @@ declare global {
        */
       getBuyingPowerModel(security: Security, accountType: AccountType): IBuyingPowerModel;
       /**
+       * Gets the default markets for different security types, with an option to override the market name for Crypto securities.
+       * @param marketName The default market name for Crypto securities.
+       * @returns A read-only dictionary where the keys are `SecurityType` and the values are market names.
+       */
+      protected static getDefaultMarkets(marketName: string): ManagedDictionary<SecurityType, string>;
+      /**
        * Provides Coinbase fee model
        */
       getFeeModel(security: Security): IFeeModel;
@@ -4911,6 +4921,10 @@ declare global {
        * @returns The benchmark for this brokerage
        */
       getBenchmark(securities: SecurityManager): IBenchmark;
+      /**
+       * Returns a readonly dictionary of FTX default markets
+       */
+      protected static getDefaultMarkets(market: string): ManagedDictionary<SecurityType, string>;
       /**
        * Provides FTX fee model
        * @param security The security to get a fee model for
@@ -6438,6 +6452,10 @@ declare global {
        * The algorithm instance
        */
       protected algorithm: IAlgorithm;
+      /**
+       * Command json settings
+       */
+      protected static readonly Settings: any;
       /**
        * Acknowledge a command that has been executed
        * @param command The command that was executed
@@ -8729,6 +8747,26 @@ declare global {
        */
       value: number;
       /**
+       * A list of all `Resolution`
+       */
+      protected static readonly AllResolutions: ManagedList<Resolution>;
+      /**
+       * A list of `Daily`
+       */
+      protected static readonly DailyResolution: ManagedList<Resolution>;
+      /**
+       * A list of high `Resolution`, including minute, second, and tick.
+       */
+      protected static readonly HighResolution: ManagedList<Resolution>;
+      /**
+       * A list of `Minute`
+       */
+      protected static readonly MinuteResolution: ManagedList<Resolution>;
+      /**
+       * A list of resolutions supported by Options
+       */
+      protected static readonly OptionResolutions: ManagedList<Resolution>;
+      /**
        * Return a new instance clone of this object, used in fill forward
        * This base implementation uses reflection to copy all public fields and properties
        * @param fillForward True if this is a fill forward clone
@@ -9682,6 +9720,7 @@ declare global {
        * Gets a clone of the data being currently consolidated
        */
       readonly workingData: IBaseData;
+      protected _workingBar: TConsolidated;
       /**
        * Event handler that fires when a new piece of data is produced. We define this as a 'new'
        * event so we can expose it as a `TConsolidated` instead of a `BaseData` instance
@@ -11316,19 +11355,19 @@ declare global {
        * @param tickType Type of tick data
        * @returns Returns true if subscribed; otherwise false
        */
-      protected subscribe(symbols: Iterable<QCSymbol>, tickType: TickType): boolean;
+      protected subscribe(symbols: Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>, tickType: TickType): boolean;
       /**
        * Decrement number of subscribers for current `TickType`
        * @param dataConfig defines the subscription configuration data.
        */
-      unsubscribe(dataConfig: SubscriptionDataConfig | Iterable<QCSymbol>, arg1?: TickType): void;
+      unsubscribe(dataConfig: SubscriptionDataConfig | Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>, arg1?: TickType): void;
       /**
        * Describes the way `IDataQueueHandler` implements unsubscription
        * @param symbols Symbols to unsubscribe
        * @param tickType Type of tick data
        * @returns Returns true if unsubscribed; otherwise false
        */
-      protected unsubscribe(symbols: Iterable<QCSymbol>, tickType: TickType): boolean;
+      protected unsubscribe(symbols: Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>, tickType: TickType): boolean;
     }
     /**
      * Simple data cache provider, writes and reads directly from disk
@@ -11388,6 +11427,14 @@ declare global {
        * Default no dividend payout
        */
       static readonly DefaultDividendYieldRate: number;
+      /**
+       * Task to clear the cache
+       */
+      protected static _cacheClearTask: any;
+      /**
+       * The dividends by symbol
+       */
+      protected static _corporateEventsCache: ManagedDictionary<QCSymbol, ManagedList<BaseData>>;
       /**
        * Creates a new instance for the given option symbol
        */
@@ -11520,18 +11567,18 @@ declare global {
        * @param symbols Symbols to subscribe
        * @param tickType Type of tick data
        */
-      protected subscribe(symbols: Iterable<QCSymbol>, tickType: TickType): boolean;
+      protected subscribe(symbols: Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>, tickType: TickType): boolean;
       /**
        * Decrement number of subscribers for current `TickType`
        * @param dataConfig defines the subscription configuration data.
        */
-      unsubscribe(dataConfig: SubscriptionDataConfig | Iterable<QCSymbol>, arg1?: TickType): void;
+      unsubscribe(dataConfig: SubscriptionDataConfig | Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>, arg1?: TickType): void;
       /**
        * The way Brokerage unsubscribes from symbol tickers
        * @param symbols Symbols to unsubscribe
        * @param tickType Type of tick data
        */
-      protected unsubscribe(symbols: Iterable<QCSymbol>, tickType: TickType): boolean;
+      protected unsubscribe(symbols: Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>, tickType: TickType): boolean;
       /**
        * Creates an instance of `EventBasedDataQueueHandlerSubscriptionManager` with a single channel name
        */
@@ -38159,7 +38206,7 @@ declare global {
        * @param universeSettings The universe settings to use, will default to algorithm's if not provided
        * @returns A configured new universe instance
        */
-      static usa(selector: (arg0: Enumerable<Fundamental>) => Iterable<QCSymbol>, universeSettings?: UniverseSettings): FundamentalUniverseFactory;
+      static usa(selector: (arg0: Enumerable<Fundamental>) => Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>, universeSettings?: UniverseSettings): FundamentalUniverseFactory;
       /**
        * Creates a new fundamental universe for the USA market
        * @param selector The selector function
@@ -70978,6 +71025,10 @@ declare global {
        */
       getInterestRate(date: Date): number;
       /**
+       * Generate the daily historical US primary credit rate
+       */
+      protected static getInterestRateProvider(): ManagedDictionary<Date, number>;
+      /**
        * Parse the string into the interest rate date and value
        * @param csvLine The csv line to be parsed
        * @param date Parsed interest rate date
@@ -71002,7 +71053,7 @@ declare global {
        * @param startTimeUtc The starting date/time (UTC)
        * @param endTimeUtc The ending date/time (UTC)
        */
-      downloadAndSave(brokerage: IBrokerage, symbols: Iterable<QCSymbol>, startTimeUtc: Date, endTimeUtc: Date): void;
+      downloadAndSave(brokerage: IBrokerage, symbols: Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>, startTimeUtc: Date, endTimeUtc: Date): void;
       /**
        * Given the constructor parameters, write out the data in LEAN format.
        * @param source IEnumerable source of the data: sorted from oldest to newest.
@@ -71173,7 +71224,7 @@ declare global {
        * Creates a copy of this chain with only the given contracts
        * @param contracts The contracts to keep
        */
-      protected createChain(contracts: Iterable<T>): TSelf;
+      protected createChain(contracts: Iterable<Arg<T>>): TSelf;
       /**
        * Creates the filter universe over the contracts of this chain
        */
@@ -71498,7 +71549,7 @@ declare global {
        * @param data The data source for this data dictionary
        * @param keySelector Delegate used to select a key from the value
        */
-      constructor(data: Iterable<T>, keySelector: (arg0: T) => QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string);
+      constructor(data: Iterable<Arg<T>>, keySelector: (arg0: T) => QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string);
       /**
        * Initializes a new instance of the `DataDictionary`1` class.
        * @param time The time this data was emitted.
@@ -73515,6 +73566,7 @@ declare global {
        * Volume:
        */
       volume: number;
+      protected initialized: number;
       /**
        * Return a new instance clone of this object, used in fill forward
        * @param fillForward True if this is a fill forward clone
@@ -73833,6 +73885,10 @@ declare global {
        * The short availability provider
        */
       protected brokerage: string;
+      /**
+       * The data provider instance to use
+       */
+      protected static dataProvider: IDataProvider;
       /**
        * Gets interest rate charged on borrowed shares for a given asset.
        * @param symbol Symbol to lookup fee rate
@@ -74882,7 +74938,7 @@ declare global {
        * @param underlying The associated underlying price data if any
        * @param filteredContracts The contracts selected by the universe
        */
-      constructor(time: Date, endTime: Date, symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, data?: Iterable<BaseData>, underlying?: BaseData, filteredContracts?: Iterable<QCSymbol>);
+      constructor(time: Date, endTime: Date, symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, data?: Iterable<BaseData>, underlying?: BaseData, filteredContracts?: Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>);
       /**
        * Initializes a new instance of the `BaseDataCollection` class
        * @param time The start time of this data
@@ -74892,7 +74948,7 @@ declare global {
        * @param underlying The associated underlying price data if any
        * @param filteredContracts The contracts selected by the universe
        */
-      constructor(time: Date, endTime: Date, symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, data: Iterable<BaseData>, underlying: BaseData, filteredContracts: Iterable<QCSymbol>);
+      constructor(time: Date, endTime: Date, symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, data: Iterable<BaseData>, underlying: BaseData, filteredContracts: Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>);
       /**
        * Copy constructor for `BaseDataCollection`
        * @param other The base data collection being copied
@@ -75089,14 +75145,14 @@ declare global {
        * @param universeSettings The settings used for new subscriptions generated by this universe
        * @param selector Returns the symbols that should be included in the universe
        */
-      constructor(universeSettings: UniverseSettings, selector: (arg0: Enumerable<CoarseFundamental>) => Iterable<QCSymbol>);
+      constructor(universeSettings: UniverseSettings, selector: (arg0: Enumerable<CoarseFundamental>) => Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>);
       /**
        * Initializes a new instance of the `CoarseFundamentalUniverse` class
        * @param symbol Defines the symbol to use for this universe
        * @param universeSettings The settings used for new subscriptions generated by this universe
        * @param selector Returns the symbols that should be included in the universe
        */
-      constructor(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, universeSettings: UniverseSettings, selector: (arg0: Enumerable<CoarseFundamental>) => Iterable<QCSymbol>);
+      constructor(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, universeSettings: UniverseSettings, selector: (arg0: Enumerable<CoarseFundamental>) => Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>);
     }
     /**
      * ConstituentsUniverse allows performing universe selection based on an
@@ -75111,7 +75167,7 @@ declare global {
        * @param universeSettings The universe settings to use
        * @param filterFunc The constituents filter function
        */
-      constructor(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, universeSettings: UniverseSettings, filterFunc: (arg0: Enumerable<ConstituentsUniverseData>) => Iterable<QCSymbol>);
+      constructor(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, universeSettings: UniverseSettings, filterFunc: (arg0: Enumerable<ConstituentsUniverseData>) => Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>);
       /**
        * Creates a new instance of the `ConstituentsUniverse`
        * @param symbol The universe symbol
@@ -75185,14 +75241,14 @@ declare global {
        * @param universeSettings The universe settings to use
        * @param constituentsFilter User-provided function to filter constituents universe with
        */
-      constructor(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, universeSettings: UniverseSettings, constituentsFilter?: (arg0: Enumerable<T>) => Iterable<QCSymbol>);
+      constructor(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, universeSettings: UniverseSettings, constituentsFilter?: (arg0: Enumerable<T>) => Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>);
       /**
        * Creates a new instance of the `ConstituentsUniverse`
        * @param subscriptionDataConfig The universe configuration to use
        * @param universeSettings The universe settings to use
        * @param constituentsFilter User-provided function to filter constituents universe with
        */
-      constructor(subscriptionDataConfig: SubscriptionDataConfig, universeSettings: UniverseSettings, constituentsFilter?: (arg0: Enumerable<T>) => Iterable<QCSymbol>);
+      constructor(subscriptionDataConfig: SubscriptionDataConfig, universeSettings: UniverseSettings, constituentsFilter?: (arg0: Enumerable<T>) => Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>);
     }
     /**
      * Continuous contract universe selection that based on the requested mapping mode will select each symbol
@@ -75396,7 +75452,7 @@ declare global {
        * @param universeSettings Universe settings
        * @param constituentsFilter The filter function used to filter out ETF constituents from the universe
        */
-      constructor(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, universeSettings: UniverseSettings, constituentsFilter?: (arg0: Enumerable<ETFConstituentUniverse>) => Iterable<QCSymbol>);
+      constructor(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, universeSettings: UniverseSettings, constituentsFilter?: (arg0: Enumerable<ETFConstituentUniverse>) => Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>);
     }
     /**
      * Provides a universe that can be filtered with a `FineFundamental` selection function
@@ -75411,7 +75467,7 @@ declare global {
        * @param universe The universe to be filtered
        * @param fineSelector The fine selection function
        */
-      constructor(universe: Universe, fineSelector: (arg0: Enumerable<FineFundamental>) => Iterable<QCSymbol>);
+      constructor(universe: Universe, fineSelector: (arg0: Enumerable<FineFundamental>) => Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>);
     }
     /**
      * Defines a universe that reads fine us equity data
@@ -75435,14 +75491,14 @@ declare global {
        * @param universeSettings The settings used for new subscriptions generated by this universe
        * @param selector Returns the symbols that should be included in the universe
        */
-      constructor(universeSettings: UniverseSettings, selector: (arg0: Enumerable<FineFundamental>) => Iterable<QCSymbol>);
+      constructor(universeSettings: UniverseSettings, selector: (arg0: Enumerable<FineFundamental>) => Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>);
       /**
        * Initializes a new instance of the `FineFundamentalUniverse` class
        * @param symbol Defines the symbol to use for this universe
        * @param universeSettings The settings used for new subscriptions generated by this universe
        * @param selector Returns the symbols that should be included in the universe
        */
-      constructor(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, universeSettings: UniverseSettings, selector: (arg0: Enumerable<FineFundamental>) => Iterable<QCSymbol>);
+      constructor(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, universeSettings: UniverseSettings, selector: (arg0: Enumerable<FineFundamental>) => Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>);
     }
     /**
      * Provides a functional implementation of `Universe`
@@ -75454,7 +75510,7 @@ declare global {
        * @param universeSettings The settings used for new subscriptions generated by this universe
        * @param universeSelector Returns the symbols that should be included in the universe
        */
-      constructor(configuration: SubscriptionDataConfig, universeSettings: UniverseSettings, universeSelector: (arg0: Enumerable<BaseData>) => Iterable<QCSymbol>);
+      constructor(configuration: SubscriptionDataConfig, universeSettings: UniverseSettings, universeSelector: (arg0: Enumerable<BaseData>) => Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>);
     }
     /**
      * Provides a functional implementation of `Universe`
@@ -75473,7 +75529,7 @@ declare global {
        * @param universeSettings The settings used for new subscriptions generated by this universe
        * @param universeSelector Returns the symbols that should be included in the universe
        */
-      constructor(configuration: SubscriptionDataConfig, universeSettings: UniverseSettings, universeSelector: (arg0: Enumerable<T>) => Iterable<QCSymbol>);
+      constructor(configuration: SubscriptionDataConfig, universeSettings: UniverseSettings, universeSelector: (arg0: Enumerable<T>) => Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>);
     }
     /**
      * Provides a universe that can be filtered with a `Fundamental` selection function
@@ -75488,7 +75544,7 @@ declare global {
        * @param universe The universe to be filtered
        * @param fundamentalSelector The fundamental selection function
        */
-      constructor(universe: Universe, fundamentalSelector: (arg0: Enumerable<Fundamental>) => Iterable<QCSymbol>);
+      constructor(universe: Universe, fundamentalSelector: (arg0: Enumerable<Fundamental>) => Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>);
     }
     /**
      * Fundamental data provider service
@@ -75538,7 +75594,7 @@ declare global {
        * @param universeSettings The settings used for new subscriptions generated by this universe
        * @param selector Returns the symbols that should be included in the universe
        */
-      constructor(market: string, universeSettings: UniverseSettings, selector: (arg0: Enumerable<Fundamental>) => Iterable<QCSymbol>);
+      constructor(market: string, universeSettings: UniverseSettings, selector: (arg0: Enumerable<Fundamental>) => Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>);
       /**
        * Initializes a new instance of the `FundamentalUniverseFactory` class
        * @param market The target market
@@ -75552,7 +75608,7 @@ declare global {
        * @param universeSettings The settings used for new subscriptions generated by this universe
        * @param selector Returns the symbols that should be included in the universe
        */
-      constructor(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, universeSettings: UniverseSettings, selector: (arg0: Enumerable<Fundamental>) => Iterable<QCSymbol>);
+      constructor(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, universeSettings: UniverseSettings, selector: (arg0: Enumerable<Fundamental>) => Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>);
     }
     /**
      * Represents a universe of futures data
@@ -75562,6 +75618,10 @@ declare global {
        * Gets the CSV header string for this universe entry
        */
       static readonly CsvHeader: string;
+      /**
+       * Caches a symbol
+       */
+      protected static cacheSymbol(key: { item1: SecurityType; item2: string; item3: string; item4: Date }, symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string): void;
       /**
        * Creates a copy of the instance
        * @returns Clone of the instance
@@ -75584,6 +75644,10 @@ declare global {
        * Gets the CSV string representation of this universe entry
        */
       static toCsv(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, open: number, high: number, low: number, close: number, volume: number, openInterest: number | null): string;
+      /**
+       * Tries to get a symbol from the cache
+       */
+      protected static tryGetCachedSymbol(key: { item1: SecurityType; item2: string; item3: string; item4: Date }, symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string | null): [boolean, QCSymbol | null];
       /**
        * Creates a new instance of the `FutureUniverse` class
        */
@@ -75752,6 +75816,10 @@ declare global {
        */
       add(newDataPoint: BaseData): void;
       /**
+       * Caches a symbol
+       */
+      protected static cacheSymbol(key: { item1: SecurityType; item2: string; item3: string; item4: Date; item5: number; item6: OptionRight }, symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string): void;
+      /**
        * Creates a copy of the instance
        * @returns Clone of the instance
        */
@@ -75771,6 +75839,10 @@ declare global {
        * Gets the CSV string representation of this universe entry
        */
       static toCsv(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, open: number, high: number, low: number, close: number, volume: number, openInterest: number | null, impliedVolatility: number | null, greeks: Greeks): string;
+      /**
+       * Tries to get a symbol from the cache
+       */
+      protected static tryGetCachedSymbol(key: { item1: SecurityType; item2: string; item3: string; item4: Date; item5: number; item6: OptionRight }, symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string | null): [boolean, QCSymbol | null];
       /**
        * Creates a new instance of the `OptionUniverse` class
        */
@@ -75834,7 +75906,7 @@ declare global {
        * @param selector Selector function accepting the date time firing time and returning the universe selected symbols
        * @param settings Universe settings for subscriptions added via this universe, null will default to algorithm's universe settings
        */
-      constructor(timeZone: DateTimeZone, dateRule: IDateRule, timeRule: ITimeRule, selector: (arg0: Date) => Iterable<QCSymbol>, settings?: UniverseSettings);
+      constructor(timeZone: DateTimeZone, dateRule: IDateRule, timeRule: ITimeRule, selector: (arg0: Date) => Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>, settings?: UniverseSettings);
       /**
        * Initializes a new instance of the `ScheduledUniverse` class
        * @param dateRule Date rule defines what days the universe selection function will be invoked
@@ -75842,7 +75914,7 @@ declare global {
        * @param selector Selector function accepting the date time firing time and returning the universe selected symbols
        * @param settings Universe settings for subscriptions added via this universe, null will default to algorithm's universe settings
        */
-      constructor(dateRule: IDateRule, timeRule: ITimeRule, selector: (arg0: Date) => Iterable<QCSymbol>, settings?: UniverseSettings);
+      constructor(dateRule: IDateRule, timeRule: ITimeRule, selector: (arg0: Date) => Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>, settings?: UniverseSettings);
     }
     /**
      * Defines the additions and subtractions to the algorithm's security subscriptions
@@ -75946,7 +76018,7 @@ declare global {
      * Delegate type for the `SelectSymbols` method
      * @returns The symbols selected by the universe
      */
-    type SelectSymbolsUniverseDecorator_SelectSymbolsDelegate = (utcTime: Date, data: BaseDataCollection) => Iterable<QCSymbol>;
+    type SelectSymbolsUniverseDecorator_SelectSymbolsDelegate = (utcTime: Date, data: BaseDataCollection) => Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>;
     /**
      * Defines the parameters required to add a subscription to a data feed.
      */
@@ -76091,7 +76163,7 @@ declare global {
        * Event invocator for the `SelectionChanged` event
        * @param selection The current universe selection
        */
-      protected onSelectionChanged(selection?: Iterable<QCSymbol>): void;
+      protected onSelectionChanged(selection?: Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>): void;
       /**
        * Performs universe selection using the data specified
        * @param utcTime The current utc time
@@ -76145,7 +76217,7 @@ declare global {
       /**
        * Creates a new instance
        */
-      constructor(currentSelection: Iterable<QCSymbol>);
+      constructor(currentSelection: Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>);
     }
     /**
      * Provides a value to indicate that no changes should be made to the universe.
@@ -76486,7 +76558,7 @@ declare global {
        * @param interval The interval at which selection should be performed
        * @param symbols The initial set of symbols in this universe
        */
-      constructor(configuration: SubscriptionDataConfig, universeSettings: UniverseSettings, interval: TimeSpan, symbols: Iterable<QCSymbol>);
+      constructor(configuration: SubscriptionDataConfig, universeSettings: UniverseSettings, interval: TimeSpan, symbols: Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>);
       /**
        * Initializes a new instance of the `UserDefinedUniverse` class
        * @param configuration The configuration used to resolve the data for universe selection
@@ -77638,15 +77710,15 @@ declare global {
        * @param batchSize The number of items per batch
        * @returns An enumerable of lists
        */
-      static batchBy<T>(tType: ManagedType<T>, enumerable: Iterable<T>, batchSize: number): Enumerable<ManagedList<T>>;
-      static batchBy<T>(enumerable: Iterable<T>, batchSize: number): Enumerable<ManagedList<T>>;
+      static batchBy<T>(tType: ManagedType<T>, enumerable: Iterable<Arg<T>>, batchSize: number): Enumerable<ManagedList<T>>;
+      static batchBy<T>(enumerable: Iterable<Arg<T>>, batchSize: number): Enumerable<ManagedList<T>>;
       /**
        * Extension method to clear all items from a thread safe queue
        * Small risk of race condition if a producer is adding to the list.
        * @param queue queue object
        */
-      static clear<T>(tType: ManagedType<T>, queue: Iterable<T>): void;
-      static clear<T>(queue: Iterable<T>): void;
+      static clear<T>(tType: ManagedType<T>, queue: Iterable<Arg<T>>): void;
+      static clear<T>(queue: Iterable<Arg<T>>): void;
       /**
        * Determines if an order with the specified `direction` would close a position with the
        * specified `side`
@@ -77679,8 +77751,8 @@ declare global {
        * an `IEnumerable`1` from a python method returning an array, plus the fact that
        * `Unchanged` can not be cast to an array
        */
-      static convertSelectionSymbolDelegate<T>(tType: ManagedType<T>, selector: (arg0: T) => any): (arg0: T) => Iterable<QCSymbol>;
-      static convertSelectionSymbolDelegate<T>(selector: (arg0: T) => any): (arg0: T) => Iterable<QCSymbol>;
+      static convertSelectionSymbolDelegate<T>(tType: ManagedType<T>, selector: (arg0: T) => any): (arg0: T) => Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>;
+      static convertSelectionSymbolDelegate<T>(selector: (arg0: T) => any): (arg0: T) => Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>;
       /**
        * Converts the specified time from the `from` time zone to the `to` time zone
        * @param time The time to be converted in terms of the `from` time zone
@@ -77719,8 +77791,8 @@ declare global {
        * an `IEnumerable`1` from a python method returning an array, plus the fact that
        * `Unchanged` can not be cast to an array
        */
-      static convertToUniverseSelectionSymbolDelegate<T extends BaseData>(tType: ManagedType<T>, selector: (arg0: Enumerable<T>) => any): (arg0: Enumerable<T>) => Iterable<QCSymbol>;
-      static convertToUniverseSelectionSymbolDelegate<T extends BaseData>(selector: (arg0: Enumerable<T>) => any): (arg0: Enumerable<T>) => Iterable<QCSymbol>;
+      static convertToUniverseSelectionSymbolDelegate<T extends BaseData>(tType: ManagedType<T>, selector: (arg0: Enumerable<T>) => any): (arg0: Enumerable<T>) => Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>;
+      static convertToUniverseSelectionSymbolDelegate<T extends BaseData>(selector: (arg0: Enumerable<T>) => any): (arg0: Enumerable<T>) => Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>;
       /**
        * Converts the specified time from the `from` time zone to `Utc`
        * @param time The time to be converted in terms of the `from` time zone
@@ -77969,8 +78041,8 @@ declare global {
        * @param list The list
        * @returns A hash code dependent on the ordering of elements in the list
        */
-      static getListHashCode<T>(tType: ManagedType<T>, list: Iterable<T>): number;
-      static getListHashCode<T>(list: Iterable<T>): number;
+      static getListHashCode<T>(tType: ManagedType<T>, list: Iterable<Arg<T>>): number;
+      static getListHashCode<T>(list: Iterable<Arg<T>>): number;
       /**
        * Gets the MD5 hash from a stream
        * @param stream The stream to compute a hash for
@@ -78192,8 +78264,8 @@ declare global {
        * @param right The right list
        * @returns True if the two lists have the same counts and items at each index evaluate as equal
        */
-      static listEquals<T>(tType: ManagedType<T>, left: Iterable<T>, right: Iterable<T>): boolean;
-      static listEquals<T>(left: Iterable<T>, right: Iterable<T>): boolean;
+      static listEquals<T>(tType: ManagedType<T>, left: Iterable<Arg<T>>, right: Iterable<Arg<T>>): boolean;
+      static listEquals<T>(left: Iterable<Arg<T>>, right: Iterable<Arg<T>>): boolean;
       /**
        * Helper method to set the `IsTradable` property to `true`
        * for the given security when possible
@@ -78213,8 +78285,8 @@ declare global {
        * @param oldIndex Index of variable we want to move.
        * @param newIndex New location for the variable
        */
-      static move<T>(tType: ManagedType<T>, list: Iterable<T>, oldIndex: number, newIndex: number): void;
-      static move<T>(list: Iterable<T>, oldIndex: number, newIndex: number): void;
+      static move<T>(tType: ManagedType<T>, list: Iterable<Arg<T>>, oldIndex: number, newIndex: number): void;
+      static move<T>(list: Iterable<Arg<T>>, oldIndex: number, newIndex: number): void;
       /**
        * Will remove any trailing zeros for the provided decimal input
        * Will not have the expected behavior when called from Python,
@@ -79720,7 +79792,7 @@ declare global {
        * @param symbols The symbols we want to get seed data for
        * @returns Securities historical data
        */
-      getLastKnownPrices(symbols: Iterable<QCSymbol>): DataDictionary<Enumerable<BaseData>>;
+      getLastKnownPrices(symbols: Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>): DataDictionary<Enumerable<BaseData>>;
       /**
        * Gets whether or not this algorithm has been locked and fully initialized
        */
@@ -86352,6 +86424,10 @@ declare global {
        */
       protected getFee(order: Order): number;
       /**
+       * Gets the fee factor for the given order taking into account the maker and the taker fee
+       */
+      protected static getFee(order: Order, makerFee: number, takerFee: number): number;
+      /**
        * Get the fee for this order in quote currency
        * @param parameters An `OrderFeeParameters` object containing the security and order
        * @returns The cost of the order in quote currency
@@ -86534,6 +86610,16 @@ declare global {
        * Tab "Stable pairs" on https://www.coinbase.com/advanced-fees
        */
       static readonly TakerStableParis: number;
+      /**
+       * Returns the maker/taker fee percentage effective at the requested date.
+       * @param utcTime The date/time requested (UTC)
+       * @param isMaker true if the maker percentage fee is requested, false otherwise
+       * @param isStableCoin true if the order security symbol is a StableCoin, false otherwise
+       * @param makerFee maker fee amount
+       * @param takerFee taker fee amount
+       * @returns The fee percentage
+       */
+      protected static getFeePercentage(utcTime: Date, isMaker: boolean, isStableCoin: boolean, makerFee: number, takerFee: number): number;
       /**
        * Get the fee for this order in quote currency
        * @param parameters An `OrderFeeParameters` object containing the security and order
@@ -86769,6 +86855,10 @@ declare global {
        * @returns The cost of the order in units of the account currency
        */
       getOrderFee(parameters: OrderFeeParameters): OrderFee;
+      /**
+       * Approximates the order's price based on the order type
+       */
+      protected static getPotentialOrderPrice(order: Order, security: Security): number;
       /**
        * Initializes a new instance of the `ImmediateFillModel`
        * @param monthlyForexTradeAmountInUSDollars Monthly FX dollar volume traded
@@ -87317,6 +87407,15 @@ declare global {
        * @param asset Security to get the subscription configs for
        */
       protected getSubscriptionDataConfigs(asset: Security): ManagedList<SubscriptionDataConfig>;
+      /**
+       * Determines whether the given prices are entirely after the stop of the given order was triggered,
+       * in which case the order can be filled as a resting limit order
+       * Data at the exact trigger time, like ticks sharing the trigger tick time stamp, is not considered to be after it
+       * @param asset Security asset we're filling
+       * @param order Order packet to model
+       * @param prices The prices to check
+       */
+      protected static isEntirelyAfterStopTriggered(asset: Security, order: StopLimitOrder, prices: Prices): boolean;
       /**
        * Determines if the exchange is open using the current time of the asset
        */
@@ -93544,13 +93643,13 @@ declare global {
        * @param underlying The current underlying's last data point
        * @param localTime The current local time
        */
-      refresh(allContractsData: Iterable<TData>, underlying: BaseData | Date, localTime: Date): void;
+      refresh(allContractsData: Iterable<Arg<TData>>, underlying: BaseData | Date, localTime: Date): void;
       /**
        * Refreshes this filter universe
        * @param allData All data for contracts in the Universe
        * @param localTime The local exchange current time
        */
-      refresh(allData: Iterable<TData>, localTime: Date): void;
+      refresh(allData: Iterable<Arg<TData>>, localTime: Date): void;
       /**
        * Applies the filter to the universe selecting the contracts with Rho within the given range
        * @param min The minimum Rho value
@@ -93640,9 +93739,17 @@ declare global {
        */
       protected readonly customEntries: Enumerable<SecurityDatabaseKey>;
       /**
+       * The database instance loaded from the data folder
+       */
+      protected static dataFolderDatabase: any;
+      /**
        * The database entries
        */
       protected entries: ManagedDictionary<SecurityDatabaseKey, TEntry>;
+      /**
+       * Lock object for the data folder database
+       */
+      protected static readonly DataFolderDatabaseLock: any;
       /**
        * Determines if the database contains the specified key
        * @param key The key to search for
@@ -94481,6 +94588,10 @@ declare global {
        */
       protected type: any;
       /**
+       * The default expiration type filter value
+       */
+      protected static readonly DefaultExpirationType: any;
+      /**
        * Adjust the reference date used for expiration filtering. By default it just returns the same date.
        * @param referenceDate The reference date to be adjusted
        * @returns The adjusted date
@@ -94502,28 +94613,28 @@ declare global {
        * @param contractSelector The option contract symbol objects to select
        * @returns Universe with filter applied
        */
-      contracts(contractSelector: (arg0: Enumerable<TData>) => Iterable<QCSymbol>): T;
+      contracts(contractSelector: (arg0: Enumerable<TData>) => Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>): T;
       /**
        * Sets a function used to filter the set of available contracts. The input to the 'contractSelector'
        * function will be the already filtered list if any other filters have already been applied.
        * @param contractSelector The option contract symbol objects to select
        * @returns Universe with filter applied
        */
-      contracts(contractSelector: (arg0: Enumerable<TData>) => Iterable<TData>): T;
+      contracts(contractSelector: (arg0: Enumerable<TData>) => Iterable<Arg<TData>>): T;
       /**
        * Explicitly sets the selected contract symbols for this universe.
        * This overrides any and all other methods of selecting symbols assuming it is called last.
        * @param contracts The option contract symbol objects to select
        * @returns Universe with filter applied
        */
-      contracts(contracts: Iterable<QCSymbol>): T;
+      contracts(contracts: Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>): T;
       /**
        * Explicitly sets the selected contract symbols for this universe.
        * This overrides any and all other methods of selecting symbols assuming it is called last.
        * @param contracts The option contract symbol objects to select
        * @returns Universe with filter applied
        */
-      contracts(contracts: Iterable<TData>): T;
+      contracts(contracts: Iterable<Arg<TData>>): T;
       /**
        * Creates a new instance of the data type for the given symbol
        * @returns A data instance for the given symbol
@@ -94635,7 +94746,7 @@ declare global {
        * @param allData All data for contracts in the Universe
        * @param localTime The local exchange current time
        */
-      refresh(allData: Iterable<TData>, localTime: Date): void;
+      refresh(allData: Iterable<Arg<TData>>, localTime: Date): void;
       /**
        * Sets universe of standard contracts (if any) as selection
        * Contracts by default are standards; only needed to switch back if changed
@@ -95067,7 +95178,7 @@ declare global {
        * @param makeNewSecurity The function to call when a symbol becomes part of the conversion, must return the security that will provide price data about the symbol
        * @returns A new `SecurityCurrencyConversion` instance representing the conversion from sourceCurrency to destinationCurrency
        */
-      static linearSearch(sourceCurrency: string, destinationCurrency: string, existingSecurities: Iterable<Security>, potentialSymbols: Iterable<QCSymbol>, makeNewSecurity: (arg0: QCSymbol) => Security): SecurityCurrencyConversion;
+      static linearSearch(sourceCurrency: string, destinationCurrency: string, existingSecurities: Iterable<Security>, potentialSymbols: Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>, makeNewSecurity: (arg0: QCSymbol) => Security): SecurityCurrencyConversion;
       /**
        * Signals an update to the internal conversion rate based on the latest data.
        * It will set the conversion rate as potentially outdated so it gets re-calculated.
@@ -96152,7 +96263,7 @@ declare global {
        * @param mapFunc Symbols function to determine which Symbols are filtered
        * @returns `FutureFilterUniverse` with filter applied
        */
-      static selectMany(universe: FutureFilterUniverse, mapFunc: (arg0: FutureUniverse) => Iterable<QCSymbol>): FutureFilterUniverse;
+      static selectMany(universe: FutureFilterUniverse, mapFunc: (arg0: FutureUniverse) => Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>): FutureFilterUniverse;
       /**
        * Filters universe
        * @param universe Universe to apply the filter to
@@ -101634,7 +101745,7 @@ declare global {
       /**
        * Returns the set of `OptionPosition` with the specified `symbols`
        */
-      forSymbols(symbols: Iterable<QCSymbol>): Enumerable<OptionPosition>;
+      forSymbols(symbols: Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>): Enumerable<OptionPosition>;
       /**
        * Creates a new `OptionPositionCollection` from the specified enumerable of `positions`
        */
@@ -102595,7 +102706,7 @@ declare global {
        * @param mapFunc Symbol function to determine which Symbols are filtered
        * @returns Universe with filter applied
        */
-      static selectMany(universe: OptionFilterUniverse, mapFunc: (arg0: OptionUniverse) => Iterable<QCSymbol>): OptionFilterUniverse;
+      static selectMany(universe: OptionFilterUniverse, mapFunc: (arg0: OptionUniverse) => Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>): OptionFilterUniverse;
       /**
        * Filters universe
        * @param universe Universe to apply the filter to
@@ -102609,7 +102720,7 @@ declare global {
        * @param filterList List of Symbols to keep in the Universe
        * @returns Universe with filter applied
        */
-      static whereContains(universe: OptionFilterUniverse, filterList: Iterable<QCSymbol>): OptionFilterUniverse;
+      static whereContains(universe: OptionFilterUniverse, filterList: Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>): OptionFilterUniverse;
     }
     /**
      * Result type for `GetInitialMarginRequirement`
@@ -103474,6 +103585,12 @@ declare global {
        * Helper function to convert a `CashAmount` to the account currency
        */
       protected toAccountCurrency(portfolio: SecurityPortfolioManager, cash: CashAmount | ConvertibleCashAmount): number;
+      /**
+       * Checks if the margin difference is not growing in final margin calculation, just making sure we don't end up in an infinite loop.
+       * This function was split out to support derived types using the same error message as well as removing the added noise of the check
+       * and message creation.
+       */
+      protected static unableToConverge(currentMarginDifference: number, lastMarginDifference: number, groupUnit: IPositionGroup, portfolio: SecurityPortfolioManager, positionGroupQuantity: number, targetMargin: number, currentMargin: number, absUnitMargin: number, error: any | null): [boolean, any | null];
     }
     /**
      * Provides methods aimed at reducing the noise introduced from having result/parameter types for each method.
@@ -106394,6 +106511,13 @@ declare global {
      */
     class SymbolPropertiesDatabase extends BaseSecurityDatabase<SymbolPropertiesDatabase, SymbolProperties> {
       /**
+       * Creates a new instance of `SymbolProperties` from the specified csv line
+       * @param line The csv line to be parsed
+       * @param key The key used to uniquely identify this security
+       * @returns A new `SymbolProperties` for the specified csv line
+       */
+      protected static fromCsvLine(line: string, key: SecurityDatabaseKey | null): [SymbolProperties, SecurityDatabaseKey | null];
+      /**
        * Gets the instance of the `SymbolPropertiesDatabase` class produced by reading in the symbol properties
        * data found in /Data/symbol-properties/
        * @returns A `SymbolPropertiesDatabase` class that represents the data in the symbol-properties folder
@@ -107027,6 +107151,15 @@ declare global {
        * True if sub sampling is enabled, if false only subsampling will happen
        */
       subSample: boolean;
+      /**
+       * Gets the identity series, this is the series with no sampling applied.
+       */
+      protected static getIdentitySeries<T extends BaseSeries>(tType: ManagedType<T>, sampled: Arg<T>, series: Arg<T>, start: Date, stop: Date, truncateValues: boolean): T;
+      protected static getIdentitySeries<T extends BaseSeries>(sampled: Arg<T>, series: Arg<T>, start: Date, stop: Date, truncateValues: boolean): T;
+      /**
+       * Linear interpolation used for sampling
+       */
+      protected static interpolate(x0: number, y0: number | null, x1: number, y1: number | null, xTarget: number, step: number): number | null;
       /**
        * Samples the given series
        * @param series The series to be sampled
@@ -109594,7 +109727,7 @@ declare global {
        * @param data The data source for this dictionary
        * @param keySelector Delegate used to select a key from the value
        */
-      constructor(data: Iterable<TValue>, keySelector: (arg0: TValue) => Arg<TKey>);
+      constructor(data: Iterable<Arg<TValue>>, keySelector: (arg0: TValue) => Arg<TKey>);
     }
     interface BaseExtendedDictionary<TKey, TValue> extends Iterable<KeyValuePair<TKey, TValue>> { toArray(): KeyValuePair<TKey, TValue>[]; }
     /**
@@ -109700,7 +109833,7 @@ declare global {
        * @param data The data source for this dictionary
        * @param keySelector Delegate used to select a key from the value
        */
-      constructor(data: Iterable<TValue>, keySelector: (arg0: TValue) => Arg<TKey>);
+      constructor(data: Iterable<Arg<TValue>>, keySelector: (arg0: TValue) => Arg<TKey>);
     }
     interface UtilBaseExtendedDictionary<TKey, TValue, TDictionary> extends Iterable<KeyValuePair<TKey, TValue>> { toArray(): KeyValuePair<TKey, TValue>[]; }
     /**
@@ -109869,7 +110002,7 @@ declare global {
       /**
        * Initializes a new instance of the `CastingEnumerable`2` class
        */
-      constructor(data: Iterable<TBase>);
+      constructor(data: Iterable<Arg<TBase>>);
     }
     interface CastingEnumerable<TBase, TDerived> extends Iterable<TDerived> { toArray(): TDerived[]; }
     /**
@@ -109918,7 +110051,7 @@ declare global {
        * Initializes a new instance of the `CircularQueue`1` class
        * @param items The items in the queue
        */
-      constructor(items: Iterable<T>);
+      constructor(items: Iterable<Arg<T>>);
     }
     /**
      * A `JsonConverter` implementation that serializes a `Color` as a string.
@@ -110077,7 +110210,7 @@ declare global {
        * Removes all elements in the specified collection from the current set.
        * @param other The collection of items to remove from the set.
        */
-      exceptWith(other: Iterable<T>): void;
+      exceptWith(other: Iterable<Arg<T>>): void;
       /**
        * Returns an enumerator that iterates through the collection.
        * For thread safety will return a snapshot of the collection
@@ -110088,37 +110221,37 @@ declare global {
        * Modifies the current set so that it contains only elements that are also in a specified collection.
        * @param other The collection to compare to the current set.
        */
-      intersectWith(other: Iterable<T>): void;
+      intersectWith(other: Iterable<Arg<T>>): void;
       /**
        * Determines whether the current set is a proper (strict) subset of a specified collection.
        * @param other The collection to compare to the current set.
        * @returns true if the current set is a proper subset of `other`; otherwise, false.
        */
-      isProperSubsetOf(other: Iterable<T>): boolean;
+      isProperSubsetOf(other: Iterable<Arg<T>>): boolean;
       /**
        * Determines whether the current set is a proper (strict) superset of a specified collection.
        * @param other The collection to compare to the current set.
        * @returns true if the current set is a proper superset of `other`; otherwise, false.
        */
-      isProperSupersetOf(other: Iterable<T>): boolean;
+      isProperSupersetOf(other: Iterable<Arg<T>>): boolean;
       /**
        * Determines whether a set is a subset of a specified collection.
        * @param other The collection to compare to the current set.
        * @returns true if the current set is a subset of `other`; otherwise, false.
        */
-      isSubsetOf(other: Iterable<T>): boolean;
+      isSubsetOf(other: Iterable<Arg<T>>): boolean;
       /**
        * Determines whether the current set is a superset of a specified collection.
        * @param other The collection to compare to the current set.
        * @returns true if the current set is a superset of `other`; otherwise, false.
        */
-      isSupersetOf(other: Iterable<T>): boolean;
+      isSupersetOf(other: Iterable<Arg<T>>): boolean;
       /**
        * Determines whether the current set overlaps with the specified collection.
        * @param other The collection to compare to the current set.
        * @returns true if the current set and `other` share at least one common element; otherwise, false.
        */
-      overlaps(other: Iterable<T>): boolean;
+      overlaps(other: Iterable<Arg<T>>): boolean;
       /**
        * Removes the first occurrence of a specific object from the `ICollection`1`.
        * @param item The object to remove from the `ICollection`1`.
@@ -110130,17 +110263,17 @@ declare global {
        * @param other The collection to compare to the current set.
        * @returns true if the current set is equal to `other`; otherwise, false.
        */
-      setEquals(other: Iterable<T>): boolean;
+      setEquals(other: Iterable<Arg<T>>): boolean;
       /**
        * Modifies the current set so that it contains only elements that are present either in the current set or in the specified collection, but not both.
        * @param other The collection to compare to the current set.
        */
-      symmetricExceptWith(other: Iterable<T>): void;
+      symmetricExceptWith(other: Iterable<Arg<T>>): void;
       /**
        * Modifies the current set so that it contains all elements that are present in either the current set or the specified collection.
        * @param other The collection to compare to the current set.
        */
-      unionWith(other: Iterable<T>): void;
+      unionWith(other: Iterable<Arg<T>>): void;
       constructor();
     }
     interface ConcurrentSet<T> extends Iterable<T> { toArray(): T[]; }
@@ -110863,8 +110996,8 @@ declare global {
        * @param right The right set
        * @returns True if there are any differences between the two sets, false otherwise
        */
-      static areDifferent<T>(tType: ManagedType<T>, left: Iterable<T>, right: Iterable<T>): boolean;
-      static areDifferent<T>(left: Iterable<T>, right: Iterable<T>): boolean;
+      static areDifferent<T>(tType: ManagedType<T>, left: Iterable<Arg<T>>, right: Iterable<Arg<T>>): boolean;
+      static areDifferent<T>(left: Iterable<Arg<T>>, right: Iterable<Arg<T>>): boolean;
       /**
        * Converts an `IEnumerator`1` to an `IEnumerable`1`
        * @param enumerator The enumerator to convert to an enumerable
@@ -110879,16 +111012,16 @@ declare global {
        * @param comparer The comparer that is used to compare the value with the list items.
        * @returns The index of the item if found, otherwise the bitwise complement of where the value should be per MSDN specs
        */
-      static binarySearch<TItem, TSearch>(tItemType: ManagedType<TItem>, tSearchType: ManagedType<TSearch>, list: Iterable<TItem>, value: Arg<TSearch>, comparer: (arg0: TSearch, arg1: TItem) => number): number;
-      static binarySearch<TItem, TSearch>(list: Iterable<TItem>, value: Arg<TSearch>, comparer: (arg0: TSearch, arg1: TItem) => number): number;
+      static binarySearch<TItem, TSearch>(tItemType: ManagedType<TItem>, tSearchType: ManagedType<TSearch>, list: Iterable<Arg<TItem>>, value: Arg<TSearch>, comparer: (arg0: TSearch, arg1: TItem) => number): number;
+      static binarySearch<TItem, TSearch>(list: Iterable<Arg<TItem>>, value: Arg<TSearch>, comparer: (arg0: TSearch, arg1: TItem) => number): number;
       /**
        * Performs a binary search on the specified collection.
        * @param list The list to be searched.
        * @param value The value to search for.
        * @returns The index of the item if found, otherwise the bitwise complement of where the value should be per MSDN specs
        */
-      static binarySearch<TItem>(tItemType: ManagedType<TItem>, list: Iterable<TItem>, value: Arg<TItem>): number;
-      static binarySearch<TItem>(list: Iterable<TItem>, value: Arg<TItem>): number;
+      static binarySearch<TItem>(tItemType: ManagedType<TItem>, list: Iterable<Arg<TItem>>, value: Arg<TItem>): number;
+      static binarySearch<TItem>(list: Iterable<Arg<TItem>>, value: Arg<TItem>): number;
       /**
        * Performs a binary search on the specified collection.
        * @param list The list to be searched.
@@ -110896,15 +111029,15 @@ declare global {
        * @param comparer The comparer that is used to compare the value with the list items.
        * @returns The index of the item if found, otherwise the bitwise complement of where the value should be per MSDN specs
        */
-      static binarySearch<TItem>(tItemType: ManagedType<TItem>, list: Iterable<TItem>, value: Arg<TItem>, comparer: any): number;
-      static binarySearch<TItem>(list: Iterable<TItem>, value: Arg<TItem>, comparer: any): number;
+      static binarySearch<TItem>(tItemType: ManagedType<TItem>, list: Iterable<Arg<TItem>>, value: Arg<TItem>, comparer: any): number;
+      static binarySearch<TItem>(list: Iterable<Arg<TItem>>, value: Arg<TItem>, comparer: any): number;
       /**
        * Performs an action for each element in collection source
        * @param source Collection source
        * @param action An action to perform
        */
-      static doForEach<T>(tType: ManagedType<T>, source: Iterable<T>, action: (arg0: T) => void): void;
-      static doForEach<T>(source: Iterable<T>, action: (arg0: T) => void): void;
+      static doForEach<T>(tType: ManagedType<T>, source: Iterable<Arg<T>>, action: (arg0: T) => void): void;
+      static doForEach<T>(source: Iterable<Arg<T>>, action: (arg0: T) => void): void;
       /**
        * Gets the value associated with the specified key or provided default value if key is not found.
        * @param dictionary The dictionary instance
@@ -110920,37 +111053,37 @@ declare global {
        * @param grouper A function that accepts the previous value and the next value and returns true if the next value belongs in the same group as the previous value, otherwise returns false
        * @returns A new enumerable of the groups defined by grouper. These groups don't have a key and are only grouped by being emitted separately from this enumerable
        */
-      static groupAdjacentBy<T>(tType: ManagedType<T>, enumerable: Iterable<T>, grouper: (arg0: T, arg1: T) => boolean): Enumerable<Enumerable<T>>;
-      static groupAdjacentBy<T>(enumerable: Iterable<T>, grouper: (arg0: T, arg1: T) => boolean): Enumerable<Enumerable<T>>;
+      static groupAdjacentBy<T>(tType: ManagedType<T>, enumerable: Iterable<Arg<T>>, grouper: (arg0: T, arg1: T) => boolean): Enumerable<Enumerable<T>>;
+      static groupAdjacentBy<T>(enumerable: Iterable<Arg<T>>, grouper: (arg0: T, arg1: T) => boolean): Enumerable<Enumerable<T>>;
       /**
        * Returns true if the specified enumerable is null or has no elements
        * @param enumerable The enumerable to check for a value
        * @returns True if the enumerable has elements, false otherwise
        */
-      static isNullOrEmpty<T>(tType: ManagedType<T>, enumerable: Iterable<T>): boolean;
-      static isNullOrEmpty<T>(enumerable: Iterable<T>): boolean;
+      static isNullOrEmpty<T>(tType: ManagedType<T>, enumerable: Iterable<Arg<T>>): boolean;
+      static isNullOrEmpty<T>(enumerable: Iterable<Arg<T>>): boolean;
       /**
        * Gets the median value in the collection
        * @param enumerable The enumerable of items to search
        * @returns The median value, throws InvalidOperationException if no items are present
        */
-      static median<T>(tType: ManagedType<T>, enumerable: Iterable<T>): T;
-      static median<T>(enumerable: Iterable<T>): T;
+      static median<T>(tType: ManagedType<T>, enumerable: Iterable<Arg<T>>): T;
+      static median<T>(enumerable: Iterable<Arg<T>>): T;
       /**
        * Gets the median value in the collection
        * @param collection The collection of items to search
        * @param selector Function used to select a value from collection items
        * @returns The median value, throws InvalidOperationException if no items are present
        */
-      static median<T, TProperty>(tType: ManagedType<T>, tPropertyType: ManagedType<TProperty>, collection: Iterable<T>, selector: (arg0: T) => Arg<TProperty>): TProperty;
-      static median<T, TProperty>(collection: Iterable<T>, selector: (arg0: T) => Arg<TProperty>): TProperty;
+      static median<T, TProperty>(tType: ManagedType<T>, tPropertyType: ManagedType<TProperty>, collection: Iterable<Arg<T>>, selector: (arg0: T) => Arg<TProperty>): TProperty;
+      static median<T, TProperty>(collection: Iterable<Arg<T>>, selector: (arg0: T) => Arg<TProperty>): TProperty;
       /**
        * Wraps the specified enumerable such that it will only be enumerated once
        * @param enumerable The source enumerable to be wrapped
        * @returns A new enumerable that can be enumerated multiple times without re-enumerating the source enumerable
        */
-      static memoize<T>(tType: ManagedType<T>, enumerable: Iterable<T>): Enumerable<T>;
-      static memoize<T>(enumerable: Iterable<T>): Enumerable<T>;
+      static memoize<T>(tType: ManagedType<T>, enumerable: Iterable<Arg<T>>): Enumerable<T>;
+      static memoize<T>(enumerable: Iterable<Arg<T>>): Enumerable<T>;
       /**
        * Produces an enumerable of the range of values between start and end using the specified
        * incrementing function
@@ -110968,37 +111101,37 @@ declare global {
        * @param selector Selects items from the enumerable to be placed into the array
        * @returns A new array containing the items in the enumerable
        */
-      static toArray<T, TResult>(tType: ManagedType<T>, tResultType: ManagedType<TResult>, enumerable: Iterable<T>, selector: (arg0: T) => Arg<TResult>): TResult[];
-      static toArray<T, TResult>(enumerable: Iterable<T>, selector: (arg0: T) => Arg<TResult>): TResult[];
+      static toArray<T, TResult>(tType: ManagedType<T>, tResultType: ManagedType<TResult>, enumerable: Iterable<Arg<T>>, selector: (arg0: T) => Arg<TResult>): TResult[];
+      static toArray<T, TResult>(enumerable: Iterable<Arg<T>>, selector: (arg0: T) => Arg<TResult>): TResult[];
       /**
        * Creates a DataDictionary from an IEnumerable according to specified key and value selectors
        */
-      static toDataDictionary<TSource, TValue>(tSourceType: ManagedType<TSource>, tValueType: ManagedType<TValue>, source: Iterable<TSource>, keySelector: (arg0: TSource) => QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, valueSelector: (arg0: TSource) => Arg<TValue>): DataDictionary<TValue>;
-      static toDataDictionary<TSource, TValue>(source: Iterable<TSource>, keySelector: (arg0: TSource) => QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, valueSelector: (arg0: TSource) => Arg<TValue>): DataDictionary<TValue>;
+      static toDataDictionary<TSource, TValue>(tSourceType: ManagedType<TSource>, tValueType: ManagedType<TValue>, source: Iterable<Arg<TSource>>, keySelector: (arg0: TSource) => QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, valueSelector: (arg0: TSource) => Arg<TValue>): DataDictionary<TValue>;
+      static toDataDictionary<TSource, TValue>(source: Iterable<Arg<TSource>>, keySelector: (arg0: TSource) => QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, valueSelector: (arg0: TSource) => Arg<TValue>): DataDictionary<TValue>;
       /**
        * Creates a new `HashSet`1` from the elements in the specified enumerable
        * @param enumerable The items to be placed into the enumerable
        * @param selector Selects items from the enumerable to be placed into the `HashSet`1`
        * @returns A new `HashSet`1` containing the items in the enumerable
        */
-      static toHashSet<T, TResult>(tType: ManagedType<T>, tResultType: ManagedType<TResult>, enumerable: Iterable<T>, selector: (arg0: T) => Arg<TResult>): Enumerable<TResult>;
-      static toHashSet<T, TResult>(enumerable: Iterable<T>, selector: (arg0: T) => Arg<TResult>): Enumerable<TResult>;
+      static toHashSet<T, TResult>(tType: ManagedType<T>, tResultType: ManagedType<TResult>, enumerable: Iterable<Arg<T>>, selector: (arg0: T) => Arg<TResult>): Enumerable<TResult>;
+      static toHashSet<T, TResult>(enumerable: Iterable<Arg<T>>, selector: (arg0: T) => Arg<TResult>): Enumerable<TResult>;
       /**
        * Creates a new immutable array from the projected elements in the specified enumerable
        * @param enumerable The items to be placed into the array
        * @param selector Selects items from the enumerable to be placed into the array
        * @returns A new array containing the items in the enumerable
        */
-      static toImmutableArray<T, TResult>(tType: ManagedType<T>, tResultType: ManagedType<TResult>, enumerable: Iterable<T>, selector: (arg0: T) => Arg<TResult>): any;
-      static toImmutableArray<T, TResult>(enumerable: Iterable<T>, selector: (arg0: T) => Arg<TResult>): any;
+      static toImmutableArray<T, TResult>(tType: ManagedType<T>, tResultType: ManagedType<TResult>, enumerable: Iterable<Arg<T>>, selector: (arg0: T) => Arg<TResult>): any;
+      static toImmutableArray<T, TResult>(enumerable: Iterable<Arg<T>>, selector: (arg0: T) => Arg<TResult>): any;
       /**
        * Creates a new `IList`1` from the projected elements in the specified enumerable
        * @param enumerable The items to be placed into the list
        * @param selector Selects items from the enumerable to be placed into the `List`1`
        * @returns A new `List`1` containing the items in the enumerable
        */
-      static toList<T, TResult>(tType: ManagedType<T>, tResultType: ManagedType<TResult>, enumerable: Iterable<T>, selector: (arg0: T) => Arg<TResult>): ManagedList<TResult>;
-      static toList<T, TResult>(enumerable: Iterable<T>, selector: (arg0: T) => Arg<TResult>): ManagedList<TResult>;
+      static toList<T, TResult>(tType: ManagedType<T>, tResultType: ManagedType<TResult>, enumerable: Iterable<Arg<T>>, selector: (arg0: T) => Arg<TResult>): ManagedList<TResult>;
+      static toList<T, TResult>(enumerable: Iterable<Arg<T>>, selector: (arg0: T) => Arg<TResult>): ManagedList<TResult>;
       /**
        * Creates a new read-only dictionary from the key value pairs
        * @param enumerable The IEnumerable of KeyValuePair instances to convert to a dictionary
@@ -111014,8 +111147,8 @@ declare global {
       /**
        * Creates a ReadOnlyExtendedDictionary from an IEnumerable according to specified key selector
        */
-      static toReadOnlyExtendedDictionary<TValue, TKey>(tValueType: ManagedType<TValue>, tKeyType: ManagedType<TKey>, source: Iterable<TValue>, keySelector: (arg0: TValue) => Arg<TKey>): ReadOnlyExtendedDictionary<TKey, TValue>;
-      static toReadOnlyExtendedDictionary<TValue, TKey>(source: Iterable<TValue>, keySelector: (arg0: TValue) => Arg<TKey>): ReadOnlyExtendedDictionary<TKey, TValue>;
+      static toReadOnlyExtendedDictionary<TValue, TKey>(tValueType: ManagedType<TValue>, tKeyType: ManagedType<TKey>, source: Iterable<Arg<TValue>>, keySelector: (arg0: TValue) => Arg<TKey>): ReadOnlyExtendedDictionary<TKey, TValue>;
+      static toReadOnlyExtendedDictionary<TValue, TKey>(source: Iterable<Arg<TValue>>, keySelector: (arg0: TValue) => Arg<TKey>): ReadOnlyExtendedDictionary<TKey, TValue>;
     }
     /**
      * An implementation of `IEqualityComparer`1` for `List`1`.
@@ -111026,12 +111159,12 @@ declare global {
        * Determines whether the specified objects are equal.
        * @returns true if the specified objects are equal; otherwise, false.
        */
-      equals(x: Iterable<T>, y: Iterable<T>): boolean;
+      equals(x: Iterable<Arg<T>>, y: Iterable<Arg<T>>): boolean;
       /**
        * Returns a hash code for the specified object.
        * @returns A hash code for the specified object created from combining the hash code of all the elements in the collection.
        */
-      getHashCode(obj: Iterable<T>): number;
+      getHashCode(obj: Iterable<Arg<T>>): number;
       constructor();
     }
     /**
@@ -111100,7 +111233,7 @@ declare global {
        * Initializes a new instance of the `MemoizingEnumerable`1` class
        * @param enumerable The source enumerable to be memoized
        */
-      constructor(enumerable: Iterable<T>);
+      constructor(enumerable: Iterable<Arg<T>>);
     }
     interface MemoizingEnumerable<T> extends Iterable<T> { toArray(): T[]; }
     /**
@@ -111581,7 +111714,7 @@ declare global {
        * @param data The data source for this dictionary
        * @param keySelector Delegate used to select a key from the value
        */
-      constructor(data: Iterable<TValue>, keySelector: (arg0: TValue) => Arg<TKey>);
+      constructor(data: Iterable<Arg<TValue>>, keySelector: (arg0: TValue) => Arg<TKey>);
     }
     interface ReadOnlyExtendedDictionary<TKey, TValue> extends Iterable<KeyValuePair<TKey, TValue>> { toArray(): KeyValuePair<TKey, TValue>[]; }
     /**
@@ -113040,6 +113173,17 @@ declare global {
        */
       execute(algorithm: QCAlgorithm, targets: Iterable<IPortfolioTarget>): void;
       /**
+       * Determines whether the consolidator is still attached to one of the symbol's live subscriptions.
+       * A security removed while it still had a position loses its data subscription later, without another
+       * removal notification, and the security keeps a removed subscription while another universe still selects it,
+       * so a cached consolidator can stop receiving data while the security's own subscriptions still hold it
+       * @param algorithm The algorithm instance
+       * @param symbol The symbol the consolidator was registered for
+       * @param consolidator The consolidator to look for
+       * @returns True if a live subscription of the symbol holds the consolidator
+       */
+      protected static isConsolidatorReceivingData(algorithm: QCAlgorithm, symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, consolidator: IDataConsolidator): boolean;
+      /**
        * New order event handler
        * @param algorithm The algorithm instance
        * @param orderEvent Order event to process
@@ -113224,6 +113368,15 @@ declare global {
        * @returns A target percent for each insight
        */
       protected determineTargetPercent(activeInsights: Iterable<Insight>): ManagedDictionary<Insight, number> | Map<Insight, number>;
+      /**
+       * Helper class that can be used by the different `IPortfolioConstructionModel`
+       * implementations to filter `Insight` instances with an invalid
+       * `Magnitude` value based on the `IAlgorithmSettings`
+       * @param algorithm The algorithm instance
+       * @param insights The insight collection to filter
+       * @returns Returns a new array of insights removing invalid ones
+       */
+      protected static filterInvalidInsightMagnitude(algorithm: IAlgorithm, insights: Iterable<Insight>): Insight[];
       /**
        * Gets the target insights to calculate a portfolio target percent for
        * @returns An enumerable of the target insights
@@ -113547,7 +113700,7 @@ declare global {
       /**
        * Creates a new instance of the `ManualUniverse`
        */
-      constructor(configuration: SubscriptionDataConfig, universeSettings: UniverseSettings, symbols: Iterable<QCSymbol>);
+      constructor(configuration: SubscriptionDataConfig, universeSettings: UniverseSettings, symbols: Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>);
       /**
        * Creates a new instance of the `ManualUniverse`
        */
@@ -113574,7 +113727,7 @@ declare global {
        * security initializer and universe settings
        * @param symbols The symbols to subscribe to. Should not send in symbols at `Securities` since those will be managed by the `UserDefinedUniverse`
        */
-      constructor(symbols: Iterable<QCSymbol>);
+      constructor(symbols: Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>);
       /**
        * Initializes a new instance of the `ManualUniverseSelectionModel` class using the algorithm's
        * security initializer and universe settings
@@ -113586,7 +113739,7 @@ declare global {
        * @param symbols The symbols to subscribe to Should not send in symbols at `Securities` since those will be managed by the `UserDefinedUniverse`
        * @param universeSettings The settings used when adding symbols to the algorithm, specify null to use algorithm.UniverseSettings
        */
-      constructor(symbols: Iterable<QCSymbol>, universeSettings: UniverseSettings);
+      constructor(symbols: Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>, universeSettings: UniverseSettings);
     }
     /**
      * Provides a null implementation of `IUniverseSelectionModel`
@@ -113946,6 +114099,14 @@ declare global {
        */
       readonly utcTime: Date;
       /**
+       * Maximum length of the name or tags of a backtest
+       */
+      protected static readonly MaxNameAndTagsLength: number;
+      /**
+       * Maximum number of tags allowed for a backtest
+       */
+      protected static readonly MaxTagsCount: number;
+      /**
        * Event fired when the algorithm generates insights
        */
       readonly insightsGenerated: ManagedEvent<AlgorithmEvent<GeneratedInsightsCollection>>;
@@ -113995,7 +114156,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns The Advance/Decline Difference indicator for the requested symbol over the specified period
        */
-      addiff(symbols: Iterable<QCSymbol>, resolution?: Resolution | null, selector?: (arg0: IBaseData) => TradeBar): AdvanceDeclineDifference;
+      addiff(symbols: Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>, resolution?: Resolution | null, selector?: (arg0: IBaseData) => TradeBar): AdvanceDeclineDifference;
       /**
        * Creates a new AccumulationDistributionOscillator indicator.
        * @param symbol The symbol whose ADOSC we want
@@ -114013,7 +114174,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns The Advance/Decline Ratio indicator for the requested symbol over the specified period
        */
-      adr(symbols: Iterable<QCSymbol>, resolution?: Resolution | null, selector?: (arg0: IBaseData) => TradeBar): AdvanceDeclineRatio;
+      adr(symbols: Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>, resolution?: Resolution | null, selector?: (arg0: IBaseData) => TradeBar): AdvanceDeclineRatio;
       /**
        * Creates a new Advance/Decline Volume Ratio indicator
        * @param symbols The symbols whose A/D Volume Rate we want
@@ -114021,7 +114182,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns The Advance/Decline Volume Ratio indicator for the requested symbol over the specified period
        */
-      advr(symbols: Iterable<QCSymbol>, resolution?: Resolution | null, selector?: (arg0: IBaseData) => TradeBar): AdvanceDeclineVolumeRatio;
+      advr(symbols: Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>, resolution?: Resolution | null, selector?: (arg0: IBaseData) => TradeBar): AdvanceDeclineVolumeRatio;
       /**
        * Creates a new Average Directional Index indicator.
        * The indicator will be automatically updated on the given resolution.
@@ -114522,7 +114683,7 @@ declare global {
        * of SecurityType.Equity, Resolution.Daily, Market.USA, and UniverseSettings
        * @param selector Function delegate that performs selection on the universe data
        */
-      addUniverse<T>(tType: ManagedType<T>, selector: (arg0: Enumerable<BaseData>) => Iterable<QCSymbol>): Universe;
+      addUniverse<T>(tType: ManagedType<T>, selector: (arg0: Enumerable<BaseData>) => Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>): Universe;
       /**
        * Creates a new universe and adds it to the algorithm. This will use the default universe settings
        * specified via the `UniverseSettings` property. This universe will use the defaults
@@ -114537,7 +114698,7 @@ declare global {
        * @param name A unique name for this universe
        * @param selector Function delegate that performs selection on the universe data
        */
-      addUniverse<T>(tType: ManagedType<T>, name: string, selector: (arg0: Enumerable<BaseData>) => Iterable<QCSymbol>): Universe;
+      addUniverse<T>(tType: ManagedType<T>, name: string, selector: (arg0: Enumerable<BaseData>) => Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>): Universe;
       /**
        * Creates a new universe and adds it to the algorithm. This will use the default universe settings
        * specified via the `UniverseSettings` property. This universe will use the defaults
@@ -114554,7 +114715,7 @@ declare global {
        * @param universeSettings The settings used for securities added by this universe
        * @param selector Function delegate that performs selection on the universe data
        */
-      addUniverse<T>(tType: ManagedType<T>, name: string, universeSettings: UniverseSettings, selector: (arg0: Enumerable<BaseData>) => Iterable<QCSymbol>): Universe;
+      addUniverse<T>(tType: ManagedType<T>, name: string, universeSettings: UniverseSettings, selector: (arg0: Enumerable<BaseData>) => Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>): Universe;
       /**
        * Creates a new universe and adds it to the algorithm. This will use the default universe settings
        * specified via the `UniverseSettings` property. This universe will use the defaults
@@ -114572,7 +114733,7 @@ declare global {
        * @param resolution The expected resolution of the universe data
        * @param selector Function delegate that performs selection on the universe data
        */
-      addUniverse<T>(tType: ManagedType<T>, name: string, resolution: Resolution, selector: (arg0: Enumerable<BaseData>) => Iterable<QCSymbol>): Universe;
+      addUniverse<T>(tType: ManagedType<T>, name: string, resolution: Resolution, selector: (arg0: Enumerable<BaseData>) => Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>): Universe;
       /**
        * Creates a new universe and adds it to the algorithm. This will use the default universe settings
        * specified via the `UniverseSettings` property. This universe will use the defaults
@@ -114591,7 +114752,7 @@ declare global {
        * @param universeSettings The settings used for securities added by this universe
        * @param selector Function delegate that performs selection on the universe data
        */
-      addUniverse<T>(tType: ManagedType<T>, name: string, resolution: Resolution, universeSettings: UniverseSettings, selector: (arg0: Enumerable<BaseData>) => Iterable<QCSymbol>): Universe;
+      addUniverse<T>(tType: ManagedType<T>, name: string, resolution: Resolution, universeSettings: UniverseSettings, selector: (arg0: Enumerable<BaseData>) => Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>): Universe;
       /**
        * Creates a new universe and adds it to the algorithm. This will use the default universe settings
        * specified via the `UniverseSettings` property. This universe will use the defaults
@@ -114610,7 +114771,7 @@ declare global {
        * @param market The market for selected symbols
        * @param selector Function delegate that performs selection on the universe data
        */
-      addUniverse<T>(tType: ManagedType<T>, name: string, resolution: Resolution, market: string, selector: (arg0: Enumerable<BaseData>) => Iterable<QCSymbol>): Universe;
+      addUniverse<T>(tType: ManagedType<T>, name: string, resolution: Resolution, market: string, selector: (arg0: Enumerable<BaseData>) => Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>): Universe;
       /**
        * Creates a new universe and adds it to the algorithm. This will use the default universe settings
        * specified via the `UniverseSettings` property.
@@ -114639,20 +114800,20 @@ declare global {
        * @param universeSettings The subscription settings to use for newly created subscriptions
        * @param selector Function delegate that performs selection on the universe data
        */
-      addUniverse<T>(tType: ManagedType<T>, name?: string, resolution?: Resolution | null, market?: string, universeSettings?: UniverseSettings, selector?: (arg0: Enumerable<BaseData>) => Iterable<QCSymbol>): Universe;
+      addUniverse<T>(tType: ManagedType<T>, name?: string, resolution?: Resolution | null, market?: string, universeSettings?: UniverseSettings, selector?: (arg0: Enumerable<BaseData>) => Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>): Universe;
       /**
        * Creates a new universe and adds it to the algorithm. This is for fundamental US Equity data and
        * will be executed on day changes in the NewYork time zone (`NewYork`)
        * @param selector Defines an initial fundamental selection
        */
-      addUniverse(selector: (arg0: Enumerable<Fundamental>) => Iterable<QCSymbol>): Universe;
+      addUniverse(selector: (arg0: Enumerable<Fundamental>) => Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>): Universe;
       /**
        * Creates a new universe and adds it to the algorithm. This is for fundamental US Equity data and
        * will be executed based on the provided `IDateRule` in the NewYork time zone (`NewYork`)
        * @param dateRule Date rule that will be used to set the `Schedule`
        * @param selector Defines an initial fundamental selection
        */
-      addUniverse(dateRule: IDateRule, selector: (arg0: Enumerable<Fundamental>) => Iterable<QCSymbol>): Universe;
+      addUniverse(dateRule: IDateRule, selector: (arg0: Enumerable<Fundamental>) => Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>): Universe;
       /**
        * Creates a new universe and adds it to the algorithm. This is for coarse and fine fundamental US Equity data and
        * will be executed on day changes in the NewYork time zone (`NewYork`)
@@ -114660,14 +114821,14 @@ declare global {
        * @param fineSelector Defines a more detailed selection with access to more data
        * @deprecated This method is obsolete, please use AddUniverse(Func<IEnumerable<Fundamental>, IEnumerable<Symbol>> selector) instead
        */
-      addUniverse(coarseSelector: (arg0: Enumerable<CoarseFundamental>) => Iterable<QCSymbol>, fineSelector: (arg0: Enumerable<FineFundamental>) => Iterable<QCSymbol>): Universe;
+      addUniverse(coarseSelector: (arg0: Enumerable<CoarseFundamental>) => Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>, fineSelector: (arg0: Enumerable<FineFundamental>) => Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>): Universe;
       /**
        * Creates a new universe and adds it to the algorithm. This is for fine fundamental US Equity data and
        * will be executed on day changes in the NewYork time zone (`NewYork`)
        * @param universe The universe to be filtered with fine fundamental selection
        * @param fineSelector Defines a more detailed selection with access to more data
        */
-      addUniverse(universe: Universe, fineSelector: (arg0: Enumerable<Fundamental>) => Iterable<QCSymbol>): Universe;
+      addUniverse(universe: Universe, fineSelector: (arg0: Enumerable<Fundamental>) => Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>): Universe;
       /**
        * Creates a new universe and adds it to the algorithm. This can be used to return a list of string
        * symbols retrieved from anywhere and will load those symbols under the US Equity market.
@@ -114913,7 +115074,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator and its signals, if null defaults to the BaseData itself
        * @returns The CrossSectionalInformationCoefficient indicator for the given parameters
        */
-      csic(symbols: Iterable<QCSymbol>, signalFactory: (arg0: QCSymbol) => IIndicator, resolution?: Resolution | null, selector?: (arg0: IBaseData) => IBaseData): CrossSectionalInformationCoefficient;
+      csic(symbols: Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>, signalFactory: (arg0: QCSymbol) => IIndicator, resolution?: Resolution | null, selector?: (arg0: IBaseData) => IBaseData): CrossSectionalInformationCoefficient;
       /**
        * Converts a CUSIP identifier into a `Symbol`
        * @param cusip The CUSIP number of an asset
@@ -115104,11 +115265,11 @@ declare global {
       /**
        * Helper method to create history requests from a date range
        */
-      protected createDateRangeHistoryRequests(symbols: Iterable<QCSymbol>, startAlgoTz: Date, endAlgoTz: Date, resolution?: Resolution | null, fillForward?: boolean | null, extendedMarketHours?: boolean | null, dataMappingMode?: DataMappingMode | null, dataNormalizationMode?: DataNormalizationMode | null, contractDepthOffset?: number | null): Enumerable<HistoryRequest>;
+      protected createDateRangeHistoryRequests(symbols: Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>, startAlgoTz: Date, endAlgoTz: Date, resolution?: Resolution | null, fillForward?: boolean | null, extendedMarketHours?: boolean | null, dataMappingMode?: DataMappingMode | null, dataNormalizationMode?: DataNormalizationMode | null, contractDepthOffset?: number | null): Enumerable<HistoryRequest>;
       /**
        * Helper method to create history requests from a date range with custom data type
        */
-      protected createDateRangeHistoryRequests(symbols: Iterable<QCSymbol>, requestedType: ManagedType, startAlgoTz: Date, endAlgoTz: Date, resolution?: Resolution | null, fillForward?: boolean | null, extendedMarketHours?: boolean | null, dataMappingMode?: DataMappingMode | null, dataNormalizationMode?: DataNormalizationMode | null, contractDepthOffset?: number | null): Enumerable<HistoryRequest>;
+      protected createDateRangeHistoryRequests(symbols: Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>, requestedType: ManagedType, startAlgoTz: Date, endAlgoTz: Date, resolution?: Resolution | null, fillForward?: boolean | null, extendedMarketHours?: boolean | null, dataMappingMode?: DataMappingMode | null, dataNormalizationMode?: DataNormalizationMode | null, contractDepthOffset?: number | null): Enumerable<HistoryRequest>;
       /**
        * Creates a new name for an indicator created with the convenience functions (SMA, EMA, etc...)
        * @param symbol The symbol this indicator is registered to
@@ -115391,7 +115552,7 @@ declare global {
        * @param symbols The `Symbol`
        * @returns The fundamental data for the symbols
        */
-      fundamentals(symbols: Iterable<QCSymbol>): ManagedList<Fundamental>;
+      fundamentals(symbols: Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>): ManagedList<Fundamental>;
       /**
        * Get the futures chain for the specified symbol at the current time (`Time`)
        * @param symbol The symbol for which the futures chain is asked for. It can be either the canonical future, a contract or an option symbol.
@@ -115405,7 +115566,7 @@ declare global {
        * @param flatten Whether to flatten the resulting data frame. Used from Python when accessing . See `History`
        * @returns The futures chains
        */
-      futureChains(symbols: Iterable<QCSymbol>, flatten?: boolean): FuturesChains;
+      futureChains(symbols: Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>, flatten?: boolean): FuturesChains;
       /**
        * Get the futures chain for the specified symbol at the current time (`Time`)
        * @param symbol The symbol for which the futures chain is asked for. It can be either the canonical future, a contract or an option symbol.
@@ -115419,7 +115580,7 @@ declare global {
        * @param flatten Whether to flatten the resulting data frame. Used from Python when accessing . See `History`
        * @returns The futures chains
        */
-      futuresChains(symbols: Iterable<QCSymbol>, flatten?: boolean): FuturesChains;
+      futuresChains(symbols: Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>, flatten?: boolean): FuturesChains;
       /**
        * Creates a new Gamma indicator for the symbol The indicator will be automatically
        * updated on the symbol's subscription resolution
@@ -115483,7 +115644,7 @@ declare global {
        * @param symbols The symbols we want to get seed data for
        * @returns Securities historical data
        */
-      getLastKnownPrices(symbols: Iterable<QCSymbol>): DataDictionary<Enumerable<BaseData>>;
+      getLastKnownPrices(symbols: Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>): DataDictionary<Enumerable<BaseData>>;
       /**
        * Gets whether or not this algorithm has been locked and fully initialized
        */
@@ -115733,7 +115894,7 @@ declare global {
        * @param contractDepthOffset The continuous contract desired offset from the current front month. For example, 0 will use the front month, 1 will use the back month contract
        * @returns An enumerable of slice containing the requested historical data
        */
-      history<T extends IBaseData>(tType: ManagedType<T>, symbols: Iterable<QCSymbol>, span: TimeSpan, resolution?: Resolution | null, fillForward?: boolean | null, extendedMarketHours?: boolean | null, dataMappingMode?: DataMappingMode | null, dataNormalizationMode?: DataNormalizationMode | null, contractDepthOffset?: number | null): Enumerable<DataDictionary<T>>;
+      history<T extends IBaseData>(tType: ManagedType<T>, symbols: Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>, span: TimeSpan, resolution?: Resolution | null, fillForward?: boolean | null, extendedMarketHours?: boolean | null, dataMappingMode?: DataMappingMode | null, dataNormalizationMode?: DataNormalizationMode | null, contractDepthOffset?: number | null): Enumerable<DataDictionary<T>>;
       /**
        * Gets the historical data for the specified symbols. The exact number of bars will be returned for
        * each symbol. This may result in some data starting earlier/later than others due to when various
@@ -115748,7 +115909,7 @@ declare global {
        * @param contractDepthOffset The continuous contract desired offset from the current front month. For example, 0 will use the front month, 1 will use the back month contract
        * @returns An enumerable of slice containing the requested historical data
        */
-      history<T extends IBaseData>(tType: ManagedType<T>, symbols: Iterable<QCSymbol>, periods: number, resolution?: Resolution | null, fillForward?: boolean | null, extendedMarketHours?: boolean | null, dataMappingMode?: DataMappingMode | null, dataNormalizationMode?: DataNormalizationMode | null, contractDepthOffset?: number | null): Enumerable<DataDictionary<T>>;
+      history<T extends IBaseData>(tType: ManagedType<T>, symbols: Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>, periods: number, resolution?: Resolution | null, fillForward?: boolean | null, extendedMarketHours?: boolean | null, dataMappingMode?: DataMappingMode | null, dataNormalizationMode?: DataNormalizationMode | null, contractDepthOffset?: number | null): Enumerable<DataDictionary<T>>;
       /**
        * Gets the historical data for the specified symbols between the specified dates. The symbols must exist in the Securities collection.
        * @param symbols The symbols to retrieve historical data for
@@ -115762,7 +115923,7 @@ declare global {
        * @param contractDepthOffset The continuous contract desired offset from the current front month. For example, 0 will use the front month, 1 will use the back month contract
        * @returns An enumerable of slice containing the requested historical data
        */
-      history<T extends IBaseData>(tType: ManagedType<T>, symbols: Iterable<QCSymbol>, start: Date, end: Date, resolution?: Resolution | null, fillForward?: boolean | null, extendedMarketHours?: boolean | null, dataMappingMode?: DataMappingMode | null, dataNormalizationMode?: DataNormalizationMode | null, contractDepthOffset?: number | null): Enumerable<DataDictionary<T>>;
+      history<T extends IBaseData>(tType: ManagedType<T>, symbols: Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>, start: Date, end: Date, resolution?: Resolution | null, fillForward?: boolean | null, extendedMarketHours?: boolean | null, dataMappingMode?: DataMappingMode | null, dataNormalizationMode?: DataNormalizationMode | null, contractDepthOffset?: number | null): Enumerable<DataDictionary<T>>;
       /**
        * Gets the historical data for the specified symbols over the requested span.
        * The symbol's configured values for resolution and fill forward behavior will be used
@@ -115777,7 +115938,7 @@ declare global {
        * @param contractDepthOffset The continuous contract desired offset from the current front month. For example, 0 will use the front month, 1 will use the back month contract
        * @returns An enumerable of slice containing the requested historical data
        */
-      history(symbols: Iterable<QCSymbol>, span: TimeSpan, resolution?: Resolution | null, fillForward?: boolean | null, extendedMarketHours?: boolean | null, dataMappingMode?: DataMappingMode | null, dataNormalizationMode?: DataNormalizationMode | null, contractDepthOffset?: number | null): Enumerable<Slice>;
+      history(symbols: Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>, span: TimeSpan, resolution?: Resolution | null, fillForward?: boolean | null, extendedMarketHours?: boolean | null, dataMappingMode?: DataMappingMode | null, dataNormalizationMode?: DataNormalizationMode | null, contractDepthOffset?: number | null): Enumerable<Slice>;
       /**
        * Gets the historical data for the specified symbols. The exact number of bars will be returned for
        * each symbol. This may result in some data starting earlier/later than others due to when various
@@ -115792,7 +115953,7 @@ declare global {
        * @param contractDepthOffset The continuous contract desired offset from the current front month. For example, 0 will use the front month, 1 will use the back month contract
        * @returns An enumerable of slice containing the requested historical data
        */
-      history(symbols: Iterable<QCSymbol>, periods: number, resolution?: Resolution | null, fillForward?: boolean | null, extendedMarketHours?: boolean | null, dataMappingMode?: DataMappingMode | null, dataNormalizationMode?: DataNormalizationMode | null, contractDepthOffset?: number | null): Enumerable<Slice>;
+      history(symbols: Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>, periods: number, resolution?: Resolution | null, fillForward?: boolean | null, extendedMarketHours?: boolean | null, dataMappingMode?: DataMappingMode | null, dataNormalizationMode?: DataNormalizationMode | null, contractDepthOffset?: number | null): Enumerable<Slice>;
       /**
        * Gets the historical data for the specified symbols between the specified dates. The symbols must exist in the Securities collection.
        * @param symbols The symbols to retrieve historical data for
@@ -115806,7 +115967,7 @@ declare global {
        * @param contractDepthOffset The continuous contract desired offset from the current front month. For example, 0 will use the front month, 1 will use the back month contract
        * @returns An enumerable of slice containing the requested historical data
        */
-      history(symbols: Iterable<QCSymbol>, start: Date, end: Date, resolution?: Resolution | null, fillForward?: boolean | null, extendedMarketHours?: boolean | null, dataMappingMode?: DataMappingMode | null, dataNormalizationMode?: DataNormalizationMode | null, contractDepthOffset?: number | null): Enumerable<Slice>;
+      history(symbols: Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>, start: Date, end: Date, resolution?: Resolution | null, fillForward?: boolean | null, extendedMarketHours?: boolean | null, dataMappingMode?: DataMappingMode | null, dataNormalizationMode?: DataNormalizationMode | null, contractDepthOffset?: number | null): Enumerable<Slice>;
       /**
        * Executes the specified history requests
        * @param requests the history requests to execute
@@ -115972,7 +116133,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        * @returns pandas.DataFrame of historical data of an indicator
        */
-      indicatorHistory(indicator: IndicatorsIndicatorBase<IndicatorDataPoint>, symbols: Iterable<QCSymbol>, period: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number): IndicatorHistory;
+      indicatorHistory(indicator: IndicatorsIndicatorBase<IndicatorDataPoint>, symbols: Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>, period: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number): IndicatorHistory;
       /**
        * Gets the historical data of a bar indicator for the specified symbols. The exact number of bars will be returned.
        * The symbol must exist in the Securities collection.
@@ -115983,8 +116144,8 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        * @returns pandas.DataFrame of historical data of a bar indicator
        */
-      indicatorHistory<T extends IBaseData>(tType: ManagedType<T>, indicator: IndicatorsIndicatorBase<T>, symbols: Iterable<QCSymbol>, period: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => Arg<T>): IndicatorHistory;
-      indicatorHistory<T extends IBaseData>(indicator: IndicatorsIndicatorBase<T>, symbols: Iterable<QCSymbol>, period: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => Arg<T>): IndicatorHistory;
+      indicatorHistory<T extends IBaseData>(tType: ManagedType<T>, indicator: IndicatorsIndicatorBase<T>, symbols: Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>, period: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => Arg<T>): IndicatorHistory;
+      indicatorHistory<T extends IBaseData>(indicator: IndicatorsIndicatorBase<T>, symbols: Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>, period: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => Arg<T>): IndicatorHistory;
       /**
        * Gets the historical data of an indicator for the specified symbol. The exact number of bars will be returned.
        * The symbol must exist in the Securities collection.
@@ -115995,7 +116156,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        * @returns pandas.DataFrame of historical data of an indicator
        */
-      indicatorHistory(indicator: IndicatorsIndicatorBase<IndicatorDataPoint>, symbols: Iterable<QCSymbol>, span: TimeSpan, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number): IndicatorHistory;
+      indicatorHistory(indicator: IndicatorsIndicatorBase<IndicatorDataPoint>, symbols: Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>, span: TimeSpan, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number): IndicatorHistory;
       /**
        * Gets the historical data of a bar indicator for the specified symbol. The exact number of bars will be returned.
        * The symbol must exist in the Securities collection.
@@ -116006,8 +116167,8 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        * @returns pandas.DataFrame of historical data of a bar indicator
        */
-      indicatorHistory<T extends IBaseData>(tType: ManagedType<T>, indicator: IndicatorsIndicatorBase<T>, symbols: Iterable<QCSymbol>, span: TimeSpan, resolution?: Resolution | null, selector?: (arg0: IBaseData) => Arg<T>): IndicatorHistory;
-      indicatorHistory<T extends IBaseData>(indicator: IndicatorsIndicatorBase<T>, symbols: Iterable<QCSymbol>, span: TimeSpan, resolution?: Resolution | null, selector?: (arg0: IBaseData) => Arg<T>): IndicatorHistory;
+      indicatorHistory<T extends IBaseData>(tType: ManagedType<T>, indicator: IndicatorsIndicatorBase<T>, symbols: Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>, span: TimeSpan, resolution?: Resolution | null, selector?: (arg0: IBaseData) => Arg<T>): IndicatorHistory;
+      indicatorHistory<T extends IBaseData>(indicator: IndicatorsIndicatorBase<T>, symbols: Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>, span: TimeSpan, resolution?: Resolution | null, selector?: (arg0: IBaseData) => Arg<T>): IndicatorHistory;
       /**
        * Gets the historical data of an indicator for the specified symbols. The exact number of bars will be returned.
        * The symbol must exist in the Securities collection.
@@ -116019,7 +116180,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        * @returns pandas.DataFrame of historical data of an indicator
        */
-      indicatorHistory(indicator: IndicatorsIndicatorBase<IndicatorDataPoint>, symbols: Iterable<QCSymbol>, start: Date, end: Date, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number): IndicatorHistory;
+      indicatorHistory(indicator: IndicatorsIndicatorBase<IndicatorDataPoint>, symbols: Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>, start: Date, end: Date, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number): IndicatorHistory;
       /**
        * Gets the historical data of a bar indicator for the specified symbols. The exact number of bars will be returned.
        * The symbol must exist in the Securities collection.
@@ -116031,8 +116192,8 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        * @returns pandas.DataFrame of historical data of a bar indicator
        */
-      indicatorHistory<T extends IBaseData>(tType: ManagedType<T>, indicator: IndicatorsIndicatorBase<T>, symbols: Iterable<QCSymbol>, start: Date, end: Date, resolution?: Resolution | null, selector?: (arg0: IBaseData) => Arg<T>): IndicatorHistory;
-      indicatorHistory<T extends IBaseData>(indicator: IndicatorsIndicatorBase<T>, symbols: Iterable<QCSymbol>, start: Date, end: Date, resolution?: Resolution | null, selector?: (arg0: IBaseData) => Arg<T>): IndicatorHistory;
+      indicatorHistory<T extends IBaseData>(tType: ManagedType<T>, indicator: IndicatorsIndicatorBase<T>, symbols: Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>, start: Date, end: Date, resolution?: Resolution | null, selector?: (arg0: IBaseData) => Arg<T>): IndicatorHistory;
+      indicatorHistory<T extends IBaseData>(indicator: IndicatorsIndicatorBase<T>, symbols: Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>, start: Date, end: Date, resolution?: Resolution | null, selector?: (arg0: IBaseData) => Arg<T>): IndicatorHistory;
       /**
        * Gets the historical data of an indicator and converts it into pandas.DataFrame
        * @param indicator The target indicator
@@ -116223,7 +116384,7 @@ declare global {
        * @param tag Custom tag to know who is calling this
        * @param orderProperties Order properties to use
        */
-      liquidate(symbols: Iterable<QCSymbol>, asynchronous?: boolean, tag?: string, orderProperties?: IOrderProperties): ManagedList<OrderTicket>;
+      liquidate(symbols: Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>, asynchronous?: boolean, tag?: string, orderProperties?: IOrderProperties): ManagedList<OrderTicket>;
       /**
        * Added another method for logging if user guessed.
        * @param message String message to log.
@@ -116371,27 +116532,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns The McClellan Oscillator indicator for the requested symbol over the specified period
        */
-      mosc(symbols: Iterable<QCSymbol>, fastPeriod?: number, slowPeriod?: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => TradeBar): McClellanOscillator;
-      /**
-       * Creates a new McClellan Oscillator indicator
-       * @param symbols The symbols whose McClellan Oscillator we want
-       * @param fastPeriod Fast period EMA of advance decline difference
-       * @param slowPeriod Slow period EMA of advance decline difference
-       * @param resolution The resolution
-       * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
-       * @returns The McClellan Oscillator indicator for the requested symbol over the specified period
-       */
       mosc(symbols: Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>, fastPeriod?: number, slowPeriod?: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => TradeBar): McClellanOscillator;
-      /**
-       * Creates a new McClellan Summation Index indicator
-       * @param symbols The symbols whose McClellan Summation Index we want
-       * @param fastPeriod Fast period EMA of advance decline difference
-       * @param slowPeriod Slow period EMA of advance decline difference
-       * @param resolution The resolution
-       * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
-       * @returns The McClellan Summation Index indicator for the requested symbol over the specified period
-       */
-      msi(symbols: Iterable<QCSymbol>, fastPeriod?: number, slowPeriod?: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => TradeBar): McClellanSummationIndex;
       /**
        * Creates a new McClellan Summation Index indicator
        * @param symbols The symbols whose McClellan Summation Index we want
@@ -116440,7 +116581,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to an IBaseDataBar
        * @returns The NewHighsNewLows indicator for the requested symbols over the specified period
        */
-      nhnl(symbols: Iterable<QCSymbol>, period: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => IBaseDataBar): NewHighsNewLows;
+      nhnl(symbols: Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>, period: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => IBaseDataBar): NewHighsNewLows;
       /**
        * Creates a new New Highs - New Lows Volume indicator
        * @param symbols The symbols whose NHNLV we want
@@ -116449,7 +116590,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns The NewHighsNewLowsVolume indicator for the requested symbols over the specified period
        */
-      nhnlv(symbols: Iterable<QCSymbol>, period: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => TradeBar): NewHighsNewLowsVolume;
+      nhnlv(symbols: Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>, period: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => TradeBar): NewHighsNewLowsVolume;
       /**
        * Creates a new On Balance Volume indicator. This will compute the cumulative total volume
        * based on whether the close price is higher or lower than the previous period.
@@ -116601,7 +116742,7 @@ declare global {
        * @param flatten Whether to flatten the resulting data frame. Used from Python when accessing . See `History`
        * @returns The option chains
        */
-      optionChains(symbols: Iterable<QCSymbol>, flatten?: boolean): OptionChains;
+      optionChains(symbols: Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>, flatten?: boolean): OptionChains;
       /**
        * Submits the given order request, built through `OrderFactory`, along with the set of contingent orders composed on it
        * The orders triggered by another are held by the brokerage until then, see `IsWaitingForTrigger`.
@@ -117749,14 +117890,6 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns The Arms Index indicator for the requested symbol over the specified period
        */
-      trin(symbols: Iterable<QCSymbol>, resolution?: Resolution | null, selector?: (arg0: IBaseData) => TradeBar): ArmsIndex;
-      /**
-       * Creates a new Arms Index indicator
-       * @param symbols The symbols whose Arms Index we want
-       * @param resolution The resolution
-       * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
-       * @returns The Arms Index indicator for the requested symbol over the specified period
-       */
       trin(symbols: Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>, resolution?: Resolution | null, selector?: (arg0: IBaseData) => TradeBar): ArmsIndex;
       /**
        * Creates a new Trix indicator.
@@ -118036,7 +118169,7 @@ declare global {
        * @param resolution The resolution
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        */
-      warmUpIndicator(symbols: Iterable<QCSymbol>, indicator: IndicatorsIndicatorBase<IndicatorDataPoint>, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number): void;
+      warmUpIndicator(symbols: Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>, indicator: IndicatorsIndicatorBase<IndicatorDataPoint>, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number): void;
       /**
        * Warms up a given indicator with historical data
        * @param symbols The symbols whose indicator we want
@@ -118044,7 +118177,7 @@ declare global {
        * @param period The necessary period to warm up the indicator
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        */
-      warmUpIndicator(symbols: Iterable<QCSymbol>, indicator: IndicatorsIndicatorBase<IndicatorDataPoint>, period: TimeSpan, selector?: (arg0: IBaseData) => number): void;
+      warmUpIndicator(symbols: Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>, indicator: IndicatorsIndicatorBase<IndicatorDataPoint>, period: TimeSpan, selector?: (arg0: IBaseData) => number): void;
       /**
        * Warms up a given indicator with historical data
        * @param symbols The symbols whose indicator we want
@@ -118052,8 +118185,8 @@ declare global {
        * @param resolution The resolution
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        */
-      warmUpIndicator<T extends IBaseData>(tType: ManagedType<T>, symbols: Iterable<QCSymbol>, indicator: IndicatorsIndicatorBase<T>, resolution?: Resolution | null, selector?: (arg0: IBaseData) => Arg<T>): void;
-      warmUpIndicator<T extends IBaseData>(symbols: Iterable<QCSymbol>, indicator: IndicatorsIndicatorBase<T>, resolution?: Resolution | null, selector?: (arg0: IBaseData) => Arg<T>): void;
+      warmUpIndicator<T extends IBaseData>(tType: ManagedType<T>, symbols: Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>, indicator: IndicatorsIndicatorBase<T>, resolution?: Resolution | null, selector?: (arg0: IBaseData) => Arg<T>): void;
+      warmUpIndicator<T extends IBaseData>(symbols: Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>, indicator: IndicatorsIndicatorBase<T>, resolution?: Resolution | null, selector?: (arg0: IBaseData) => Arg<T>): void;
       /**
        * Warms up a given indicator with historical data
        * @param symbols The symbols whose indicator we want
@@ -118061,8 +118194,8 @@ declare global {
        * @param period The necessary period to warm up the indicator
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        */
-      warmUpIndicator<T extends IBaseData>(tType: ManagedType<T>, symbols: Iterable<QCSymbol>, indicator: IndicatorsIndicatorBase<T>, period: TimeSpan, selector?: (arg0: IBaseData) => Arg<T>): void;
-      warmUpIndicator<T extends IBaseData>(symbols: Iterable<QCSymbol>, indicator: IndicatorsIndicatorBase<T>, period: TimeSpan, selector?: (arg0: IBaseData) => Arg<T>): void;
+      warmUpIndicator<T extends IBaseData>(tType: ManagedType<T>, symbols: Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>, indicator: IndicatorsIndicatorBase<T>, period: TimeSpan, selector?: (arg0: IBaseData) => Arg<T>): void;
+      warmUpIndicator<T extends IBaseData>(symbols: Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>, indicator: IndicatorsIndicatorBase<T>, period: TimeSpan, selector?: (arg0: IBaseData) => Arg<T>): void;
       /**
        * Creates a ZeroLagExponentialMovingAverage indicator for the symbol. The indicator will be automatically
        * updated on the given resolution.
@@ -118228,7 +118361,7 @@ declare global {
        * @param universeFilterFunc Function to filter universe results
        * @returns New ETF constituents Universe
        */
-      etf(etfTicker: string, market: string, universeSettings: UniverseSettings, universeFilterFunc: (arg0: Enumerable<ETFConstituentUniverse>) => Iterable<QCSymbol>): Universe;
+      etf(etfTicker: string, market: string, universeSettings: UniverseSettings, universeFilterFunc: (arg0: Enumerable<ETFConstituentUniverse>) => Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>): Universe;
       /**
        * Creates a universe for the constituents of the provided `etfTicker`
        * @param etfTicker Ticker of the ETF to get constituents for
@@ -118236,14 +118369,14 @@ declare global {
        * @param universeFilterFunc Function to filter universe results
        * @returns New ETF constituents Universe
        */
-      etf(etfTicker: string, market: string, universeFilterFunc: (arg0: Enumerable<ETFConstituentUniverse>) => Iterable<QCSymbol>): Universe;
+      etf(etfTicker: string, market: string, universeFilterFunc: (arg0: Enumerable<ETFConstituentUniverse>) => Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>): Universe;
       /**
        * Creates a universe for the constituents of the provided `etfTicker`
        * @param etfTicker Ticker of the ETF to get constituents for
        * @param universeFilterFunc Function to filter universe results
        * @returns New ETF constituents Universe
        */
-      etf(etfTicker: string, universeFilterFunc: (arg0: Enumerable<ETFConstituentUniverse>) => Iterable<QCSymbol>): Universe;
+      etf(etfTicker: string, universeFilterFunc: (arg0: Enumerable<ETFConstituentUniverse>) => Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>): Universe;
       /**
        * Creates a universe for the constituents of the provided `etfTicker`
        * @param etfTicker Ticker of the ETF to get constituents for
@@ -118251,7 +118384,7 @@ declare global {
        * @param universeFilterFunc Function to filter universe results
        * @returns New ETF constituents Universe
        */
-      etf(etfTicker: string, universeSettings: UniverseSettings, universeFilterFunc: (arg0: Enumerable<ETFConstituentUniverse>) => Iterable<QCSymbol>): Universe;
+      etf(etfTicker: string, universeSettings: UniverseSettings, universeFilterFunc: (arg0: Enumerable<ETFConstituentUniverse>) => Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>): Universe;
       /**
        * Creates a universe for the constituents of the provided ETF `symbol`
        * @param symbol ETF Symbol to get constituents for
@@ -118259,14 +118392,14 @@ declare global {
        * @param universeFilterFunc Function to filter universe results
        * @returns New ETF constituents Universe
        */
-      etf(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, universeSettings: UniverseSettings, universeFilterFunc: (arg0: Enumerable<ETFConstituentUniverse>) => Iterable<QCSymbol>): Universe;
+      etf(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, universeSettings: UniverseSettings, universeFilterFunc: (arg0: Enumerable<ETFConstituentUniverse>) => Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>): Universe;
       /**
        * Creates a universe for the constituents of the provided ETF `symbol`
        * @param symbol ETF Symbol to get constituents for
        * @param universeFilterFunc Function to filter universe results
        * @returns New ETF constituents Universe
        */
-      etf(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, universeFilterFunc: (arg0: Enumerable<ETFConstituentUniverse>) => Iterable<QCSymbol>): Universe;
+      etf(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, universeFilterFunc: (arg0: Enumerable<ETFConstituentUniverse>) => Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>): Universe;
       /**
        * Creates a universe for the constituents of the provided `indexTicker`
        * @param indexTicker Ticker of the index to get constituents for
@@ -118275,7 +118408,7 @@ declare global {
        * @param universeFilterFunc Function to filter universe results
        * @returns New index constituents Universe
        */
-      index(indexTicker: string, market: string, universeSettings: UniverseSettings, universeFilterFunc: (arg0: Enumerable<ETFConstituentUniverse>) => Iterable<QCSymbol>): Universe;
+      index(indexTicker: string, market: string, universeSettings: UniverseSettings, universeFilterFunc: (arg0: Enumerable<ETFConstituentUniverse>) => Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>): Universe;
       /**
        * Creates a universe for the constituents of the provided `indexTicker`
        * @param indexTicker Ticker of the index to get constituents for
@@ -118283,14 +118416,14 @@ declare global {
        * @param universeFilterFunc Function to filter universe results
        * @returns New index constituents Universe
        */
-      index(indexTicker: string, market: string, universeFilterFunc: (arg0: Enumerable<ETFConstituentUniverse>) => Iterable<QCSymbol>): Universe;
+      index(indexTicker: string, market: string, universeFilterFunc: (arg0: Enumerable<ETFConstituentUniverse>) => Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>): Universe;
       /**
        * Creates a universe for the constituents of the provided `indexTicker`
        * @param indexTicker Ticker of the index to get constituents for
        * @param universeFilterFunc Function to filter universe results
        * @returns New index constituents Universe
        */
-      index(indexTicker: string, universeFilterFunc: (arg0: Enumerable<ETFConstituentUniverse>) => Iterable<QCSymbol>): Universe;
+      index(indexTicker: string, universeFilterFunc: (arg0: Enumerable<ETFConstituentUniverse>) => Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>): Universe;
       /**
        * Creates a universe for the constituents of the provided `indexTicker`
        * @param indexTicker Ticker of the index to get constituents for
@@ -118298,7 +118431,7 @@ declare global {
        * @param universeFilterFunc Function to filter universe results
        * @returns New index constituents Universe
        */
-      index(indexTicker: string, universeSettings: UniverseSettings, universeFilterFunc: (arg0: Enumerable<ETFConstituentUniverse>) => Iterable<QCSymbol>): Universe;
+      index(indexTicker: string, universeSettings: UniverseSettings, universeFilterFunc: (arg0: Enumerable<ETFConstituentUniverse>) => Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>): Universe;
       /**
        * Creates a universe for the constituents of the provided `indexSymbol`
        * @param indexSymbol Index Symbol to get constituents for
@@ -118306,14 +118439,14 @@ declare global {
        * @param universeFilterFunc Function to filter universe results
        * @returns New index constituents Universe
        */
-      index(indexSymbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, universeSettings: UniverseSettings, universeFilterFunc: (arg0: Enumerable<ETFConstituentUniverse>) => Iterable<QCSymbol>): Universe;
+      index(indexSymbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, universeSettings: UniverseSettings, universeFilterFunc: (arg0: Enumerable<ETFConstituentUniverse>) => Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>): Universe;
       /**
        * Creates a universe for the constituents of the provided `indexSymbol`
        * @param indexSymbol Index Symbol to get constituents for
        * @param universeFilterFunc Function to filter universe results
        * @returns New index constituents Universe
        */
-      index(indexSymbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, universeFilterFunc: (arg0: Enumerable<ETFConstituentUniverse>) => Iterable<QCSymbol>): Universe;
+      index(indexSymbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, universeFilterFunc: (arg0: Enumerable<ETFConstituentUniverse>) => Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>): Universe;
       /**
        * Creates a new coarse universe that contains the top count of stocks
        * by daily dollar volume
@@ -119767,7 +119900,60 @@ declare global {
      * Abstract base class for a candlestick pattern indicator
      */
     abstract class CandlestickPattern extends WindowIndicator<IBaseDataBar> {
-
+      /**
+       * Returns the average range of the previous candles
+       * @param type The type of setting to use
+       * @param sum The sum of the previous candles' ranges
+       * @param tradeBar The input candle
+       */
+      protected static getCandleAverage(type: CandleSettingType, sum: number, tradeBar: IBaseDataBar): number;
+      /**
+       * Returns the candle color of a candle
+       * @param tradeBar The input candle
+       */
+      protected static getCandleColor(tradeBar: IBaseDataBar): CandleColor;
+      /**
+       * Returns true if the candle is lower than the previous one
+       */
+      protected static getCandleGapDown(tradeBar: IBaseDataBar, previousBar: IBaseDataBar): boolean;
+      /**
+       * Returns true if the candle is higher than the previous one
+       */
+      protected static getCandleGapUp(tradeBar: IBaseDataBar, previousBar: IBaseDataBar): boolean;
+      /**
+       * Returns the range of a candle
+       * @param type The type of setting to use
+       * @param tradeBar The input candle
+       */
+      protected static getCandleRange(type: CandleSettingType, tradeBar: IBaseDataBar): number;
+      /**
+       * Returns the full range of the candle
+       * @param tradeBar The input candle
+       */
+      protected static getHighLowRange(tradeBar: IBaseDataBar): number;
+      /**
+       * Returns the range of the candle's lower shadow
+       * @param tradeBar The input candle
+       */
+      protected static getLowerShadow(tradeBar: IBaseDataBar): number;
+      /**
+       * Returns the distance between the close and the open of a candle
+       * @param tradeBar The input candle
+       */
+      protected static getRealBody(tradeBar: IBaseDataBar): number;
+      /**
+       * Returns true if the candle is lower than the previous one (with no body overlap)
+       */
+      protected static getRealBodyGapDown(tradeBar: IBaseDataBar, previousBar: IBaseDataBar): boolean;
+      /**
+       * Returns true if the candle is higher than the previous one (with no body overlap)
+       */
+      protected static getRealBodyGapUp(tradeBar: IBaseDataBar, previousBar: IBaseDataBar): boolean;
+      /**
+       * Returns the range of the candle's upper shadow
+       * @param tradeBar The input candle
+       */
+      protected static getUpperShadow(tradeBar: IBaseDataBar): number;
     }
     interface CandlestickPattern extends Iterable<IndicatorDataPoint> { toArray(): IndicatorDataPoint[]; }
     /**
@@ -123385,13 +123571,13 @@ declare global {
        * @param symbols The assets to correlate across. A period needs at least three
        * @param signalFactory Creates the signal of each asset. This indicator updates them
        */
-      constructor(name: string, symbols: Iterable<QCSymbol>, signalFactory: (arg0: QCSymbol) => IIndicator);
+      constructor(name: string, symbols: Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>, signalFactory: (arg0: QCSymbol) => IIndicator);
       /**
        * Creates a new cross-sectional information coefficient indicator
        * @param symbols The assets to correlate across. A period needs at least three
        * @param signalFactory Creates the signal of each asset. This indicator updates them
        */
-      constructor(symbols: Iterable<QCSymbol>, signalFactory: (arg0: QCSymbol) => IIndicator);
+      constructor(symbols: Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>, signalFactory: (arg0: QCSymbol) => IIndicator);
     }
     interface CrossSectionalInformationCoefficient extends Iterable<IndicatorDataPoint> { toArray(): IndicatorDataPoint[]; }
     /**
@@ -130664,8 +130850,8 @@ declare global {
        * @param changes The changes to be applied to the securities collection
        * @param valueFactory Delegate used to create instances of `TValue` from a `Security` object
        */
-      static updateCollection<TValue>(tValueType: ManagedType<TValue>, securities: Iterable<TValue>, changes: SecurityChanges, valueFactory: (arg0: Security) => Arg<TValue>): void;
-      static updateCollection<TValue>(securities: Iterable<TValue>, changes: SecurityChanges, valueFactory: (arg0: Security) => Arg<TValue>): void;
+      static updateCollection<TValue>(tValueType: ManagedType<TValue>, securities: Iterable<Arg<TValue>>, changes: SecurityChanges, valueFactory: (arg0: Security) => Arg<TValue>): void;
+      static updateCollection<TValue>(securities: Iterable<Arg<TValue>>, changes: SecurityChanges, valueFactory: (arg0: Security) => Arg<TValue>): void;
       /**
        * Adds and removes the security changes to/from the collection
        * @param dictionary The securities collection to be updated with the changes
@@ -131342,7 +131528,7 @@ declare global {
        * @param symbolData Dictionary of `ReturnsSymbolData` keyed by `Symbol` to be converted into a matrix
        * @param symbols List of `Symbol` to be included in the matrix
        */
-      static formReturnsMatrix(symbolData: ManagedDictionary<QCSymbol, ReturnsSymbolData> | Map<QCSymbol, ReturnsSymbolData>, symbols: Iterable<QCSymbol>): number[];
+      static formReturnsMatrix(symbolData: ManagedDictionary<QCSymbol, ReturnsSymbolData> | Map<QCSymbol, ReturnsSymbolData>, symbols: Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>): number[];
     }
     /**
      * Risk Parity Portfolio Construction Model
@@ -131621,7 +131807,7 @@ declare global {
        * @param coarseSelector Selects symbols from the provided coarse data set
        * @param universeSettings Universe settings define attributes of created subscriptions, such as their resolution and the minimum time in universe before they can be removed
        */
-      constructor(coarseSelector: (arg0: Enumerable<CoarseFundamental>) => Iterable<QCSymbol>, universeSettings?: UniverseSettings);
+      constructor(coarseSelector: (arg0: Enumerable<CoarseFundamental>) => Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>, universeSettings?: UniverseSettings);
     }
     /**
      * Universe selection model that selects the constituents of an ETF.
@@ -131639,26 +131825,26 @@ declare global {
        * @param universeSettings Universe settings
        * @param universeFilterFunc Function to filter universe results
        */
-      constructor(etfSymbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, universeSettings: UniverseSettings, universeFilterFunc: (arg0: Enumerable<ETFConstituentUniverse>) => Iterable<QCSymbol>);
+      constructor(etfSymbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, universeSettings: UniverseSettings, universeFilterFunc: (arg0: Enumerable<ETFConstituentUniverse>) => Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>);
       /**
        * Initializes a new instance of the `ETFConstituentsUniverseSelectionModel` class
        * @param etfSymbol Symbol of the ETF to get constituents for
        * @param universeFilterFunc Function to filter universe results
        */
-      constructor(etfSymbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, universeFilterFunc: (arg0: Enumerable<ETFConstituentUniverse>) => Iterable<QCSymbol>);
+      constructor(etfSymbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, universeFilterFunc: (arg0: Enumerable<ETFConstituentUniverse>) => Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>);
       /**
        * Initializes a new instance of the `ETFConstituentsUniverseSelectionModel` class
        * @param etfTicker The string ETF ticker symbol
        * @param universeSettings Universe settings
        * @param universeFilterFunc Function to filter universe results
        */
-      constructor(etfTicker: string, universeSettings: UniverseSettings, universeFilterFunc: (arg0: Enumerable<ETFConstituentUniverse>) => Iterable<QCSymbol>);
+      constructor(etfTicker: string, universeSettings: UniverseSettings, universeFilterFunc: (arg0: Enumerable<ETFConstituentUniverse>) => Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>);
       /**
        * Initializes a new instance of the `ETFConstituentsUniverseSelectionModel` class
        * @param etfTicker The string ETF ticker symbol
        * @param universeFilterFunc Function to filter universe results
        */
-      constructor(etfTicker: string, universeFilterFunc: (arg0: Enumerable<ETFConstituentUniverse>) => Iterable<QCSymbol>);
+      constructor(etfTicker: string, universeFilterFunc: (arg0: Enumerable<ETFConstituentUniverse>) => Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>);
     }
     /**
      * Provides an implementation of `FundamentalUniverseSelectionModel` that subscribes
@@ -131721,7 +131907,7 @@ declare global {
        * @param fineSelector Selects symbols from the provided fine data set (this set has already been filtered according to the coarse selection)
        * @param universeSettings Universe settings define attributes of created subscriptions, such as their resolution and the minimum time in universe before they can be removed
        */
-      constructor(coarseSelector: (arg0: Enumerable<CoarseFundamental>) => Iterable<QCSymbol>, fineSelector: (arg0: Enumerable<FineFundamental>) => Iterable<QCSymbol>, universeSettings?: UniverseSettings);
+      constructor(coarseSelector: (arg0: Enumerable<CoarseFundamental>) => Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>, fineSelector: (arg0: Enumerable<FineFundamental>) => Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>, universeSettings?: UniverseSettings);
     }
     /**
      * Provides a base class for defining equity coarse/fine fundamental selection models
@@ -131733,7 +131919,7 @@ declare global {
        * @returns A new universe selection model that will select US equities according to the selection function specified
        * @deprecated Fine and Coarse selection are merged, please use 'Fundamental(Func<IEnumerable<Fundamental>, IEnumerable<Symbol>>)'
        */
-      static coarse(coarseSelector: (arg0: Enumerable<CoarseFundamental>) => Iterable<QCSymbol>): IUniverseSelectionModel;
+      static coarse(coarseSelector: (arg0: Enumerable<CoarseFundamental>) => Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>): IUniverseSelectionModel;
       /**
        * Creates the coarse fundamental universe object.
        * This is provided to allow more flexibility when creating coarse universe.
@@ -131754,13 +131940,13 @@ declare global {
        * @returns A new universe selection model that will select US equities according to the selection functions specified
        * @deprecated Fine and Coarse selection are merged, please use 'Fundamental(Func<IEnumerable<Fundamental>, IEnumerable<Symbol>>)'
        */
-      static fine(coarseSelector: (arg0: Enumerable<CoarseFundamental>) => Iterable<QCSymbol>, fineSelector: (arg0: Enumerable<FineFundamental>) => Iterable<QCSymbol>): IUniverseSelectionModel;
+      static fine(coarseSelector: (arg0: Enumerable<CoarseFundamental>) => Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>, fineSelector: (arg0: Enumerable<FineFundamental>) => Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>): IUniverseSelectionModel;
       /**
        * Convenience method for creating a selection model that uses fundamental data
        * @param selector Selects symbols from the provided fundamental data set
        * @returns A new universe selection model that will select US equities according to the selection functions specified
        */
-      static fundamental(selector: (arg0: Enumerable<Fundamental>) => Iterable<QCSymbol>): IUniverseSelectionModel;
+      static fundamental(selector: (arg0: Enumerable<Fundamental>) => Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>): IUniverseSelectionModel;
       /**
        * Defines the fundamental selection function.
        * @param algorithm The algorithm instance
@@ -131805,13 +131991,13 @@ declare global {
        * @param selector Selects symbols from the provided fundamental data set
        * @param universeSettings Universe settings define attributes of created subscriptions, such as their resolution and the minimum time in universe before they can be removed
        */
-      constructor(market: string, selector: (arg0: Enumerable<Fundamental>) => Iterable<QCSymbol>, universeSettings?: UniverseSettings);
+      constructor(market: string, selector: (arg0: Enumerable<Fundamental>) => Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>, universeSettings?: UniverseSettings);
       /**
        * Initializes a new instance of the `FundamentalUniverseSelectionModel` class
        * @param selector Selects symbols from the provided fundamental data set
        * @param universeSettings Universe settings define attributes of created subscriptions, such as their resolution and the minimum time in universe before they can be removed
        */
-      constructor(selector: (arg0: Enumerable<Fundamental>) => Iterable<QCSymbol>, universeSettings?: UniverseSettings);
+      constructor(selector: (arg0: Enumerable<Fundamental>) => Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>, universeSettings?: UniverseSettings);
     }
     /**
      * Provides an implementation of `IUniverseSelectionModel` that subscribes to future chains
@@ -131836,14 +132022,14 @@ declare global {
        * @param refreshInterval Time interval between universe refreshes
        * @param futureChainSymbolSelector Selects symbols from the provided future chain
        */
-      constructor(refreshInterval: TimeSpan, futureChainSymbolSelector: (arg0: Date) => Iterable<QCSymbol>);
+      constructor(refreshInterval: TimeSpan, futureChainSymbolSelector: (arg0: Date) => Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>);
       /**
        * Creates a new instance of `FutureUniverseSelectionModel`
        * @param refreshInterval Time interval between universe refreshes
        * @param futureChainSymbolSelector Selects symbols from the provided future chain
        * @param universeSettings Universe settings define attributes of created subscriptions, such as their resolution and the minimum time in universe before they can be removed
        */
-      constructor(refreshInterval: TimeSpan, futureChainSymbolSelector: (arg0: Date) => Iterable<QCSymbol>, universeSettings: UniverseSettings);
+      constructor(refreshInterval: TimeSpan, futureChainSymbolSelector: (arg0: Date) => Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>, universeSettings: UniverseSettings);
     }
     /**
      * Provides an implementation of `IUniverseSelectionModel` that subscribes to future chains
@@ -131854,14 +132040,14 @@ declare global {
        * @param refreshInterval Time interval between universe refreshes
        * @param futureChainSymbolSelector Selects symbols from the provided future chain
        */
-      constructor(refreshInterval: TimeSpan, futureChainSymbolSelector: (arg0: Date) => Iterable<QCSymbol>);
+      constructor(refreshInterval: TimeSpan, futureChainSymbolSelector: (arg0: Date) => Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>);
       /**
        * Creates a new instance of `FutureUniverseSelectionModel`
        * @param refreshInterval Time interval between universe refreshes
        * @param futureChainSymbolSelector Selects symbols from the provided future chain
        * @param universeSettings Universe settings define attributes of created subscriptions, such as their resolution and the minimum time in universe before they can be removed
        */
-      constructor(refreshInterval: TimeSpan, futureChainSymbolSelector: (arg0: Date) => Iterable<QCSymbol>, universeSettings: UniverseSettings);
+      constructor(refreshInterval: TimeSpan, futureChainSymbolSelector: (arg0: Date) => Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>, universeSettings: UniverseSettings);
     }
     /**
      * Inception Date Universe that accepts a Dictionary of DateTime keyed by String that represents
@@ -131982,7 +132168,7 @@ declare global {
        * @param chainContractsLookupLimit Limit on how many contracts to query for open interest
        * @param resultsLimit Limit on how many contracts will be part of the universe
        */
-      constructor(algorithm: IAlgorithm, futureChainSymbolSelector: (arg0: Date) => Iterable<QCSymbol>, chainContractsLookupLimit?: number | null, resultsLimit?: number | null);
+      constructor(algorithm: IAlgorithm, futureChainSymbolSelector: (arg0: Date) => Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>, chainContractsLookupLimit?: number | null, resultsLimit?: number | null);
     }
     /**
      * Provides an implementation of `IUniverseSelectionModel` that subscribes to option chains
@@ -132007,14 +132193,14 @@ declare global {
        * @param refreshInterval Time interval between universe refreshes
        * @param optionChainSymbolSelector Selects symbols from the provided option chain
        */
-      constructor(refreshInterval: TimeSpan, optionChainSymbolSelector: (arg0: Date) => Iterable<QCSymbol>);
+      constructor(refreshInterval: TimeSpan, optionChainSymbolSelector: (arg0: Date) => Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>);
       /**
        * Creates a new instance of `OptionUniverseSelectionModel`
        * @param refreshInterval Time interval between universe refreshes
        * @param optionChainSymbolSelector Selects symbols from the provided option chain
        * @param universeSettings Universe settings define attributes of created subscriptions, such as their resolution and the minimum time in universe before they can be removed
        */
-      constructor(refreshInterval: TimeSpan, optionChainSymbolSelector: (arg0: Date) => Iterable<QCSymbol>, universeSettings: UniverseSettings);
+      constructor(refreshInterval: TimeSpan, optionChainSymbolSelector: (arg0: Date) => Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>, universeSettings: UniverseSettings);
     }
     /**
      * Defines the QC500 universe as a universe selection model for framework algorithm
@@ -132081,7 +132267,7 @@ declare global {
        * @param selector Selector function accepting the date time firing time and returning the universe selected symbols
        * @param settings Universe settings for subscriptions added via this universe, null will default to algorithm's universe settings
        */
-      constructor(dateRule: IDateRule, timeRule: ITimeRule, selector: (arg0: Date) => Iterable<QCSymbol>, settings?: UniverseSettings);
+      constructor(dateRule: IDateRule, timeRule: ITimeRule, selector: (arg0: Date) => Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>, settings?: UniverseSettings);
       /**
        * Initializes a new instance of the `ScheduledUniverseSelectionModel` class
        * @param timeZone The time zone the date/time rules are in
@@ -132090,7 +132276,7 @@ declare global {
        * @param selector Selector function accepting the date time firing time and returning the universe selected symbols
        * @param settings Universe settings for subscriptions added via this universe, null will default to algorithm's universe settings
        */
-      constructor(timeZone: DateTimeZone, dateRule: IDateRule, timeRule: ITimeRule, selector: (arg0: Date) => Iterable<QCSymbol>, settings?: UniverseSettings);
+      constructor(timeZone: DateTimeZone, dateRule: IDateRule, timeRule: ITimeRule, selector: (arg0: Date) => Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>, settings?: UniverseSettings);
     }
     /**
      * Universe Selection Model that adds the following Technology ETFs at their inception date
@@ -132419,6 +132605,10 @@ declare global {
        * @param parameters The initialization parameters
        */
       initialize(parameters: ChainProviderInitializeParameters): void;
+      /**
+       * Helper method to determine if a contract is expired for the requested date
+       */
+      protected static isContractExpired(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, date: Date): boolean;
     }
     /**
      * An implementation of `IFutureChainProvider` that reads the list of contracts from open interest zip data files
@@ -132431,6 +132621,10 @@ declare global {
        * @returns The list of future contracts
        */
       getFutureContractList(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, date: Date): Iterable<QCSymbol>;
+      /**
+       * Helper method to get the symbol to use
+       */
+      protected static getSymbol(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string): QCSymbol;
       constructor();
     }
     /**
@@ -132797,6 +132991,10 @@ declare global {
        * @param packet Algorithm node packet
        */
       initialize(packet: AlgorithmNodePacket): void;
+      /**
+       * Returns true if the data type for the given subscription configuration supports streaming
+       */
+      protected static isStreamingType(configuration: SubscriptionDataConfig): boolean;
       /**
        * True if this subscription request should be streamed
        */
@@ -134818,7 +135016,7 @@ declare global {
        * @param currentUniverse Current universe
        * @returns The members to be removed
        */
-      checkPendingRemovals(selectedSymbols: Iterable<QCSymbol>, currentUniverse: Universe): ManagedList<PendingRemovalsManager_RemovedMember>;
+      checkPendingRemovals(selectedSymbols: Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>, currentUniverse: Universe): ManagedList<PendingRemovalsManager_RemovedMember>;
       /**
        * Will check if the security is pending for removal
        * @param security The security
@@ -136261,6 +136459,10 @@ declare global {
        */
       readonly dataPointCount: number;
       /**
+       * The market hours database
+       */
+      protected static readonly MarketHours: MarketHoursDatabase;
+      /**
        * Enumerates the subscriptions into slices
        */
       protected createSliceEnumerableFromSubscriptions(subscriptions: Iterable<Subscription>, sliceTimeZone: DateTimeZone): Enumerable<Slice>;
@@ -136268,6 +136470,14 @@ declare global {
        * Creates a subscription to process the history request
        */
       protected createSubscription(request: HistoryRequest, history: Iterable<BaseData>): Subscription;
+      /**
+       * Retrieves the appropriate `SecurityExchange` based on the data type and symbol.
+       * @param exchange The default exchange instance.
+       * @param dataType The type of data being processed.
+       * @param symbol The security symbol.
+       * @returns The security exchange with appropriate market hours.
+       */
+      protected static getSecurityExchange(exchange: SecurityExchange, dataType: ManagedType, symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string): SecurityExchange;
     }
     /**
      * Helper class to initialize a Lean engine
@@ -136941,6 +137151,10 @@ declare global {
        * prefixes the class name, and returns a flat list.
        */
       protected createAggregatedResponse(responses: Iterable<Analysis>): ManagedList<Analysis>;
+      /**
+       * Formats the specified code string according to the conventions of the given programming language.
+       */
+      protected static formatCode(code: string, language: Language): string;
       /**
        * Runs the analysis against all backtest data provided in `parameters`.
        */
@@ -138634,6 +138848,10 @@ declare global {
        */
       static readonly EquityKey: string;
       /**
+       * True if the exit has been triggered
+       */
+      protected exitTriggered: boolean;
+      /**
        * Maximum length of the names, units and tooltips of the charts, longer ones are truncated
        */
       static readonly MaxChartTextLength: number;
@@ -138747,6 +138965,14 @@ declare global {
        * Gets the algorithm net return
        */
       protected getNetReturn(): number;
+      /**
+       * Gets the series the update belongs to, adding it to the chart if it isn't there yet, and limits the length of their text
+       * @param chart The chart the series belongs to
+       * @param name The name of the series
+       * @param update The series holding the new points
+       * @returns The series of the chart
+       */
+      protected static getOrAddSeries(chart: Chart, name: string, update: BaseSeries): BaseSeries;
       /**
        * Gets the current portfolio value
        * Useful so that live trading implementation can freeze the returned value if there is no user exchange open
@@ -139871,6 +140097,18 @@ declare global {
        */
       readonly maxSize: number;
       /**
+       * No delete permissions error message
+       */
+      protected static readonly NoDeletePermissionsError: string;
+      /**
+       * No read permissions error message
+       */
+      protected static readonly NoReadPermissionsError: string;
+      /**
+       * No write permissions error message
+       */
+      protected static readonly NoWritePermissionsError: string;
+      /**
        * Event raised each time there's an error
        */
       readonly errorRaised: ManagedEvent<(sender: any, e: ObjectStoreErrorRaisedEventArgs) => void>;
@@ -140721,7 +140959,7 @@ declare global {
       /**
        * Handles the creation of websocket subscriptions
        */
-      protected subscribe(symbols: Iterable<QCSymbol>): boolean;
+      protected subscribe(symbols: Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>): boolean;
     }
     /**
      * Event arguments class for the `BestBidAskUpdated` event
@@ -140909,6 +141147,15 @@ declare global {
        * @returns The open orders returned from IB
        */
       getOpenOrders(): Iterable<Order>;
+      /**
+       * Gets the position that might result given the specified order direction and the current holdings quantity.
+       * This is useful for brokerages that require more specific direction information than provided by the OrderDirection enum
+       * (e.g. Tradier differentiates Buy/Sell and BuyToOpen/BuyToCover/SellShort/SellToClose)
+       * @param orderDirection The order direction
+       * @param holdingsQuantity The current holdings quantity
+       * @returns The order position
+       */
+      protected static getOrderPosition(orderDirection: OrderDirection, holdingsQuantity: number): OrderPosition;
       /**
        * Event invocator for the AccountChanged event
        * @param e The AccountEvent
@@ -141123,6 +141370,10 @@ declare global {
        * @param orderProvider The order provider
        */
       getBrokerageModel(orderProvider: IOrderProvider): IBrokerageModel;
+      /**
+       * Reads a value from the brokerage data, adding an error if the key is not found
+       */
+      protected static read<T>(tType: ManagedType<T>, brokerageData: ManagedDictionary<string, string> | Map<string, string> | Record<string, string>, key: string, errors: Iterable<string>): T;
     }
     /**
      * Helper class for `BrokerageMultiWebSocketSubscriptionManager`
@@ -141188,18 +141439,18 @@ declare global {
        * @param symbols Symbols to subscribe
        * @param tickType Type of tick data
        */
-      protected subscribe(symbols: Iterable<QCSymbol>, tickType: TickType): boolean;
+      protected subscribe(symbols: Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>, tickType: TickType): boolean;
       /**
        * Decrement number of subscribers for current `TickType`
        * @param dataConfig defines the subscription configuration data.
        */
-      unsubscribe(dataConfig: SubscriptionDataConfig | Iterable<QCSymbol>, arg1?: TickType): void;
+      unsubscribe(dataConfig: SubscriptionDataConfig | Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>, arg1?: TickType): void;
       /**
        * Unsubscribes from the symbols
        * @param symbols Symbols to subscribe
        * @param tickType Type of tick data
        */
-      protected unsubscribe(symbols: Iterable<QCSymbol>, tickType: TickType): boolean;
+      protected unsubscribe(symbols: Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>, tickType: TickType): boolean;
       /**
        * Initializes a new instance of the `BrokerageMultiWebSocketSubscriptionManager` class
        * @param webSocketUrl The URL for websocket connections
@@ -143096,7 +143347,7 @@ declare global {
        * @param symbols The symbols we want to get seed data for
        * @returns Securities historical data
        */
-      getLastKnownPrices(symbols: Iterable<QCSymbol>): DataDictionary<Enumerable<BaseData>>;
+      getLastKnownPrices(symbols: Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>): DataDictionary<Enumerable<BaseData>>;
       /**
        * Gets whether or not this algorithm has been locked and fully initialized
        */

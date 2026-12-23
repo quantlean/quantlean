@@ -217,7 +217,8 @@ function ref(r, ctx, mode = 'return', tps = new Set()) {
   if (n === 'System.EventHandler`1') return `(sender: any, e: ${ref(r.a[0], ctx, 'return', tps)}) => void`;
   if (n === 'System.EventHandler') return `(sender: any, e: any) => void`;
   if (n === 'System.Collections.Generic.IEnumerable`1' || ITERABLE_PARAMS.has(n)) {
-    const inner = ref(r.a[0], ctx, 'return', tps);
+    // a parameter's elements take what a parameter of that type takes: history(["SPY"], 14) → Iterable<QCSymbol | string | Security>
+    const inner = ref(r.a[0], ctx, mode === 'param' ? 'param' : 'return', tps);
     // parameters and the results of overridable methods accept plain arrays too; results of other methods are managed collections
     if (mode === 'param' || mode === 'virtual') return `Iterable<${inner}>`;
     return LIST_RETURNS.has(n) ? `ManagedList<${inner}>` : `Enumerable<${inner}>`;
@@ -362,7 +363,7 @@ function emitType(t, ctx) {
     seen.set(n, 'field');
     const doc = jsdoc(indent + '  ', f.doc, ctx, f.obsolete !== undefined ? { deprecated: f.obsolete } : {});
     const type = ref(f.type, ctx, 'return', f.static ? new Set() : tps);
-    body.push(`${doc}${indent}  ${f.static && !isInterface ? 'static ' : ''}${f.readonly ? 'readonly ' : ''}${n}: ${type};`);
+    body.push(`${doc}${indent}  ${f.protected && !isInterface ? 'protected ' : ''}${f.static && !isInterface ? 'static ' : ''}${f.readonly ? 'readonly ' : ''}${n}: ${type};`);
   }
   for (const e of t.events ?? []) {
     const n = camel(e.name);

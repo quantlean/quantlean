@@ -369,6 +369,35 @@ namespace QuantConnect.Node.Bridge
             return MemberResolver.OperatorEquals(a, b);
         }
 
+        /// <summary>Invokes a managed delegate held by JS (TimeInForce.GoodTilDate is a Func&lt;DateTime, TimeInForce&gt; property)</summary>
+        [JSExport]
+        [return: JSMarshalAs<JSType.Any>]
+        public static object InvokeDelegate(int handle, [JSMarshalAs<JSType.Array<JSType.Any>>] object[] args, int[] kinds)
+        {
+            var target = (Delegate)ObjectRegistry.Get(handle);
+            var parameters = target.GetType().GetMethod("Invoke").GetParameters();
+            var decoded = Marshal.DecodeArgs(args, kinds);
+            var converted = new object[parameters.Length];
+            for (var i = 0; i < parameters.Length; i++)
+            {
+                var value = i < decoded.Length ? decoded[i] : null;
+                converted[i] = Marshal.TryConvert(value, parameters[i].ParameterType, out var result, out _) ? result : value;
+            }
+            try
+            {
+                return Marshal.Encode(target.DynamicInvoke(converted));
+            }
+            catch (System.Reflection.TargetInvocationException e) when (e.InnerException != null)
+            {
+                System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(e.InnerException).Throw();
+                throw;
+            }
+        }
+
+        /// <summary>Newtonsoft JSON of a managed object (the proxy's toJSON, so JSON.stringify works on managed values)</summary>
+        [JSExport]
+        public static string ToJson(int handle) => JsonConvert.SerializeObject(ObjectRegistry.Get(handle));
+
         /// <summary>Equality of a managed object and a JS primitive (`symbol == "?AAPL"`, `orderStatus == 3`): Equals, then op_Equality with implicit conversions</summary>
         [JSExport]
         public static bool EqualsPlain(int handle, [JSMarshalAs<JSType.Any>] object value)

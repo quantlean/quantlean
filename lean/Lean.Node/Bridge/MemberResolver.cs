@@ -72,7 +72,7 @@ namespace QuantConnect.Node.Bridge
                 if (isStatic && NestedType(type, jsName) != null) return Kind.Type;
                 return jsName == "get" || jsName == "set" ? (Indexers(type).Length > 0 ? Kind.Method : Kind.None) : Kind.None;
             }
-            if (group.Property != null) return group.Property.CanWrite && group.Property.GetSetMethod() != null ? Kind.Property : Kind.ReadOnlyProperty;
+            if (group.Property != null) return VisibleSetter(group.Property) != null ? Kind.Property : Kind.ReadOnlyProperty;
             if (group.Field != null) return group.Field.IsInitOnly || group.Field.IsLiteral ? Kind.ReadOnlyProperty : Kind.Field;
             if (group.Event != null) return Kind.Event;
             return Kind.Method;
@@ -305,12 +305,19 @@ namespace QuantConnect.Node.Bridge
         }
 
         /// <summary>Writes a property or field by JS name</summary>
+        /// <summary>The public or protected setter of a property (a JS subclass sets `Name { get; protected set; }` like a Python one)</summary>
+        private static MethodInfo VisibleSetter(PropertyInfo property)
+        {
+            var setter = property.GetSetMethod(true);
+            return setter != null && (setter.IsPublic || setter.IsFamily || setter.IsFamilyOrAssembly) ? setter : null;
+        }
+
         public static void SetMember(object target, Type type, string jsName, object value, bool isStatic)
         {
             var group = Resolve(type, jsName, isStatic);
             if (group.Property != null)
             {
-                var setter = group.Property.GetSetMethod() ?? throw new InvalidOperationException($"{type.Name}.{group.Name} is read-only");
+                var setter = VisibleSetter(group.Property) ?? throw new InvalidOperationException($"{type.Name}.{group.Name} is read-only");
                 if (!Marshal.TryConvert(value, group.Property.PropertyType, out var converted, out _))
                 {
                     throw new ArgumentException($"Cannot assign {Describe(value)} to {type.Name}.{group.Name} ({group.Property.PropertyType.Name})");

@@ -104,7 +104,7 @@ namespace QuantConnect.Node.Bridge
             var flags = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
             // protected members are part of the API for subclasses (ConstantAlphaModel.ShouldEmitInsight, QCAlgorithm.MarketHoursDatabase:
             // pythonnet exposes them to derived Python classes too); private/internal members are not
-            static bool Visible(MethodBase m) => m != null && (m.IsPublic || ((m.IsFamily || m.IsFamilyOrAssembly) && !m.IsStatic));
+            static bool Visible(MethodBase m) => m != null && (m.IsPublic || m.IsFamily || m.IsFamilyOrAssembly);
             var ctors = new JArray();
             if (!type.IsAbstract && !type.IsInterface)
             {
@@ -206,7 +206,7 @@ namespace QuantConnect.Node.Bridge
             obj["props"] = props;
 
             var fields = new JArray();
-            foreach (var field in type.GetFields(flags).Where(f => f.IsPublic).OrderBy(f => f.Name, StringComparer.Ordinal))
+            foreach (var field in type.GetFields(flags).Where(f => f.IsPublic || f.IsFamily || f.IsFamilyOrAssembly).OrderBy(f => f.Name, StringComparer.Ordinal))
             {
                 if (field.IsSpecialName || IsStubsIgnored(field) || UsesPython(field.FieldType)) continue;
                 var f = new JObject
@@ -216,6 +216,7 @@ namespace QuantConnect.Node.Bridge
                     ["doc"] = XmlDocId.For(field),
                 };
                 if (field.IsStatic) f["static"] = true;
+                if (!field.IsPublic) f["protected"] = true;
                 if (field.IsInitOnly || field.IsLiteral) f["readonly"] = true;
                 if (field.IsLiteral)
                 {
