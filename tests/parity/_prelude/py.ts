@@ -16,16 +16,19 @@ export function len(x: unknown): number {
   if (typeof o.count === 'number') return o.count;
   if (typeof o.length === 'number') return o.length;
   if (isManaged(o)) return (o.toArray as () => unknown[])().length;
+  if (Object.isFrozen(o) && typeof o[Symbol.iterator] !== 'function') return enumValues(o).length; // enum object
   if (typeof o === 'object') return Object.keys(o).length;
   throw new TypeError(`len(): unsupported value ${String(x)}`);
 }
 
 /** list(x) / materialize any iterable (managed enumerables included) */
-export function list<T = any>(x: Iterable<T> | ArrayLike<T> | null | undefined): T[] {
+export function list<T = any>(x: Iterable<T> | ArrayLike<T> | object | null | undefined): T[] {
   if (x == null) return [];
   if (Array.isArray(x)) return x.slice();
+  if (x instanceof Map) return [...x.keys()] as T[]; // Python: list(dict) → keys
   if (isManaged(x)) return (x.toArray as () => T[])();
   if (typeof (x as Iterable<T>)[Symbol.iterator] === 'function') return Array.from(x as Iterable<T>);
+  if (typeof (x as ArrayLike<T>).length !== 'number' && Object.isFrozen(x)) return enumValues(x) as unknown as T[]; // enum object
   return Array.from(x as ArrayLike<T>);
 }
 
@@ -34,7 +37,12 @@ export function contains(container: unknown, item: unknown): boolean {
   if (container == null) return false;
   if (typeof container === 'string') return container.includes(String(item));
   if (Array.isArray(container)) return container.some((v) => eq(v, item));
-  if (container instanceof Map || container instanceof Set) return container.has(item);
+  if (container instanceof Map || container instanceof Set) {
+    if (container.has(item)) return true;
+    // Dates and managed proxies are values in Python (datetime, Symbol): compare by equality, not identity
+    if (item instanceof Date || isManaged(item)) for (const k of container.keys()) if (eq(k, item)) return true;
+    return false;
+  }
   const o = container as AnyRec;
   if (typeof o.has === 'function') return (o.has as (k: unknown) => boolean)(item);
   if (typeof o.containsKey === 'function') return (o.containsKey as (k: unknown) => boolean)(item);
@@ -153,8 +161,8 @@ export function maxBy<T>(x: Iterable<T>, key: (v: T) => unknown): T {
 export function sorted<T>(x: Iterable<T>, key?: ((v: T) => unknown) | null, reverse = false): T[] {
   const arr = list(x);
   const k = key ?? ((v: T) => v);
-  arr.sort((a, b) => cmp(k(a), k(b)));
-  if (reverse) arr.reverse();
+  // Python's sort is stable also with reverse=True: equal keys keep their order (sort with a reversed comparator, do not reverse())
+  arr.sort(reverse ? (a, b) => cmp(k(b), k(a)) : (a, b) => cmp(k(a), k(b)));
   return arr;
 }
 export function lt(a: unknown, b: unknown): boolean {
@@ -173,8 +181,24 @@ export function cmp(a: unknown, b: unknown): number {
   if (typeof o?.compareTo === 'function') return (o.compareTo as (x: unknown) => number)(b);
   return String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0;
 }
-export function any(x: Iterable<unknown>): boolean { for (const v of list(x)) if (truthy(v)) return true; return false; }
-export function all(x: Iterable<unknown>): boolean { for (const v of list(x)) if (!truthy(v)) return false; return true; }
+// any/all stop at the first decisive element without materializing (a managed history enumeration stays lazy)
+export function any(x: Iterable<unknown>): boolean { for (const v of iter(x)) if (truthy(v)) return true; return false; }
+export function all(x: Iterable<unknown>): boolean { for (const v of iter(x)) if (!truthy(v)) return false; return true; }
+/** Python iteration protocol: dict → keys, everything else as is (managed enumerations are pulled lazily by the proxy iterator) */
+export function iter<T = any>(x: Map<T, unknown>): IterableIterator<T>;
+export function iter<T = any>(x: Iterable<T>): IterableIterator<T>;
+export function iter<T = any>(x: ArrayLike<T>): IterableIterator<T>;
+export function iter(x: object | null | undefined): IterableIterator<any>;
+export function* iter(x: any): IterableIterator<any> {
+  if (x == null) return;
+  if (x instanceof Map) { yield* x.keys(); return; }
+  if (typeof x[Symbol.iterator] === 'function') { yield* x; return; }
+  yield* list(x);
+}
+/** generator expression `(f(v) for v in it if cond(v))`: lazy, so `any(x for x in history)` reads one element */
+export function* gen<T = any, R = any>(x: Iterable<T> | ArrayLike<T> | object | null | undefined, map: (v: T) => R, filter?: (v: T) => boolean): IterableIterator<R> {
+  for (const v of iter(x as Iterable<T>)) if (!filter || filter(v)) yield map(v);
+}
 export function abs(x: number): number { return Math.abs(x); }
 export function round(x: number, digits = 0): number {
   // Python rounds half to even
@@ -186,6 +210,13 @@ export function round(x: number, digits = 0): number {
 }
 export function int(x: unknown): number { return Math.trunc(Number(x)); }
 export function float(x: unknown): number { return Number(x); }
+export function isdigit(s: string): boolean { return s.length > 0 && /^[0-9]+$/.test(s); }
+export function isalpha(s: string): boolean { return s.length > 0 && /^\p{L}+$/u.test(s); }
+export function isalnum(s: string): boolean { return s.length > 0 && /^[\p{L}\p{N}]+$/u.test(s); }
+export function isnumeric(s: string): boolean { return s.length > 0 && /^\p{N}+$/u.test(s); }
+export function isspace(s: string): boolean { return s.length > 0 && /^\s+$/.test(s); }
+export function isupper(s: string): boolean { return /\p{L}/u.test(s) && s === s.toUpperCase(); }
+export function islower(s: string): boolean { return /\p{L}/u.test(s) && s === s.toLowerCase(); }
 export function str(x: unknown): string { return x == null ? 'None' : typeof x === 'boolean' ? (x ? 'True' : 'False') : String(x); }
 export function bool(x: unknown): boolean { return truthy(x); }
 export function truthy(x: unknown): boolean {
@@ -194,14 +225,29 @@ export function truthy(x: unknown): boolean {
   if (x instanceof Map || x instanceof Set) return x.size > 0;
   return true;
 }
-export function next<T>(it: Iterable<T>, dflt?: T): T | undefined {
+export function next<T>(it: Iterable<T>, dflt?: T): T {
   for (const v of it) return v;
-  if (arguments.length > 1) return dflt;
+  if (arguments.length > 1) return dflt as T;
   throw new Error('StopIteration');
+}
+/** the numeric members of a bridge enum object (`for mode in DataMappingMode`, `len(DataMappingMode)`) */
+export function enumValues(e: object): number[] {
+  const seen = new Set<number>();
+  for (const [k, v] of Object.entries(e)) if (typeof v === 'number' && !/^\d+$/.test(k)) seen.add(v);
+  return [...seen];
 }
 export function divmod(a: number, b: number): [number, number] { return [Math.floor(a / b), a - Math.floor(a / b) * b]; }
 export function floordiv(a: number, b: number): number { return Math.floor(a / b); }
-export function mod(a: number, b: number): number { return ((a % b) + b) % b; }
+export function mod(a: any, b: any): any {
+  // timedelta % timedelta → timedelta (Python semantics: the result has the sign of the divisor)
+  if (isSpan(a) || isSpan(b)) {
+    const x = isSpan(a) ? a.totalMilliseconds : a, y = isSpan(b) ? b.totalMilliseconds : b;
+    return TimeSpan.fromMilliseconds(((x % y) + y) % y);
+  }
+  return ((a % b) + b) % b;
+}
+/** datetime.timestamp(): seconds since the epoch (the wall clock is kept in the UTC fields) */
+export function timestamp(d: Date): number { return d.getTime() / 1000; }
 export function isclose(a: number, b: number, relTol = 1e-9, absTol = 0): boolean {
   return Math.abs(a - b) <= Math.max(relTol * Math.max(Math.abs(a), Math.abs(b)), absTol);
 }
@@ -395,14 +441,24 @@ export function values<V = any>(d: Map<unknown, V> | AnyRec | Iterable<unknown>)
   if (isManaged(o)) return items<unknown, V>(o).map(([, v]) => v);
   return Object.values(o) as V[];
 }
-export function get<K, V>(d: Map<K, V> | AnyRec, key: K, dflt: V | null = null): V | null {
+export function get<K, V>(d: Map<K, V>, key: K, dflt?: V | null): V | null;
+export function get(d: unknown, key: unknown, dflt?: unknown): any;
+export function get<K, V>(d: unknown, key: K, dflt: V | null = null): V | null {
   if (d instanceof Map) return d.has(key) ? (d.get(key) as V) : dflt;
+  if (d == null) throw new TypeError(`cannot .get on ${String(d)}`);
   const o = d as AnyRec;
-  if (typeof o.tryGetValue === 'function') { const v = (o.tryGetValue as (k: K) => V | undefined)(key); return v === undefined ? dflt : v; }
+  if (typeof o.tryGetValue === 'function') {
+    // TryGetValue(key, out value) → [found, value]
+    const r = (o.tryGetValue as (k: K) => [boolean, V] | V | undefined)(key);
+    if (Array.isArray(r) && r.length === 2 && typeof r[0] === 'boolean') return r[0] ? (r[1] as V) : dflt;
+    return r === undefined ? dflt : (r as V);
+  }
   if (typeof o.containsKey === 'function') return (o.containsKey as (k: K) => boolean)(key) ? (o.get as (k: K) => V)(key) : dflt;
+  // a managed type with its own Get(x) method and no dictionary protocol (OrderTicket.Get(OrderField)): the call itself
+  if (isManaged(o) && typeof o.get === 'function') return (o.get as (k: K) => V)(key);
   return Object.prototype.hasOwnProperty.call(o, String(key)) ? (o[String(key)] as V) : dflt;
 }
-export function setdefault<K, V>(d: Map<K, V>, key: K, dflt: V): V {
+export function setdefault<K, V>(d: Map<K, V>, key: K, dflt: NoInfer<V>): V {
   if (!d.has(key)) d.set(key, dflt);
   return d.get(key) as V;
 }

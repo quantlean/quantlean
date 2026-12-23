@@ -27,11 +27,10 @@ export class StopLimitOrderRegressionAlgorithm extends QCAlgorithm {
   }
 
   onData(slice: Slice) {
-    let security: any;
     if (!py.truthy(this.isReady())) {
       return;
     }
-    security = this.securities.get(this._symbol);
+    const security = py.getItem(this.securities, this._symbol);
     if ((this._buyOrderTicket == null && py.truthy(this.trendIsUp()))) {
       this._buyOrderTicket = this.stopLimitOrder(this._symbol, 100, (security.high * 1.1), (security.high * 1.11), this.asynchronousOrders);
     } else if ((this._buyOrderTicket.status === OrderStatus.Filled && this._sellOrderTicket == null && py.truthy(this.trendIsDown()))) {
@@ -51,12 +50,12 @@ export class StopLimitOrderRegressionAlgorithm extends QCAlgorithm {
         throw Object.assign(new Error(`StopLimitOrder StopTriggeredTime should have been set before the fill. Time: ${order.stopTriggeredTime}`), { name: "AssertionError" });
       }
       if (orderEvent.direction === OrderDirection.Buy) {
-        limitPrice = this._buyOrderTicket.get(OrderField.LimitPrice);
+        limitPrice = py.get(this._buyOrderTicket, OrderField.LimitPrice);
         if (orderEvent.fillPrice > limitPrice) {
           throw Object.assign(new Error(`Buy stop limit order should have filled with price less than or equal to the limit price ${limitPrice}. Fill price: ${orderEvent.fillPrice}`), { name: "AssertionError" });
         }
       } else {
-        limitPrice = this._sellOrderTicket.get(OrderField.LimitPrice);
+        limitPrice = py.get(this._sellOrderTicket, OrderField.LimitPrice);
         if (orderEvent.fillPrice < limitPrice) {
           throw Object.assign(new Error(`Sell stop limit order should have filled with price greater than or equal to the limit price ${limitPrice}. Fill price: ${orderEvent.fillPrice}`), { name: "AssertionError" });
         }

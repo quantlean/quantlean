@@ -33,7 +33,7 @@ export class LimitIfTouchedRegressionAlgorithm extends QCAlgorithm {
         }
         newQuantity = py.int((this._request.quantity - this._negative));
         this._request.updateQuantity(newQuantity, `LIT - Quantity: ${newQuantity}`);
-        this._request.updateTriggerPrice(Extensions.roundToSignificantDigits(this._request.get(OrderField.TriggerPrice), 5));
+        this._request.updateTriggerPrice(Extensions.roundToSignificantDigits(py.get(this._request, OrderField.TriggerPrice), 5));
       }
     }
   }

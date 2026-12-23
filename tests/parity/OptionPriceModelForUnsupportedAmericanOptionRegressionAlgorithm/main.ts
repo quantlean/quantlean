@@ -3,10 +3,9 @@ import { OptionPriceModelForOptionStylesBaseRegressionAlgorithm } from '../_lib/
 
 export class OptionPriceModelForUnsupportedAmericanOptionRegressionAlgorithm extends OptionPriceModelForOptionStylesBaseRegressionAlgorithm {
   initialize() {
-    let option: any;
     this.setStartDate(2014, 6, 9);
     this.setEndDate(2014, 6, 9);
-    option = this.addOption("AAPL", Resolution.Minute);
+    const option = this.addOption("AAPL", Resolution.Minute);
     option.setFilter((u: any) => u.standardsOnly().strikes(-1, 1).expiration(0, 35));
     // BlackScholes model does not support American style options
     option.priceModel = OptionPriceModels.QuantLib.blackScholes();

@@ -1,4 +1,5 @@
 // Port of Algorithm.Python/BasicTemplateTradableIndexAlgorithm.py (draft by scripts/py2ts.py, then hand edited) Expected statistics: Algorithm.CSharp/BasicTemplateTradableIndexAlgorithm.cs.
+import * as py from '../_prelude/py';
 import { BasicTemplateIndexAlgorithm } from '../BasicTemplateIndexAlgorithm/main';
 
 export class BasicTemplateTradableIndexAlgorithm extends BasicTemplateIndexAlgorithm {
@@ -6,7 +7,7 @@ export class BasicTemplateTradableIndexAlgorithm extends BasicTemplateIndexAlgor
 
   initialize() {
     super.initialize();
-    this.securities.get(this.spx).isTradable = true;
+    py.getItem(this.securities, this.spx).isTradable = true;
   }
 
   onData(data: Slice): void {

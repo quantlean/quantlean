@@ -1,4 +1,7 @@
 using System;
+using System.Collections.Generic;
+using QuantConnect;
+using QuantConnect.Data;
 using System.Linq;
 using System.Reflection;
 using System.Runtime.InteropServices.JavaScript;
@@ -48,9 +51,32 @@ namespace QuantConnect.Node.Bridge
             return Marshal.GuardJsCall(() => Host.InvokeCallback(_function, encoded));
         }
 
-        private R Result<R>(object raw)
+        private R Result<R>(object raw, object firstArgument = null)
         {
             var decoded = Marshal.DecodeJsResult(raw);
+            // Like LEAN's Python SetFilter(PyObject): a contract filter function may return nothing (the universe is filtered in
+            // place) or a list of symbols (universe.WhereContains(list)) instead of the universe itself
+            if (firstArgument is R universe && FindWhereContains(typeof(R)) is { } whereContains)
+            {
+                if (decoded == null) return universe;
+                if (decoded is Marshal.HandleArray handles)
+                {
+                    // the function may return the universe entries themselves (OptionUniverse → Symbol through op_Implicit)
+                    var symbols = new List<Symbol>();
+                    foreach (var item in handles.Items)
+                    {
+                        if (item is Symbol symbol) symbols.Add(symbol);
+                        else if (item is BaseData row) symbols.Add(row.Symbol); // OptionUniverse/FutureUniverse rows: `[x for x in universe if …]`
+                        else if (Marshal.TryConvert(item, typeof(Symbol), out var asSymbol, out _)) symbols.Add((Symbol)asSymbol);
+                        else { symbols = null; break; }
+                    }
+                    if (symbols != null) return InvokeWhereContains<R>(whereContains, universe, symbols);
+                }
+                if (decoded is object[] empty && empty.Length == 0)
+                {
+                    return InvokeWhereContains<R>(whereContains, universe, new List<Symbol>());
+                }
+            }
             if (decoded == null) return default;
             if (Marshal.TryConvert(decoded, typeof(R), out var converted, out _)) return (R)converted;
             throw new InvalidCastException($"Cannot convert callback result {decoded.GetType()} to {typeof(R)}");
@@ -64,8 +90,33 @@ namespace QuantConnect.Node.Bridge
         private void Action5<T1, T2, T3, T4, T5>(T1 a, T2 b, T3 c, T4 d, T5 e) => Invoke(a, b, c, d, e);
         private void Action6<T1, T2, T3, T4, T5, T6>(T1 a, T2 b, T3 c, T4 d, T5 e, T6 f) => Invoke(a, b, c, d, e, f);
 
+        private static readonly Dictionary<Type, MethodInfo> WhereContainsCache = new();
+
+        /// <summary>
+        /// `WhereContains(List&lt;Symbol&gt;)` of a filter universe: an instance method, or an extension method in a static class of the
+        /// same assembly (OptionFilterUniverseEx.WhereContains(this OptionFilterUniverse, List&lt;Symbol&gt;)). Null when the type has none.
+        /// </summary>
+        private static MethodInfo FindWhereContains(Type universeType)
+        {
+            if (WhereContainsCache.TryGetValue(universeType, out var cached)) return cached;
+            var method = universeType.GetMethods(BindingFlags.Public | BindingFlags.Instance)
+                .FirstOrDefault(m => m.Name == "WhereContains" && m.GetParameters().Length == 1 && m.GetParameters()[0].ParameterType == typeof(List<Symbol>));
+            method ??= universeType.Assembly.GetTypes()
+                .Where(t => t.IsAbstract && t.IsSealed) // static classes
+                .SelectMany(t => t.GetMethods(BindingFlags.Public | BindingFlags.Static))
+                .FirstOrDefault(m => m.Name == "WhereContains" && m.GetParameters().Length == 2
+                                     && m.GetParameters()[0].ParameterType.IsAssignableFrom(universeType) && m.GetParameters()[1].ParameterType == typeof(List<Symbol>));
+            WhereContainsCache[universeType] = method;
+            return method;
+        }
+
+        private static R InvokeWhereContains<R>(MethodInfo method, R universe, List<Symbol> symbols)
+        {
+            return method.IsStatic ? (R)method.Invoke(null, new object[] { universe, symbols }) : (R)method.Invoke(universe, new object[] { symbols });
+        }
+
         private R Func0<R>() => Result<R>(Invoke());
-        private R Func1<T1, R>(T1 a) => Result<R>(Invoke(a));
+        private R Func1<T1, R>(T1 a) => Result<R>(Invoke(a), a);
         private R Func2<T1, T2, R>(T1 a, T2 b) => Result<R>(Invoke(a, b));
         private R Func3<T1, T2, T3, R>(T1 a, T2 b, T3 c) => Result<R>(Invoke(a, b, c));
         private R Func4<T1, T2, T3, T4, R>(T1 a, T2 b, T3 c, T4 d) => Result<R>(Invoke(a, b, c, d));

@@ -24,8 +24,9 @@ const includeKnown = process.env.QC_INCLUDE_KNOWN === '1';
 
 describe.concurrent(`TypeScript parity algorithms (${entries.length})`, () => {
   for (const entry of entries) {
-    const reason = known[entry.name];
-    const t = reason && !includeKnown ? test.skip : test;
+    // like the C# harness (RegressionTests + AlgorithmRunner), definitions with CanRunLocally == false are not run: their data is not in the repository
+    const reason = entry.canRunLocally === false ? 'CanRunLocally is false in the C# definition' : known[entry.name];
+    const t = reason && !(includeKnown && entry.canRunLocally !== false) ? test.skip : test;
     t(`TypeScript/${entry.name}${reason ? ` [known: ${reason}]` : ''}`, async () => {
       const result = await runRegressionCase(entry, { language: 'TypeScript' });
       expect(result.problems, formatProblems(entry, result)).toEqual([]);

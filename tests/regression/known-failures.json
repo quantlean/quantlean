@@ -2,5 +2,8 @@
   "CSharp": {
     "VBaseSignalExportDemonstrationAlgorithm": "VBaseSignalExport posts over HttpClient.SendAsync(...).Result; blocking HTTP is PlatformNotSupported in browser-wasm (needs a Node backed HttpMessageHandler, planned with the live loop)"
   },
-  "TypeScript": {}
+  "TypeScript": {
+    "VBaseSignalExportDemonstrationAlgorithm": "SHA3-256 (System.Security.Cryptography) is not supported in browser-wasm; same limitation as the C# version",
+    "RegressionAlgorithm": "Tick-resolution SPY subscription with OnData per tick: the wasm process runs out of memory after ~15 min (2.7M Slice proxies a day); to revisit in the performance pass"
+  }
 }

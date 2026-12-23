@@ -19,21 +19,20 @@ export class CustomSettlementModelRegressionAlgorithm extends QCAlgorithm {
 
   onData(slice: Slice) {
     let parameters: any;
-    if (this.portfolio.cashBook.get(Currencies.USD).amount === 10000) {
+    if (py.getItem(this.portfolio.cashBook, Currencies.USD).amount === 10000) {
       parameters = new ApplyFundsSettlementModelParameters(this.portfolio, this.spy, this.time, new CashAmount(101, Currencies.USD), null!);
       this.spy.settlementModel.applyFunds(parameters);
     }
   }
 
   onEndOfAlgorithm() {
-    let parameters: any;
-    if (this.portfolio.cashBook.get(Currencies.USD).amount !== 10101) {
-      throw Object.assign(new Error(`It was expected to have 10101 USD in Portfolio, but was ${this.portfolio.cashBook.get(Currencies.USD).amount}`), { name: "AssertionError" });
+    if (py.getItem(this.portfolio.cashBook, Currencies.USD).amount !== 10101) {
+      throw Object.assign(new Error(`It was expected to have 10101 USD in Portfolio, but was ${py.getItem(this.portfolio.cashBook, Currencies.USD).amount}`), { name: "AssertionError" });
     }
-    parameters = new ScanSettlementModelParameters(this.portfolio, this.spy, py.datetime(2013, 10, 6));
+    const parameters = new ScanSettlementModelParameters(this.portfolio, this.spy, py.datetime(2013, 10, 6));
     this.spy.settlementModel.scan(parameters);
-    if (this.portfolio.cashBook.get(Currencies.USD).amount !== 10000) {
-      throw Object.assign(new Error(`It was expected to have 10000 USD in Portfolio, but was ${this.portfolio.cashBook.get(Currencies.USD).amount}`), { name: "AssertionError" });
+    if (py.getItem(this.portfolio.cashBook, Currencies.USD).amount !== 10000) {
+      throw Object.assign(new Error(`It was expected to have 10000 USD in Portfolio, but was ${py.getItem(this.portfolio.cashBook, Currencies.USD).amount}`), { name: "AssertionError" });
     }
   }
 }
@@ -45,12 +44,12 @@ export class CustomSettlementModel {
   applyFunds(parameters: any) {
     this.currency = parameters.cashAmount.currency;
     this.amount = parameters.cashAmount.amount;
-    parameters.portfolio.cashBook.get(this.currency).addAmount(this.amount);
+    py.getItem(parameters.portfolio.cashBook, this.currency).addAmount(this.amount);
   }
 
   scan(parameters: any) {
     if (py.eq(parameters.utcTime, py.datetime(2013, 10, 6))) {
-      parameters.portfolio.cashBook.get(this.currency).addAmount(-this.amount);
+      py.getItem(parameters.portfolio.cashBook, this.currency).addAmount(-this.amount);
     }
   }
 

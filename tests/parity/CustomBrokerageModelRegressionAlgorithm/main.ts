@@ -13,10 +13,10 @@ export class CustomBrokerageModelRegressionAlgorithm extends QCAlgorithm {
     this.addEquity("SPY", Resolution.Daily);
     this.addEquity("AIG", Resolution.Daily);
     this.updateRequestSubmitted = false;
-    if (!py.eq(this.brokerageModel.defaultMarkets.get(SecurityType.Equity), Market.USA)) {
+    if (!py.eq(py.getItem(this.brokerageModel.defaultMarkets, SecurityType.Equity), Market.USA)) {
       throw Object.assign(new Error(`The default market for Equity should be ${Market.USA}`), { name: "AssertionError" });
     }
-    if (!py.eq(this.brokerageModel.defaultMarkets.get(SecurityType.Crypto), Market.Binance)) {
+    if (!py.eq(py.getItem(this.brokerageModel.defaultMarkets, SecurityType.Crypto), Market.Binance)) {
       throw Object.assign(new Error(`The default market for Crypto should be ${Market.Binance}`), { name: "AssertionError" });
     }
   }
@@ -29,9 +29,8 @@ export class CustomBrokerageModelRegressionAlgorithm extends QCAlgorithm {
   }
 
   onOrderEvent(orderEvent: OrderEvent) {
-    let spyTicket: any;
     let updateOrderFields: any;
-    spyTicket = this.transactions.getOrderTicket(orderEvent.orderId);
+    const spyTicket = this.transactions.getOrderTicket(orderEvent.orderId);
     if (this.updateRequestSubmitted === false) {
       updateOrderFields = new UpdateOrderFields();
       updateOrderFields.quantity = (spyTicket.quantity + 10);
@@ -42,13 +41,11 @@ export class CustomBrokerageModelRegressionAlgorithm extends QCAlgorithm {
   }
 
   onEndOfAlgorithm() {
-    let submitExpectedMessage: any;
-    let updateExpectedMessage: any;
-    submitExpectedMessage = "BrokerageModel declared unable to submit order: [2] Information - Code:  - Symbol AIG can not be submitted";
+    const submitExpectedMessage = "BrokerageModel declared unable to submit order: [2] Information - Code:  - Symbol AIG can not be submitted";
     if (!py.eq(this.aigTicket.submitRequest.response.errorMessage, submitExpectedMessage)) {
       throw Object.assign(new Error(`Order with ID: ${this.aigTicket.orderId} should not have submitted symbol AIG`), { name: "AssertionError" });
     }
-    updateExpectedMessage = "OrderID: 1 Information - Code:  - This order can not be updated";
+    const updateExpectedMessage = "OrderID: 1 Information - Code:  - This order can not be updated";
     if (!py.eq(py.getItem(this.spyTicket.updateRequests, 0).response.errorMessage, updateExpectedMessage)) {
       throw Object.assign(new Error(`Order with ID: ${this.spyTicket.orderId} should have been updated`), { name: "AssertionError" });
     }

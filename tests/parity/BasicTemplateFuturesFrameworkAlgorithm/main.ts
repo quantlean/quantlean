@@ -17,13 +17,13 @@ export class BasicTemplateFuturesFrameworkAlgorithm extends QCAlgorithm {
   }
 
   selectFutureChainSymbols(utcTime: any) {
-    let newYorkTime: any;
-    newYorkTime = Extensions.convertFromUtc(utcTime, TimeZones.NewYork);
+    const newYorkTime = Extensions.convertFromUtc(utcTime, TimeZones.NewYork);
     if (py.dateOf(newYorkTime) < py.date(2013, 10, 9)) {
       return [QCSymbol.create(Futures.Indices.SP500EMini, SecurityType.Future, Market.CME)];
     } else {
       return [QCSymbol.create(Futures.Metals.Gold, SecurityType.Future, Market.COMEX)];
     }
+    return null as any; // Python falls through to None
   }
 
   getExtendedMarketHours() {
@@ -63,9 +63,8 @@ export class ConstantFutureContractAlphaModel extends ConstantAlphaModel {
 /** Portfolio construction model that sets target quantities to 1 for up insights and -1 for down insights */
 export class SingleSharePortfolioConstructionModel extends PortfolioConstructionModel {
   createTargets(algorithm: any, insights: any) {
-    let targets: any;
-    targets = [];
-    for (const insight of insights) {
+    const targets = [];
+    for (const insight of py.iter(insights)) {
       targets.push(new PortfolioTarget(insight.symbol, insight.direction));
     }
     return targets;

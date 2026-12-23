@@ -6,13 +6,11 @@ export class BasicTemplateFuturesDailyAlgorithm extends QCAlgorithm {
   declare futureSp500: any;
 
   initialize() {
-    let resolution: any;
-    let extendedMarketHours: any;
     this.setStartDate(2013, 10, 8);
     this.setEndDate(2014, 10, 10);
     this.setCash(1000000);
-    resolution = this.getResolution();
-    extendedMarketHours = this.getExtendedMarketHours();
+    const resolution = this.getResolution();
+    const extendedMarketHours = this.getExtendedMarketHours();
     // Subscribe and set our expiry filter for the futures chain
     this.futureSp500 = this.addFuture(Futures.Indices.SP500EMini, resolution, undefined, undefined, undefined, extendedMarketHours);
     this.futureGold = this.addFuture(Futures.Metals.Gold, resolution, undefined, undefined, undefined, extendedMarketHours);
@@ -27,7 +25,7 @@ export class BasicTemplateFuturesDailyAlgorithm extends QCAlgorithm {
     let contracts: any;
     let contract: any;
     if (!this.portfolio.invested) {
-      for (const chain of slice.futureChains) {
+      for (const chain of py.iter(slice.futureChains)) {
         contracts = py.list(py.list(chain.value).filter((x: any) => x.expiry > py.add(this.time, py.timedelta({ days: 90 }))));
         // if there is any contract, trade the front contract
         if (py.len(contracts) === 0) {

@@ -19,7 +19,7 @@ export class OptionPriceModelForOptionStylesBaseRegressionAlgorithm extends QCAl
     if (this.isWarmingUp) {
       return;
     }
-    for (const kvp of slice.optionChains) {
+    for (const kvp of py.iter(slice.optionChains)) {
       if ((!this._option || !py.eq(kvp.key, this._option.symbol))) {
         continue;
       }
@@ -52,7 +52,7 @@ export class OptionPriceModelForOptionStylesBaseRegressionAlgorithm extends QCAl
     }
     this._checkGreeks = false;
     this._triedGreeksCalculation = true;
-    for (const contract of contracts) {
+    for (const contract of py.iter(contracts)) {
       greeks = null;
       try {
         greeks = contract.greeks;

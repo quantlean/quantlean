@@ -104,10 +104,32 @@ C# → JS (`Marshal.Encode`): числа всех типов и `decimal` → `d
 
 Пока **не поддержано**: duck-typing plain-объектов как реализаций интерфейсов (`{ update(...) {} }` вместо класса), `QuantBook` (сборка Research не подключена).
 
+## Ленивая итерация managed-перечислений
+
+`for..of` по managed-объекту (`for (const tick of this.history(Tick, …))`) не материализует перечисление: прокси берёт `Interop.GetEnumerator(handle)` и тянет элементы через `Interop.EnumeratorNext(enumerator, count)` — первые 64 по одному, дальше пакетами до 1024. Так `break` в цикле читает из ленивого конвейера ровно столько, сколько C# (`HistoryTickRegressionAlgorithm` ждёт `AlgorithmHistoryDataPoints == 9`, а материализация дня тиков SPY — 2,7 млн точек и гигабайты памяти). При выходе из цикла до конца генератор в `finally` вызывает `EnumeratorDispose` (Dispose + освобождение handle). `py.list(x)`/`toArray()` по-прежнему материализуют за один вызов (`Interop.ToArray`).
+
+## Числовое значение прокси
+
+`valueOf()` managed-прокси → `Interop.ToNumber(handle)`: `IConvertible` (decimal/int в боксе) или `op_Implicit` в число (`IndicatorBase → decimal`), иначе возвращается сам прокси. Поэтому `emaFast > emaSlow` и `indicator * 2` работают как в Python с его неявным `__float__`.
+
+## Равенство с примитивами
+
+`proxy.equals("?AAPL")`, `proxy.equals(3)` (и `py.eq`) идут в `Interop.EqualsPlain(handle, value)`: `a.Equals(b)` (у `Symbol` строка сравнивается через кэш символов), число — через `IConvertible`, иначе `op_Equality` с неявными преобразованиями. Между двумя прокси — `Interop.Equals` как прежде.
+
+## Статические свойства с сеттером
+
+`MarketOnCloseOrder.submissionTimeBuffer = timedelta(minutes=10)`: ленивый корень статических членов перехватывает и `set` — сначала определяет член на классе (`defineStaticMember`), затем `Reflect.set` доходит до `Interop.SetStatic`. Без ловушки присваивание создавало JS-свойство на классе и до C# не доходило (алгоритм молча работал с буфером по умолчанию).
+
+## Функции-фильтры (JsFunction.Result)
+
+Функция JS, привязанная к `Func<XFilterUniverse, XFilterUniverse>` (`setFilter(u => u.strikes(-2, 2))`), может вернуть не только вселенную: `null`/`undefined` — вселенная остаётся без фильтра (`OptionFilterReturnsNullRegressionAlgorithm`), массив `Symbol` или элементов вселенной (`OptionUniverse` через `op_Implicit` в `Symbol`) — `universe.WhereContains(list)`. Делегаты `Func1` передают первый аргумент в `Result`, чтобы вернуть его в этих случаях.
+
 ## Разрешение перегрузок: уроки
 
 - Явные type-аргументы generic-метода (`addData(Bitcoin, 'BTC', res)` → `AddData<Bitcoin>(string, Resolution?)`) засчитываются как точные совпадения (+10 каждый), иначе побеждала перегрузка `AddData(Type, Symbol underlying, …)` через неявное `string → Symbol` (оценка 3), а алгоритм получал кастомные данные «с базовым активом» и сидирование через `GetLastKnownPrices` возвращало пусто.
 - Enum-параметр, которому передано число — определённый член перечисления, оценивается 9 (выше `decimal` 8): `ema(symbol, 30, Resolution.Daily)` привязывался к `EMA(Symbol, int, decimal smoothingFactor)` и давал мусор `-6.3e14` вместо `EMA(Symbol, int, Resolution?)`. Число вне перечисления по-прежнему 5.
 - Необязательный параметр без значения по умолчанию (`[Optional]`) получает `default(T)`, а не `Type.Missing`: иначе эмитированный конструктор подкласса получал `System.Reflection.Missing` на месте `Nullable<double>`.
 - `Interop.Equals` (`py.eq`, `equals()`) при разных типах операндов пробует `op_Equality` с неявными преобразованиями: `symbol == optionContract` в Python истинно через `implicit operator Symbol(OptionContract)`.
+- Методы с параметром или результатом `PyObject` (`DynamicSecurityData.Get(Type)` → `PyObject`) исключаются из кандидатов: это Python-обёртки, а `data.get(LinkedData)` должен привязаться к `Get<T>()` с явным type-аргументом.
+- `out`-параметры принимаются (`IsOut`, +1 к оценке), `ref` — нет.
 - JS-функция подходит любому делегату; при равенстве перегрузок предпочитается та, чей результат шире (`Func<Security, IEnumerable<BaseData>>` над `Func<Security, BaseData>`), чтобы функция, возвращающая массив, не привязалась к скалярной перегрузке `FuncSecuritySeeder`.

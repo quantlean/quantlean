@@ -200,7 +200,13 @@ function ref(r, ctx, mode = 'return', tps = new Set()) {
   if (n === 'System.Collections.Generic.KeyValuePair`2') return `KeyValuePair<${ref(r.a[0], ctx, 'return', tps)}, ${ref(r.a[1], ctx, 'return', tps)}>`;
   if (n.startsWith('System.Func`')) {
     const params = r.a.slice(0, -1).map((a, i) => `arg${i}: ${ref(a, ctx, 'return', tps)}`).join(', ');
-    return `(${params}) => ${ref(r.a[r.a.length - 1], ctx, 'param', tps)}`;
+    const last = r.a[r.a.length - 1];
+    if (r.a.length === 2 && last.n && last.n === r.a[0].n && /FilterUniverse$/.test(last.n)) {
+      // contract filter: like LEAN's Python SetFilter, the function may filter in place and return nothing, or return symbols
+      const u = ref(last, ctx, 'param', tps);
+      return `(arg0: ${u}) => ${u} | Iterable<QCSymbol> | null | void`;
+    }
+    return `(${params}) => ${ref(last, ctx, 'param', tps)}`;
   }
   if (n.startsWith('System.Action`') || n === 'System.Action') {
     const params = (r.a ?? []).map((a, i) => `arg${i}: ${ref(a, ctx, 'return', tps)}`).join(', ');
@@ -397,6 +403,11 @@ function emitType(t, ctx) {
     }
     const virtuals = isInterface ? [] : overloads.filter((m) => !m.static && !(m.typeParams?.length) && (m.virtual || virtualKeys.has(signatureKey(m))));
     const emitted = new Set();
+    // With an `any` argument TypeScript takes the first overload that fits, so put the overloads with fewer collection parameters
+    // first: `history(Tick, symbol: any, span)` must resolve to the single-symbol overload (Enumerable<Tick>), not to
+    // `symbols: Iterable<QCSymbol>` (Enumerable<DataDictionary<Tick>>). Stable sort: the manifest order is kept otherwise.
+    const collections = (m) => m.params.filter((p) => { const n = p.type?.n ?? ''; return !!p.type?.arr || /Enumerable|List|Collection|Dictionary/.test(n); }).length;
+    overloads.sort((a, b) => collections(a) - collections(b));
     for (const m of overloads) {
       const mtps = new Set([...(m.static ? [] : tps), ...(m.typeParams ?? []).map((p) => p.name)]);
       const mapped = params(m.params, ctx, mtps) + '|' + (m.typeParams?.length ?? 0);
@@ -416,7 +427,10 @@ function emitType(t, ctx) {
         const typeArgs = m.typeParams.map((p) => `${camel(p.name)}Type: ManagedType<${p.name}>`).join(', ');
         const rest = params(m.params, ctx, mtps);
         body.push(`${doc}${indent}  ${stat}${n}${tpl}(${typeArgs}${rest ? ', ' + rest : ''}): ${ret};`);
-        body.push(`${indent}  ${stat}${n}${tpl}(${rest}): ${ret};`);
+        // the inferred form only when every type parameter occurs in a parameter type: History<T>(IEnumerable<Symbol>, DateTime, DateTime)
+        // cannot be inferred by the runtime either, and in TypeScript it would shadow the non-generic History(symbols, start, end): Enumerable<Slice>
+        const paramsJson = JSON.stringify(m.params);
+        if (m.typeParams.every((p) => paramsJson.includes(`"gp":"${p.name}"`))) body.push(`${indent}  ${stat}${n}${tpl}(${rest}): ${ret};`);
       } else if (!m.static && virtuals.length > 0 && !virtuals.includes(m)) {
         body.push(`${doc}${indent}  ${stat}${n}(${widenedParams(m, virtuals, ctx, mtps)}): ${ret};`);
       } else {

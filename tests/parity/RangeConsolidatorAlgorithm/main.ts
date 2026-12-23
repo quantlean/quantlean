@@ -13,10 +13,9 @@ export class RangeConsolidatorAlgorithm extends QCAlgorithm {
   }
 
   initialize() {
-    let rangeConsolidator: any;
     this.setStartAndEndDates();
     this.addEquity("SPY", this.getResolution());
-    rangeConsolidator = this.createRangeConsolidator();
+    const rangeConsolidator = this.createRangeConsolidator();
     rangeConsolidator.dataConsolidated.add(this.onDataConsolidated.bind(this));
     this._firstDataConsolidated = null;
     this.subscriptionManager.addConsolidator("SPY", rangeConsolidator);

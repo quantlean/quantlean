@@ -123,6 +123,27 @@ namespace QuantConnect.Node.Bridge
         }
 
         /// <summary>`a == b` through a user defined operator == of either type, converting the other operand implicitly</summary>
+        private static readonly Dictionary<Type, MethodInfo> NumericConversions = new();
+
+        /// <summary>op_Implicit of the instance's type (or a base) to decimal/double/float/long/int, applied; null when there is none</summary>
+        public static double? ImplicitToNumber(object instance)
+        {
+            var type = instance.GetType();
+            if (!NumericConversions.TryGetValue(type, out var op))
+            {
+                op = null;
+                for (var t = type; t != null && op == null; t = t.BaseType)
+                {
+                    op = t.GetMethods(BindingFlags.Public | BindingFlags.Static)
+                        .FirstOrDefault(m => m.Name == "op_Implicit" && m.GetParameters().Length == 1 && m.GetParameters()[0].ParameterType.IsAssignableFrom(type)
+                                             && (m.ReturnType == typeof(decimal) || m.ReturnType == typeof(double) || m.ReturnType == typeof(float) || m.ReturnType == typeof(long) || m.ReturnType == typeof(int)));
+                }
+                NumericConversions[type] = op;
+            }
+            if (op == null) return null;
+            return Convert.ToDouble(op.Invoke(null, new[] { instance }), System.Globalization.CultureInfo.InvariantCulture);
+        }
+
         public static bool OperatorEquals(object a, object b)
         {
             foreach (var type in new[] { a.GetType(), b.GetType() })
@@ -406,6 +427,7 @@ namespace QuantConnect.Node.Bridge
 
                 var parameters = method.GetParameters();
                 if (parameters.Any(p => p.ParameterType.FullName == "Python.Runtime.PyObject" || (p.ParameterType.IsByRef && !p.IsOut))) { Reject(method, "PyObject/ref parameter"); continue; }
+                if (method is MethodInfo pyReturn && pyReturn.ReturnType.FullName == "Python.Runtime.PyObject") { Reject(method, "PyObject return type (Python-only overload: DynamicSecurityData.Get(Type))"); continue; }
 
                 var isParams = parameters.Length > 0 && parameters[^1].IsDefined(typeof(ParamArrayAttribute), false);
                 var fixedCount = isParams ? parameters.Length - 1 : parameters.Length;

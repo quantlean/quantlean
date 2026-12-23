@@ -35,7 +35,7 @@ export class BasicTemplateIndexAlgorithm extends QCAlgorithm {
   }
 
   onEndOfAlgorithm() {
-    if (this.portfolio.get(this.spx).totalSaleVolume > 0) {
+    if (py.getItem(this.portfolio, this.spx).totalSaleVolume > 0) {
       throw Object.assign(new Error("Index is not tradable."), { name: "AssertionError" });
     }
   }

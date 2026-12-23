@@ -9,12 +9,11 @@ export class OptionAssignmentRegressionAlgorithm extends QCAlgorithm {
   declare stock: any;
 
   initialize() {
-    let contracts: any;
     this.setStartDate(2015, 12, 23);
     this.setEndDate(2015, 12, 28);
     this.setCash(100000);
     this.stock = this.addEquity("GOOG", Resolution.Minute);
-    contracts = py.list(this.optionChain(this.stock.symbol));
+    const contracts = py.list(this.optionChain(this.stock.symbol));
     this.putOptionSymbol = py.sorted(py.list(contracts).filter((c: any) => (c.id.optionRight === OptionRight.Put && c.id.strikePrice === 800)).map((c: any) => c), (c: any) => c.id.date)[0];
     this.callOptionSymbol = py.sorted(py.list(contracts).filter((c: any) => (c.id.optionRight === OptionRight.Call && c.id.strikePrice === 600)).map((c: any) => c), (c: any) => c.id.date)[0];
     this.putOption = this.addOptionContract(this.putOptionSymbol);
@@ -50,7 +49,7 @@ export class OptionAssignmentRegressionAlgorithm extends QCAlgorithm {
     let direction: any;
     let multiplier: any;
     let expectedProfitLoss: any;
-    for (const trade of this.tradeBuilder.closedTrades) {
+    for (const trade of py.iter(this.tradeBuilder.closedTrades)) {
       [symbol] = trade.symbols;
       direction = (trade.direction === TradeDirection.Long ? 1 : -1);
       multiplier = this.getSecurity(symbol).symbolProperties.contractMultiplier;

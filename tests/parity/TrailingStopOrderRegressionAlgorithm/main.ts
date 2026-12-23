@@ -32,10 +32,10 @@ export class TrailingStopOrderRegressionAlgorithm extends QCAlgorithm {
     if (this._buyOrderTicket == null) {
       this._buyOrderTicket = this.trailingStopOrder(this._symbol, 100, this.buyTrailingAmount, false, this.asynchronousOrders);
     } else if (this._buyOrderTicket.status !== OrderStatus.Filled) {
-      stopPrice = this._buyOrderTicket.get(OrderField.StopPrice);
+      stopPrice = py.get(this._buyOrderTicket, OrderField.StopPrice);
       // Get the previous bar to compare to the stop price,
       // because stop price update attempt with the current slice data happens after OnData.
-      low = (py.truthy(this._previousSlice.quoteBars.containsKey(this._symbol)) ? this._previousSlice.quoteBars.get(this._symbol).ask.low : this._previousSlice.bars.get(this._symbol).low);
+      low = (py.truthy(this._previousSlice.quoteBars.containsKey(this._symbol)) ? py.getItem(this._previousSlice.quoteBars, this._symbol).ask.low : py.getItem(this._previousSlice.bars, this._symbol).low);
       stopPriceToMarketPriceDistance = (stopPrice - low);
       if (stopPriceToMarketPriceDistance > this.buyTrailingAmount) {
         throw Object.assign(new Error(`StopPrice ${stopPrice} should be within ${this.buyTrailingAmount} of the previous low price ${low} at all times.`), { name: "AssertionError" });
@@ -46,10 +46,10 @@ export class TrailingStopOrderRegressionAlgorithm extends QCAlgorithm {
         this._sellOrderTicket = this.trailingStopOrder(this._symbol, -100, this.sellTrailingAmount, false, this.asynchronousOrders);
       }
     } else if (this._sellOrderTicket.status !== OrderStatus.Filled) {
-      stopPrice = this._sellOrderTicket.get(OrderField.StopPrice);
+      stopPrice = py.get(this._sellOrderTicket, OrderField.StopPrice);
       // Get the previous bar to compare to the stop price,
       // because stop price update attempt with the current slice data happens after OnData.
-      high = (py.truthy(this._previousSlice.quoteBars.containsKey(this._symbol)) ? this._previousSlice.quoteBars.get(this._symbol).bid.high : this._previousSlice.bars.get(this._symbol).high);
+      high = (py.truthy(this._previousSlice.quoteBars.containsKey(this._symbol)) ? py.getItem(this._previousSlice.quoteBars, this._symbol).bid.high : py.getItem(this._previousSlice.bars, this._symbol).high);
       stopPriceToMarketPriceDistance = (high - stopPrice);
       if (stopPriceToMarketPriceDistance > this.sellTrailingAmount) {
         throw Object.assign(new Error(`StopPrice ${stopPrice} should be within ${this.sellTrailingAmount} of the previous high price ${high} at all times.`), { name: "AssertionError" });
@@ -62,12 +62,12 @@ export class TrailingStopOrderRegressionAlgorithm extends QCAlgorithm {
     let stopPrice: any;
     if (orderEvent.status === OrderStatus.Filled) {
       if (orderEvent.direction === OrderDirection.Buy) {
-        stopPrice = this._buyOrderTicket.get(OrderField.StopPrice);
+        stopPrice = py.get(this._buyOrderTicket, OrderField.StopPrice);
         if (orderEvent.fillPrice < stopPrice) {
           throw Object.assign(new Error(`Buy trailing stop order should have filled with price greater than or equal to the stop price ${stopPrice}. Fill price: ${orderEvent.fillPrice}`), { name: "AssertionError" });
         }
       } else {
-        stopPrice = this._sellOrderTicket.get(OrderField.StopPrice);
+        stopPrice = py.get(this._sellOrderTicket, OrderField.StopPrice);
         if (orderEvent.fillPrice > stopPrice) {
           throw Object.assign(new Error(`Sell trailing stop order should have filled with price less than or equal to the stop price ${stopPrice}. Fill price: ${orderEvent.fillPrice}`), { name: "AssertionError" });
         }

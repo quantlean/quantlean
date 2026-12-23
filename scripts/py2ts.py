@@ -142,6 +142,13 @@ TS_NUMBERS = {'System.Double', 'System.Decimal', 'System.Single', 'System.Int32'
               'System.UInt64', 'System.UInt16', 'System.SByte'}
 
 
+TYPES_BY_FULL = {t['fullName']: t for t in MANIFEST['types']}
+
+
+def type_info_by_full(full_name):
+    return TYPES_BY_FULL.get(full_name)
+
+
 def ts_type_of(ref):
     """TS spelling of a manifest type reference, for the few annotations the translator writes itself"""
     if not ref or ref.get('gp'):
@@ -253,6 +260,7 @@ class Module:
         self.deps = []  # other Algorithm.Python modules
         self.uses_py = False
         self.module_classes = {n.name for n in self.tree.body if isinstance(n, ast.ClassDef)}
+        self.imported_classes = set()  # classes imported from other Algorithm.Python modules (`from CustomDataRegressionAlgorithm import Bitcoin`)
         self.py_signatures = {}  # method/function name → [param names without self] (this module and imported Algorithm.Python modules)
         self.class_methods = {}  # python class name → names of its plain methods (no properties)
         self.class_static_attrs = {}  # python class name → class level attributes never assigned through self (emitted static)
@@ -261,7 +269,10 @@ class Module:
         for node in self.tree.body:
             if isinstance(node, ast.ImportFrom) and node.module and os.path.exists(os.path.join(PY_DIR, node.module + '.py')):
                 try:
-                    self._collect_signatures(ast.parse(open(os.path.join(PY_DIR, node.module + '.py')).read()))
+                    imported = ast.parse(open(os.path.join(PY_DIR, node.module + '.py')).read())
+                    self._collect_signatures(imported)
+                    defined = {n.name for n in imported.body if isinstance(n, ast.ClassDef)}
+                    self.imported_classes.update(a.name for a in node.names if a.name in defined)
                 except Exception:
                     pass
         self.class_bases = {}
@@ -353,6 +364,8 @@ class Module:
                 return  # framework models and the API are globals
             if mod in ('datetime', 'collections', 'typing', 'math', 'cmath', 'time', 'itertools', 'json', 'random', 'os'):
                 return  # covered by the prelude / JS built-ins (or TODO at use site)
+            if node.names and all(a.name in GLOBAL_NAMES or TYPE_RENAMES.get(a.name) in GLOBAL_NAMES for a in node.names):
+                return  # `from Orders.Slippage.VolumeShareSlippageModel import VolumeShareSlippageModel`: managed types are globals
             if os.path.exists(os.path.join(PY_DIR, mod + '.py')):
                 self.deps.append(mod)
                 names = [a.name for a in node.names]
@@ -451,6 +464,8 @@ class Module:
             lines.append(self.doc_comment(docstring, ''))
         ext = f' extends {base}' if base else ''
         lines.append(f'export class {node.name}{ext} {{')
+        if base in ('JsData', 'PythonData'):
+            lines.append(f'{indent}[key: string]: any; // custom data: Reader sets the columns as dynamic properties (obj_data["open"] = …)')
         for name, value in class_fields:
             if name in self.class_static_attrs.get(node.name, ()) and norm(name) not in api_members:
                 cls.static_attrs.add(name)
@@ -486,6 +501,8 @@ class Module:
 
     def method_(self, node, cls, indent):
         scope = Scope(cls)
+        scope.single = single_assigned(node)
+        scope.api_override = bool(cls.owner_type and norm(node.name) in cls.api_members)
         decorators = [self.expr(d, scope) for d in node.decorator_list]
         is_static = 'staticmethod' in decorators
         is_prop = 'property' in decorators
@@ -510,6 +527,16 @@ class Module:
         if ts_name == 'constructor' and cls.py_base:
             if not any('super(' in l for l in body_lines):
                 body_lines.insert(0, f'{indent}  super();')
+            else:
+                # Python may call super().__init__() after touching self; TypeScript needs super() before any `this`
+                k = next(i for i, l in enumerate(body_lines) if 'super(' in l)
+                if k > 0 and 'this' not in body_lines[k] and any('this' in l for l in body_lines[:k]):
+                    body_lines.insert(0, body_lines.pop(k))
+        if ts_name != 'constructor' and not is_prop:
+            returns_value = any(isinstance(n, ast.Return) and n.value is not None for n in ast.walk(node))
+            last = node.body[-1] if node.body else None
+            if returns_value and not isinstance(last, (ast.Return, ast.Raise)):
+                body_lines.append(f'{indent}  return null as any; // Python falls through to None')  # keeps the inferred return type free of `undefined`
         decls = scope.declarations(indent + '  ')
         doc = ast.get_docstring(node)
         head = ''
@@ -569,6 +596,7 @@ class Module:
 
     def function_(self, node, scope, top=False, indent=''):
         inner = Scope(scope.cls, parent=scope)
+        inner.single = single_assigned(node)
         for a in node.args.args:
             inner.declare(a.arg, param=True)
         sig = self.params(node.args, node.args.args, inner)
@@ -626,7 +654,7 @@ class Module:
                     if isinstance(t, ast.Name) and scope.class_of(t.id) == '$array':
                         scope.var_class[t.id] = None
             if len(node.targets) == 1:
-                return f'{indent}{self.assign(node.targets[0], value, scope)}{tc}'
+                return f'{indent}{self.assign(node.targets[0], value, scope, node.value)}{tc}'
             tmp = scope.temp()
             lines = [f'{indent}const {tmp} = {value};']
             for t in node.targets:
@@ -645,6 +673,9 @@ class Module:
             if op in ('Add', 'Sub') and isinstance(node.target, ast.Attribute) and self.looks_like_event(node.target, node.value):
                 # managed event subscription: consolidator.data_consolidated += self.handler
                 return f'{indent}{target}.{"add" if op == "Add" else "remove"}({value});{tc}'
+            if op == 'Add' and not isinstance(node.target, ast.Subscript) and (self.is_js_array(node.target, scope) or self.is_array_expr(node.value)):
+                self.uses_py = True
+                return f'{indent}{target}.push(...py.list({value}));{tc}'  # list += iterable (extend in place)
             if op in ('Add', 'Sub', 'Mult', 'Div') and self.needs_runtime_arith(node.target, node.value):
                 fn = {'Add': 'add', 'Sub': 'sub', 'Mult': 'mul', 'Div': 'div'}[op]
                 self.uses_py = True
@@ -657,8 +688,8 @@ class Module:
                 return f'{indent}{target} = Math.floor({target} / {value});{tc}'
             return f'{indent}{target} {self.binop(op)}= {value};{tc}'
         if isinstance(node, ast.Return):
-            if isinstance(node.value, ast.Constant) and node.value.value is None and scope.cls and not scope.cls.py_base:
-                return f'{indent}return null as any;{tc}'  # duck typed model: the managed interface member is not nullable
+            if isinstance(node.value, ast.Constant) and node.value.value is None and scope.cls and (not scope.cls.py_base or scope.api_override):
+                return f'{indent}return null as any;{tc}'  # the managed member's return type is not nullable (Reader → BaseData, duck typed interfaces)
             return f'{indent}return{" " + self.expr(node.value, scope) if node.value is not None else ""};{tc}'
         if isinstance(node, ast.Pass):
             return ''
@@ -704,11 +735,27 @@ class Module:
             return ''
         raise Todo(f'statement {type(node).__name__}')
 
-    def assign(self, target, value, scope):
+    def interface_typed(self, value_node, scope):
+        """`self.benchmark`: an API property declared with an interface type; Python code reads the concrete type's members, so the local is `any`"""
+        if not (isinstance(value_node, ast.Attribute) and isinstance(value_node.value, ast.Name) and value_node.value.id == 'self' and scope.cls):
+            return False
+        member = resolve_member(scope.cls.owner_type, value_node.attr) if scope.cls.owner_type else None
+        if not member or member[0] not in ('prop', 'field'):
+            return False
+        ref = (member[2] or {}).get('type') or {}
+        t = type_info_by_full(ref.get('n')) if isinstance(ref, dict) else None
+        return bool(t and t.get('kind') == 'interface')
+
+    def assign(self, target, value, scope, value_node=None):
         if isinstance(target, ast.Name):
             if scope.is_module():
                 scope.declare(target.id, const=True)
                 return f'const {ident(target.id)} = {value};'
+            if target.id in scope.single and target.id not in scope.vars and not scope.is_param_upstream(target.id) and target.id not in scope.loop_vars:
+                # assigned exactly once, at the top level of the function: a const with an inferred type
+                scope.declare(target.id, const=True)
+                ann = ': any' if self.interface_typed(value_node, scope) else ''
+                return f'const {ident(target.id)}{ann} = {value};'
             first = scope.declare(target.id)
             return f'{ident(target.id)} = {value};'
         if isinstance(target, ast.Attribute):
@@ -776,6 +823,9 @@ class Module:
             scope.pop_loop_var(node.target.id)
             return f'{indent}{head} {{\n' + '\n'.join(body) + f'\n{indent}}}'
         iterable = self.iterable(it, scope)
+        if isinstance(it, (ast.Name, ast.Attribute)) and not self.is_js_array(it, scope) and not self.enum_values_expr(it, scope):
+            self.uses_py = True
+            iterable = f'py.iter({iterable})'  # a dict iterates over its keys; managed enumerations stay lazy
         target = self.loop_target(node.target, scope)
         body = self.block(node.body, scope, indent + '  ')
         for leaf in self.leaf_targets(node.target):
@@ -796,6 +846,9 @@ class Module:
         if isinstance(it, ast.Call) and isinstance(it.func, ast.Attribute) and not it.args and it.func.attr in ('items', 'keys', 'values'):
             self.uses_py = True
             return f'py.{it.func.attr}({self.expr(it.func.value, scope)})'
+        enum_values = self.enum_values_expr(it, scope)
+        if enum_values:
+            return enum_values
         return self.expr(it, scope)
 
     def try_(self, node, scope, indent):
@@ -931,17 +984,32 @@ class Module:
             params = ', '.join(ident(a.arg) + ': any' for a in node.args.args)
             return f'({params}) => {self.expr(node.body, inner)}'
         if isinstance(node, (ast.List, ast.Tuple)):
-            return '[' + ', '.join(self.expr(e, scope) for e in node.elts) + ']'
+            items = '[' + ', '.join(self.expr(e, scope) for e in node.elts) + ']'
+            if node.elts and all(isinstance(e, ast.Name) and e.id in GLOBAL_NAMES and (type_info(e.id) or {}).get('kind') == 'class' for e in node.elts):
+                return items + ' as any[]'  # [QuoteBar, TradeBar, Tick]: a union of class types defeats ManagedType<T> inference
+            return items
         if isinstance(node, ast.Set):
             return 'new Set([' + ', '.join(self.expr(e, scope) for e in node.elts) + '])'
         if isinstance(node, ast.Dict):
             if all(isinstance(k, ast.Constant) and isinstance(k.value, str) and re.fullmatch(r'[A-Za-z_]\w*', k.value) for k in node.keys if k is not None):
                 pairs = [f'{k.value}: {self.expr(v, scope)}' for k, v in zip(node.keys, node.values)]
-                return '{ ' + ', '.join(pairs) + ' }' if pairs else '{}'
+                return '{ ' + ', '.join(pairs) + ' }' if pairs else 'new Map<any, any>()'  # `{}` is a dict: Map, not an object literal
             pairs = ', '.join(f'[{self.expr(k, scope)}, {self.expr(v, scope)}]' for k, v in zip(node.keys, node.values) if k is not None)
-            return f'new Map([{pairs}])' if pairs else 'new Map()'
+            return f'new Map([{pairs}])' if pairs else 'new Map<any, any>()'
         if isinstance(node, ast.JoinedStr):
             return self.fstring(node, scope)
+        if isinstance(node, ast.GeneratorExp) and len(node.generators) == 1 and not isinstance(node.generators[0].iter, ast.Call) \
+                or isinstance(node, ast.GeneratorExp) and len(node.generators) == 1 and self.is_lazy_source(node.generators[0].iter):
+            # lazy: any(x for x in history) must not materialize the history enumeration
+            g = node.generators[0]
+            inner = Scope(scope.cls, parent=scope)
+            self.uses_py = True
+            it = self.iterable(g.iter, inner)
+            target = self.loop_target(g.target, inner)
+            body = self.expr(node.elt, inner)
+            conds = ' && '.join(f'({self.cond(c, inner)})' for c in g.ifs)
+            tail = f', ({target}: any) => {conds}' if conds else ''
+            return f'py.gen({it}, ({target}: any) => {body}{tail})'
         if isinstance(node, (ast.ListComp, ast.GeneratorExp)):
             return self.comprehension(node.elt, node.generators, scope)
         if isinstance(node, ast.SetComp):
@@ -963,6 +1031,8 @@ class Module:
     def name_expr(self, name, scope):
         if name == 'self':
             return 'this'
+        if name in ('date', 'time', 'datetime', 'timedelta') and (scope.kind_of(name) or scope.is_param_upstream(name) or name in scope.loop_vars):
+            return ident(name)  # a local shadows the datetime import (`for date in dates:`)
         if name in ('True', 'False', 'None'):
             return {'True': 'true', 'False': 'false', 'None': 'null'}[name]
         if name in TYPE_RENAMES:
@@ -1004,6 +1074,8 @@ class Module:
                 r = resolve_member(owner, attr)
                 if r:
                     return f'{owner}.{r[1]}'
+                if attr.isupper() and (t is None or t.get('kind') == 'enum'):
+                    return f'{owner}.{"".join(w.capitalize() for w in attr.split("_"))}'  # DayOfWeek.WEDNESDAY → DayOfWeek.Wednesday (System enum, not in the manifest)
                 return f'{owner}.{attr if attr[:1].isupper() else camel(attr) if "_" not in attr else snake_to_camel(attr)}'
         # Type.Nested.MEMBER (Futures.Indices.SP500EMINI, OptionPriceModels.QuantLib.barone_adesi_whaley)
         owner_t = static_owner(node.value)
@@ -1024,6 +1096,9 @@ class Module:
         if value == 'this' and scope.cls:
             cls = scope.cls
             if cls.owner_type and norm(attr) in cls.api_members and attr not in cls.fields and not attr.startswith('_'):
+                r = resolve_member(cls.owner_type, attr)
+                if not callee and r and r[0] == 'method':
+                    return f'this.{member_name(attr, cls.owner_type)}.bind(this)'  # self.get_last_known_prices passed as a callback
                 return f'this.{member_name(attr, cls.owner_type)}'
             if attr in cls.static_attrs:
                 return f'{cls.name}.{ident(attr)}'
@@ -1049,6 +1124,10 @@ class Module:
         return f'{value}.{member_name(attr)}'
 
     ARRAY_MAKERS = {'list', 'sorted', 'range', 'reversed', 'enumerate', 'zip', 'map', 'filter', 'split', 'str', 'tuple'}
+
+    def is_lazy_source(self, node):
+        """a call whose result is a managed enumeration worth iterating lazily (history requests)"""
+        return isinstance(node, ast.Call) and 'history' in ast.unparse(node.func).lower()
 
     def is_array_expr(self, node):
         if isinstance(node, (ast.List, ast.ListComp, ast.Tuple)):
@@ -1142,10 +1221,10 @@ class Module:
             if isinstance(base, ast.Name) and base.id in ('List', 'list', 'HashSet'):
                 return '[]' if base.id != 'HashSet' else 'new Set()'
             if isinstance(base, ast.Name) and base.id in ('Dictionary', 'dict'):
-                return 'new Map()'
+                return 'new Map<any, any>()'
             if isinstance(base, ast.Name) and base.id in GLOBAL_NAMES:
                 return f'new {base.id}({self.args(args, kwargs, scope)})' + self.todo('generic type arguments dropped: ' + ', '.join(ast.unparse(t) for t in targs), node)
-            callee = self.expr(base, scope)
+            callee = self.attribute(base, scope, callee=True) if isinstance(base, ast.Attribute) else self.expr(base, scope)
             a = self.args(args, kwargs, scope)
             types = ', '.join(self.type_arg(t, scope) for t in targs)
             return f'{callee}({types}{", " + a if a else ""})'
@@ -1191,15 +1270,108 @@ class Module:
                     out.pop()
         return ', '.join(out)
 
-    def pick_overload(self, candidates, n_pos, kwnames):
+    @staticmethod
+    def is_stringish(node):
+        """the Python expression is a string for sure: literal, f-string, str(...), '%' / '+' / '.format' / '.join' of strings"""
+        if isinstance(node, ast.JoinedStr):
+            return True
+        if isinstance(node, ast.Constant):
+            return isinstance(node.value, str)
+        if isinstance(node, ast.Call):
+            if isinstance(node.func, ast.Name) and node.func.id in ('str', 'repr', 'format'):
+                return True
+            if isinstance(node.func, ast.Attribute) and node.func.attr in ('format', 'join', 'upper', 'lower', 'strip', 'replace', 'to_string', 'ToString'):
+                return True
+        if isinstance(node, ast.BinOp) and isinstance(node.op, (ast.Add, ast.Mod)):
+            return Module.is_stringish(node.left) or Module.is_stringish(node.right)
+        return False
+
+    STRING_ATTRS = {'value', 'name', 'ticker', 'message', 'currency', 'account_currency', 'quote_currency', 'base_currency', 'market', 'symbol_value',
+                    'tag', 'status', 'text', 'key', 'exchange', 'error_message', 'description', 'id', 'unit'}
+
+    @classmethod
+    def looks_like_string(cls, node):
+        """an attribute that is a string in the LEAN API (symbol.value, order.tag, event.message)"""
+        if isinstance(node, ast.Attribute):
+            return node.attr in cls.STRING_ATTRS and node.attr != 'key'  # `.key` of a KeyValuePair is a Symbol more often than a string
+        if isinstance(node, ast.Subscript) and isinstance(node.value, ast.Name) and node.value.id in ('data', 'line', 'parts', 'csv', 'fields'):
+            return True
+        if isinstance(node, ast.Name):
+            return node.id in ('ticker', 'name', 'line', 'key', 'tag', 'text', 'message', 'currency', 'market')
+        return False
+
+    @staticmethod
+    def rough_kind(node):
+        """a coarse static type of a Python argument expression, for ruling overloads out: 'list', 'num', 'str', 'bool',
+        'timedelta', 'datetime', 'enum:<Name>' or None (unknown)"""
+        if isinstance(node, (ast.List, ast.Tuple, ast.ListComp)):
+            return 'list'
+        if isinstance(node, ast.Constant):
+            if isinstance(node.value, bool):
+                return 'bool'
+            if isinstance(node.value, (int, float)):
+                return 'num'
+            if isinstance(node.value, str):
+                return 'str'
+            return None
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
+            if node.func.id == 'timedelta':
+                return 'timedelta'
+            if node.func.id in ('datetime', 'date'):
+                return 'datetime'
+            if node.func.id in ('list', 'sorted'):
+                return 'list'
+        if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name) and node.value.id in GLOBAL_NAMES:
+            info = type_info(node.value.id)
+            if info and info.get('kind') == 'enum':
+                return 'enum:' + node.value.id
+        if isinstance(node, ast.Attribute) and node.attr in ('start_date', 'end_date', 'time', 'utc_time', 'end_time'):
+            return 'datetime'
+        return None
+
+    @staticmethod
+    def param_accepts(param, kind):
+        """whether a manifest parameter can take an argument of rough_kind `kind` (unknown kinds always can)"""
+        if kind is None:
+            return True
+        t = param.get('type') or {}
+        n = t.get('n') or ''
+        if t.get('gp'):
+            return True
+        if n == 'System.Nullable`1':
+            t = t['a'][0]
+            n = t.get('n') or ''
+        if n == 'System.Object' or n == 'Python.Runtime.PyObject':
+            return True
+        if kind == 'list':
+            return bool(t.get('arr')) or 'Enumerable' in n or 'List' in n or 'Collection' in n or 'Dictionary' in n
+        if kind == 'num':
+            return n in TS_NUMBERS or n == 'System.TimeSpan' or (type_info_by_full(n) or {}).get('kind') == 'enum'
+        if kind == 'bool':
+            return n == 'System.Boolean'
+        if kind == 'str':
+            return n in ('System.String', 'QuantConnect.Symbol', 'System.Char') or n.endswith('Symbol')
+        if kind == 'timedelta':
+            return n == 'System.TimeSpan'
+        if kind == 'datetime':
+            return n == 'System.DateTime'
+        if kind.startswith('enum:'):
+            info = type_info_by_full(n)
+            return bool(info) and info.get('kind') == 'enum' and info['name'] == kind[5:]
+        return True
+
+    def pick_overload(self, candidates, n_pos, kwnames, arg_nodes=None):
         """the overload whose positional prefix fits n_pos arguments and that has every keyword after it; exact fit of the
         required parameters wins, then the shortest parameter list"""
         best = None
         best_key = None
+        kinds = [self.rough_kind(a) for a in arg_nodes] if arg_nodes is not None else [None] * n_pos
         for m in candidates:
             params = m.get('params', [])
             pnames = [p['name'] for p in params]
             if len(pnames) < n_pos + len(kwnames) or n_pos > len(pnames):
+                continue
+            if not all(self.param_accepts(params[i], kinds[i]) for i in range(n_pos)):
                 continue
             pnorm = [norm(n) for n in pnames]
             kwnorm = [norm(k) for k in kwnames]
@@ -1213,6 +1385,15 @@ class Module:
                 best, best_key = m, key
         return best
 
+    def enum_values_expr(self, node, scope):
+        """`DataMappingMode` used as an iterable → py.enumValues(DataMappingMode); None when `node` is not an enum type"""
+        if isinstance(node, ast.Name) and node.id in GLOBAL_NAMES:
+            info = type_info(node.id)
+            if info and info.get('kind') == 'enum':
+                self.uses_py = True
+                return f'py.enumValues({node.id})'
+        return None
+
     def builtin_call(self, name, node, scope):
         args = node.args
         kwargs = node.keywords
@@ -1220,8 +1401,11 @@ class Module:
         def py(fn, *extra):
             self.uses_py = True
             return f'py.{fn}({", ".join(list(self.expr(x, scope) for x in args) + list(extra))})'
+        if name == 'pow' and len(args) == 2:
+            return f'Math.pow({a(0)}, {a(1)})'
         if name == 'len':
-            return py('len')
+            enum_values = self.enum_values_expr(args[0], scope) if len(args) == 1 else None
+            return f'{enum_values}.length' if enum_values else py('len')
         if name == 'str':
             if not args:
                 return '""'
@@ -1268,7 +1452,7 @@ class Module:
         if name == 'set':
             return f'new Set({a(0)})' if args else 'new Set()'
         if name == 'dict':
-            return f'new Map({a(0)})' if args else 'new Map()'
+            return f'new Map({a(0)})' if args else 'new Map<any, any>()'
         if name == 'tuple':
             return py('list')
         if name == 'iter':
@@ -1284,7 +1468,7 @@ class Module:
         if name == 'datetime':
             self.uses_py = True
             return f'py.datetime({self.args(args, [], scope)})'
-        if name == 'date':
+        if name == 'date' and not (scope.kind_of(name) or scope.is_param_upstream(name)):
             self.uses_py = True
             return f'py.date({self.args(args, [], scope)})'
         if name == 'time':
@@ -1325,7 +1509,7 @@ class Module:
                 ctor_params = self.py_signatures['__init__']
             elif kwargs and name in GLOBAL_NAMES or kwargs and TYPE_RENAMES.get(name) in GLOBAL_NAMES:
                 over = overloads(TYPE_RENAMES.get(name, name), '', ctor=True)
-                picked = self.pick_overload(over, len(args), [kw.arg for kw in kwargs if kw.arg])
+                picked = self.pick_overload(over, len(args), [kw.arg for kw in kwargs if kw.arg], args)
                 ctor_params = picked.get('params') if picked else None
             return f'new {self.name_expr(name, scope)}({self.args(args, kwargs, scope, ctor_params)})'
         # local function
@@ -1347,6 +1531,16 @@ class Module:
             return f'py.{fn}({", ".join([self.expr(recv, scope)] + [self.expr(x, scope) for x in args] + list(extra))})'
         if isinstance(recv, ast.Name) and recv.id == 'Object' and attr in ('ReferenceEquals', 'reference_equals') and len(args) == 2:
             return f'({a(0)} === {a(1)})'
+        if isinstance(recv, ast.Name) and recv.id == 'self' and attr in ('debug', 'log', 'error', 'quit') and len(args) == 1 and not kwargs and not self.is_stringish(args[0]):
+            # Python's Debug(PyObject) stringifies anything; the managed overloads take string/number
+            self.uses_py = True
+            return f'this.{attr}(py.str({a(0)}))'
+        if isinstance(recv, ast.Name) and recv.id == 'self' and scope.cls and scope.cls.owner_type and len(args) == 1 and not kwargs:
+            over = overloads(scope.cls.owner_type, attr)
+            if over and isinstance(args[0], (ast.List, ast.Tuple, ast.ListComp)) and any(m.get('params') and m['params'][-1].get('params') for m in over) \
+                    and norm(attr) not in {norm(m) for m in scope.cls.methods_defined()}:
+                # `emit_insights([a, b])` → EmitInsights(params Insight[]): spread the list
+                return f'this.{member_name(attr, scope.cls.owner_type)}(...{self.expr(args[0], scope)})'
         # string literal methods
         if isinstance(recv, ast.Constant) and isinstance(recv.value, str):
             if attr == 'join':
@@ -1374,8 +1568,16 @@ class Module:
             return py('pop')
         if attr in ('items', 'keys', 'values') and not args:
             return py(attr)
-        if attr == 'get' and 1 <= len(args) <= 2 and isinstance(recv, ast.Name) and not kwargs and scope.kind_of(recv.id) == 'let':
+        is_type_arg = lambda n: isinstance(n, ast.Name) and (n.id in self.module_classes or n.id in self.imported_classes
+                                                              or (n.id in GLOBAL_NAMES and (type_info(n.id) or {}).get('kind') == 'class'))
+        if attr == 'get' and 1 <= len(args) <= 2 and not kwargs and not (isinstance(recv, ast.Name) and recv.id == 'self') \
+                and not (scope.cls and 'get' in scope.cls.methods_defined()) and not is_type_arg(args[0]):  # data.get(LinkedData) is Get<T>()
+            # dict.get / managed dictionary TryGetValue semantics: None when the key is missing (the managed indexer throws)
             return py('get')
+        if attr in ('isdigit', 'isalpha', 'isalnum', 'isnumeric', 'isspace', 'isupper', 'islower') and not args and not kwargs:
+            return py(attr)
+        if attr == 'timestamp' and not args and not kwargs and self.looks_like_date(recv):
+            return py('timestamp')
         if attr == 'setdefault':
             return py('setdefault')
         if attr == 'remove' and len(args) == 1 and not kwargs:
@@ -1477,7 +1679,7 @@ class Module:
                 params = self.py_signatures[attr]
             else:
                 candidates = overloads(owner, attr) if owner else [m for t in MANIFEST['types'] for m in t.get('methods', []) if norm(m['name']) == norm(attr)]
-                picked = self.pick_overload(candidates, len(args), kwnames)
+                picked = self.pick_overload(candidates, len(args), kwnames, args)
                 params = picked.get('params') if picked else None
                 if params is None and attr in self.py_signatures:
                     params = self.py_signatures[attr]
@@ -1519,8 +1721,9 @@ class Module:
             return f'py.getItem({container}, {key})'
         if isinstance(idx, ast.Tuple):
             raise Todo('multi-dimensional index (pandas?)')
-        # managed indexers and Maps: .get(key)
-        return f'{container}.get({key})'
+        # managed indexers, Maps, dynamic custom data properties: py.getItem dispatches on the container
+        self.uses_py = True
+        return f'py.getItem({container}, {key})'
 
     def is_numeric_index(self, idx):
         if isinstance(idx, ast.Constant) and isinstance(idx.value, int) and idx.value >= 0:
@@ -1562,9 +1765,15 @@ class Module:
         if op == 'Mult' and (isinstance(node.left, ast.Constant) and isinstance(node.left.value, str) or isinstance(node.right, ast.Constant) and isinstance(node.right.value, str)):
             self.uses_py = True
             return f'py.mul({left}, {right})'
+        if op == 'Add' and (self.is_js_array(node.left, scope) or self.is_js_array(node.right, scope)):
+            self.uses_py = True
+            return f'py.add({left}, {right})'  # list + list
         if op == 'Mult' and (isinstance(node.left, ast.List) or isinstance(node.right, ast.List)):
             self.uses_py = True
             return f'py.mul({left}, {right})'
+        if op == 'Mod' and (self.looks_like_span(node.left) or self.looks_like_span(node.right) or self.needs_runtime_arith(node.left, node.right)):
+            self.uses_py = True
+            return f'py.mod({left}, {right})'  # timedelta % timedelta
         if op == 'Mod':
             return f'(({left} % {right}) + {right}) % {right}' if not isinstance(node.right, ast.Constant) or not isinstance(node.left, ast.Constant) else f'{left} % {right}'
         return f'({left} {self.binop(op)} {right})'
@@ -1594,6 +1803,12 @@ class Module:
             r = f'py.contains({right}, {left})'
             return r if kind == 'In' else f'!{r}'
         if kind in ('Eq', 'NotEq'):
+            # a string literal against a managed object (`x.key == "?AAPL"`: Symbol.Equals(string)) needs py.eq; numbers, bools,
+            # None and enum members compare with ===
+            str_literal = lambda n: isinstance(n, ast.Constant) and isinstance(n.value, str)
+            if (str_literal(ln) and not self.is_stringish(rn) and not self.looks_like_string(rn)) or (str_literal(rn) and not self.is_stringish(ln) and not self.looks_like_string(ln)):
+                self.uses_py = True
+                return f'py.eq({left}, {right})' if kind == 'Eq' else f'!py.eq({left}, {right})'
             literal = lambda n: isinstance(n, ast.Constant) or (isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name) and n.value.id in GLOBAL_NAMES and type_info(n.value.id) and type_info(n.value.id).get('kind') == 'enum')
             if literal(ln) or literal(rn) or (isinstance(ln, ast.Call) and isinstance(ln.func, ast.Name) and ln.func.id in ('len', 'str', 'int', 'float', 'type')) or (isinstance(rn, ast.Call) and isinstance(rn.func, ast.Name) and rn.func.id in ('len', 'str', 'int', 'float', 'type')):
                 return f'{left} {"===" if kind == "Eq" else "!=="} {right}'
@@ -1670,6 +1885,41 @@ class ClassCtx:
         return self._methods
 
 
+def single_assigned(fn):
+    """names bound exactly once in `fn`, by a plain `name = value` statement directly in its body (not inside if/for/try)"""
+    bindings = defaultdict(int)
+    def bind(t):
+        if isinstance(t, ast.Name):
+            bindings[t.id] += 1
+        elif isinstance(t, (ast.Tuple, ast.List)):
+            for e in t.elts:
+                bind(e)
+        elif isinstance(t, ast.Starred):
+            bind(t.value)
+    for n in ast.walk(fn):
+        if isinstance(n, ast.Assign):
+            for t in n.targets:
+                bind(t)
+        elif isinstance(n, (ast.AugAssign, ast.AnnAssign, ast.For, ast.comprehension, ast.NamedExpr)):
+            bind(n.target)
+        elif isinstance(n, ast.With):
+            for item in n.items:
+                if item.optional_vars is not None:
+                    bind(item.optional_vars)
+        elif isinstance(n, (ast.FunctionDef, ast.ClassDef)) and n is not fn:
+            bindings[n.name] += 1
+        elif isinstance(n, ast.ExceptHandler) and n.name:
+            bindings[n.name] += 1
+        elif isinstance(n, ast.Delete):
+            for t in n.targets:
+                bind(t)
+    top = set()
+    for st in fn.body:
+        if isinstance(st, ast.Assign) and len(st.targets) == 1 and isinstance(st.targets[0], ast.Name):
+            top.add(st.targets[0].id)
+    return {name for name in top if bindings[name] == 1}
+
+
 class Scope:
     def __init__(self, cls, parent=None):
         self.cls = cls
@@ -1679,6 +1929,8 @@ class Scope:
         self.loop_vars = []
         self.caught = None
         self.set_like = set()
+        self.single = set()  # names assigned exactly once, by a top-level statement of the function (emitted as const)
+        self.api_override = parent.api_override if parent else False  # inside a method overriding a managed member
         self._tmp = 0
 
     def is_module(self):

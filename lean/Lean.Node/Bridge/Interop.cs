@@ -290,11 +290,69 @@ namespace QuantConnect.Node.Bridge
             return Marshal.EncodeRefArray(items);
         }
 
+        /// <summary>Starts a lazy enumeration: a handle to the IEnumerator (released by the JS iterator when it finishes or is abandoned)</summary>
+        [JSExport]
+        public static int GetEnumerator(int handle)
+        {
+            var target = ObjectRegistry.Get(handle);
+            if (target is string s) return ObjectRegistry.Add(new[] { s }.GetEnumerator());
+            if (target is not IEnumerable enumerable) throw new InvalidOperationException($"{target.GetType().Name} is not enumerable");
+            return ObjectRegistry.Add(enumerable.GetEnumerator());
+        }
+
+        /// <summary>
+        /// Pulls up to <paramref name="count"/> items from an enumerator started by <see cref="GetEnumerator"/>; null once it is exhausted.
+        /// Items are pulled one at a time so a consumer that stops early (break) reads exactly as much of a lazy pipeline as C# would
+        /// (history requests count the data points they served).
+        /// </summary>
+        [JSExport]
+        [return: JSMarshalAs<JSType.Any>]
+        public static object EnumeratorNext(int enumeratorHandle, int count)
+        {
+            var enumerator = (IEnumerator)ObjectRegistry.Get(enumeratorHandle);
+            var items = new List<object>(count);
+            while (items.Count < count && enumerator.MoveNext()) items.Add(enumerator.Current);
+            if (items.Count == 0)
+            {
+                (enumerator as IDisposable)?.Dispose();
+                return null;
+            }
+            if (items.All(i => i is string)) return items.Cast<string>().ToArray();
+            if (items.All(i => i != null && IsNumeric(i)))
+            {
+                return items.Select(i => Convert.ToDouble(i, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
+            }
+            return Marshal.EncodeRefArray(items);
+        }
+
+        /// <summary>Disposes an enumerator abandoned before its end (break out of for..of) and releases its handle</summary>
+        [JSExport]
+        public static void EnumeratorDispose(int enumeratorHandle)
+        {
+            try { (ObjectRegistry.Get(enumeratorHandle) as IDisposable)?.Dispose(); }
+            catch (InvalidOperationException) { /* already released */ }
+            ObjectRegistry.Release(enumeratorHandle);
+        }
+
         private static bool IsNumeric(object value) => value is double or int or long or decimal or float or short or byte or uint or ulong or ushort or sbyte || value is Enum;
 
         /// <summary>Managed ToString of an object</summary>
         [JSExport]
         public static string Stringify(int handle) => ObjectRegistry.Get(handle)?.ToString();
+
+        /// <summary>The object as a number through its implicit conversion operator (IndicatorBase → decimal), NaN when it has none</summary>
+        [JSExport]
+        public static double ToNumber(int handle)
+        {
+            var instance = ObjectRegistry.Get(handle);
+            if (instance == null) return double.NaN;
+            if (instance is IConvertible convertible && instance is not string && instance is not Enum)
+            {
+                try { return convertible.ToDouble(System.Globalization.CultureInfo.InvariantCulture); } catch (InvalidCastException) { }
+            }
+            var converted = MemberResolver.ImplicitToNumber(instance);
+            return converted ?? double.NaN;
+        }
 
         /// <summary>
         /// Equals of two handles. Like pythonnet's `==`, falls back to the types' `operator ==` with implicit conversions
@@ -307,6 +365,21 @@ namespace QuantConnect.Node.Bridge
             var b = ObjectRegistry.Get(right);
             if (Equals(a, b)) return true;
             if (a == null || b == null || a.GetType() == b.GetType()) return false;
+            return MemberResolver.OperatorEquals(a, b);
+        }
+
+        /// <summary>Equality of a managed object and a JS primitive (`symbol == "?AAPL"`, `orderStatus == 3`): Equals, then op_Equality with implicit conversions</summary>
+        [JSExport]
+        public static bool EqualsPlain(int handle, [JSMarshalAs<JSType.Any>] object value)
+        {
+            var a = ObjectRegistry.Get(handle);
+            var b = Marshal.DecodeArg(value, 0);
+            if (a == null || b == null) return a == null && b == null;
+            if (a.Equals(b)) return true;
+            if (a is IConvertible && b is double d)
+            {
+                try { return Convert.ToDouble(a, System.Globalization.CultureInfo.InvariantCulture) == d; } catch (Exception) { return false; }
+            }
             return MemberResolver.OperatorEquals(a, b);
         }
 

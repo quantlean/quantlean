@@ -1,106 +1,112 @@
-// Port of Algorithm.Python/CustomDataRegressionAlgorithm.py: a custom data type written in TypeScript (JsData ≈ PythonData)
+// Port of Algorithm.Python/CustomDataRegressionAlgorithm.py (draft by scripts/py2ts.py, then hand edited) Expected statistics: Algorithm.CSharp/CustomDataRegressionAlgorithm.cs.
+import * as py from '../_prelude/py';
+
 export class CustomDataRegressionAlgorithm extends QCAlgorithm {
-  private warmedUpChecked = false;
+  declare _warmedUpChecked: any;
 
-  initialize(): void {
-    this.setStartDate(2020, 1, 5);
-    this.setEndDate(2020, 1, 10);
-    this.setCash(100000);
-
-    const resolution = this.liveMode ? Resolution.Second : Resolution.Daily;
-    this.addData(Bitcoin, 'BTC', resolution);
-
-    const seeder = new FuncSecuritySeeder((security: Security) => this.getLastKnownPrices(security));
-    this.setSecurityInitializer((security: Security) => { seeder.seedSecurity(security); });
+  initialize() {
+    this.setStartDate(2020, 1, 5); // Set Start Date
+    this.setEndDate(2020, 1, 10); // Set End Date
+    this.setCash(100000); // Set Strategy Cash
+    const resolution = (this.liveMode ? Resolution.Second : Resolution.Daily);
+    this.addData(Bitcoin, "BTC", resolution);
+    const seeder = new FuncSecuritySeeder(this.getLastKnownPrices.bind(this));
+    this.setSecurityInitializer((x: any) => seeder.seedSecurity(x));
+    this._warmedUpChecked = false;
   }
 
-  onData(data: Slice): void {
+  onData(data: Slice) {
     if (!this.portfolio.invested) {
-      const btc = data.get('BTC') as Bitcoin;
-      if (btc.close !== 0) {
-        this.order('BTC', this.portfolio.marginRemaining / Math.abs(btc.close + 1));
+      if (py.getItem(data, "BTC").close !== 0) {
+        this.order("BTC", (this.portfolio.marginRemaining / py.abs((py.getItem(data, "BTC").close + 1))));
       }
     }
   }
 
-  onSecuritiesChanged(changes: SecurityChanges): void {
+  onSecuritiesChanged(changes: SecurityChanges) {
     changes.filterCustomSecurities = false;
-    for (const added of changes.addedSecurities) {
-      if (added.symbol.value === 'BTC') this.warmedUpChecked = true;
-      if (!added.hasData) throw new Error(`Security ${added.symbol} was not warmed up!`);
+    for (const addedSecurity of py.iter(changes.addedSecurities)) {
+      if (addedSecurity.symbol.value === "BTC") {
+        this._warmedUpChecked = true;
+      }
+      if (!addedSecurity.hasData) {
+        throw Object.assign(new Error(`Security ${addedSecurity.symbol} was not warmed up!`), { name: "ValueError" });
+      }
     }
   }
 
-  onEndOfAlgorithm(): void {
-    if (!this.warmedUpChecked) throw new Error('Security was not warmed up!');
+  onEndOfAlgorithm() {
+    if (!this._warmedUpChecked) {
+      throw Object.assign(new Error("Security was not warmed up!"), { name: "ValueError" });
+    }
   }
 }
 
-/** Custom data type: Bitcoin data from Nasdaq Data Link (BITFINEX) */
-class Bitcoin extends JsData {
-  // dynamic properties: stored in the DynamicData storage of the managed object (they survive Clone / fill forward)
-  declare open: number;
-  declare high: number;
-  declare low: number;
-  declare mid: number;
-  declare close: number;
-  declare bid: number;
-  declare ask: number;
-  declare volumeBTC: number;
-  declare weightedPrice: number;
-
-  getSource(config: SubscriptionDataConfig, date: Date, isLiveMode: boolean): SubscriptionDataSource {
-    if (isLiveMode) {
-      return new SubscriptionDataSource('https://www.bitstamp.net/api/ticker/', SubscriptionTransportMedium.Rest);
+/** Custom Data Type: Bitcoin data from Quandl - https://data.nasdaq.com/databases/BCHAIN */
+export class Bitcoin extends JsData {
+  [key: string]: any; // custom data: Reader sets the columns as dynamic properties (obj_data["open"] = …)
+  getSource(config: SubscriptionDataConfig, date: Date, isLiveMode: boolean) {
+    if (py.truthy(isLiveMode)) {
+      return new SubscriptionDataSource("https://www.bitstamp.net/api/ticker/", SubscriptionTransportMedium.Rest);
     }
-    const subscription = new SubscriptionDataSource('https://www.quantconnect.com/api/v2/proxy/nasdaq/api/v3/datatables/QDL/BITFINEX.csv?code=BTCUSD&api_key=WyAazVXnq7ATy_fefTqm');
+    // return "http://my-ftp-server.com/futures-data-" + date.to_string("Ymd") + ".zip"
+    // OR simply return a fixed small data file. Large files will slow down your backtest
+    const subscription = new SubscriptionDataSource("https://www.quantconnect.com/api/v2/proxy/nasdaq/api/v3/datatables/QDL/BITFINEX.csv?code=BTCUSD&api_key=WyAazVXnq7ATy_fefTqm");
     subscription.sort = true;
     return subscription;
   }
 
-  reader(config: SubscriptionDataConfig, line: string, date: Date, isLiveMode: boolean): BaseData {
+  reader(config: SubscriptionDataConfig, line: string, date: Date, isLiveMode: boolean) {
+    let liveBtc: any;
+    let value: any;
+    let data: any;
     const coin = new Bitcoin();
     coin.symbol = config.symbol;
-
-    if (isLiveMode) {
+    if (py.truthy(isLiveMode)) {
       try {
-        const live = JSON.parse(line);
-        const value = Number(live.last);
-        if (value === 0) return coin;
+        liveBtc = JSON.parse(line);
+        // If value is zero, return coin
+        value = py.getItem(liveBtc, "last");
+        if (value === 0) {
+          return coin;
+        }
         coin.time = new Date();
         coin.value = value;
-        coin.open = Number(live.open);
-        coin.high = Number(live.high);
-        coin.low = Number(live.low);
-        coin.close = Number(live.last);
-        coin.ask = Number(live.ask);
-        coin.bid = Number(live.bid);
-        coin.volumeBTC = Number(live.volume);
-        coin.weightedPrice = Number(live.vwap);
+        coin.open = py.float(py.getItem(liveBtc, "open"));
+        coin.high = py.float(py.getItem(liveBtc, "high"));
+        coin.low = py.float(py.getItem(liveBtc, "low"));
+        coin.close = py.float(py.getItem(liveBtc, "last"));
+        coin.ask = py.float(py.getItem(liveBtc, "ask"));
+        coin.bid = py.float(py.getItem(liveBtc, "bid"));
+        coin.volumeBTC = py.float(py.getItem(liveBtc, "volume"));
+        coin.weightedPrice = py.float(py.getItem(liveBtc, "vwap"));
         return coin;
-      } catch {
+      } catch (e: any) {
         return coin;
       }
     }
-
-    // Example line: BTCUSD,2024-10-08,63248.0,61940.0,62246.5,62245.0,62246.0,62247.0,477.91102114
-    if (!(line.trim() && /\d/.test(line[7]))) return coin;
-    try {
-      const data = line.split(',');
-      const [y, m, d] = data[1].split('-').map(Number);
-      coin.time = new Date(Date.UTC(y, m - 1, d));
-      coin.endTime = new Date(coin.time.getTime() + 24 * 60 * 60 * 1000);
-      coin.value = Number(data[5]);
-      coin.high = Number(data[2]);
-      coin.low = Number(data[3]);
-      coin.mid = Number(data[4]);
-      coin.close = Number(data[5]);
-      coin.bid = Number(data[6]);
-      coin.ask = Number(data[7]);
-      coin.volumeBTC = Number(data[8]);
-      return coin;
-    } catch {
+    // Example Line Format:
+    // code    date        high     low      mid      last     bid      ask      volume
+    // BTCUSD  2024-10-08  63248.0  61940.0  62246.5  62245.0  62246.0  62247.0  477.91102114
+    if (!((py.truthy(line.trim()) && py.truthy(py.isdigit(py.getItem(line, 7)))))) {
       return coin;
     }
+    try {
+      data = line.split(",");
+      coin.time = py.strptime(data[1], "%Y-%m-%d");
+      coin.endTime = py.add(coin.time, py.timedelta({ days: 1 }));
+      coin.value = py.float(data[5]);
+      coin.high = py.float(data[2]);
+      coin.low = py.float(data[3]);
+      coin.mid = py.float(data[4]);
+      coin.close = py.float(data[5]);
+      coin.bid = py.float(data[6]);
+      coin.ask = py.float(data[7]);
+      coin.volumeBTC = py.float(data[8]);
+      return coin;
+    } catch (e: any) {
+      return coin;
+    }
+    return null as any; // Python falls through to None
   }
 }

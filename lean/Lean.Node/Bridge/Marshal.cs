@@ -512,7 +512,8 @@ namespace QuantConnect.Node.Bridge
             score = 0;
             var op = FindConversion(target, from, target) ?? FindConversion(from, from, target);
             if (op == null) return false;
-            result = op.Invoke(null, new[] { value });
+            try { result = op.Invoke(null, new[] { value }); }
+            catch (TargetInvocationException) { return false; } // the conversion itself rejected the value (string → Symbol with a non-ticker string): not convertible
             score = 3;
             return true;
         }

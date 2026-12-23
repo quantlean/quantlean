@@ -3,10 +3,9 @@ import { OptionPriceModelForOptionStylesBaseRegressionAlgorithm } from '../_lib/
 
 export class OptionPriceModelForSupportedEuropeanOptionRegressionAlgorithm extends OptionPriceModelForOptionStylesBaseRegressionAlgorithm {
   initialize() {
-    let option: any;
     this.setStartDate(2021, 1, 14);
     this.setEndDate(2021, 1, 14);
-    option = this.addIndexOption("SPX", Resolution.Hour);
+    const option = this.addIndexOption("SPX", Resolution.Hour);
     // BlackScholes model supports European style options
     option.priceModel = OptionPriceModels.blackScholes();
     this.setWarmup(7, Resolution.Daily);

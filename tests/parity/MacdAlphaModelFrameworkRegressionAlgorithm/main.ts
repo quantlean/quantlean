@@ -9,8 +9,7 @@ export class MacdAlphaModelFrameworkRegressionAlgorithm extends BaseFrameworkReg
   }
 
   onEndOfAlgorithm(): void {
-    let expected: any;
-    expected = 4;
+    const expected = 4;
     if (!py.eq(this.insights.totalCount, expected)) {
       throw Object.assign(new Error(`The total number of insights should be ${expected}. Actual: ${this.insights.totalCount}`), { name: "AssertionError" });
     }

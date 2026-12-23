@@ -9,8 +9,7 @@ export class RsiAlphaModelFrameworkRegressionAlgorithm extends BaseFrameworkRegr
   }
 
   onEndOfAlgorithm(): void {
-    let consolidatorCount: any;
-    consolidatorCount = py.sum(py.list(this.subscriptionManager.subscriptions).map((s: any) => s.consolidators.count));
+    const consolidatorCount = py.sum(py.list(this.subscriptionManager.subscriptions).map((s: any) => s.consolidators.count));
     if (consolidatorCount > 0) {
       throw Object.assign(new Error(`The number of consolidators should be zero. Actual: ${consolidatorCount}`), { name: "AssertionError" });
     }

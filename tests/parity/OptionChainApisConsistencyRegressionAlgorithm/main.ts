@@ -3,20 +3,15 @@ import * as py from '../_prelude/py';
 
 export class OptionChainApisConsistencyRegressionAlgorithm extends QCAlgorithm {
   initialize() {
-    let testDate: any;
-    let option: any;
-    let optionChainFromAlgorithmApi: any;
-    let exchangeTime: any;
-    let optionChainFromProviderApi: any;
     let symbol1: any;
     let symbol2: any;
-    testDate = this.getTestDate();
+    const testDate = this.getTestDate();
     this.setStartDate(testDate);
     this.setEndDate(testDate);
-    option = this.getOption();
-    optionChainFromAlgorithmApi = py.keys(this.optionChain(option.symbol).contracts);
-    exchangeTime = Extensions.convertFromUtc(this.utcTime, option.exchange.timeZone);
-    optionChainFromProviderApi = py.list(py.sorted(this.optionChainProvider.getOptionContractList(option.symbol, exchangeTime), null));
+    const option = this.getOption();
+    const optionChainFromAlgorithmApi = py.keys(this.optionChain(option.symbol).contracts);
+    const exchangeTime = Extensions.convertFromUtc(this.utcTime, option.exchange.timeZone);
+    const optionChainFromProviderApi = py.list(py.sorted(this.optionChainProvider.getOptionContractList(option.symbol, exchangeTime), null));
     if (py.len(optionChainFromAlgorithmApi) === 0) {
       throw Object.assign(new Error("No options in chain from algorithm API"), { name: "AssertionError" });
     }
