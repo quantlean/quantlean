@@ -230,11 +230,11 @@ declare global {
       /**
        * Gets the group id this insight belongs to, null if not in a group
        */
-      readonly groupId: string | null;
+      groupId: string | null;
       /**
        * Gets the unique identifier for this insight
        */
-      readonly id: string;
+      id: string;
       /**
        * Gets the predicted percent change in the insight type (price/volatility)
        */
@@ -254,7 +254,7 @@ declare global {
       /**
        * Gets the most recent scores for this insight
        */
-      readonly score: InsightScore;
+      score: InsightScore;
       /**
        * Gets an identifier for the source model that generated this insight.
        */
@@ -266,7 +266,7 @@ declare global {
       /**
        * The insight's tag containing additional information
        */
-      readonly tag: string;
+      tag: string;
       /**
        * Gets the type of insight, for example, price insight or volatility insight
        */
@@ -1023,6 +1023,10 @@ declare global {
        */
       protected readonly allowedSecurityTypes: Enumerable<SecurityType>;
       /**
+       * Property to access an HttpClient
+       */
+      protected readonly httpClient: any;
+      /**
        * The name of this signal export
        */
       protected readonly name: string;
@@ -1050,6 +1054,26 @@ declare global {
        * The name of this signal export
        */
       protected readonly name: string;
+      /**
+       * Converts a list of targets to a list of Collective2 positions
+       * @param parameters A list of targets from the portfolio expected to be sent to Collective2 API and the algorithm being run
+       * @param positions A list of Collective2 positions
+       * @returns True if the given targets could be converted to a Collective2Position list, false otherwise
+       */
+      protected convertHoldingsToCollective2(parameters: SignalExportTargetParameters, positions: Iterable<any> | null): [boolean, ManagedList<any> | null];
+      /**
+       * Converts a given percentage of a position into the number of shares of it
+       * @param algorithm Algorithm being run
+       * @param target Desired position to be sent to the Collective2 API
+       * @returns Number of shares held of the given position
+       */
+      protected convertPercentageToQuantity(algorithm: IAlgorithm, target: PortfolioTarget): number;
+      /**
+       * Serializes the list of desired positions with the needed credentials in JSON format
+       * @param positions List of Collective2 positions to be sent to Collective2 API
+       * @returns A JSON request string of the desired positions to be sent by a POST request to Collective2 API
+       */
+      protected createMessage(positions: Iterable<any>): string;
       /**
        * Creates a JSON message with the desired positions using the expected
        * Collective2 API format and then sends it
@@ -1079,6 +1103,13 @@ declare global {
        * The name of this signal export
        */
       protected readonly name: string;
+      /**
+       * Converts the list of holdings into a CSV format string
+       * @param parameters A list of holdings from the portfolio, expected to be sent to CrunchDAO API and the algorithm being run
+       * @param positions A CSV format string of the given holdings with the required features(ticker, date, signal)
+       * @returns True if a string message with the positions could be obtained, false otherwise
+       */
+      protected convertToCSVFormat(parameters: SignalExportTargetParameters, positions: string | null): [boolean, string | null];
       /**
        * Verifies every holding is a stock, creates a message with the desired positions
        * using the expected CrunchDAO API format, verifies there is an open round and then
@@ -1114,6 +1145,13 @@ declare global {
        * The name of this signal export
        */
       protected readonly name: string;
+      /**
+       * Verifies each holding's signal is between 0 and 1 (exclusive)
+       * @param parameters A list of portfolio holdings expected to be sent to Numerai API
+       * @param positions A message with the desired positions in the expected Numerai API format
+       * @returns True if a string message with the positions could be obtained, false otherwise
+       */
+      protected convertTargetsToNumerai(parameters: SignalExportTargetParameters, positions: string | null): [boolean, string | null];
       /**
        * Verifies all the given holdings are accepted by Numerai, creates a message with those holdings in the expected
        * Numerai API format and sends them to Numerai API
@@ -1155,6 +1193,14 @@ declare global {
        * @param currentTimeUtc The current time of synchronous events
        */
       flush(currentTimeUtc: Date): void;
+      /**
+       * Obtains an array of portfolio targets from algorithm's Portfolio and returns them.
+       * See  `Percent` for more
+       * information about how each symbol quantity was calculated
+       * @param targets An array of portfolio targets from the algorithm's Portfolio
+       * @returns True if TotalPortfolioValue was bigger than zero, false otherwise
+       */
+      protected getPortfolioTargets(targets: Iterable<PortfolioTarget> | null): [boolean, PortfolioTarget[] | null];
       /**
        * New order event handler: on order status changes (filled, partially filled, cancelled etc).
        * @param orderEvent Event information
@@ -3519,6 +3565,10 @@ declare global {
        * Return a new instance clone of this object
        */
       clone(empty?: boolean): BaseSeries;
+      /**
+       * Return a list of cloned values
+       */
+      protected cloneValues(): ManagedList<ISeriesPoint>;
       /**
        * Will sum up all chart points into a new single value, using the time of latest point
        * @returns The new chart point
@@ -6367,6 +6417,14 @@ declare global {
        */
       id: string;
       /**
+       * Creates symbol using symbol properties.
+       * @param ticker The string ticker symbol
+       * @param securityType The security type of the ticker. If securityType == Option, then a canonical symbol is created
+       * @param market The market the ticker resides in
+       * @param symbol The algorithm to run this command against
+       */
+      protected getSymbol(ticker: string, securityType: SecurityType, market: string, symbol?: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string): QCSymbol;
+      /**
        * Runs this command against the specified algorithm instance
        * @param algorithm The algorithm to run this command against
        */
@@ -6376,6 +6434,10 @@ declare global {
      * Base algorithm command handler
      */
     abstract class BaseCommandHandler {
+      /**
+       * The algorithm instance
+       */
+      protected algorithm: IAlgorithm;
       /**
        * Acknowledge a command that has been executed
        * @param command The command that was executed
@@ -6400,6 +6462,10 @@ declare global {
        * Will consume and execute any command in the queue
        */
       processCommands(): Enumerable<CommandResultPacket>;
+      /**
+       * Helper method to create a callback command
+       */
+      protected tryGetCallbackCommand(payload: string): ICommand;
     }
     /**
      * Algorithm callback command type
@@ -6458,6 +6524,10 @@ declare global {
      */
     class Command {
       /**
+       * Useful for string representation in python
+       */
+      protected payloadData: string;
+      /**
        * Get the metaObject required for Dynamism.
        */
       getMetaObject(parameter: any): any;
@@ -6485,6 +6555,8 @@ declare global {
        */
       toString(): string;
       constructor();
+      /** DynamicObject: custom properties by name (security.feeFactor = 0.00002) */
+      [key: string]: any;
     }
     /**
      * Contains data held as the result of executing a command
@@ -8008,6 +8080,10 @@ declare global {
        */
       readonly permtick: string;
       /**
+       * Keeping a reversed version is more performant than reversing it each time we need it
+       */
+      protected readonly reversedFactorFileDates: ManagedList<Date>;
+      /**
        * The factor file data rows sorted by date
        */
       sortedFactorFileData: any;
@@ -8781,7 +8857,7 @@ declare global {
       /**
        * Gets the end of the requested time interval in UTC
        */
-      readonly endTimeUtc: Date;
+      endTimeUtc: Date;
       /**
        * Gets the exchange hours used for processing fill forward requests
        */
@@ -8797,7 +8873,7 @@ declare global {
       /**
        * Gets the beginning of the requested time interval in UTC
        */
-      readonly startTimeUtc: Date;
+      startTimeUtc: Date;
       /**
        * Gets the tradable days specified by this request, in the security's data time zone
        */
@@ -8893,6 +8969,15 @@ declare global {
        * Gets  which is the type emitted in the `DataConsolidated` event.
        */
       readonly outputType: ManagedType;
+      /**
+       * Extracts the value from a data instance to be formed into a .
+       */
+      protected selector: (arg0: IBaseData) => number;
+      /**
+       * Extracts the volume from a data instance. The default value is null which does
+       * not aggregate volume per bar.
+       */
+      protected volumeSelector: (arg0: IBaseData) => number;
       /**
        * Gets a clone of the data being currently consolidated
        */
@@ -9147,7 +9232,7 @@ declare global {
        * Gets the most recently consolidated piece of data. This will be null if this consolidator
        * has not produced any data yet.
        */
-      readonly consolidated: IBaseData;
+      consolidated: IBaseData;
       /**
        * Gets the type consumed by this consolidator
        */
@@ -9414,6 +9499,18 @@ declare global {
      */
     class MarketHourAwareConsolidator extends ConsolidatorBase {
       /**
+       * The consolidator instance
+       */
+      protected readonly consolidator: IDataConsolidator;
+      /**
+       * The associated data time zone
+       */
+      protected dataTimeZone: DateTimeZone;
+      /**
+       * The associated security exchange hours instance
+       */
+      protected exchangeHours: SecurityExchangeHours;
+      /**
        * Gets the type consumed by this consolidator
        */
       readonly inputType: ManagedType;
@@ -9421,6 +9518,10 @@ declare global {
        * Gets the type produced by this consolidator
        */
       readonly outputType: ManagedType;
+      /**
+       * The consolidation period requested
+       */
+      protected readonly period: TimeSpan;
       /**
        * Gets a clone of the data being currently consolidated
        */
@@ -9446,6 +9547,10 @@ declare global {
        * This wrapper keeps its own rolling window in addition to the inner consolidator's window.
        */
       protected forwardConsolidatedBar(sender: any, consolidated: IBaseData): void;
+      /**
+       * Perform late initialization based on the data's symbol
+       */
+      protected initialize(data: IBaseData): void;
       /**
        * Determines a bar start time and period for intraday consolidation, anchored to the market open
        * without extending past the market close so a bar never spans across closed market hours
@@ -9562,9 +9667,17 @@ declare global {
      */
     abstract class PeriodCountConsolidatorBase<T extends IBaseData, TConsolidated extends BaseData> extends DataConsolidator<T> {
       /**
+       * Returns true if this consolidator is time-based, false otherwise
+       */
+      protected readonly isTimeBased: boolean;
+      /**
        * Gets the type produced by this consolidator
        */
       readonly outputType: ManagedType;
+      /**
+       * Gets the time period for this consolidator
+       */
+      protected readonly period: TimeSpan | null;
       /**
        * Gets a clone of the data being currently consolidated
        */
@@ -9574,6 +9687,18 @@ declare global {
        * event so we can expose it as a `TConsolidated` instead of a `BaseData` instance
        */
       readonly dataConsolidated: ManagedEvent<(sender: any, e: TConsolidated) => void>;
+      /**
+       * Gets a rounded-down bar time. Called by AggregateBar in derived classes.
+       * @param time The bar time to be rounded down
+       * @returns The rounded bar time
+       */
+      protected getRoundedBarTime(time: Date): Date;
+      /**
+       * Gets a rounded-down bar start time. Called by AggregateBar in derived classes.
+       * @param inputData The input data point
+       * @returns The rounded bar start time
+       */
+      protected getRoundedBarTime(inputData: IBaseData): Date;
       /**
        * Event invocator for the `DataConsolidated` event
        * @param e The consolidated data
@@ -9716,9 +9841,44 @@ declare global {
      */
     class RenkoConsolidator extends ConsolidatorBase {
       /**
+       * Size of the consolidated bar.
+       * Protected for testing
+       */
+      protected barSize: number;
+      /**
+       * Time of consolidated close.
+       * Protected for testing
+       */
+      protected closeOn: Date;
+      /**
+       * Value of consolidated close.
+       * Protected for testing
+       */
+      protected closeRate: number;
+      /**
+       * Value of consolidated high.
+       * Protected for testing
+       */
+      protected highRate: number;
+      /**
        * Gets the type consumed by this consolidator
        */
       readonly inputType: ManagedType;
+      /**
+       * Value of consolidated low.
+       * Protected for testing
+       */
+      protected lowRate: number;
+      /**
+       * Time of consolidated open.
+       * Protected for testing
+       */
+      protected openOn: Date;
+      /**
+       * Value of consolidated open.
+       * Protected for testing
+       */
+      protected openRate: number;
       /**
        * Gets `RenkoBar` which is the type emitted in the `DataConsolidated` event.
        */
@@ -10043,6 +10203,17 @@ declare global {
        * @returns The unmodified volume
        */
       protected adjustVolume(volume: number, price: number): number;
+      /**
+       * Event invocator for the DataConsolidated event. This should be invoked
+       * by derived classes when they have consolidated a new piece of data.
+       * @param consolidated The newly consolidated data
+       */
+      protected onDataConsolidated(consolidated: VolumeRenkoBar | IBaseData): void;
+      /**
+       * Event invocator for the DataConsolidated event. Populates the rolling window, raises the
+       * strongly typed and interface events, and finally updates the `Consolidated` property.
+       */
+      protected onDataConsolidated(consolidated: IBaseData): void;
       /**
        * Resets the consolidator
        */
@@ -11057,6 +11228,10 @@ declare global {
        */
       readonly count: number;
       /**
+       * The data we hold
+       */
+      protected readonly data: Enumerable<T>;
+      /**
        * Returns an enumerator for the data
        */
       getEnumerator(): any;
@@ -11099,6 +11274,10 @@ declare global {
      * Count number of subscribers for each channel (Symbol, Socket) pair
      */
     abstract class DataQueueHandlerSubscriptionManager {
+      /**
+       * Counter
+       */
+      protected subscribersByChannel: ManagedDictionary<Channel, number>;
       /**
        * Brokerage maps `TickType` to real socket/api channel
        * @param tickType Type of tick data
@@ -37927,6 +38106,14 @@ declare global {
      */
     abstract class FundamentalTimeDependentProperty {
       /**
+       * The SID instance to use
+       */
+      protected readonly _securityIdentifier: SecurityIdentifier;
+      /**
+       * The time provider instance to use
+       */
+      protected readonly _timeProvider: ITimeProvider;
+      /**
        * Clones this instance
        */
       clone(timeProvider: ITimeProvider): FundamentalTimeDependentProperty;
@@ -47911,9 +48098,21 @@ declare global {
        */
       static readonly NoValue: any;
       /**
+       * The target security identifier
+       */
+      protected securityIdentifier: SecurityIdentifier;
+      /**
+       * The time provider instance to use
+       */
+      protected readonly timeProvider: ITimeProvider;
+      /**
        * Returns the default value for the field
        */
       readonly value: T;
+      /**
+       * Returns a string that represents the current object.
+       */
+      protected convertPeriod(period: string): string;
       /**
        * Gets the list of available period names for the field
        */
@@ -47928,6 +48127,13 @@ declare global {
        * Gets a dictionary of period names and values for the field
        */
       getPeriodValues(): ManagedDictionary<string, T> | Map<string, T> | Record<string, T>;
+      /**
+       * Gets the value of the field's fundamental property for the requested period
+       * @param field The field's fundamental property name without the period, such as OperationRatios_ROE
+       * @param period The requested period
+       * @returns The value for the period, or `NoValue` if the field has no such period
+       */
+      protected getPropertyValue(field: string, period: string): T;
       /**
        * Returns true if the field contains a value for the requested period
        * @returns True if the field contains a value for the requested period
@@ -70895,19 +71101,19 @@ declare global {
       /**
        * Gets the set of symbols that passed the `ContractFilter`
        */
-      readonly filteredContracts: Enumerable<QCSymbol>;
+      filteredContracts: Enumerable<QCSymbol>;
       /**
        * Gets all quote bars for every option contract in this chain, keyed by option symbol
        */
-      readonly quoteBars: QuoteBars;
+      quoteBars: QuoteBars;
       /**
        * Gets all ticks for every option contract in this chain, keyed by option symbol
        */
-      readonly ticks: Ticks;
+      ticks: Ticks;
       /**
        * Gets all trade bars for every option contract in this chain, keyed by option symbol
        */
-      readonly tradeBars: TradeBars;
+      tradeBars: TradeBars;
       /**
        * Gets the most recent trade information for the underlying. This may
        * be a `Tick` or a `TradeBar`
@@ -71014,6 +71220,12 @@ declare global {
        * @returns A new chain with the filter applied
        */
       farthestExpiration(): TSelf;
+      /**
+       * Applies the given universe filter to the contracts of this chain and returns the result as a new chain
+       * @param filter The universe filter to apply
+       * @returns A new chain with the filter applied
+       */
+      protected filter(filter: (arg0: TUniverse) => Arg<TUniverse>): TSelf;
       /**
        * Selects the contracts of the nearest expiration. Same as `FrontMonth`
        * @returns A new chain with the filter applied
@@ -71155,7 +71367,7 @@ declare global {
       /**
        * The preset size of the consolidated bar
        */
-      readonly brickSize: number;
+      brickSize: number;
       /**
        * Gets the end time of this renko bar or the most recent update time if it `IsClosed`
        */
@@ -71167,11 +71379,11 @@ declare global {
       /**
        * Gets the time this bar started
        */
-      readonly start: Date;
+      start: Date;
       /**
        * Gets the kind of the bar
        */
-      readonly type: RenkoType;
+      type: RenkoType;
       /**
        * Return the URL string source of the file. This will be converted to a stream
        * @param config Configuration object
@@ -73618,6 +73830,10 @@ declare global {
      */
     class LocalDiskShortableProvider {
       /**
+       * The short availability provider
+       */
+      protected brokerage: string;
+      /**
        * Gets interest rate charged on borrowed shares for a given asset.
        * @param symbol Symbol to lookup fee rate
        * @param localTime Time of the algorithm
@@ -74524,6 +74740,11 @@ declare global {
        */
       readonly close: number;
       /**
+       * Csv line to get the values from
+       * We keep the properties as they are in the csv file to reduce memory usage (strings vs decimals)
+       */
+      protected readonly csvLine: string;
+      /**
        * Time that the data became available to use
        */
       endTime: Date;
@@ -74683,6 +74904,10 @@ declare global {
      * Base fundamental data provider
      */
     class BaseFundamentalDataProvider {
+      /**
+       * The data provider instance to use
+       */
+      protected dataProvider: IDataProvider;
       /**
        * True if live trading
        */
@@ -75863,6 +76088,11 @@ declare global {
        */
       getSubscriptionRequests(security: Security, currentTimeUtc: Date, maximumEndTimeUtc: Date, subscriptionService: ISubscriptionDataConfigService): Iterable<SubscriptionRequest>;
       /**
+       * Event invocator for the `SelectionChanged` event
+       * @param selection The current universe selection
+       */
+      protected onSelectionChanged(selection?: Iterable<QCSymbol>): void;
+      /**
        * Performs universe selection using the data specified
        * @param utcTime The current utc time
        * @param data The symbols to remain in the universe
@@ -75941,6 +76171,10 @@ declare global {
        * Gets the internal security collection used to define membership in this universe
        */
       readonly securities: ManagedDictionary<QCSymbol, Universe_Member>;
+      /**
+       * The decorated universe instance
+       */
+      protected universe: Universe;
       /**
        * Gets the settings used for subscriptions added for this universe
        */
@@ -77250,6 +77484,11 @@ declare global {
       readonly isReadOnly: boolean;
       get(key: Arg<TKey>): TValue;
       set(key: Arg<TKey>, value: TValue): void;
+      /**
+       * Checks if the symbol is implicitly created from a string, in which case it is not in the symbol cache,
+       * and throws a KeyNotFoundException.
+       */
+      protected checkForImplicitlyCreatedSymbol(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string): void;
       /**
        * Removes all items from the `ICollection`1`.
        */
@@ -79009,6 +79248,10 @@ declare global {
      */
     class InternalIndicatorValues {
       /**
+       * The target indicator
+       */
+      protected readonly indicator: IIndicator;
+      /**
        * The name of the values associated with this dto
        */
       readonly name: string;
@@ -79016,6 +79259,10 @@ declare global {
        * The indicator values
        */
       readonly values: ManagedList<IndicatorDataPoint>;
+      /**
+       * Adds the given point, or replaces the last one if it has the same end time
+       */
+      protected addOrReplace(point: IndicatorDataPoint): void;
       /**
        * Creates a new instance
        */
@@ -79140,6 +79387,10 @@ declare global {
        * Returns an enumerator that iterates through the history window.
        */
       getEnumerator(): any;
+      /**
+       * Resets the rolling window, clearing all stored values.
+       */
+      protected resetWindow(): void;
     }
     interface WindowBase<T> extends Iterable<T> { toArray(): T[]; }
     /**
@@ -86995,6 +87246,16 @@ declare global {
      */
     class FillModel {
       /**
+       * The parameters instance to be used by the different XxxxFill() implementations
+       */
+      protected parameters: FillModelParameters;
+      /**
+       * This is required due to a limitation in PythonNet to resolve overridden methods.
+       * When Python calls a C# method that calls a method that's overridden in python it won't
+       * run the python implementation unless the call is performed through python too.
+       */
+      protected pythonWrapper: any;
+      /**
        * Default combo limit fill model for the base security class. Fills at the limit price for each leg
        * @param order Order to fill
        * @param parameters Fill parameters for the order
@@ -87022,6 +87283,17 @@ declare global {
        */
       fill(parameters: FillModelParameters): Fill;
       /**
+       * Gets the fill price for a market order. An hour/daily market order that was resting before the current bar
+       * opened - it predates the bar, e.g. it was placed after the previous close or while waiting for fresh data -
+       * fills at the bar open (the price when trading resumed, like a `MarketOnOpenOrder`) instead of the
+       * bar close. An order placed during the bar still fills at the current price.
+       * @param asset Security being filled
+       * @param order Order being filled
+       * @param prices The prices for the bar being filled on
+       * @param subscriptionConfigs The subscription configs for the security, including internal configurations. When not provided, they are fetched from the configuration provider
+       */
+      protected getMarketFillPrice(asset: Security, order: Order, prices: Prices, subscriptionConfigs?: Iterable<SubscriptionDataConfig>): number;
+      /**
        * Get the minimum and maximum price for this security in the last bar:
        * @param asset Security asset we're checking
        * @param direction The order direction, decides whether to pick bid or ask
@@ -87037,6 +87309,14 @@ declare global {
        * @param asset Security which has subscribed data types
        */
       protected getSubscribedTypes(asset: Security): Iterable<ManagedType>;
+      /**
+       * Gets the subscription data configs for the security, including internal configurations. Even though data
+       * from internal configurations is not sent to the algorithm.OnData, it still drives the security cache and the
+       * data used for the fill. This is especially relevant for the continuous contract underlying mapped contracts,
+       * which are internal configurations.
+       * @param asset Security to get the subscription configs for
+       */
+      protected getSubscriptionDataConfigs(asset: Security): ManagedList<SubscriptionDataConfig>;
       /**
        * Determines if the exchange is open using the current time of the asset
        */
@@ -87087,6 +87367,32 @@ declare global {
        * Used to set the `FillModelPythonWrapper` instance if any
        */
       setPythonWrapper(pythonWrapper: any): void;
+      /**
+       * Determines whether a market order filling on stale data should wait for fresh data instead of filling
+       * on the stale price. This is only done for coarse resolutions (hour/daily), where the stale bar is the
+       * previous close and a fresh bar (the next close/open) is expected. For minute/second/tick subscriptions
+       * the previous behavior is kept (fill on the stale price with a warning), since stale data there represents
+       * a genuine gap rather than a bar still forming.
+       * @param asset Security being filled
+       * @param subscriptionConfigs The subscription configs for the security, including internal configurations. When not provided, they are fetched from the configuration provider
+       */
+      protected shouldWaitForFreshData(asset: Security, subscriptionConfigs?: Iterable<SubscriptionDataConfig>): boolean;
+      /**
+       * Determines whether a market order that would be filled on stale data should wait for fresh data instead of
+       * filling on the stale price. The order waits when the latest available data is more than one subscribed
+       * resolution span behind the order submission time, i.e. the data is older than a single bar so a newer one is
+       * still expected. This is independent of the time of day: it covers the market open (the first bar of the
+       * session has not been emitted yet) as well as any intraday data gap larger than the resolution.
+       * 
+       * Coarse resolutions (hour/daily) always wait, since there the stale bar is the previous close and the gap to
+       * the order time can be smaller than the resolution while a fresh bar is still expected. Tick subscriptions
+       * never wait, since there is no bar to expect.
+       * @param asset Security being filled
+       * @param dataEndTimeUtc End time, in UTC, of the latest data available for the fill
+       * @param orderTimeUtc Order submission time, in UTC
+       * @param subscriptionConfigs The subscription configs for the security, including internal configurations. When not provided, they are fetched from the configuration provider
+       */
+      protected shouldWaitForFreshDataOnStale(asset: Security, dataEndTimeUtc: Date, orderTimeUtc: Date, subscriptionConfigs?: Iterable<SubscriptionDataConfig>): boolean;
       /**
        * Default stop limit fill model implementation in base class security. (Stop Limit Order Type)
        * There is no good way to model limit orders with OHLC because we never know whether the market has
@@ -88025,6 +88331,11 @@ declare global {
        */
       clone(): Order;
       /**
+       * Copies base Order properties to the specified order
+       * @param order The target of the copy
+       */
+      protected copyTo(order: Order): void;
+      /**
        * Creates an `Order` to match the specified `request`
        * @param request The `SubmitOrderRequest` to create an order for
        * @returns The `Order` that matches the request
@@ -88553,7 +88864,7 @@ declare global {
       /**
        * Gets the order id the request acts on
        */
-      readonly orderId: number;
+      orderId: number;
       /**
        * Gets the type of this order request
        */
@@ -91781,6 +92092,28 @@ declare global {
      */
     class BaseScheduleRules {
       /**
+       * The market hours database instance to use
+       */
+      protected marketHoursDatabase: MarketHoursDatabase;
+      /**
+       * The security manager
+       */
+      protected securities: SecurityManager;
+      /**
+       * The algorithm's default time zone
+       */
+      protected timeZone: DateTimeZone;
+      /**
+       * Helper method to fetch the exchange hours of the securities currently in `Securities`
+       * whose markets are not always open. If no such securities are present, falls back to US equities (SPY).
+       */
+      protected getMarketOpenCloseExchangeHours(): Enumerable<SecurityExchangeHours>;
+      /**
+       * Helper method to fetch the security exchange hours
+       */
+      protected getSecurityExchangeHours(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string): SecurityExchangeHours;
+      protected getSymbol(ticker: string): QCSymbol;
+      /**
        * Initializes a new instance of the `TimeRules` helper class
        * @param algorithm The algorithm instance
        * @param securities The security manager
@@ -92493,6 +92826,11 @@ declare global {
        */
       getHashCode(): number;
       /**
+       * Event invocator for the `EventFired` event
+       * @param triggerTime The event's time in UTC
+       */
+      protected onEventFired(triggerTime: Date): void;
+      /**
        * Will return the ScheduledEvent's name
        */
       toString(): string;
@@ -92576,6 +92914,12 @@ declare global {
        * Returns the number of time consumers currently being monitored
        */
       readonly count: number;
+      /**
+       * List to store the coming TimeConsumer objects
+       * This field is protected because it's used in a test class
+       * in `IsolatorLimitResultProviderTests.cs
+       */
+      protected timeConsumers: ManagedList<TimeConsumer>;
       /**
        * Optional handler used to also surface long-running work warnings to the user,
        * e.g. through the result handler's debug messages. Engine logs alone don't reach the user's logs
@@ -92909,6 +93253,10 @@ declare global {
        */
       readonly underlying: BaseData;
       /**
+       * The underlying price data
+       */
+      protected underlyingInternal: BaseData;
+      /**
        * Applies filter selecting the contracts at the money. Alias for `AtTheMoney`
        * @param maxStrikeDistance The largest distance between a strike and the underlying price for its contracts to be at the money, in units of the underlying price. Zero selects only a strike equal to the price. Null, the default, selects the strikes on either side of the price, the highest at or below it and the lowest at or above it, each only when it is within the percentage of the price given by `DefaultAtTheMoneyStrikeDistance`
        * @returns Universe with filter applied
@@ -93032,6 +93380,13 @@ declare global {
        * @returns The date the contract stops trading
        */
       protected getLastTradingDate(contract: Arg<TData>): Date;
+      /**
+       * Gets the last trading date of the given contract, see `GetLastTradingDate`. Uses the universe
+       * exchange hours and keeps the last resolved expiration, since every contract in the universe shares them
+       * @param symbol The contract symbol
+       * @returns The date the contract stops trading
+       */
+      protected getLastTradingDate(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string | Arg<TData>): Date;
       /**
        * Applies filter selecting the in the money contracts. Alias for `InTheMoney`
        * @returns Universe with filter applied
@@ -93281,6 +93636,20 @@ declare global {
      */
     abstract class BaseSecurityDatabase<T extends BaseSecurityDatabase<T, TEntry>, TEntry> {
       /**
+       * Custom entries set by the user.
+       */
+      protected readonly customEntries: Enumerable<SecurityDatabaseKey>;
+      /**
+       * The database entries
+       */
+      protected entries: ManagedDictionary<SecurityDatabaseKey, TEntry>;
+      /**
+       * Determines if the database contains the specified key
+       * @param key The key to search for
+       * @returns True if an entry is found, otherwise false
+       */
+      protected containsKey(key: SecurityDatabaseKey): boolean;
+      /**
        * Check whether an entry exists for the specified market/symbol/security-type
        * @param market The market the exchange resides in, i.e, 'usa', 'fxcm', etc...
        * @param symbol The particular symbol being traded
@@ -93349,6 +93718,10 @@ declare global {
      * Provides a base class for all buying power models
      */
     class BuyingPowerModel {
+      /**
+       * The percentage used to determine the required unused buying power for the account.
+       */
+      protected requiredFreeBuyingPowerPercent: number;
       /**
        * Gets an implementation of `IBuyingPowerModel` that
        * does not check for sufficient buying power
@@ -93993,6 +94366,8 @@ declare global {
        * @param securityCache Cache for storing Security data
        */
       constructor(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, exchangeHours: SecurityExchangeHours, quoteCurrency: Cash, symbolProperties: ContractSymbolProperties, currencyConverter: ICurrencyConverter, registeredTypes: IRegisteredSecurityDataTypesProvider, securityCache: SecurityCache);
+      /** DynamicObject: custom properties by name (security.feeFactor = 0.00002) */
+      [key: string]: any;
     }
     /**
      * CFD specific caching support
@@ -94100,6 +94475,11 @@ declare global {
        * The local exchange current time
        */
       readonly localTime: Date;
+      /**
+       * Expiration Types allowed through the filter
+       * Standards only by default
+       */
+      protected type: any;
       /**
        * Adjust the reference date used for expiration filtering. By default it just returns the same date.
        * @param referenceDate The reference date to be adjusted
@@ -94211,6 +94591,14 @@ declare global {
        */
       protected getVolume(contract: Arg<TData>): number;
       /**
+       * Selects the contracts whose value, given by the selector, is within the given range. The selector runs once per contract
+       * @param selector Gets the value of a contract
+       * @param min The minimum value
+       * @param max The maximum value
+       * @returns Universe with filter applied
+       */
+      protected inRange(selector: (arg0: TData) => number, min: number, max: number): T;
+      /**
        * Includes universe of non-standard weeklys contracts (if any) into selection
        * @returns Universe with filter applied
        * @deprecated IncludeWeeklys is obsolete because weekly contracts are now included by default.
@@ -94320,7 +94708,7 @@ declare global {
        * For example, the EUR/USD has a base currency of the euro, and as a result
        * of going long the EUR/USD a trader is acquiring euros in exchange for US dollars
        */
-      readonly baseCurrency: Cash;
+      baseCurrency: Cash;
       /**
        * Get the current value of the security.
        */
@@ -94356,6 +94744,8 @@ declare global {
        * @param securityCache Cache to store `Security` data
        */
       constructor(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, exchangeHours: SecurityExchangeHours, quoteCurrency: Cash, baseCurrency: Cash, symbolProperties: SymbolProperties, currencyConverter: ICurrencyConverter, registeredTypes: IRegisteredSecurityDataTypesProvider, securityCache: SecurityCache);
+      /** DynamicObject: custom properties by name (security.feeFactor = 0.00002) */
+      [key: string]: any;
     }
     /**
      * Crypto exchange class - information and helper tools for Crypto exchange properties
@@ -94441,7 +94831,7 @@ declare global {
        * For example, the EUR/USD has a base currency of the euro, and as a result
        * of going long the EUR/USD a trader is acquiring euros in exchange for US dollars
        */
-      readonly baseCurrency: Cash;
+      baseCurrency: Cash;
       /**
        * Checks whether the security is a crypto coin future
        * @returns True if the security is a crypto coin future
@@ -94459,6 +94849,8 @@ declare global {
        * @param cache The security cache
        */
       constructor(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, exchangeHours: SecurityExchangeHours, quoteCurrency: Cash, baseCurrency: Cash, symbolProperties: SymbolProperties, currencyConverter: ICurrencyConverter, registeredTypes: IRegisteredSecurityDataTypesProvider, cache: SecurityCache);
+      /** DynamicObject: custom properties by name (security.feeFactor = 0.00002) */
+      [key: string]: any;
     }
     /**
      * Crypto future exchange class - information and helper tools for Crypto future exchange properties
@@ -94689,6 +95081,14 @@ declare global {
      */
     class DefaultMarginCallModel {
       /**
+       * Gets the default order properties to be used in margin call orders
+       */
+      protected readonly defaultOrderProperties: IOrderProperties;
+      /**
+       * Gets the portfolio that margin calls will be transacted against
+       */
+      protected readonly portfolio: SecurityPortfolioManager;
+      /**
        * Executes synchronous orders to bring the account within margin requirements.
        * @param generatedMarginCallOrders These are the margin call orders that were generated by individual security margin models.
        * @returns The list of orders that were actually executed
@@ -94857,6 +95257,8 @@ declare global {
        * Construct the Equity Object
        */
       constructor(exchangeHours: SecurityExchangeHours, config: SubscriptionDataConfig, quoteCurrency: Cash, symbolProperties: SymbolProperties, currencyConverter: ICurrencyConverter, registeredTypes: IRegisteredSecurityDataTypesProvider, primaryExchange?: Exchange);
+      /** DynamicObject: custom properties by name (security.feeFactor = 0.00002) */
+      [key: string]: any;
     }
     /**
      * Equity cache override.
@@ -94979,7 +95381,7 @@ declare global {
        * For example, the EUR/USD has a base currency of the euro, and as a result
        * of going long the EUR/USD a trader is acquiring euros in exchange for US dollars
        */
-      readonly baseCurrency: Cash;
+      baseCurrency: Cash;
       /**
        * Decomposes the specified currency pair into a base and quote currency provided as out parameters
        * @param currencyPair The input currency pair to be decomposed, for example, "EURUSD"
@@ -95010,6 +95412,8 @@ declare global {
        * @param securityCache Cache for storing Security data
        */
       constructor(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, exchangeHours: SecurityExchangeHours, quoteCurrency: Cash, baseCurrency: Cash, symbolProperties: SymbolProperties, currencyConverter: ICurrencyConverter, registeredTypes: IRegisteredSecurityDataTypesProvider, securityCache: SecurityCache);
+      /** DynamicObject: custom properties by name (security.feeFactor = 0.00002) */
+      [key: string]: any;
     }
     /**
      * Forex specific caching support
@@ -95227,6 +95631,8 @@ declare global {
        * @param securityCache Cache to store security information
        */
       constructor(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, exchangeHours: SecurityExchangeHours, quoteCurrency: Cash, symbolProperties: SymbolProperties, currencyConverter: ICurrencyConverter, registeredTypes: IRegisteredSecurityDataTypesProvider, securityCache: SecurityCache);
+      /** DynamicObject: custom properties by name (security.feeFactor = 0.00002) */
+      [key: string]: any;
     }
     /**
      * Future specific caching support
@@ -95946,6 +96352,8 @@ declare global {
        * @param underlying Future underlying security
        */
       constructor(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, exchangeHours: SecurityExchangeHours, quoteCurrency: Cash, symbolProperties: OptionSymbolProperties, currencyConverter: ICurrencyConverter, registeredTypes: IRegisteredSecurityDataTypesProvider, securityCache: SecurityCache, underlying: Security);
+      /** DynamicObject: custom properties by name (security.feeFactor = 0.00002) */
+      [key: string]: any;
     }
     /**
      * Future option specific caching support
@@ -98489,6 +98897,8 @@ declare global {
        * @param securityCache Cache to store security information
        */
       constructor(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, exchangeHours: SecurityExchangeHours, quoteCurrency: Cash, symbolProperties: SymbolProperties, currencyConverter: ICurrencyConverter, registeredTypes: IRegisteredSecurityDataTypesProvider, securityCache: SecurityCache);
+      /** DynamicObject: custom properties by name (security.feeFactor = 0.00002) */
+      [key: string]: any;
     }
     /**
      * INDEX specific caching support
@@ -98571,6 +98981,8 @@ declare global {
        * @param priceModelProvider The option price model provider
        */
       constructor(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, exchangeHours: SecurityExchangeHours, quoteCurrency: Cash, symbolProperties: IndexOptionSymbolProperties, currencyConverter: ICurrencyConverter, registeredTypes: IRegisteredSecurityDataTypesProvider, securityCache: SecurityCache, underlying: Security, settlementType?: SettlementType, priceModelProvider?: IOptionPriceModelProvider);
+      /** DynamicObject: custom properties by name (security.feeFactor = 0.00002) */
+      [key: string]: any;
     }
     /**
      * Index option specific caching support
@@ -99789,6 +100201,8 @@ declare global {
        * @param priceModelProvider The option price model provider
        */
       constructor(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, exchangeHours: SecurityExchangeHours, quoteCurrency: Cash, symbolProperties: OptionSymbolProperties, currencyConverter: ICurrencyConverter, registeredTypes: IRegisteredSecurityDataTypesProvider, securityCache: SecurityCache, underlying: Security, priceModelProvider?: IOptionPriceModelProvider);
+      /** DynamicObject: custom properties by name (security.feeFactor = 0.00002) */
+      [key: string]: any;
     }
     /**
      * The option assignment parameters data transfer class
@@ -100803,7 +101217,7 @@ declare global {
        * When the holder of an equity option exercises one contract, or when the writer of an equity option is assigned
        * an exercise notice on one contract, this unit of trade, usually 100 shares of the underlying security, changes hands.
        */
-      readonly contractUnitOfTrade: number;
+      contractUnitOfTrade: number;
       /**
        * Creates an instance of the `OptionSymbolProperties` class
        */
@@ -100846,6 +101260,20 @@ declare global {
        * @returns An instance of `OptionPriceModelResult` containing the theoretical price of the specified option contract
        */
       evaluate(parameters: OptionPriceModelParameters): OptionPriceModelResult;
+      /**
+       * An implied volatility approximation by Newton-Raphson method. Return 0 if result is not converged
+       * Orlando G, Taglialatela G. A review on implied volatility calculation. Journal of Computational and Applied Mathematics. 2017 Aug 15;320:202-20.
+       * https://www.sciencedirect.com/science/article/pii/S0377042717300602
+       * @param price current price of the option
+       * @param initialGuess initial guess of the IV
+       * @param timeTillExpiry time till option contract expiry
+       * @param riskFreeDiscount risk free rate discount factor
+       * @param forwardPrice future value of underlying price
+       * @param payoff payoff structure of the option contract
+       * @param black black calculator instance
+       * @returns implied volatility estimation
+       */
+      protected impliedVolatilityEstimation(price: number, initialGuess: number, timeTillExpiry: number, riskFreeDiscount: number, forwardPrice: number, payoff: any, black: any | null): [number, any | null];
       /**
        * Method constructs QuantLib option price model with necessary estimators of underlying volatility, risk free rate, and underlying dividend yield
        * @param pricingEngineFunc Function takes modeled stochastic process, and returns new pricing engine to run calculations for that option
@@ -102936,6 +103364,10 @@ declare global {
      */
     abstract class PositionGroupBuyingPowerModel {
       /**
+       * Gets the percentage of portfolio buying power to leave as a buffer
+       */
+      protected readonly requiredFreeBuyingPowerPercent: number;
+      /**
        * Indicates whether the current object is equal to another object of the same type.
        * @param other An object to compare with this object.
        * @returns true if the current object is equal to the `other` parameter; otherwise, false.
@@ -103956,7 +104388,7 @@ declare global {
       /**
        * Gets the symbol properties for this security
        */
-      readonly symbolProperties: SymbolProperties;
+      symbolProperties: SymbolProperties;
       /**
        * Type of the security.
        * QuantConnect currently only supports Equities and Forex
@@ -104152,6 +104584,8 @@ declare global {
        * Construct a new security vehicle based on the user options.
        */
       constructor(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, exchangeHours: SecurityExchangeHours, quoteCurrency: Cash, symbolProperties: SymbolProperties, currencyConverter: ICurrencyConverter, registeredTypesProvider: IRegisteredSecurityDataTypesProvider, cache: SecurityCache);
+      /** DynamicObject: custom properties by name (security.feeFactor = 0.00002) */
+      [key: string]: any;
     }
     /**
      * Base class caching spot for security data and any other temporary properties.
@@ -104276,6 +104710,20 @@ declare global {
        * Gets whether or not this dynamic data instance has data stored for the specified type
        */
       tryGetValue(type: ManagedType, data: Iterable<BaseData> | null): [boolean, ManagedList<BaseData> | null];
+      /**
+       * Helper method to update the open interest cache property from a chain universe data point,
+       * which carries the contract's daily open interest
+       * The chain universe data is skipped if a more recent open interest value was already received,
+       * for example in live trading, where the open interest ticks of the day arrive before the previous
+       * tradable date's chain universe file is fed into the algorithm
+       * @param data The data point being stored
+       */
+      protected updateOpenInterest(data: BaseData): void;
+      /**
+       * Helper method to update the open interest cache property from the last data point of a stored data list
+       * @param data The data list being stored
+       */
+      protected updateOpenInterest(data: Iterable<BaseData>): void;
       constructor();
     }
     /**
@@ -104804,7 +105252,7 @@ declare global {
       /**
        * Average price of the security holdings.
        */
-      readonly averagePrice: number;
+      averagePrice: number;
       /**
        * Boolean flag indicating if we hold any of the security
        */
@@ -104854,7 +105302,11 @@ declare global {
        * Quantity of the security held.
        * Positive indicates long holdings, negative quantity indicates a short holding
        */
-      readonly quantity: number;
+      quantity: number;
+      /**
+       * The security being held
+       */
+      protected readonly security: Security;
       /**
        * Symbol identifier of the underlying security.
        */
@@ -106095,6 +106547,10 @@ declare global {
      */
     class BaseVolatilityModel {
       /**
+       * Provides access to registered `SubscriptionDataConfig`
+       */
+      protected subscriptionDataConfigProvider: ISubscriptionDataConfigProvider;
+      /**
        * Gets the volatility of the security as a percentage
        */
       readonly volatility: number;
@@ -106563,6 +107019,10 @@ declare global {
      * A type capable of taking a chart and resampling using a linear interpolation strategy
      */
     class SeriesSampler {
+      /**
+       * The desired sampling resolution
+       */
+      protected step: TimeSpan;
       /**
        * True if sub sampling is enabled, if false only subsampling will happen
        */
@@ -109145,6 +109605,10 @@ declare global {
        * Gets the number of elements contained in the dictionary
        */
       readonly count: number;
+      /**
+       * The dictionary instance
+       */
+      protected readonly dictionary: TDictionary;
       /**
        * Gets a value indicating whether the dictionary is read-only
        */
@@ -112565,6 +113029,10 @@ declare global {
      */
     class ExecutionModel {
       /**
+       * If true, orders should be submitted asynchronously.
+       */
+      protected readonly asynchronous: boolean;
+      /**
        * Submit orders for the specified portfolio targets.
        * This model is free to delay or spread out these orders as it sees fit
        * @param algorithm The algorithm instance
@@ -112726,6 +113194,16 @@ declare global {
      */
     class PortfolioConstructionModel {
       /**
+       * The algorithm instance
+       */
+      protected readonly algorithm: IAlgorithm;
+      /**
+       * This is required due to a limitation in PythonNet to resolve overridden methods.
+       * When Python calls a C# method that calls a method that's overridden in python it won't
+       * run the python implementation unless the call is performed through python too.
+       */
+      protected pythonWrapper: PortfolioConstructionModelPythonWrapper;
+      /**
        * True if should rebalance portfolio on new insights or expiration of insights. True by default
        */
       rebalanceOnInsightChanges: boolean;
@@ -112766,6 +113244,14 @@ declare global {
        * @param changes The security additions and removals from the algorithm
        */
       onSecuritiesChanged(algorithm: QCAlgorithm, changes: SecurityChanges): void;
+      /**
+       * Refreshes the next rebalance time and clears the security changes flag
+       */
+      protected refreshRebalance(algorithmUtc: Date): void;
+      /**
+       * Used to set the `PortfolioConstructionModelPythonWrapper` instance if any
+       */
+      protected setPythonWrapper(pythonWrapper: PortfolioConstructionModelPythonWrapper): void;
       /**
        * Method that will determine if the portfolio construction model should create a
        * target for this insight
@@ -113300,6 +113786,10 @@ declare global {
        */
       logMessages: Enumerable<string>;
       /**
+       * Gets the market hours database in use by this algorithm
+       */
+      protected readonly marketHoursDatabase: MarketHoursDatabase;
+      /**
        * Public name for the algorithm as automatically generated by the IDE. Intended for helping distinguish logs by noting
        * the algorithm-id.
        */
@@ -113397,6 +113887,10 @@ declare global {
        * The subscription manager contains a list of the data feeds we're subscribed to and properties of each data feed.
        */
       subscriptionManager: SubscriptionManager;
+      /**
+       * Gets the symbol properties database in use by this algorithm
+       */
+      protected readonly symbolPropertiesDatabase: SymbolPropertiesDatabase;
       /**
        * A list of tags associated with the algorithm or the backtest, useful for categorization
        */
@@ -114608,6 +115102,14 @@ declare global {
        */
       static createConsolidator(period: TimeSpan, consolidatorInputType: ManagedType, tickType?: TickType | null): IDataConsolidator;
       /**
+       * Helper method to create history requests from a date range
+       */
+      protected createDateRangeHistoryRequests(symbols: Iterable<QCSymbol>, startAlgoTz: Date, endAlgoTz: Date, resolution?: Resolution | null, fillForward?: boolean | null, extendedMarketHours?: boolean | null, dataMappingMode?: DataMappingMode | null, dataNormalizationMode?: DataNormalizationMode | null, contractDepthOffset?: number | null): Enumerable<HistoryRequest>;
+      /**
+       * Helper method to create history requests from a date range with custom data type
+       */
+      protected createDateRangeHistoryRequests(symbols: Iterable<QCSymbol>, requestedType: ManagedType, startAlgoTz: Date, endAlgoTz: Date, resolution?: Resolution | null, fillForward?: boolean | null, extendedMarketHours?: boolean | null, dataMappingMode?: DataMappingMode | null, dataNormalizationMode?: DataNormalizationMode | null, contractDepthOffset?: number | null): Enumerable<HistoryRequest>;
+      /**
        * Creates a new name for an indicator created with the convenience functions (SMA, EMA, etc...)
        * @param symbol The symbol this indicator is registered to
        * @param type The indicator type, for example, 'SMA(5)'
@@ -114937,6 +115439,11 @@ declare global {
        * @returns List of chart updates since the last request
        */
       getChartUpdates(clearChartData?: boolean): Enumerable<Chart>;
+      /**
+       * Centralized logic to get data typed history for a given list of requests.
+       * This method will check for Python custom data types in order to call the right Slice.Get dynamic method
+       */
+      protected getDataTypedHistory<T extends IBaseData>(tType: ManagedType<T>, requests: Iterable<HistoryRequest>): Enumerable<DataDictionary<T>>;
       /**
        * Get the last known price using the history provider.
        * Useful for seeding securities with the correct price
@@ -123272,7 +123779,22 @@ declare global {
      * Base class for indicators that work with two different symbols and calculate an indicator based on them.
      */
     abstract class DualSymbolIndicator<TInput extends IBaseData> extends MultiSymbolIndicator<TInput> {
-
+      /**
+       * RollingWindow to store the data points of the reference symbol
+       */
+      protected readonly referenceDataPoints: IReadOnlyWindow<TInput>;
+      /**
+       * Symbol of the reference used
+       */
+      protected readonly referenceSymbol: QCSymbol;
+      /**
+       * RollingWindow to store the data points of the target symbol
+       */
+      protected readonly targetDataPoints: IReadOnlyWindow<TInput>;
+      /**
+       * Symbol of the target used
+       */
+      protected readonly targetSymbol: QCSymbol;
     }
     interface DualSymbolIndicator<TInput> extends Iterable<IndicatorDataPoint> { toArray(): IndicatorDataPoint[]; }
     /**
@@ -124219,7 +124741,7 @@ declare global {
       /**
        * Gets a name for this indicator
        */
-      readonly name: string;
+      name: string;
       /**
        * Gets the number of samples processed by this indicator
        */
@@ -124641,6 +125163,10 @@ declare global {
        * Resets this indicator to its initial state
        */
       reset(): void;
+      /**
+       * Determines the volume and price to be used for the current input in the VWAP computation
+       */
+      protected tryGetVolumeAndAveragePrice(input: BaseData, volume: number | null, averagePrice: number | null): [boolean, number | null, number | null];
       /**
        * Computes the new VWAP
        */
@@ -125436,6 +125962,11 @@ declare global {
        */
       readonly mcClellanOscillator: McClellanOscillator;
       /**
+       * The McClellan Summation Index value
+       * Protected for testing
+       */
+      protected readonly summation: IndicatorDataPoint;
+      /**
        * Required period, in data points, for the indicator to be ready and fully initialized.
        */
       readonly warmUpPeriod: number;
@@ -126103,9 +126634,23 @@ declare global {
      */
     abstract class MultiSymbolIndicator<TInput extends IBaseData> extends IndicatorsIndicatorBase<TInput> {
       /**
+       * Relevant data for each symbol the indicator works on, including all inputs
+       * and actual data points used for calculation.
+       */
+      protected readonly dataBySymbol: ManagedDictionary<QCSymbol, any>;
+      /**
+       * The most recently computed value of the indicator.
+       */
+      protected indicatorValue: number;
+      /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
       readonly isReady: boolean;
+      /**
+       * The time zone of this indicator's values, so that the values of assets of different exchange time zones share
+       * one clock: the exchange time zone of the first symbol given at construction
+       */
+      protected readonly timeZone: DateTimeZone;
       /**
        * Required period, in data points, for the indicator to be ready and fully initialized.
        */
@@ -126208,6 +126753,14 @@ declare global {
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
       readonly isReady: boolean;
+      /**
+       * List of assets that reached new high
+       */
+      protected readonly newHighs: Enumerable<T>;
+      /**
+       * List of assets that reached new high
+       */
+      protected readonly newLows: Enumerable<T>;
       /**
        * Ratio between the number of assets reaching new highs and the number of assets
        * reaching new lows in defined time period.
@@ -126431,6 +126984,26 @@ declare global {
        */
       readonly useMirrorContract: boolean;
       /**
+       * Dividend yield model, for continuous dividend yield
+       */
+      protected _dividendYieldModel: IDividendYieldModel;
+      /**
+       * Mirror option symbol (by option right), for implied volatility
+       */
+      protected readonly _oppositeOptionSymbol: QCSymbol;
+      /**
+       * Option pricing model used to calculate indicator
+       */
+      protected _optionModel: OptionPricingModelType;
+      /**
+       * Risk-free rate model
+       */
+      protected _riskFreeInterestRateModel: IRiskFreeInterestRateModel;
+      /**
+       * Underlying security's symbol object
+       */
+      protected readonly _underlyingSymbol: QCSymbol;
+      /**
        * Computes the next value of this indicator from the given state.
        * This will round the result to 7 decimal places.
        * @param input The input given to the indicator
@@ -126626,7 +127199,7 @@ declare global {
       /**
        * Required period, in data points, for the indicator to be ready and fully initialized.
        */
-      readonly warmUpPeriod: number;
+      warmUpPeriod: number;
       /**
        * Event informs of new pivot point formed with new data update
        */
@@ -126772,7 +127345,7 @@ declare global {
       /**
        * Required period, in data points, for the indicator to be ready and fully initialized
        */
-      readonly warmUpPeriod: number;
+      warmUpPeriod: number;
       /**
        * Computes the next value of this indicator from the given state
        * @param input The input given to the indicator
@@ -127456,6 +128029,22 @@ declare global {
        * Returns whether the indicator is properly initialized with data
        */
       readonly isReady: boolean;
+      /**
+       * Indicator to store the numerator of the Sharpe ratio calculation
+       */
+      protected readonly numerator: IndicatorBase;
+      /**
+       * RateOfChange indicator for calculating the sharpe ratio
+       */
+      protected readonly rateOfChange: RateOfChange;
+      /**
+       * Indicator to store the calculation of the sharpe ratio
+       */
+      protected ratio: IndicatorBase;
+      /**
+       * RiskFreeRate indicator for calculating the sharpe ratio
+       */
+      protected readonly riskFreeRate: Identity;
       /**
        * Required period, in data points, for the indicator to be ready and fully initialized.
        */
@@ -128295,6 +128884,10 @@ declare global {
        */
       readonly warmUpPeriod: number;
       /**
+       * "Integration" constants
+       */
+      protected _diffHeads: number[];
+      /**
        * Returns a series where each spot is taken by the cumulative sum of all points up to and including
        * the value at that spot in the original series.
        * @param series Series to cumulatively sum over.
@@ -129023,6 +129616,18 @@ declare global {
        */
       readonly isReady: boolean;
       /**
+       * Identity indicator for price
+       */
+      protected readonly price: Identity;
+      /**
+       * Volume Weighted Average Price
+       */
+      protected readonly vwap: CompositeIndicator;
+      /**
+       * Identity indicator for volume
+       */
+      protected readonly volume: Identity;
+      /**
        * Required period, in data points, for the indicator to be ready and fully initialized.
        */
       readonly warmUpPeriod: number;
@@ -129379,6 +129984,14 @@ declare global {
        */
       readonly warmUpPeriod: number;
       /**
+       * Holds the bar for the current period.
+       */
+      protected readonly _currentInput: IBaseDataBar;
+      /**
+       * Holds the bar for the previous period.
+       */
+      protected readonly _previousInput: IBaseDataBar;
+      /**
        * Computes the next value of this indicator from the given state.
        * @param input The input given to the indicator.
        * @returns A new value for this indicator.
@@ -129725,6 +130338,10 @@ declare global {
      */
     class EmaCrossAlphaModel extends AlphaModel {
       /**
+       * This is made protected for testing purposes
+       */
+      protected readonly symbolDataBySymbol: ManagedDictionary<QCSymbol, EmaCrossAlphaModel_SymbolData>;
+      /**
        * Event fired each time we add/remove securities from the data feed
        * @param algorithm The algorithm instance that experienced the change in securities
        * @param changes The security additions and removals from the algorithm
@@ -129812,6 +130429,10 @@ declare global {
      * If the MACD signal is within the bounce threshold then a flat price insight is returned.
      */
     class MacdAlphaModel extends AlphaModel {
+      /**
+       * Dictionary containing basic information for each symbol present as key
+       */
+      protected _symbolData: ManagedDictionary<QCSymbol, MacdAlphaModel_SymbolData>;
       /**
        * Event fired each time we add/remove securities from the data feed.
        * This initializes the MACD for each added security and cleans up the indicator for each removed security.
@@ -130198,6 +130819,13 @@ declare global {
        */
       protected shouldCreateTargetForInsight(insight: Insight): boolean;
       /**
+       * Generate views from multiple alpha models
+       * @param insights Array of insights that represent the investors' views
+       * @param P A matrix that identifies the assets involved in the views (size: K x N)
+       * @param Q A view vector (size: K x 1)
+       */
+      protected tryGetViews(insights: Iterable<Insight>, P: Iterable<number> | null, Q: Iterable<number> | null): [boolean, number[] | null, number[] | null];
+      /**
        * Initialize the model
        * @param timeSpan Rebalancing frequency
        * @param portfolioBias Specifies the bias of the portfolio (Short, Long/Short, Long)
@@ -130332,6 +130960,12 @@ declare global {
        */
       protected determineTargetPercent(activeInsights: Iterable<Insight>): ManagedDictionary<Insight, number> | Map<Insight, number>;
       /**
+       * Method that will determine if a given insight respects the portfolio bias
+       * @param insight The insight to create a target for
+       * @returns True if the insight respects the portfolio bias
+       */
+      protected respectPortfolioBias(insight: Insight): boolean;
+      /**
        * Initialize a new instance of `EqualWeightingPortfolioConstructionModel`
        * @param rebalancingDateRules The date rules used to define the next expected rebalance time in UTC
        * @param portfolioBias Specifies the bias of the portfolio (Short, Long/Short, Long)
@@ -130429,6 +131063,14 @@ declare global {
      * The default model uses flat risk free rate and weight for an individual security ranging from -1 to 1.
      */
     class MaximumSharpeRatioPortfolioOptimizer {
+      /**
+       * Boundary constraints on weights: lw ≤ w ≤ up
+       * Expressed in the substituted variable y = κw (κ = 1ᵀy > 0), the per-weight bounds
+       * become linear: yᵢ − up·(1ᵀy) ≤ 0 and yᵢ − lw·(1ᵀy) ≥ 0.
+       * @param size number of variables
+       * @returns enumeration of linear constraint objects
+       */
+      protected getBoundaryConditions(size: number): Enumerable<any>;
       /**
        * Perform portfolio optimization for a provided matrix of historical returns and an array of expected returns
        * @param historicalReturns Matrix of annualized historical returns where each column represents a security and each row returns for the given date/time (size: K x N).
@@ -130613,6 +131255,18 @@ declare global {
      */
     class MinimumVariancePortfolioOptimizer {
       /**
+       * Boundary constraints on weights: lw ≤ w ≤ up
+       * @param size number of variables
+       * @returns enumeration of linear constraint objects
+       */
+      protected getBoundaryConditions(size: number): Enumerable<any>;
+      /**
+       * Sum of all weights is one: 1^T w = 1 / Σw = 1
+       * @param size number of variables
+       * @returns linear constraint object
+       */
+      protected getBudgetConstraint(size: number): any;
+      /**
        * Perform portfolio optimization for a provided matrix of historical returns and an array of expected returns
        * @param historicalReturns Matrix of annualized historical returns where each column represents a security and each row returns for the given date/time (size: K x N).
        * @param expectedReturns Array of double with the portfolio annualized expected returns (size: K x 1).
@@ -130772,6 +131426,16 @@ declare global {
        * @returns Array of double with the portfolio weights (size: K x 1)
        */
       optimize(historicalReturns: Iterable<number>, expectedReturns?: Iterable<number>, covariance?: Iterable<number>): number[];
+      /**
+       * Newton method of minimization
+       * @param numberOfVariables The number of variables (size of weight vector).
+       * @param covariance Covariance matrix (size: K x K).
+       * @param budget The risk budget (size: K x 1).
+       * @param tolerance Tolerance level of objective difference with previous steps to accept minimization result.
+       * @param maximumIteration Maximum iteration per optimization.
+       * @returns Array of double of argumented minimization
+       */
+      protected riskParityNewtonMethodOptimization(numberOfVariables: number, covariance: Iterable<number>, budget: Iterable<number>, tolerance?: number, maximumIteration?: number): number[];
       /**
        * Initialize a new instance of `RiskParityPortfolioOptimizer`
        * @param lower The lower bounds on portfolio weights
@@ -131669,6 +132333,10 @@ declare global {
      */
     class AggregationManager {
       /**
+       * Continuous UTC time provider
+       */
+      protected timeProvider: ITimeProvider;
+      /**
        * Add new subscription to current `IDataAggregator` instance
        * @param dataConfig defines the parameters to subscribe to a data feed
        * @param newDataAvailableHandler handler to be fired on new data available
@@ -131732,6 +132400,20 @@ declare global {
      * Base backtesting cache provider which will source symbols from local zip files
      */
     abstract class BacktestingChainProvider {
+      /**
+       * The history provider instance to use
+       */
+      protected readonly historyProvider: IHistoryProvider;
+      /**
+       * The map file provider instance to use
+       */
+      protected readonly mapFileProvider: IMapFileProvider;
+      /**
+       * Get the contract symbols associated with the given canonical symbol and date
+       * @param canonicalSymbol The canonical symbol
+       * @param date The date to search for
+       */
+      protected getSymbols(canonicalSymbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, date: Date): Enumerable<QCSymbol>;
       /**
        * Initializes a new instance of the `BacktestingChainProvider` class
        * @param parameters The initialization parameters
@@ -131883,6 +132565,13 @@ declare global {
      */
     abstract class BaseDownloaderDataProvider extends DefaultDataProvider {
       /**
+       * Helper method which guarantees each requested key is downloaded only once concurrently if required based on `NeedToDownload`
+       * @param key A string representing where the data is stored
+       * @param download The download operation we want to perform once concurrently per key
+       * @returns A `Stream` of the data requested
+       */
+      protected downloadOnce(key: string, download: (arg0: string) => void): any;
+      /**
        * Gets the stream for a given file path
        */
       protected getStream(key: string): any;
@@ -131898,10 +132587,34 @@ declare global {
      */
     abstract class BaseSubscriptionDataSourceReader {
       /**
+       * The data cache provider to use
+       */
+      protected readonly dataCacheProvider: IDataCacheProvider;
+      /**
+       * True if we're in live mode, false for backtesting
+       */
+      protected readonly isLiveMode: boolean;
+      /**
+       * The object store to use
+       */
+      protected readonly objectStore: IObjectStore;
+      /**
        * Event fired when the specified source is considered invalid, this may
        * be from a missing file or failure to download a remote source
        */
       readonly invalidSource: ManagedEvent<(sender: any, e: InvalidSourceEventArgs) => void>;
+      /**
+       * Creates a new `IStreamReader` for the specified `subscriptionDataSource`
+       * @param subscriptionDataSource The source to produce an `IStreamReader` for
+       * @returns A new instance of `IStreamReader` to read the source, or null if there was an error
+       */
+      protected createStreamReader(subscriptionDataSource: SubscriptionDataSource): IStreamReader;
+      /**
+       * Event invocator for the `InvalidSource` event
+       * @param source The `SubscriptionDataSource` that was invalid
+       * @param exception The exception if one was raised, otherwise null
+       */
+      protected onInvalidSource(source: SubscriptionDataSource, exception: any): void;
       /**
        * Reads the specified `source`
        * @param source The source to be read
@@ -132303,6 +133016,16 @@ declare global {
      */
     class DataQueueHandlerManager {
       /**
+       * Collection of data queue handlers being used
+       * Protected for testing purposes
+       */
+      protected dataHandlers: ManagedList<IDataQueueHandler>;
+      /**
+       * Frontier time provider to use
+       * Protected for testing purposes
+       */
+      protected frontierTimeProvider: ITimeProvider;
+      /**
        * True if the composite queue handler has any `IDataQueueUniverseProvider` instance
        */
       readonly hasUniverseProvider: boolean;
@@ -132444,6 +133167,10 @@ declare global {
      */
     class AuxiliaryDataEnumerator {
       /**
+       * The associated data configuration
+       */
+      protected readonly config: SubscriptionDataConfig;
+      /**
        * Last read BaseData object from this type and source
        */
       readonly current: BaseData;
@@ -132452,10 +133179,18 @@ declare global {
        */
       dispose(): void;
       /**
+       * Initializes the underlying tradable date event providers
+       */
+      protected initialize(): void;
+      /**
        * Advances the enumerator to the next element.
        * @returns Always true
        */
       moveNext(): boolean;
+      /**
+       * Handle a new tradable date, drives the `ITradableDateEventProvider` instances
+       */
+      protected newTradableDate(sender: any, eventArgs: NewTradableDateEventArgs): void;
       /**
        * Reset the IEnumeration
        * Not used
@@ -132545,6 +133280,18 @@ declare global {
      */
     class DelistingEventProvider {
       /**
+       * The associated configuration
+       */
+      protected readonly config: SubscriptionDataConfig;
+      /**
+       * The delisting date
+       */
+      protected delistingDate: ReferenceWrapper<Date>;
+      /**
+       * The current instance being used
+       */
+      protected readonly mapFile: MapFile;
+      /**
        * Check for delistings
        * @param eventArgs The new tradable day event arguments
        * @returns New delisting event if any
@@ -132558,12 +133305,24 @@ declare global {
        * @param startTime Start date for the data request
        */
       initialize(config: SubscriptionDataConfig, factorFileProvider: IFactorFileProvider, mapFileProvider: IMapFileProvider, startTime: Date): void;
+      /**
+       * Initializes the factor file to use
+       */
+      protected initializeMapFile(): void;
       constructor();
     }
     /**
      * Event provider that will emit `Dividend` events
      */
     class DividendEventProvider {
+      /**
+       * The associated configuration
+       */
+      protected readonly config: SubscriptionDataConfig;
+      /**
+       * The current instance being used
+       */
+      protected readonly factorFile: CorporateFactorProvider;
       /**
        * Checks for dividends and returns them
        * @param eventArgs The new tradable day event arguments
@@ -132578,6 +133337,10 @@ declare global {
        * @param startTime Start date for the data request
        */
       initialize(config: SubscriptionDataConfig, factorFileProvider: IFactorFileProvider, mapFileProvider: IMapFileProvider, startTime: Date): void;
+      /**
+       * Initializes the factor file to use
+       */
+      protected initializeFactorFile(): void;
       constructor();
     }
     /**
@@ -132782,6 +133545,14 @@ declare global {
        * @returns The element in the collection at the current position of the enumerator.
        */
       readonly current: BaseData;
+      /**
+       * The exchange used to determine when to insert fill forward data
+       */
+      protected exchange: SecurityExchange;
+      /**
+       * Whether to use strict daily end times
+       */
+      protected readonly useStrictEndTime: boolean;
       /**
        * Performs application-defined tasks associated with freeing, releasing, or resetting unmanaged resources.
        */
@@ -133094,6 +133865,14 @@ declare global {
      */
     class MappingEventProvider {
       /**
+       * The associated configuration
+       */
+      protected readonly config: SubscriptionDataConfig;
+      /**
+       * The current instance being used
+       */
+      protected readonly mapFile: MapFile;
+      /**
        * Check for new mappings
        * @param eventArgs The new tradable day event arguments
        * @returns New mapping event if any
@@ -133107,6 +133886,10 @@ declare global {
        * @param startTime Start date for the data request
        */
       initialize(config: SubscriptionDataConfig, factorFileProvider: IFactorFileProvider, mapFileProvider: IMapFileProvider, startTime: Date): void;
+      /**
+       * Initializes the map file to use
+       */
+      protected initializeMapFile(): void;
       constructor();
     }
     /**
@@ -133352,6 +134135,14 @@ declare global {
      */
     class SplitEventProvider {
       /**
+       * The associated configuration
+       */
+      protected readonly config: SubscriptionDataConfig;
+      /**
+       * The current instance being used
+       */
+      protected readonly factorFile: CorporateFactorProvider;
+      /**
        * Check for new splits
        * @param eventArgs The new tradable day event arguments
        * @returns New split event if any
@@ -133365,6 +134156,10 @@ declare global {
        * @param startTime Start date for the data request
        */
       initialize(config: SubscriptionDataConfig, factorFileProvider: IFactorFileProvider, mapFileProvider: IMapFileProvider, startTime: Date): void;
+      /**
+       * Initializes the factor file to use
+       */
+      protected initializeFactorFile(): void;
       constructor();
     }
     /**
@@ -133559,11 +134354,32 @@ declare global {
        */
       readonly isActive: boolean;
       /**
+       * Returns a scheduled enumerator from the given arguments. It can also return the given underlying enumerator
+       */
+      protected addScheduleWrapper(request: SubscriptionRequest, underlying: any, timeProvider: ITimeProvider): any;
+      /**
+       * Configure the enumerator with aggregation/fill-forward/filter behaviors. Returns new instance if re-configured
+       */
+      protected configureEnumerator(request: SubscriptionRequest, aggregate: boolean, enumerator: any, fillForwardResolution: Resolution | null, lastPointTracker: LastPointTracker, isWarmUpEnumerator?: boolean): any;
+      /**
+       * Configures the enumerator to track the last data point, if requested, and if this is a warmup enumerator
+       */
+      protected configureLastPointTracker(enumerator: any, lastPointTracker: LastPointTracker, isWarmUpEnumerator: boolean): any;
+      /**
+       * Creates a file based data enumerator for the given subscription request
+       * Protected so it can be used by the `LiveTradingDataFeed` to warmup requests
+       */
+      protected createEnumerator(request: SubscriptionRequest, fillForwardResolution?: Resolution | null, lastPointTracker?: LastPointTracker, isWarmUp?: boolean): any;
+      /**
        * Creates a new subscription to provide data for the specified security.
        * @param request Defines the subscription to be added, including start/end times the universe and security
        * @returns The created `Subscription` if successful, null otherwise
        */
       createSubscription(request: SubscriptionRequest): Subscription;
+      /**
+       * Creates a universe enumerator from the Subscription request, the underlying enumerator func and the fill forward resolution (in some cases)
+       */
+      protected createUniverseEnumerator(request: SubscriptionRequest): any;
       /**
        * Send an exit signal to the thread.
        */
@@ -133577,6 +134393,10 @@ declare global {
        * @param subscription The subscription to remove
        */
       removeSubscription(subscription: Subscription): void;
+      /**
+       * Will add a fill forward enumerator if requested
+       */
+      protected tryAddFillForwardEnumerator(request: SubscriptionRequest, enumerator: any, fillForward: boolean, fillForwardResolution: Resolution | null, lastPointTracker?: LastPointTracker): any;
       constructor();
     }
     /**
@@ -134463,6 +135283,10 @@ declare global {
        */
       readonly emitTimeUtc: Date;
       /**
+       * Data
+       */
+      protected _data: BaseData;
+      /**
        * Clones the data, computes the utc emit time and performs exchange round down behavior, storing the result in a new `SubscriptionData` instance
        * @param configuration The subscription's configuration
        * @param exchangeHours The exchange hours of the security
@@ -134689,13 +135513,33 @@ declare global {
      */
     class Synchronizer {
       /**
+       * The algorithm instance
+       */
+      protected algorithm: IAlgorithm;
+      /**
        * Time provider which returns current UTC frontier time
        */
       readonly frontierTimeProvider: ITimeProvider;
       /**
+       * The subscription manager
+       */
+      protected subscriptionManager: IDataFeedSubscriptionManager;
+      /**
+       * The subscription synchronizer
+       */
+      protected subscriptionSynchronizer: SubscriptionSynchronizer;
+      /**
        * Continuous UTC time provider, only valid for live trading see `LiveSynchronizer`
        */
       readonly timeProvider: ITimeProvider;
+      /**
+       * The time slice factory
+       */
+      protected timeSliceFactory: TimeSliceFactory;
+      /**
+       * UTC time at which the warm up period ends
+       */
+      protected warmupEndUtc: Date;
       /**
        * Free resources
        */
@@ -134715,6 +135559,11 @@ declare global {
        */
       protected postInitialize(): void;
       /**
+       * Returns true when the first post warmup slice skips past StartDate
+       * so a time pulse can be emitted to align algorithm time before OnWarmupFinished fires
+       */
+      protected shouldEmitWarmupEndPulse(timeSlice: TimeSlice): boolean;
+      /**
        * Returns an enumerable which provides the data to stream to the algorithm
        */
       streamData(cancellationToken: any): Iterable<TimeSlice>;
@@ -134726,6 +135575,10 @@ declare global {
      * method to read lines of text from a `SubscriptionDataSource`
      */
     class TextSubscriptionDataSourceReader extends BaseSubscriptionDataSourceReader {
+      /**
+       * The requested subscription configuration
+       */
+      protected config: SubscriptionDataConfig;
       /**
        * Event fired when an exception is thrown during a call to
        * `Reader`
@@ -135373,6 +136226,10 @@ declare global {
      */
     class SubscriptionDataReaderHistoryProvider extends SynchronizingHistoryProvider {
       /**
+       * Manager used to allow or deny access to a requested datasource for specific users
+       */
+      protected dataPermissionManager: IDataPermissionManager;
+      /**
        * Gets the history for the requested securities
        * @param requests The historical data requests
        * @param sliceTimeZone The time zone used when time stamping the slice instances
@@ -135403,6 +136260,14 @@ declare global {
        * Gets the total number of data points emitted by this history provider
        */
       readonly dataPointCount: number;
+      /**
+       * Enumerates the subscriptions into slices
+       */
+      protected createSliceEnumerableFromSubscriptions(subscriptions: Iterable<Subscription>, sliceTimeZone: DateTimeZone): Enumerable<Slice>;
+      /**
+       * Creates a subscription to process the history request
+       */
+      protected createSubscription(request: HistoryRequest, history: Iterable<BaseData>): Subscription;
     }
     /**
      * Helper class to initialize a Lean engine
@@ -135595,9 +136460,28 @@ declare global {
      */
     abstract class BaseRealTimeHandler {
       /**
+       * The algorithm instance
+       */
+      protected readonly algorithm: IAlgorithm;
+      /**
        * Thread status flag.
        */
       isActive: boolean;
+      /**
+       * The isolator limit result provider instance
+       */
+      protected readonly isolatorLimitProvider: IIsolatorLimitResultProvider;
+      /**
+       * The scheduled events container
+       * Initialize this immediately since the Initialize method gets
+       * called after IAlgorithm.Initialize, so we want to be ready to accept
+       * events as soon as possible
+       */
+      protected readonly scheduledEvents: ManagedDictionary<ScheduledEvent, number>;
+      /**
+       * The time monitor instance to use
+       */
+      protected readonly timeMonitor: TimeMonitor;
       /**
        * Adds the specified event to the schedule
        * @param scheduledEvent The event to be scheduled, including the date/times the event fires and the callback
@@ -135607,6 +136491,11 @@ declare global {
        * Stop the real time thread
        */
       exit(): void;
+      /**
+       * Gets a new scheduled event unique id
+       * This value is used to order scheduled events in a deterministic way
+       */
+      protected getScheduledEventUniqueId(): number;
       /**
        * Gets the timeout the scheduled task time monitor should use
        */
@@ -135675,6 +136564,14 @@ declare global {
        * Boolean flag indicating thread state.
        */
       isActive: boolean;
+      /**
+       * Gets the current market hours database instance
+       */
+      protected marketHoursDatabase: MarketHoursDatabase;
+      /**
+       * Gets the current symbol properties database instance
+       */
+      protected symbolPropertiesDatabase: SymbolPropertiesDatabase;
       /**
        * Gets the time provider
        * This should be fixed to RealTimeHandler, but made a protected property for testing purposes
@@ -136040,9 +136937,22 @@ declare global {
        */
       readonly weight: number;
       /**
+       * Filters `responses` to those with solutions,
+       * prefixes the class name, and returns a flat list.
+       */
+      protected createAggregatedResponse(responses: Iterable<Analysis>): ManagedList<Analysis>;
+      /**
        * Runs the analysis against all backtest data provided in `parameters`.
        */
       run(parameters: ResultsAnalysisRunParameters): Iterable<Analysis>;
+      /**
+       * Wraps a single `Analysis` in a one-element read-only list.
+       */
+      protected singleResponse(sample: any, solutions?: Iterable<string>): ManagedList<Analysis>;
+      /**
+       * Wraps a single `Analysis` in a one-element read-only list.
+       */
+      protected singleResponse(sample: any, count: number | null, solutions?: Iterable<string>): ManagedList<Analysis>;
     }
     /**
      * Detects brokerage-model-refused-to-submit-order errors and dispatches to
@@ -136591,6 +137501,11 @@ declare global {
        * Ignored when `ExpectedMessagePattern` is set.
        */
       protected readonly expectedMessageText: string[];
+      /**
+       * Returns messages from `messages` that contain all strings in `expectedMessages`
+       * (case-insensitive).
+       */
+      protected match(messages: Iterable<string>, expectedMessages: Iterable<string>): Enumerable<string>;
       run(parameters: ResultsAnalysisRunParameters): Iterable<Analysis>;
       /**
        * Runs the analysis by scanning `messages` for the expected pattern or
@@ -136864,6 +137779,13 @@ declare global {
      * by inspecting invalid order events for known message text fragments.
      */
     abstract class OrderResponseErrorAnalysis extends MessageAnalysis {
+      /**
+       * Filters `orderEvents` to those with `Invalid` status
+       * whose message contains all `ExpectedMessageText` fragments.
+       * @param orderEvents The order events to inspect.
+       * @returns An enumerable of matching message strings.
+       */
+      protected getMatchingOrderEventsMessages(orderEvents: Iterable<OrderEvent>): Enumerable<string>;
       /**
        * Overrides the log-based default from `MessageAnalysis` to scan order events instead.
        */
@@ -137244,12 +138166,34 @@ declare global {
      */
     class ResultsAnalyzer {
       /**
+       * The diagnostic analyses to run, in execution order: descending by weight, so changing an
+       * analysis weight automatically reorders execution. Created once and reused across runs,
+       * since the analyses are stateless and their weights are constant. In-run instances filter
+       * the set to the analyses that declare they can run while the backtest is in progress
+       * (see `RunsInRun`).
+       */
+      protected readonly analyses: Enumerable<BaseResultsAnalysis>;
+      /**
+       * Whether this instance was created for in-run analysis of a backtest still in progress
+       * (see `CreateForInRunAnalysis`), as opposed to the final analysis of a
+       * completed backtest.
+       */
+      protected readonly isInRun: boolean;
+      /**
        * Whether the equity and benchmark curves should be built before running the analyses.
        * Building them requires a benchmark history request, so in-run instances skip it:
        * none of the in-run analyses read the curves, and building them would issue the
        * history request on every run.
        */
       protected readonly requiresEquityCurves: boolean;
+      /**
+       * The speed metrics tracked for the running backtest, made available to the analyses
+       * through `Speed`. An in-run instance owns its
+       * tracker and feeds it a sample on each run; the final analysis instance receives the same
+       * tracker so the speed analysis also runs against the full-run metrics. Null when speed is
+       * not tracked.
+       */
+      protected readonly speedTracker: AlgorithmSpeedTracker;
       /**
        * Completes the speed metrics with one final sample so they cover the backtest through
        * its end, and returns the tracker for the final analysis to reuse. The tracker is left
@@ -137308,6 +138252,13 @@ declare global {
        */
       run(result: BacktestResult, logs: Iterable<string>, totalPerformance: AlgorithmPerformance, timeLimitSeconds?: number, maxFailedAnalyses?: number): ManagedList<Analysis>;
       /**
+       * Sets the backtest data to analyze. Used by in-run instances, which are kept alive
+       * and run multiple times against fresh data.
+       * @param result The backtest result to analyze.
+       * @param logs The list of log lines to analyze.
+       */
+      protected setAnalysisData(result: Result, logs: Iterable<string>): void;
+      /**
        * Takes a sample of the engine speed counters for the algorithm speed analysis.
        * Null while the algorithm warms up, since the warm-up pace would skew the speed metrics.
        */
@@ -137352,6 +138303,10 @@ declare global {
        * The delay after the handler starts before the first result is stored, which also runs the first in-run analysis
        */
       protected readonly initialResultStoreDelay: TimeSpan;
+      /**
+       * Whether or not to run the results analysis at the end of the backtest.
+       */
+      protected runResultsAnalysis: boolean;
       /**
        * Process brokerage message events
        * @param brokerageMessageEvent The brokerage message event
@@ -137453,6 +138408,15 @@ declare global {
        */
       protected sampleCapacity(time: Date): void;
       /**
+       * Add a range of samples from the user's algorithms to the end of our current list.
+       * @param updates Chart updates since the last request.
+       */
+      protected sampleRange(updates: Iterable<Chart>): void;
+      /**
+       * Send a final analysis result back to the IDE.
+       */
+      protected sendFinalResult(): void;
+      /**
        * Send an algorithm status update to the browser.
        * @param status Status enum value.
        * @param message Additional optional status message.
@@ -137511,25 +138475,148 @@ declare global {
        */
       protected algorithm: IAlgorithm;
       /**
+       * Algorithm currency symbol, used in charting
+       */
+      protected algorithmCurrencySymbol: string;
+      /**
+       * The algorithm job id.
+       * This is the deploy id for live, backtesting id for backtesting
+       */
+      protected algorithmId: string;
+      /**
+       * Algorithm's performance related chart names
+       * Used to calculate the probabilistic sharpe ratio
+       */
+      protected readonly algorithmPerformanceCharts: ManagedList<string>;
+      /**
+       * Lock to be used when accessing the chart collection
+       */
+      protected readonly chartLock: any;
+      /**
+       * The chart update interval
+       */
+      protected chartUpdateInterval: TimeSpan;
+      /**
        * Storage for the price and equity charts of the live results.
        */
       charts: ManagedDictionary<string, Chart>;
+      /**
+       * The algorithm unique compilation id
+       */
+      protected compileId: string;
+      /**
+       * Cumulative max portfolio value. Used to calculate drawdown underwater.
+       */
+      protected cumulativeMaxPortfolioValue: number;
+      /**
+       * The current aggregated equity bar for sampling.
+       * It will be aggregated with values from the `GetPortfolioValue`
+       */
+      protected currentAlgorithmEquity: Bar;
+      /**
+       * Closing portfolio value. Used to calculate daily performance.
+       */
+      protected dailyPortfolioValue: number;
+      /**
+       * The data monitor tracking the data requests. May be null when the host doesn't monitor data requests.
+       */
+      protected dataMonitor: IDataMonitor;
       /**
        * Read only view of the deployment details, see `AddDeploymentDetail`. Shared with the algorithm
        */
       readonly deploymentDetails: ReadOnlyExtendedDictionary<string, string>;
       /**
+       * Event set when exit is triggered
+       */
+      protected readonly exitEvent: any;
+      /**
        * Boolean flag indicating the thread is still active.
        */
       readonly isActive: boolean;
+      /**
+       * The last position consumed from the `OrderEvents` while determining delta order events
+       */
+      protected lastDeltaOrderEventsPosition: number;
+      /**
+       * The last position consumed from the `OrderEvents` by `GetDeltaOrders`
+       */
+      protected lastDeltaOrderPosition: number;
+      /**
+       * The last position consumed from the `ClosedTrades` by `GetDeltaTrades`
+       */
+      protected lastTradeId: string;
+      /**
+       * The log store instance
+       */
+      protected readonly logStore: ManagedList<any>;
       /**
        * The main loop update interval
        */
       protected readonly mainUpdateInterval: TimeSpan;
       /**
+       * The map file provider instance to use
+       */
+      protected mapFileProvider: IMapFileProvider;
+      /**
        * Live packet messaging queue. Queue the messages here and send when the result queue is ready.
        */
       messages: Enumerable<Packet>;
+      /**
+       * The handler responsible for communicating messages to listeners
+       */
+      protected messagingHandler: IMessagingHandler;
+      /**
+       * How frequently the backtests push messages to the browser.
+       * Update frequency of notification packets
+       */
+      protected notificationPeriod: TimeSpan;
+      /**
+       * The tool tracking the engine's performance counters, used by the in-run
+       * algorithm speed analysis. May be null when the host doesn't track performance.
+       */
+      protected performanceTrackingTool: PerformanceTrackingTool;
+      /**
+       * The algorithm project id
+       */
+      protected projectId: number;
+      /**
+       * The maximum amount of RAM (in MB) this algorithm is allowed to utilize
+       */
+      protected ramAllocation: string;
+      /**
+       * Sampling period for timespans between resamples of the charting equity.
+       * Specifically critical for backtesting since with such long timeframes the sampled data can get extreme.
+       */
+      protected resamplePeriod: TimeSpan;
+      /**
+       * Directory location to store results
+       */
+      protected resultsDestinationFolder: string;
+      /**
+       * Customizable dynamic statistics `RuntimeStatistics`
+       */
+      protected readonly runtimeStatistics: ManagedDictionary<string, string>;
+      /**
+       * Serializer settings to use
+       */
+      protected serializerSettings: any;
+      /**
+       * The result handler start time
+       */
+      protected readonly startTime: Date;
+      /**
+       * The algorithm's starting portfolio value.
+       * Used to calculate the portfolio return
+       */
+      protected startingPortfolioValue: number;
+      /**
+       * State of the algorithm
+       */
+      protected state: ManagedDictionary<string, string>;
+      /**
+       * The transaction handler used to get the algorithm's Orders information
+       */
+      protected transactionHandler: ITransactionHandler;
       /**
        * String message saying: Portfolio Margin
        */
@@ -137598,13 +138685,47 @@ declare global {
        */
       algorithmTagsUpdated(tags: Iterable<string>): void;
       /**
+       * Creates the algorithm configuration to include in the results, taking a snapshot of the current deployment details
+       * @param backtestNodePacket The associated backtest node packet if any
+       * @returns A new `AlgorithmConfiguration` instance
+       */
+      protected createAlgorithmConfiguration(backtestNodePacket?: BacktestNodePacket): AlgorithmConfiguration;
+      /**
+       * Synchronously sends all the queued packets through the messaging handler.
+       * Used by single threaded runtimes (wasm) where there is no update runner thread.
+       */
+      protected drainMessages(): void;
+      /**
        * Terminate the result thread and apply any required exit procedures like sending final results
        */
       exit(): void;
       /**
+       * Prefixes the given message with the algorithm time, matching the format used by
+       * the algorithm's own log messages (see `Log`). Used to normalize
+       * the timestamp across all algorithm logs and messages.
+       * @param message The message to format
+       * @returns The message prefixed with the algorithm time, or the original message if the algorithm is not yet available
+       */
+      protected formatMessage(message: string): string;
+      /**
+       * Calculates and gets the current statistics for the algorithm.
+       * It will use the current `Charts` and profit loss information calculated from the current transaction record
+       * to generate the results.
+       * @returns The current statistics
+       */
+      protected generateStatisticsResults(estimatedStrategyCapacity?: CapacityEstimate): StatisticsResults;
+      /**
+       * Will generate the statistics results and update the provided runtime statistics
+       */
+      protected generateStatisticsResults(charts: ManagedDictionary<string, Chart> | Map<string, Chart> | Record<string, Chart>, profitLoss?: ManagedDictionary<Date, number> | Map<Date, number>, estimatedStrategyCapacity?: CapacityEstimate): StatisticsResults;
+      /**
        * Gets the algorithm runtime statistics
        */
       protected getAlgorithmRuntimeStatistics(summary: ManagedDictionary<string, string> | Map<string, string> | Record<string, string>, capacityEstimate?: CapacityEstimate): ManagedDictionary<string, string> | Map<string, string> | Record<string, string>;
+      /**
+       * Gets the algorithm state data
+       */
+      protected getAlgorithmState(endTime?: Date | null): ManagedDictionary<string, string>;
       /**
        * Gets the current benchmark value
        * Useful so that live trading implementation can freeze the returned value if there is no user exchange open
@@ -137622,6 +138743,22 @@ declare global {
        * @returns The delta trades
        */
       protected getDeltaTrades(trades: Iterable<Trade>, lastTradeId: string, shouldStop: (arg0: number) => boolean): Iterable<Trade>;
+      /**
+       * Gets the algorithm net return
+       */
+      protected getNetReturn(): number;
+      /**
+       * Gets the current portfolio value
+       * Useful so that live trading implementation can freeze the returned value if there is no user exchange open
+       * so we ignore extended market hours updates
+       */
+      protected getPortfolioValue(): number;
+      /**
+       * Gets the full path for a results file
+       * @param filename The filename to add to the path
+       * @returns The full path, including the filename
+       */
+      protected getResultsPath(filename: string): string;
       /**
        * Gets the current Server statistics
        */
@@ -137647,6 +138784,15 @@ declare global {
        * @param newEvent New event details
        */
       orderEvent(newEvent: OrderEvent): void;
+      /**
+       * Processes algorithm logs.
+       * Logs of the same type are batched together one per line and are sent out
+       */
+      protected processAlgorithmLogs(messageQueueLimit?: number | null): void;
+      /**
+       * Purge/clear any outstanding messages in message queue.
+       */
+      protected purgeQueue(): void;
       /**
        * Result handler update method
        */
@@ -137739,6 +138885,14 @@ declare global {
        */
       setAlgorithm(algorithm: IAlgorithm, startingPortfolioValue: number): void;
       /**
+       * Sets the algorithm state data
+       */
+      protected setAlgorithmState(error: string, stack: string): void;
+      /**
+       * Stops the update runner task
+       */
+      protected stopUpdateRunner(): void;
+      /**
        * Save insight results to persistent storage
        * Method called by the storing timer and on exit
        */
@@ -137754,6 +138908,28 @@ declare global {
        * @param packet Packet to store.
        */
       protected storeResult(packet: Packet): void;
+      /**
+       * Sets or updates a custom summary statistic, enforcing the same limits as for the runtime statistics
+       * @param name The statistic name
+       * @param value The statistic value
+       */
+      protected summaryStatistic(name: string, value: string): void;
+      /**
+       * Helper method to get the total trade count statistic
+       */
+      protected totalTradesCount(): number;
+      /**
+       * Stores a runtime statistic, enforcing the configured count, length and format limits.
+       * Callers must hold the `RuntimeStatistics` lock.
+       * @param key Runtime headline statistic name
+       * @param value Runtime headline statistic value
+       * @returns True if the statistic was stored
+       */
+      protected trySetRuntimeStatistic(key: string, value: string): boolean;
+      /**
+       * Updates the current equity bar with the current equity value from `GetPortfolioValue`
+       */
+      protected updateAlgorithmEquity(): void;
       protected updateBenchmarkValue(time: Date, force?: boolean): void;
       protected updatePortfolioValues(time: Date, force?: boolean): void;
     }
@@ -138001,12 +139177,21 @@ declare global {
        */
       sample(time: Date): void;
       /**
+       * Add a range of samples from the user's algorithms to the end of our current list.
+       * @param updates Chart updates since the last request.
+       */
+      protected sampleRange(updates: Iterable<Chart>): void;
+      /**
        * Process the log entries and save them to permanent storage
        * @param id Id that will be incorporated into the algorithm log name
        * @param logs Log list
        * @returns Returns the location of the logs
        */
       saveLogs(id: string, logs: Iterable<any>): string;
+      /**
+       * Send a final analysis result back to the IDE.
+       */
+      protected sendFinalResult(): void;
       /**
        * Send an algorithm status update to the user of the algorithm's running state.
        * @param status Status enum of the algorithm.
@@ -138240,6 +139425,18 @@ declare global {
      */
     class LocalLeanManager {
       /**
+       * The current algorithm
+       */
+      protected algorithm: IAlgorithm;
+      /**
+       * The algorithm handlers
+       */
+      protected algorithmHandlers: LeanEngineAlgorithmHandlers;
+      /**
+       * The system handlers
+       */
+      protected systemHandlers: LeanEngineSystemHandlers;
+      /**
        * Performs application-defined tasks associated with freeing, releasing, or resetting unmanaged resources.
        */
       dispose(): void;
@@ -138299,28 +139496,36 @@ declare global {
      */
     class BacktestingSetupHandler {
       /**
+       * Get the maximum time that the creation of an algorithm can take
+       */
+      protected algorithmCreationTimeout: TimeSpan;
+      /**
        * Internal errors list from running the setup procedures.
        */
       errors: ManagedList<any>;
       /**
+       * Get the maximum time that the initialization of an algorithm can take
+       */
+      protected initializationTimeOut: TimeSpan;
+      /**
        * Maximum number of orders for this backtest.
        * To stop algorithm flooding the backtesting system with hundreds of megabytes of order data we limit it to 100 per day
        */
-      readonly maxOrders: number;
+      maxOrders: number;
       /**
        * Maximum runtime of the algorithm in seconds.
        * Maximum runtime is a formula based on the number and resolution of symbols requested, and the days backtesting
        */
-      readonly maximumRuntime: TimeSpan;
+      maximumRuntime: TimeSpan;
       /**
        * Start date for analysis loops to search for data.
        */
-      readonly startingDate: Date;
+      startingDate: Date;
       /**
        * Starting capital according to the user's initialize routine.
        * Set from the user code.
        */
-      readonly startingPortfolioValue: number;
+      startingPortfolioValue: number;
       /**
        * The worker thread instance the setup handler should use
        */
@@ -138460,6 +139665,18 @@ declare global {
        * Performs application-defined tasks associated with freeing, releasing, or resetting unmanaged resources.
        */
       dispose(): void;
+      /**
+       * Get the open orders from a brokerage. Adds `Order` and `OrderTicket` to the transaction handler
+       * @param algorithm Algorithm instance
+       * @param resultHandler The configured result handler
+       * @param transactionHandler The configured transaction handler
+       * @param brokerage Brokerage output instance
+       */
+      protected getOpenOrders(algorithm: IAlgorithm, resultHandler: IResultHandler, transactionHandler: ITransactionHandler, brokerage: IBrokerage): void;
+      /**
+       * Loads existing holdings and orders
+       */
+      protected loadExistingHoldingsAndOrders(brokerage: IBrokerage, algorithm: IAlgorithm, parameters: SetupHandlerParameters): boolean;
       /**
        * Primary entry point to setup a new algorithm
        * @param parameters The parameters object to use
@@ -138626,9 +139843,21 @@ declare global {
      */
     class LocalObjectStore {
       /**
+       * The root storage folder for the algorithm
+       */
+      protected readonly algorithmStorageRoot: string;
+      /**
+       * Provides access to the controls governing behavior of this instance, such as the persistence interval
+       */
+      protected readonly controls: Controls;
+      /**
        * Gets the default object store location
        */
       static defaultObjectStore: string;
+      /**
+       * The file handler instance to use
+       */
+      protected fileHandler: FileHandler;
       /**
        * Returns the file paths present in the object store. This is especially useful not to load the object store into memory
        */
@@ -138688,6 +139917,10 @@ declare global {
        */
       initialize(userId: number, projectId: number, userToken: string, controls: Controls, algorithmMode: AlgorithmMode): void;
       /**
+       * Won't trigger persist nor will check storage write permissions, useful on initialization since it allows read only permissions to load the object store
+       */
+      protected internalSaveBytes(path: string, contents: Uint8Array): boolean;
+      /**
        * Validates storage limits are respected on a new save operation
        */
       protected isWithinStorageLimit(path: string, contents: Uint8Array): boolean;
@@ -138695,6 +139928,11 @@ declare global {
        * Event invocator for the `ErrorRaised` event
        */
       protected onErrorRaised(error: any): void;
+      /**
+       * Gets a file path for a given path.
+       * Internal use only because it does not guarantee the existence of the file.
+       */
+      protected pathForKey(path: string): string;
       /**
        * Overridable persistence function
        * @returns True if persistence was successful, otherwise false
@@ -138807,6 +140045,10 @@ declare global {
        */
       readonly ordersCount: number;
       /**
+       * The number of transaction threads currently running
+       */
+      protected readonly processingThreadsCount: number;
+      /**
        * Whether order requests are drained synchronously by the algorithm thread instead of by background
        * worker threads. Used by backtesting deployments.
        */
@@ -138815,6 +140057,10 @@ declare global {
        * Gets the amount of time since the last call to algorithm.Portfolio.ProcessFill(fill)
        */
       protected readonly timeSinceLastFill: TimeSpan;
+      /**
+       * The _cancelPendingOrders instance will help to keep track of CancelPending orders and their Status
+       */
+      protected _cancelPendingOrders: CancelPendingOrders;
       /**
        * The tag used for order events of liquidations triggered by a delisting
        */
@@ -138922,6 +140168,11 @@ declare global {
        */
       processAsynchronousEvents(): void;
       /**
+       * Drains the pending order requests on the calling thread. Used by synchronous (non concurrent)
+       * deployments, where the algorithm thread pumps the request queue itself.
+       */
+      protected processPendingRequests(): void;
+      /**
        * Processes all synchronous events that must take place before the next time loop for the algorithm
        */
       processSynchronousEvents(): void;
@@ -138929,6 +140180,20 @@ declare global {
        * Rounds off the order towards 0 to the nearest multiple of Lot Size
        */
       roundOffOrder(order: Order, security: Security): number;
+      /**
+       * Rounds the order prices to its security's minimum price variation.
+       * 
+       * This procedure is needed to meet brokerage precision requirements.
+       * This procedure is needed to meet brokerage precision requirements.
+       */
+      protected roundOrderPrices(order: Order, security: Security): void;
+      /**
+       * Rounds the order prices to its security's minimum price variation.
+       * 
+       * This procedure is needed to meet brokerage precision requirements.
+       * This procedure is needed to meet brokerage precision requirements.
+       */
+      protected roundOrderPrices(order: Order, security: Security, comboIsReady: boolean, orders: ManagedDictionary<Order, Security> | Map<Order, Security>): void;
       /**
        * Update an order yet to be filled such as stop or limit orders.
        * Does not apply if the order is already fully filled
@@ -139187,6 +140452,12 @@ declare global {
        */
       getAccessToken(cancellationToken: any): T;
       /**
+       * Invokes the `AuthenticationFailed` event.
+       * Derived classes call this when authentication fails after exhausting all retry attempts.
+       * @param exception The exception that caused the authentication failure.
+       */
+      protected onAuthenticationFailed(exception: any): void;
+      /**
        * Sends an HTTP request synchronously, applying token-based authentication.
        * @param request The HTTP request message to send.
        * @param cancellationToken A cancellation token to cancel operation.
@@ -139253,6 +140524,10 @@ declare global {
      * Represents a brokerage to be used during backtesting. This is intended to only be used with the BacktestingTransactionHandler
      */
     class BacktestingBrokerage extends Brokerage {
+      /**
+       * This is the algorithm under test
+       */
+      protected algorithm: IAlgorithm;
       /**
        * Gets the connection status
        * The BacktestingBrokerage is always connected
@@ -139367,17 +140642,73 @@ declare global {
      */
     abstract class BaseWebsocketsBrokerage extends Brokerage {
       /**
+       * The api key
+       */
+      protected apiKey: string;
+      /**
+       * The api secret
+       */
+      protected apiSecret: string;
+      /**
        * A list of currently active orders
        */
       cachedOrderIDs: ManagedDictionary<number, Order>;
+      /**
+       * The HTTP client instance
+       */
+      protected httpClient: any;
+      /**
+       * True if the current brokerage is already initialized
+       */
+      protected isInitialized: boolean;
+      /**
+       * standard json parsing settings
+       */
+      protected jsonSettings: any;
+      /**
+       * The rest client instance
+       * @deprecated RestClient is deprecated. Use HttpClient property instead
+       */
+      protected restClient: any;
+      /**
+       * Count subscribers for each (symbol, tickType) combination
+       */
+      protected subscriptionManager: DataQueueHandlerSubscriptionManager;
+      /**
+       * The websockets client instance
+       */
+      protected webSocket: IWebSocket;
       /**
        * Creates wss connection, monitors for disconnection and re-connects when necessary
        */
       connect(): void;
       /**
+       * Start websocket connect
+       */
+      protected connectSync(): void;
+      /**
        * Gets a list of current subscriptions
        */
       protected getSubscribed(): Iterable<QCSymbol>;
+      /**
+       * Initialize the instance of this class
+       * @param wssUrl The web socket base url
+       * @param websocket instance of websockets client
+       * @param restClient instance of rest client
+       * @param apiKey api key
+       * @param apiSecret api secret
+       * @deprecated This Initialize method is deprecated. Use the overload that takes an HttpClient instance instead.
+       */
+      protected initialize(wssUrl: string, websocket: IWebSocket, restClient: any, apiKey: string, apiSecret: string): void;
+      /**
+       * Initialize the instance of this class
+       * @param wssUrl The web socket base url
+       * @param websocket Instance of websockets client
+       * @param httpClient Instance of HTTP client
+       * @param apiKey Api key
+       * @param apiSecret Api secret
+       */
+      protected initialize(wssUrl: string, websocket: IWebSocket, httpClient: any, apiKey: string, apiSecret: string): void;
       /**
        * Handles websocket received messages
        */
@@ -139443,6 +140774,15 @@ declare global {
        */
       concurrencyEnabled: boolean;
       /**
+       * Cache holding the orders of a set of contingent orders (OCO, OTO, OUO, brackets) until all of them have been placed,
+       * so the brokerage can submit them together
+       */
+      protected readonly contingentOrderCache: ContingentOrderCache;
+      /**
+       * Cache holding the legs of a combo order until all of them have been placed, so the brokerage can submit them together
+       */
+      protected readonly groupOrderCacheManager: GroupOrderCacheManager;
+      /**
        * True when Lean syncs the option holdings with the brokerage once a day, for the brokerages that report
        * nothing when a contract expires or is assigned. A brokerage that reports every option position change
        * itself returns false
@@ -139453,9 +140793,20 @@ declare global {
        */
       readonly isConnected: boolean;
       /**
+       * Gets the date of the last sync (New York time zone)
+       */
+      protected readonly lastSyncDate: Date;
+      /**
        * Gets the datetime of the last sync (UTC)
        */
       readonly lastSyncDateTimeUtc: Date;
+      /**
+       * A thread-safe dictionary that maps brokerage order IDs to their corresponding Order objects.
+       * This ConcurrentDictionary is used to maintain a mapping between Zero Cross brokerage order IDs and Lean Order objects.
+       * The dictionary is protected and read-only, ensuring that it can only be modified by the class that declares it and cannot
+       * be assigned a new instance after initialization.
+       */
+      protected readonly leanOrderByZeroCrossBrokerageOrderId: ManagedDictionary<string, Order>;
       /**
        * Gets the name of the brokerage
        */
@@ -139507,6 +140858,15 @@ declare global {
        * Connects the client to the broker's remote servers
        */
       connect(): void;
+      /**
+       * Creates a `LeanOAuthTokenHandler` and automatically wires it so that authentication failures
+       * report the brokerage as disconnected, and the next successful authentication as reconnected.
+       * @param apiClient The API client used to communicate with the Lean platform.
+       * @param request The request model used to generate the access token.
+       * @param tokenLifetime The expected lifetime of a fetched token. A 1-minute safety buffer is applied before expiry. Must be provided explicitly — each brokerage has a different token lifetime.
+       * @returns A configured `LeanOAuthTokenHandler` instance.
+       */
+      protected createOAuthTokenHandler<T extends LeanTokenCredentials>(tType: ManagedType<T>, apiClient: ApiConnection, request: OAuthTokenRequest, tokenLifetime: TimeSpan): BrokeragesAuthenticationLeanOAuthTokenHandler<T>;
       /**
        * Disconnects the client from the broker's remote servers
        */
@@ -139563,6 +140923,14 @@ declare global {
        * Notifies that authentication has succeeded.
        */
       protected onAuthenticationSucceeded(): void;
+      /**
+       * Helper method for brokerages which support contingent orders (OCO, OTO, OUO, brackets): to be called after emitting fill order events,
+       * it will notify through `OnOrderUpdated` the children orders which were triggered by an order which completely filled,
+       * all its legs for a combo order, so they are no longer held by the brokerage but working in the market
+       * @param orderEvents The order events that were emitted
+       * @param orderProvider The order provider to use
+       */
+      protected onContingentOrdersTriggered(orderEvents: Iterable<OrderEvent>, orderProvider: IOrderProvider): void;
       /**
        * Event invocator for the DelistingNotification event
        * @param e The DelistingNotification event arguments
@@ -139636,6 +141004,39 @@ declare global {
        * @returns True if the cash sync should be performed
        */
       shouldPerformCashSync(currentTimeUtc: Date): boolean;
+      /**
+       * Attempts to place an order that may cross the zero position.
+       * If the order needs to be split into two parts due to crossing zero,
+       * this method handles the split and placement accordingly.
+       * @param order The order to be placed. Must not be `null`.
+       * @param holdingQuantity The current holding quantity of the order's symbol.
+       * @returns `true` if the order crosses zero and the first part was successfully placed;  `false` if the first part of the order could not be placed;  `null` if the order does not cross zero.
+       */
+      protected tryCrossZeroPositionOrder(order: Order, holdingQuantity: number): boolean | null;
+      /**
+       * Attempts to retrieve or remove a cross-zero order based on the brokerage order ID and its filled status.
+       * The method locks on a private object to ensure thread safety while accessing the collection of orders.
+       * If the order is filled, it is removed from the collection. If the order is partially filled,
+       * it is retrieved but not removed. If the order is not found, the method returns `false`.
+       * @param brokerageOrderId The unique identifier of the brokerage order.
+       * @param leanOrderStatus The updated status of the order received from the brokerage
+       * @param leanOrder When this method returns, contains the `Order` object associated with the given brokerage order ID, if the operation was successful; otherwise, null. This parameter is passed uninitialized.
+       * @returns `true` if the method successfully retrieves or removes the order; otherwise, `false`.
+       */
+      protected tryGetOrRemoveCrossZeroOrder(brokerageOrderId: string, leanOrderStatus: OrderStatus, leanOrder: Order | null): [boolean, Order | null];
+      /**
+       * Determines whether the given Lean order crosses zero quantity based on the initial order quantity.
+       * @param leanOrder The Lean order to check.
+       * @param quantity The quantity to be updated based on whether the order crosses zero.
+       * @returns `true` if the Lean order does not cross zero quantity; otherwise, `false`.
+       */
+      protected tryGetUpdateCrossZeroOrderQuantity(leanOrder: Order, quantity: number | null): [boolean, number | null];
+      /**
+       * Attempts to handle any remaining orders that cross the zero boundary.
+       * @param leanOrder The order object that needs to be processed.
+       * @param orderEvent The event object containing order event details.
+       */
+      protected tryHandleRemainingCrossZeroOrder(leanOrder: Order, orderEvent: OrderEvent): boolean;
       /**
        * Updates the order with the same id
        * @param order The new order information
@@ -139973,6 +141374,10 @@ declare global {
      */
     class DefaultOrderBook {
       /**
+       * Represents ask prices and sizes
+       */
+      protected asks: ManagedDictionary<number, number>;
+      /**
        * The best ask price
        */
       readonly bestAskPrice: number;
@@ -139988,6 +141393,10 @@ declare global {
        * The best bid size
        */
       readonly bestBidSize: number;
+      /**
+       * Represents bid prices and sizes
+       */
+      protected bids: ManagedDictionary<number, number>;
       /**
        * Represents a unique security identifier of current Order Book
        */
@@ -140649,9 +142058,17 @@ declare global {
      */
     class Api {
       /**
+       * Returns the underlying API connection
+       */
+      protected readonly apiConnection: ApiConnection;
+      /**
        * Check if Api is successfully connected with correct credentials
        */
       readonly connected: boolean;
+      /**
+       * Serializer settings to use
+       */
+      protected serializerSettings: any;
       /**
        * Abort an optimization
        * @param optimizationId Optimization id for the optimization we want to abort
@@ -141115,6 +142532,16 @@ declare global {
        * @returns `RestResponse`
        */
       stopLiveAlgorithm(projectId: number): RestResponse;
+      /**
+       * Makes a simple POST request to the specified endpoint with the given payload
+       */
+      protected tryJsonPost<T extends RestResponse>(tType: ManagedType<T>, endpoint: string, result: Arg<T> | null, payload?: any, apiConnection?: ApiConnection, jsonSerializerSettings?: any, timeout?: TimeSpan | null): [boolean, T | null];
+      protected tryJsonPost<T extends RestResponse>(endpoint: string, result: Arg<T> | null, payload?: any, apiConnection?: ApiConnection, jsonSerializerSettings?: any, timeout?: TimeSpan | null): [boolean, T | null];
+      /**
+       * Makes a simple POST request to the specified endpoint with the given payload
+       */
+      protected tryPost<T extends RestResponse>(tType: ManagedType<T>, endpoint: string, result: Arg<T> | null, payload?: Iterable<KeyValuePair<string, string>>, apiConnection?: ApiConnection, timeout?: TimeSpan | null): [boolean, T | null];
+      protected tryPost<T extends RestResponse>(endpoint: string, result: Arg<T> | null, payload?: Iterable<KeyValuePair<string, string>>, apiConnection?: ApiConnection, timeout?: TimeSpan | null): [boolean, T | null];
       /**
        * Update a backtest name
        * @param projectId Project for the backtest we want to update
@@ -142030,6 +143457,10 @@ declare global {
      * Implementation of local/desktop job request:
      */
     class JobQueue {
+      /**
+       * This property is protected for testing purposes
+       */
+      protected readonly language: Language;
       /**
        * Desktop/Local acknowledge the task processed. Nothing to do.
        */

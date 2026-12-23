@@ -34,6 +34,8 @@ namespace QuantConnect.Node.Bridge
             public const int EntriesJson = 7;
             /// <summary>An instance of a plain JS class (no managed base): implements the interface the parameter asks for</summary>
             public const int Duck = 8;
+            /// <summary>Float64Array of epoch milliseconds: a JS Date[] → DateTime[] (UTC fields = wall clock, as for a single Date)</summary>
+            public const int DateArray = 9;
         }
 
         /// <summary>Tags of int[] results sent to JS</summary>
@@ -112,6 +114,11 @@ namespace QuantConnect.Node.Bridge
                     return JsEntries.Parse((string)value);
                 case ArgKind.Duck:
                     return new JsDuck((JSObject)value);
+                case ArgKind.DateArray:
+                {
+                    var ms = value as double[] ?? Array.Empty<double>();
+                    return ms.Select(m => DateTime.SpecifyKind(DateTimeOffset.FromUnixTimeMilliseconds((long)m).UtcDateTime, DateTimeKind.Unspecified)).ToArray();
+                }
                 default:
                     if (value is DateTime dateTime)
                     {
@@ -259,6 +266,7 @@ namespace QuantConnect.Node.Bridge
                 case long[] longs: return longs.Select(x => (double)x).ToArray();
                 case float[] floats: return floats.Select(x => (double)x).ToArray();
                 case string[] strings: return strings;
+                case DateTime[] dates: return dates.Select(d => Encode(d)).ToArray();
                 case object[] tuple: return tuple.Select(Encode).ToArray(); // [result, out1, ...] of a method with out parameters
                 case Type type: return new[] { Tag.Type, TypeRegistry.IdOf(type) };
                 case JSObject js: return js;
@@ -339,6 +347,14 @@ namespace QuantConnect.Node.Bridge
                     }
                     if (target == typeof(char) && s.Length == 1) { result = s[0]; score = 8; return true; }
                     if (target == typeof(decimal) && decimal.TryParse(s, NumberStyles.Any, CultureInfo.InvariantCulture, out var dec)) { result = dec; score = 2; return true; }
+                    if (target == typeof(Symbol))
+                    {
+                        // a ticker: the subscribed symbol of that name, else a US equity (as LEAN's Python universe selectors do); the implicit
+                        // operator would build a placeholder with an empty SecurityIdentifier whose data cannot be found
+                        result = SymbolCache.TryGetSymbol(s, out var cached) ? cached : Symbol.Create(s, SecurityType.Equity, Market.USA);
+                        score = 3;
+                        return true;
+                    }
                     return TryImplicit(value, valueType, target, out result, out score);
                 case bool:
                     return false;
@@ -376,6 +392,8 @@ namespace QuantConnect.Node.Bridge
                     return TryConvertSequence(handles.Items, target, out result, out score);
                 case double[] doubles:
                     return TryConvertSequence(doubles.Cast<object>().ToArray(), target, out result, out score);
+                case DateTime[] dates:
+                    return TryConvertSequence(dates.Cast<object>().ToArray(), target, out result, out score);
                 case string[] strings:
                     return TryConvertSequence(strings, target, out result, out score);
                 case byte[] bytes:

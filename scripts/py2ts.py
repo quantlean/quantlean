@@ -110,6 +110,38 @@ def resolve_member(type_name, py_name):
 
 
 EVENT_NAMES = {norm(e['name']) for t in MANIFEST['types'] for e in t.get('events', [])}
+
+
+def _extension_methods():
+    """norm(name) → (owner type name, js name) for extension methods (static classes *Extensions) whose name is never an instance member:
+    Python calls them as instance methods (`order_event.status.is_fill()`), TS calls `OrderExtensions.isFill(status)`"""
+    owners = {}
+    instance = set()
+    for t in MANIFEST['types']:
+        for m in t.get('methods', []):
+            if m.get('static') and t['name'].endswith('Extensions') and m.get('params') and not m['params'][0]['type'].get('gp'):
+                owners.setdefault(norm(m['name']), set()).add((t['name'], camel(m['name'])))
+            elif not m.get('static'):
+                instance.add(norm(m['name']))
+        for pr in t.get('props', []):
+            instance.add(norm(pr['name']))
+    unique = {k: next(iter(v)) for k, v in owners.items() if len({o for o, _ in v}) == 1}
+    return {k: v for k, v in unique.items() if k not in instance}, {k: v for k, v in unique.items() if k in instance and k in enum_first}
+
+
+def _enum_extension_names():
+    """extension methods whose first parameter is an enum (OrderStatus.IsFill()): norm(name) → snake_case enum type name"""
+    enums = {t['fullName']: t['name'] for t in MANIFEST['types'] if t.get('kind') == 'enum'}
+    out = {}
+    for t in MANIFEST['types']:
+        for m in t.get('methods', []):
+            if m.get('static') and t['name'].endswith('Extensions') and m.get('params') and m['params'][0]['type'].get('n') in enums:
+                out[norm(m['name'])] = re.sub(r'(?<!^)(?=[A-Z])', '_', enums[m['params'][0]['type']['n']]).lower()
+    return out
+
+
+enum_first = _enum_extension_names()
+EXTENSION_METHODS, ENUM_EXTENSION_METHODS = _extension_methods()
 NESTED = {}  # (declaring fullName, nested name) → nested type
 for _t in MANIFEST['types']:
     if _t.get('declaringType'):
@@ -516,7 +548,15 @@ class Module:
             ts_name = {'__str__': 'toString', '__repr__': 'toString'}.get(name, name)
         else:
             ts_name = member_name(name, cls.owner_type) if cls.owner_type and norm(name) in cls.api_members else ident(name)
-        sig = self.params(node.args, params, scope, OVERRIDE_TYPES.get(name))
+        override_types = OVERRIDE_TYPES.get(name)
+        if override_types is not None and len(override_types) != len(params):
+            override_types = None
+        if override_types is None and cls.owner_type and norm(name) in cls.api_members and not is_static and not is_prop:
+            # ExecutionModel.OnOrderEvent(algorithm, orderEvent): parameter types from the base overload with the same arity
+            same = [m for m in overloads(cls.owner_type, name) if len(m.get('params', [])) == len(params)]
+            if len(same) == 1:
+                override_types = [f'{ident(a.arg)}: {ts_type_of(p["type"])}' for a, p in zip(params, same[0]['params'])]
+        sig = self.params(node.args, params, scope, override_types)
         if cls.owner_type and norm(name) in cls.api_members and not is_static and not is_prop:
             # an override must accept every overload of the base: pad with optional parameters
             longest = max((len(m.get('params', [])) for m in overloads(cls.owner_type, name)), default=0)
@@ -584,7 +624,8 @@ class Module:
     def annotation(self, node):
         if isinstance(node, ast.Name):
             n = node.id
-            return {'str': 'string', 'int': 'number', 'float': 'number', 'bool': 'boolean', 'datetime': 'Date', 'timedelta': 'TimeSpan', 'list': 'any[]', 'dict': 'Map<any, any>'}.get(n, TYPE_RENAMES.get(n, n))
+            return {'str': 'string', 'int': 'number', 'float': 'number', 'bool': 'boolean', 'datetime': 'Date', 'timedelta': 'TimeSpan', 'list': 'any[]', 'dict': 'Map<any, any>',
+                    'Callable': '(...args: any[]) => any', 'object': 'any', 'Any': 'any'}.get(n, TYPE_RENAMES.get(n, n))
         if isinstance(node, ast.Constant) and isinstance(node.value, str):
             return TYPE_RENAMES.get(node.value, node.value)
         if isinstance(node, ast.Subscript):
@@ -649,6 +690,20 @@ class Module:
                         scope.var_class[t.id] = '$array'
                     elif isinstance(t, ast.Attribute) and isinstance(t.value, ast.Name) and t.value.id == 'self' and scope.cls:
                         scope.cls.array_fields.add(t.attr)
+            elif self.managed_class_of_value(node.value):
+                cls_name = self.managed_class_of_value(node.value)
+                for t in node.targets:
+                    if isinstance(t, ast.Name):
+                        scope.var_class[t.id] = '$managed:' + cls_name
+                    elif isinstance(t, ast.Attribute) and isinstance(t.value, ast.Name) and t.value.id == 'self' and scope.cls:
+                        scope.cls.managed_fields[t.attr] = cls_name
+            elif self.collection_kind(node.value):
+                kind = self.collection_kind(node.value)
+                for t in node.targets:
+                    if isinstance(t, ast.Name):
+                        scope.var_class[t.id] = kind
+                    elif isinstance(t, ast.Attribute) and isinstance(t.value, ast.Name) and t.value.id == 'self' and scope.cls:
+                        scope.cls.collection_fields[t.attr] = kind
             elif isinstance(node.value, (ast.Name, ast.Attribute)) and not self.is_js_array(node.value, scope):
                 for t in node.targets:
                     if isinstance(t, ast.Name) and scope.class_of(t.id) == '$array':
@@ -673,6 +728,9 @@ class Module:
             if op in ('Add', 'Sub') and isinstance(node.target, ast.Attribute) and self.looks_like_event(node.target, node.value):
                 # managed event subscription: consolidator.data_consolidated += self.handler
                 return f'{indent}{target}.{"add" if op == "Add" else "remove"}({value});{tc}'
+            if op in ('BitOr', 'BitAnd') and isinstance(node.value, (ast.BoolOp, ast.Compare)) or op in ('BitOr', 'BitAnd') and isinstance(node.value, ast.UnaryOp) and isinstance(node.value.op, ast.Not):
+                # bool |= bool: keep it boolean (TS `|=` would coerce to a number)
+                return f'{indent}{target} = {target} {"||" if op == "BitOr" else "&&"} ({value});{tc}'
             if op == 'Add' and not isinstance(node.target, ast.Subscript) and (self.is_js_array(node.target, scope) or self.is_array_expr(node.value)):
                 self.uses_py = True
                 return f'{indent}{target}.push(...py.list({value}));{tc}'  # list += iterable (extend in place)
@@ -1031,8 +1089,9 @@ class Module:
     def name_expr(self, name, scope):
         if name == 'self':
             return 'this'
-        if name in ('date', 'time', 'datetime', 'timedelta') and (scope.kind_of(name) or scope.is_param_upstream(name) or name in scope.loop_vars):
-            return ident(name)  # a local shadows the datetime import (`for date in dates:`)
+        if name in ('date', 'time', 'datetime', 'timedelta', 'str', 'list', 'dict', 'int', 'float', 'bool', 'set') \
+                and (scope.kind_of(name) or scope.is_param_upstream(name) or name in scope.loop_vars):
+            return ident(name)  # a local shadows the datetime import or a builtin (`for date in dates:`, `str = self.download(...)`)
         if name in ('True', 'False', 'None'):
             return {'True': 'true', 'False': 'false', 'None': 'null'}[name]
         if name in TYPE_RENAMES:
@@ -1066,7 +1125,7 @@ class Module:
                 return {'pi': 'Math.PI', 'e': 'Math.E', 'inf': 'Infinity', 'nan': 'NaN'}.get(attr, f'Math.{attr}')
             if base in ('sys', 'os'):
                 raise Todo(f'{base}.{attr}')
-            if base in TYPE_RENAMES or base in GLOBAL_NAMES:
+            if (base in TYPE_RENAMES or base in GLOBAL_NAMES) and not (scope.kind_of(base) or scope.is_param_upstream(base) or base in scope.loop_vars):
                 owner = TYPE_RENAMES.get(base, base)
                 t = type_info(owner)
                 if t and (t['fullName'], attr) in NESTED:
@@ -1091,7 +1150,12 @@ class Module:
         if attr == '__class__':
             return f'{self.expr(node.value, scope)}.constructor'
         if attr == '__name__':
+            if isinstance(node.value, ast.Call) and isinstance(node.value.func, ast.Name) and node.value.func.id == 'type' and len(node.value.args) == 1:
+                self.uses_py = True
+                return f'py.typeName({self.expr(node.value.args[0], scope)})'  # type(x).__name__: JS class or managed type name
             return f'{self.expr(node.value, scope)}.name'
+        if attr == 'count' and self.is_js_array(node.value, scope):
+            return f'{self.expr(node.value, scope)}.length'  # List.Count on a value that is a JS array on this side
         value = self.expr(node.value, scope)
         if value == 'this' and scope.cls:
             cls = scope.cls
@@ -1124,6 +1188,45 @@ class Module:
         return f'{value}.{member_name(attr)}'
 
     ARRAY_MAKERS = {'list', 'sorted', 'range', 'reversed', 'enumerate', 'zip', 'map', 'filter', 'split', 'str', 'tuple'}
+
+    def collection_kind(self, node):
+        """'$set' / '$dict' for expressions that build a JS Set / Map (set(), {…}, dict(), comprehensions)"""
+        if isinstance(node, (ast.Set, ast.SetComp)):
+            return '$set'
+        if isinstance(node, (ast.Dict, ast.DictComp)):
+            return '$dict'
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
+            if node.func.id in ('set', 'frozenset'):
+                return '$set'
+            if node.func.id in ('dict', 'defaultdict', 'OrderedDict'):
+                return '$dict'
+        return None
+
+    OPERATOR_TYPES = {'SecurityChanges', 'Insight'}  # manifest types whose Python `+`/`-` are user-defined operators
+
+    def managed_class_of_value(self, node):
+        """the manifest type of `Type.MEMBER` / `Type(...)` values for types with user-defined operators (SecurityChanges.NONE)"""
+        base = None
+        if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name):
+            base = node.value.id
+        elif isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
+            base = node.func.id
+        name = TYPE_RENAMES.get(base, base) if base else None
+        return name if name in self.OPERATOR_TYPES else None
+
+    def is_managed_operand(self, node, scope):
+        if isinstance(node, ast.Name):
+            return str(scope.class_of(node.id) or '').startswith('$managed:')
+        if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name) and node.value.id == 'self' and scope.cls:
+            return node.attr in scope.cls.managed_fields
+        return False
+
+    def is_collection(self, node, scope):
+        if isinstance(node, ast.Name):
+            return scope.class_of(node.id) in ('$set', '$dict')
+        if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name) and node.value.id == 'self' and scope.cls:
+            return node.attr in scope.cls.collection_fields
+        return bool(self.collection_kind(node))
 
     def is_lazy_source(self, node):
         """a call whose result is a managed enumeration worth iterating lazily (history requests)"""
@@ -1549,6 +1652,20 @@ class Module:
             if attr == 'format':
                 self.uses_py = True
                 return f'py.format({self.expr(recv, scope)}, {self.args(args, [], scope)})'
+        is_static_recv = static_owner(recv) is not None and not (isinstance(recv, ast.Name) and (scope.kind_of(recv.id) or scope.is_param_upstream(recv.id) or recv.id in scope.loop_vars)) \
+            or isinstance(recv, ast.Name) and recv.id in ('datetime', 'date', 'time', 'timedelta', 'np', 'numpy', 'math', 'os', 'sys', 'base64', 'pd', 'pandas', 'json', 're', 'random', 'itertools', 'collections') \
+            and not scope.kind_of(recv.id)  # Python runtime modules/classes: datetime.combine(...) is not PositionExtensions.Combine
+        # extension method called Python-style on the value: status.is_fill() → OrderExtensions.isFill(status). Names that are also
+        # instance members somewhere are only rewritten when the receiver reads like a value of the enum (`order_event.status.is_closed()`)
+        ext = EXTENSION_METHODS.get(norm(attr))
+        if ext is None and norm(attr) in ENUM_EXTENSION_METHODS and isinstance(recv, ast.Attribute) and enum_first[norm(attr)].endswith(recv.attr):
+            ext = ENUM_EXTENSION_METHODS[norm(attr)]
+        if ext and not kwargs and not is_static_recv and not (isinstance(recv, ast.Name) and recv.id == 'self') \
+                and not (scope.cls and attr in scope.cls.methods_defined()) and attr not in self.py_signatures:
+            owner, js = ext
+            return f'{owner}.{js}({", ".join([self.expr(recv, scope)] + [self.expr(x, scope) for x in args])})'
+        if attr == 'splitlines' and not args and not kwargs:
+            return py('splitlines')
         if attr in ('append',) and not kwargs and len(args) == 1:
             return f'{self.expr(recv, scope)}.push({a(0)})'
         if attr == 'extend' and len(args) == 1:
@@ -1578,6 +1695,21 @@ class Module:
             return py(attr)
         if attr == 'timestamp' and not args and not kwargs and self.looks_like_date(recv):
             return py('timestamp')
+        if attr == 'update' and len(args) == 1 and not kwargs and self.is_collection(recv, scope):
+            self.uses_py = True
+            return f'py.update({self.expr(recv, scope)}, {self.expr(args[0], scope)})'  # set.update(iterable) / dict.update(mapping)
+        if attr == 'join' and isinstance(recv, ast.Attribute) and isinstance(recv.value, ast.Name) and recv.value.id == 'os' and recv.attr == 'path':
+            self.uses_py = True
+            return f'py.pathJoin({", ".join(self.expr(a, scope) for a in args)})'
+        if attr in ('b64encode', 'b64decode') and isinstance(recv, ast.Name) and recv.id == 'base64' and len(args) == 1:
+            self.uses_py = True
+            return f'py.{attr}({self.expr(args[0], scope)})'
+        if attr == 'encode' and len(args) <= 1 and not kwargs and (isinstance(recv, ast.Constant) and isinstance(recv.value, str) or self.looks_like_string(recv)):
+            enc = self.expr(args[0], scope) if args else '"utf-8"'
+            return f'Buffer.from({self.expr(recv, scope)}, {enc} as BufferEncoding)'
+        if attr == 'decode' and len(args) <= 1 and not kwargs:
+            self.uses_py = True
+            return f'py.decode({self.expr(recv, scope)})'
         if attr == 'setdefault':
             return py('setdefault')
         if attr == 'remove' and len(args) == 1 and not kwargs:
@@ -1768,6 +1900,9 @@ class Module:
         if op == 'Add' and (self.is_js_array(node.left, scope) or self.is_js_array(node.right, scope)):
             self.uses_py = True
             return f'py.add({left}, {right})'  # list + list
+        if op in ('Add', 'Sub') and (self.is_managed_operand(node.left, scope) or self.is_managed_operand(node.right, scope)):
+            self.uses_py = True
+            return f'py.{"add" if op == "Add" else "sub"}({left}, {right})'  # SecurityChanges + SecurityChanges: op_Addition through the bridge
         if op == 'Mult' and (isinstance(node.left, ast.List) or isinstance(node.right, ast.List)):
             self.uses_py = True
             return f'py.mul({left}, {right})'
@@ -1871,6 +2006,8 @@ class ClassCtx:
         self.declared = set()
         self.static_attrs = set()
         self.array_fields = set()  # self.x fields assigned a JS array (list literal, comprehension, sorted(), ...) anywhere in the class
+        self.collection_fields = {}  # self.x fields assigned a Set / Map (set(), dict(), {…}): attr → '$set' | '$dict'
+        self.managed_fields = {}  # self.x fields assigned a managed value with user-defined operators (SecurityChanges.NONE): attr → type name
         self.module = module
         self._methods = None
 

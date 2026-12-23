@@ -12,7 +12,7 @@
 | 3. Мост JS↔C# | ✅ | `BasicTemplateAlgorithm` на TS = статистика C#; `schedule.on`, `consolidate` с колбэками, исключение в `onData` → `RuntimeError`; 5 TS-портов проходят |
 | 4. ApiGen, глобалы, JS-подклассы | ✅ | `api-manifest.json` + `types/globals.d.ts` (tsc strict = 0 ошибок), `tests/typings`; `extends AlphaModel/JsData/JsIndicator` — 3 порта со статистикой C#; 8/8 TS-портов, 12/12 тестов `test:bridge` |
 | 5. CLI и загрузчик | ✅ (без `object-store`, `library`, `report`, `research`) | `qc-lean init && create-project T && backtest T` в пустой папке → `T/backtests/<ts>/` в формате LEAN, статистика = BasicTemplate; стартовый проект проходит `tsc`; `--debug inspector` ждёт отладчик на 9229; 29 тестов `test:cli` |
-| 6. Корпус паритета TS | ⏳ batch 1–3 | 190 каталогов в `tests/parity/` (батчи 1–3 + ручные порты + базовые классы) проходят tsc и совпадают с C#-статистикой и счётчиками данных, кроме 2 known-failures и 1 записи с `CanRunLocally == false`: `QC_REGRESSION=all vitest run tests/regression/typescript.test.mjs`; остаётся ~190 пар X.cs+X.py ([08-parity-corpus.md](08-parity-corpus.md)) |
+| 6. Корпус паритета TS | ⏳ batch 1–4 | 248 каталогов в `tests/parity/` (батчи 1–4 + ручные порты + базовые классы) проходят tsc и совпадают с C#-статистикой и счётчиками данных, кроме 2 known-failures и 1 записи с `CanRunLocally == false`: `QC_REGRESSION=all vitest run tests/regression/typescript.test.mjs`; остаётся ~130 пар X.cs+X.py ([08-parity-corpus.md](08-parity-corpus.md)) |
 | 7. Live-контур C# | ⏳ | |
 | 8. JS-брокер, live-команды | ⏳ | |
 | 9. optimize/data/build | ⏳ | |
@@ -104,6 +104,13 @@
 - Прочие наборы после правок моста: `tests/bridge`, `tests/cli`, `tests/typings` — 33/33.
 - Диагностика: `this.log()` из алгоритма теряется при runtime error до сброса результатов — для отладки порта надёжнее `console.error` (попадает в вывод vitest).
 
+
+### Фаза 6 — корпус паритета, batch 4 ([08-parity-corpus.md](08-parity-corpus.md))
+- Batch 4 (следующие 58 пар; `CallbackCommandRegressionAlgorithm` и `OptionPriceModelForOptionStylesBaseRegressionAlgorithm` исключены как незапускаемые локально): черновики транслятора + 5 ручных портов (pandas-история, `FoldingCollection` во вселенной Dropbox). После первого прогона 49/58, затем 9 падений разобраны до 58/58.
+- Мост ([06-bridge.md](06-bridge.md)): `DynamicObject` (`Security`) — произвольные свойства через `TryGetMember/TrySetMember` с вариантами имени и хранением JS-контейнеров как `JSObject`, индексная сигнатура в d.ts; protected non-virtual члены в манифесте; бинарные операторы managed-типов (`op_Addition` для `SecurityChanges`); массивы `Date` (`KIND_DATE_ARRAY`); строка → `Symbol` через `SymbolCache`/`Symbol.Create(Equity, USA)` вместо `op_Implicit` (вселенная `AddUniverse<T>` со строковым селектором иначе подписывалась на символы с пустым идентификатором и акции «заканчивались» в первый день).
+- Транслятор: extension-методы LEAN по-питоновски на значении (`status.is_fill()` → `OrderExtensions.isFill(status)`), локалы с именами builtin, `Callable`, типы параметров переопределений по арности, `|=` для булевых, `set/dict.update`, `os.path/base64/encode/decode`, `datetime.combine`, `splitlines`, `py.add/sub` для полей с операторными типами.
+- Прелюдия: ключи `Map` по равенству для `Date`/managed, геттеры Python-datetime на `Date.prototype`, `py.splitlines`, `py.typeName`, `py.update`, `py.pathJoin`, `py.b64encode/b64decode/decode`, `py.datetime.combine`.
+- Проверка: `tsc` 0 ошибок (248 каталогов), batch 4 58/58, `tests/bridge`+`tests/typings`+`tests/cli` 33/33.
 
 ### Фаза 6 — корпус паритета, batch 2–3 ([08-parity-corpus.md](08-parity-corpus.md))
 - Batch 2 (60 самых коротких из оставшихся) и batch 3 (следующие 60): черновики транслятора + 12 ручных портов (history с режимами/смещениями, полные данные цепочек опционов/фьючерсов, `IndicatorHistory`). Первый прогон: batch 2 — 46/59, batch 3 — 42/60; после правок моста, прелюдии и транслятора падавшие перепрогнаны — все проходят, кроме known-failures.

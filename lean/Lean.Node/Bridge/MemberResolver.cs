@@ -163,6 +163,29 @@ namespace QuantConnect.Node.Bridge
             return false;
         }
 
+        /// <summary>
+        /// A user-defined binary operator (op_Addition, op_Subtraction, ...) of either operand's type, with implicit conversions of the operands:
+        /// Python `self._changes + changes` on SecurityChanges, `span * 2`
+        /// </summary>
+        public static object BinaryOperator(string name, object left, object right)
+        {
+            foreach (var type in new[] { left?.GetType(), right?.GetType() }.Where(t => t != null).Distinct())
+            {
+                for (var t = type; t != null && t != typeof(object); t = t.BaseType)
+                {
+                    foreach (var op in t.GetMethods(BindingFlags.Public | BindingFlags.Static | BindingFlags.DeclaredOnly).Where(m => m.Name == name && m.GetParameters().Length == 2))
+                    {
+                        var p = op.GetParameters();
+                        if (Marshal.TryConvert(left, p[0].ParameterType, out var a, out _) && Marshal.TryConvert(right, p[1].ParameterType, out var b, out _))
+                        {
+                            return op.Invoke(null, new[] { a, b });
+                        }
+                    }
+                }
+            }
+            throw new InvalidOperationException($"No operator {name} for {left?.GetType().Name ?? "null"} and {right?.GetType().Name ?? "null"}");
+        }
+
         /// <summary>Nested public type reachable as a static member (Futures.Indices, OptionPriceModels.QuantLib)</summary>
         public static Type NestedType(Type type, string jsName)
         {

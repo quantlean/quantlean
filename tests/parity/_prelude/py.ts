@@ -22,7 +22,7 @@ export function len(x: unknown): number {
 }
 
 /** list(x) / materialize any iterable (managed enumerables included) */
-export function list<T = any>(x: Iterable<T> | ArrayLike<T> | object | null | undefined): T[] {
+export function list<T = any>(x?: Iterable<T> | ArrayLike<T> | object | null | undefined): T[] {
   if (x == null) return [];
   if (Array.isArray(x)) return x.slice();
   if (x instanceof Map) return [...x.keys()] as T[]; // Python: list(dict) → keys
@@ -62,6 +62,20 @@ export function eq(a: unknown, b: unknown): boolean {
   return false;
 }
 
+/** the key a Map holds for `key`: Dates and managed proxies (Symbol) are values in Python dicts, so an equal key counts */
+function mapKey<K>(m: Map<K, unknown>, key: K): K {
+  if (m.has(key) || !(key instanceof Date || isManaged(key))) return key;
+  for (const k of m.keys()) if (eq(k, key)) return k;
+  return key;
+}
+
+/** str.splitlines() */
+export function splitlines(s: string): string[] {
+  const lines = String(s).split(/\r\n|\r|\n/);
+  if (lines.length && lines[lines.length - 1] === '') lines.pop();
+  return lines;
+}
+
 /** container[key] */
 export function getItem(container: unknown, key: unknown): any {
   if (container == null) throw new TypeError(`cannot index ${String(container)}`);
@@ -72,12 +86,26 @@ export function getItem(container: unknown, key: unknown): any {
     return arr[i];
   }
   if (container instanceof Map) {
-    if (!container.has(key)) throw new Error(`KeyError: ${String(key)}`);
-    return container.get(key);
+    const k = mapKey(container, key);
+    if (!container.has(k)) throw new Error(`KeyError: ${String(key)}`);
+    return container.get(k);
   }
   const o = container as AnyRec;
+  const dyn = dynamicOf(o);
+  if (dyn && typeof key === 'string') {
+    // Security["fee_factor"]: the indexer reads the DynamicObject storage, whatever spelling the property was stored under
+    if (dyn.has(key)) return dyn.get(key);
+    throw new Error(`KeyError: ${key}`);
+  }
   if (typeof o.get === 'function') return (o.get as (k: unknown) => unknown)(key);
   return o[String(key)];
+}
+
+const DYNAMIC: unique symbol = Symbol.for('qc-lean.dynamic') as any;
+type DynamicStore = { has(name: string): boolean; get(name: string): unknown; set(name: string, value: unknown): void };
+/** the DynamicObject property store of a managed proxy (Security), undefined for other values */
+function dynamicOf(o: unknown): DynamicStore | undefined {
+  return isManaged(o) ? ((o as unknown as { [DYNAMIC]?: DynamicStore })[DYNAMIC]) : undefined;
 }
 
 /** container[key] = value */
@@ -87,8 +115,10 @@ export function setItem(container: unknown, key: unknown, value: unknown): void 
     container[i] = value;
     return;
   }
-  if (container instanceof Map) { container.set(key, value); return; }
+  if (container instanceof Map) { container.set(mapKey(container, key), value); return; }
   const o = container as AnyRec;
+  const dyn = dynamicOf(o);
+  if (dyn && typeof key === 'string') { dyn.set(key, value); return; }
   if (typeof o.set === 'function') { (o.set as (k: unknown, v: unknown) => void)(key, value); return; }
   o[String(key)] = value;
 }
@@ -96,7 +126,8 @@ export function setItem(container: unknown, key: unknown, value: unknown): void 
 /** del container[key] */
 export function delItem(container: unknown, key: unknown): void {
   if (Array.isArray(container)) { container.splice(typeof key === 'number' && key < 0 ? container.length + key : (key as number), 1); return; }
-  if (container instanceof Map || container instanceof Set) { container.delete(key); return; }
+  if (container instanceof Map) { container.delete(mapKey(container, key)); return; }
+  if (container instanceof Set) { container.delete(key); return; }
   const o = container as AnyRec;
   if (typeof o.remove === 'function') { (o.remove as (k: unknown) => void)(key); return; }
   delete o[String(key)];
@@ -128,15 +159,30 @@ export function range(a: number, b?: number, step = 1): number[] {
   return out;
 }
 
-export function enumerate<T>(x: Iterable<T>, start = 0): [number, T][] {
-  return list(x).map((v, i) => [i + start, v]);
+export function enumerate<T = any>(x: Iterable<T> | ArrayLike<T> | object, start = 0): [number, T][] {
+  return list<T>(x).map((v, i) => [i + start, v]);
 }
 
-export function zip(...xs: Iterable<unknown>[]): unknown[][] {
+export function zip<A = any, B = any>(a: Iterable<A> | ArrayLike<A> | object, b: Iterable<B> | ArrayLike<B> | object): [A, B][];
+export function zip<A = any, B = any, C = any>(a: Iterable<A> | ArrayLike<A> | object, b: Iterable<B> | ArrayLike<B> | object, c: Iterable<C> | ArrayLike<C> | object): [A, B, C][];
+export function zip(...xs: (Iterable<unknown> | ArrayLike<unknown> | object)[]): unknown[][];
+export function zip(...xs: (Iterable<unknown> | ArrayLike<unknown> | object)[]): unknown[][] {
   const arrays = xs.map((x) => list(x));
   const n = Math.min(...arrays.map((a) => a.length));
   return range(n).map((i) => arrays.map((a) => a[i]));
 }
+/** set.update(iterable) / dict.update(mapping) */
+export function update(target: Set<any> | Map<any, any>, source: unknown): void {
+  if (target instanceof Set) { for (const v of iter(source as Iterable<unknown>)) target.add(v); return; }
+  if (source instanceof Map) { for (const [k, v] of source) target.set(k, v); return; }
+  if (Array.isArray(source)) { for (const [k, v] of source as [unknown, unknown][]) target.set(k, v); return; }
+  for (const [k, v] of Object.entries(source as AnyRec)) target.set(k, v);
+}
+export function pathJoin(...parts: string[]): string { return parts.join('/').replace(/\/+/g, '/'); }
+export function b64encode(x: string | Uint8Array): string { return Buffer.from(x as any).toString('base64'); }
+export function b64decode(x: string): Buffer { return Buffer.from(x, 'base64'); }
+/** bytes.decode(): Buffers to string, strings as is */
+export function decode(x: unknown): string { return typeof x === 'string' ? x : Buffer.from(x as Uint8Array).toString('utf-8'); }
 
 export function sum(x: Iterable<unknown>, start = 0): number {
   let s = start;
@@ -265,11 +311,45 @@ export function isinstance(x: unknown, types: unknown): boolean {
 }
 
 // ---------------------------------------------------------------- dates: Python datetime over the JS Date of the bridge (UTC fields = wall clock)
+// `x.year`, `d.month`, `t.hour` on values whose type the translator cannot see (lambdas over sorted expiries): Python datetime fields on Date
+declare global {
+  interface Date {
+    readonly year: number;
+    readonly month: number;
+    readonly day: number;
+    readonly hour: number;
+    readonly minute: number;
+    readonly second: number;
+    readonly microsecond: number;
+    /** Monday = 0 … Sunday = 6, as datetime.weekday() */
+    weekday(): number;
+  }
+}
+if (!Object.getOwnPropertyDescriptor(Date.prototype, 'year')) {
+  const field = (get: (d: Date) => number) => ({ get(this: Date) { return get(this); }, configurable: true, enumerable: false });
+  Object.defineProperties(Date.prototype, {
+    year: field((d) => d.getUTCFullYear()),
+    month: field((d) => d.getUTCMonth() + 1),
+    day: field((d) => d.getUTCDate()),
+    hour: field((d) => d.getUTCHours()),
+    minute: field((d) => d.getUTCMinutes()),
+    second: field((d) => d.getUTCSeconds()),
+    microsecond: field((d) => d.getUTCMilliseconds() * 1000),
+    weekday: { value(this: Date) { return (this.getUTCDay() + 6) % 7; }, configurable: true, enumerable: false, writable: true },
+  });
+}
 
 /** datetime(y, m, d, H, M, S, us) */
-export function datetime(year: number, month: number, day: number, hour = 0, minute = 0, second = 0, microsecond = 0): Date {
+function datetimeOf(year: number, month: number, day: number, hour = 0, minute = 0, second = 0, microsecond = 0): Date {
   return new Date(Date.UTC(year, month - 1, day, hour, minute, second, Math.floor(microsecond / 1000)));
 }
+/** datetime(y, m, d, …); datetime.combine(date, time): the date part plus a time of day (TimeSpan from `time(h, m, s)` or a Date's clock) */
+export const datetime = Object.assign(datetimeOf, {
+  combine(d: Date, t: TimeSpan | Date): Date {
+    const ms = t instanceof Date ? t.getTime() % 86_400_000 : t.totalMilliseconds;
+    return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) + ms);
+  },
+});
 export function date(year: number, month: number, day: number): Date { return datetime(year, month, day); }
 /** timedelta(days=, hours=, minutes=, seconds=, milliseconds=, weeks=) → TimeSpan (positional: days, seconds) */
 export function timedelta(opts: number | { days?: number; seconds?: number; microseconds?: number; milliseconds?: number; minutes?: number; hours?: number; weeks?: number } = {}, seconds = 0): TimeSpan {
@@ -444,7 +524,7 @@ export function values<V = any>(d: Map<unknown, V> | AnyRec | Iterable<unknown>)
 export function get<K, V>(d: Map<K, V>, key: K, dflt?: V | null): V | null;
 export function get(d: unknown, key: unknown, dflt?: unknown): any;
 export function get<K, V>(d: unknown, key: K, dflt: V | null = null): V | null {
-  if (d instanceof Map) return d.has(key) ? (d.get(key) as V) : dflt;
+  if (d instanceof Map) { const k = mapKey(d, key); return d.has(k) ? (d.get(k) as V) : dflt; }
   if (d == null) throw new TypeError(`cannot .get on ${String(d)}`);
   const o = d as AnyRec;
   if (typeof o.tryGetValue === 'function') {
@@ -480,8 +560,16 @@ export const raise = (kind: string, message?: unknown) => new PyError(kind, mess
 // ---------------------------------------------------------------- arithmetic over mixed Date / TimeSpan / number operands
 
 const isSpan = (x: unknown): x is TimeSpan => typeof x === 'object' && x !== null && typeof (x as AnyRec).totalMilliseconds === 'number' && !(x instanceof Date);
-/** a + b: Date + TimeSpan, TimeSpan + TimeSpan, string concat, numbers, arrays */
+const OPERATOR: unique symbol = Symbol.for('qc-lean.operator') as any;
+type Operand = { [OPERATOR]: (name: string, other: unknown, reversed: boolean) => unknown };
+/** a user-defined operator of a managed operand (SecurityChanges + SecurityChanges, TimeSpan * 2): the proxy forwards to op_Addition & co. */
+function managedOperator(name: string, a: unknown, b: unknown): any {
+  if (isManaged(a)) return (a as unknown as Operand)[OPERATOR](name, b, false);
+  return (b as unknown as Operand)[OPERATOR](name, a, true);
+}
+/** a + b: Date + TimeSpan, TimeSpan + TimeSpan, string concat, numbers, arrays, managed operators */
 export function add(a: any, b: any): any {
+  if ((isManaged(a) || isManaged(b)) && !isSpan(a) && !isSpan(b)) return managedOperator('op_Addition', a, b);
   if (a instanceof Date && isSpan(b)) return addSpan(a, b);
   if (isSpan(a) && b instanceof Date) return addSpan(b, a);
   if (isSpan(a) && isSpan(b)) return a.add(b);
@@ -490,6 +578,7 @@ export function add(a: any, b: any): any {
 }
 /** a - b: Date - Date → TimeSpan, Date - TimeSpan → Date, TimeSpan - TimeSpan, numbers */
 export function sub(a: any, b: any): any {
+  if ((isManaged(a) || isManaged(b)) && !isSpan(a) && !isSpan(b)) return managedOperator('op_Subtraction', a, b);
   if (a instanceof Date && b instanceof Date) return diff(a, b);
   if (a instanceof Date && isSpan(b)) return subSpan(a, b);
   if (isSpan(a) && isSpan(b)) return a.subtract(b);

@@ -72,6 +72,8 @@ namespace QuantConnect.Node.Bridge
             if (nested.Length > 0) obj["nested"] = new JArray(nested.Select(n => new JObject { ["name"] = StripArity(n.Name), ["n"] = n.FullName }));
             if (type.IsAbstract && !type.IsInterface && !(type.IsAbstract && type.IsSealed)) obj["abstract"] = true;
             if (type.IsAbstract && type.IsSealed) obj["static"] = true;
+            // DynamicObject (Security): custom properties by name, `security.feeFactor = 0.00002` (index signature in the d.ts)
+            if (typeof(System.Dynamic.DynamicObject).IsAssignableFrom(type)) obj["dynamic"] = true;
             if (type.IsGenericTypeDefinition) obj["typeParams"] = new JArray(type.GetGenericArguments().Select(DescribeTypeParameter));
             if (type.BaseType != null && type.BaseType != typeof(object) && type.BaseType != typeof(ValueType) && type.BaseType != typeof(Enum) && type.BaseType != typeof(MulticastDelegate))
             {
@@ -100,8 +102,9 @@ namespace QuantConnect.Node.Bridge
             }
 
             var flags = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
-            // protected virtual members are part of the API for subclasses (ConstantAlphaModel.ShouldEmitInsight); other non public members are not
-            static bool Visible(MethodBase m) => m != null && (m.IsPublic || ((m.IsFamily || m.IsFamilyOrAssembly) && m.IsVirtual && !m.IsStatic));
+            // protected members are part of the API for subclasses (ConstantAlphaModel.ShouldEmitInsight, QCAlgorithm.MarketHoursDatabase:
+            // pythonnet exposes them to derived Python classes too); private/internal members are not
+            static bool Visible(MethodBase m) => m != null && (m.IsPublic || ((m.IsFamily || m.IsFamilyOrAssembly) && !m.IsStatic));
             var ctors = new JArray();
             if (!type.IsAbstract && !type.IsInterface)
             {

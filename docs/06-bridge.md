@@ -116,6 +116,18 @@ C# → JS (`Marshal.Encode`): числа всех типов и `decimal` → `d
 
 `proxy.equals("?AAPL")`, `proxy.equals(3)` (и `py.eq`) идут в `Interop.EqualsPlain(handle, value)`: `a.Equals(b)` (у `Symbol` строка сравнивается через кэш символов), число — через `IConvertible`, иначе `op_Equality` с неявными преобразованиями. Между двумя прокси — `Interop.Equals` как прежде.
 
+## DynamicObject: произвольные свойства (Security)
+
+`Security` наследует `DynamicObject` и хранит пользовательские свойства (`security.feeFactor = 0.00002`, читает модель комиссий). Тип в `Interop.TypeInfo` помечен `isDynamicObject`; когда имя не является членом типа, прокси зовёт `Interop.DynamicHas/DynamicGet` (чтение) и `Interop.DynamicSet` (запись) — обёртки над `TryGetMember/TrySetMember` с простыми биндерами по имени. Имя ищется в нескольких написаниях (как есть, snake_case, camelCase, PascalCase): Python-алгоритм пишет `security.slow_ema`, TS-порт читает `security.slowEma`, C#-код — `Get<T>("SlowEma")`. Запись идёт в уже существующий вариант, новое свойство сохраняется в snake_case. JS-значения без managed-представления (`Map`, массивы, функции, простые объекты) хранятся как `JSObject` и возвращаются тем же объектом. Для индексатора (`security["fee_factor"]`) прокси отдаёт `proxy[Symbol.for('qc-lean.dynamic')]` → `{has, get, set}`, которым пользуется прелюдия (`py.getItem/setItem`). В манифесте такие типы помечены `dynamic`, в d.ts у класса индексная сигнатура `[key: string]: any`. Кастомные данные (`DynamicData`) обслуживаются отдельной веткой (`hasProperty/getProperty/setProperty`), как раньше.
+
+## Операторы и массивы дат
+
+`Interop.Operator(handle, name, other, kind, reversed)` → `MemberResolver.BinaryOperator`: статический `op_Addition`/`op_Subtraction`/`op_Multiply`/`op_Division` любого из типов операндов (с базовыми типами) с неявными конверсиями аргументов; прокси даёт метод `[Symbol.for('qc-lean.operator')](name, other, reversed)`, прелюдия вызывает его из `py.add/sub` для managed-операндов (`SecurityChanges + SecurityChanges`). Массив JS `Date` передаётся как `KIND_DATE_ARRAY = 9` (`Float64Array` миллисекунд → `DateTime[]`, UTC-поля как настенное время), конвертируется в `DateTime[]`/`IEnumerable<DateTime>`/`params` (`dateRules.on([…])`, `universe.expiration([…])`). Строка на месте `Symbol`: `SymbolCache`, иначе `Symbol.Create(ticker, Equity, USA)` (а не `op_Implicit`, который вне кэша строит символ с пустым идентификатором).
+
+## Protected-члены
+
+В манифест (и в резолвер) входят все protected instance-члены, не только virtual: pythonnet даёт Python-наследникам доступ к protected-членам базы (`self.market_hours_database` в регрессионных алгоритмах), JS-наследники получают то же через `protected` в d.ts.
+
 ## Статические свойства с сеттером
 
 `MarketOnCloseOrder.submissionTimeBuffer = timedelta(minutes=10)`: ленивый корень статических членов перехватывает и `set` — сначала определяет член на классе (`defineStaticMember`), затем `Reflect.set` доходит до `Interop.SetStatic`. Без ловушки присваивание создавало JS-свойство на классе и до C# не доходило (алгоритм молча работал с буфером по умолчанию).

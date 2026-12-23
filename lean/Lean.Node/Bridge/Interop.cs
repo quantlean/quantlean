@@ -182,6 +182,7 @@ namespace QuantConnect.Node.Bridge
                 ["isValueType"] = type.IsValueType,
                 ["isDelegate"] = typeof(Delegate).IsAssignableFrom(type),
                 ["isEnumerable"] = type != typeof(string) && typeof(IEnumerable).IsAssignableFrom(type),
+                ["isDynamicObject"] = typeof(System.Dynamic.DynamicObject).IsAssignableFrom(type),
                 ["isDictionary"] = typeof(IDictionary).IsAssignableFrom(type) || type.GetInterfaces().Any(i => i.IsGenericType && (i.GetGenericTypeDefinition() == typeof(IDictionary<,>) || i.GetGenericTypeDefinition() == typeof(IReadOnlyDictionary<,>))),
                 ["isDisposable"] = typeof(IDisposable).IsAssignableFrom(type),
             };
@@ -381,6 +382,76 @@ namespace QuantConnect.Node.Bridge
                 try { return Convert.ToDouble(a, System.Globalization.CultureInfo.InvariantCulture) == d; } catch (Exception) { return false; }
             }
             return MemberResolver.OperatorEquals(a, b);
+        }
+
+        /// <summary>
+        /// A binary operator of managed operands (`py.add(securityChanges, other)`): op_Addition, op_Subtraction, op_Multiply, op_Division.
+        /// <paramref name="reversed"/> puts the handle's object on the right (`2 * span`)
+        /// </summary>
+        [JSExport]
+        [return: JSMarshalAs<JSType.Any>]
+        public static object Operator(int handle, string name, [JSMarshalAs<JSType.Any>] object other, int kind, bool reversed)
+        {
+            var self = ObjectRegistry.Get(handle);
+            var value = Marshal.DecodeArg(other, kind);
+            return Marshal.Encode(reversed ? MemberResolver.BinaryOperator(name, value, self) : MemberResolver.BinaryOperator(name, self, value));
+        }
+
+        /// <summary>
+        /// The names a dynamic property may have been stored under: the JS name itself, then snake_case (Python ports: `security.add("fast_ema", …)`
+        /// read as `security.fastEma`) and PascalCase
+        /// </summary>
+        private static IEnumerable<string> DynamicNames(string name)
+        {
+            yield return name;
+            var snake = System.Text.RegularExpressions.Regex.Replace(name, "(?<!^)([A-Z])", "_$1").ToLowerInvariant();
+            if (snake != name) yield return snake;
+            var camel = System.Text.RegularExpressions.Regex.Replace(name, "_+([a-z0-9])", m => m.Groups[1].Value.ToUpperInvariant());
+            if (camel != name) yield return camel;
+            var pascal = char.ToUpperInvariant(name[0]) + name.Substring(1);
+            if (pascal != name) yield return pascal;
+        }
+
+        /// <summary>DynamicObject custom property by name (Security.TryGetMember): true when it exists</summary>
+        [JSExport]
+        public static bool DynamicHas(int handle, string name)
+        {
+            return ObjectRegistry.Get(handle) is System.Dynamic.DynamicObject dynamic && DynamicNames(name).Any(n => dynamic.TryGetMember(new NamedGetBinder(n), out _));
+        }
+
+        /// <summary>DynamicObject custom property by name; null when it does not exist</summary>
+        [JSExport]
+        [return: JSMarshalAs<JSType.Any>]
+        public static object DynamicGet(int handle, string name)
+        {
+            var dynamic = (System.Dynamic.DynamicObject)ObjectRegistry.Get(handle);
+            foreach (var n in DynamicNames(name))
+            {
+                if (dynamic.TryGetMember(new NamedGetBinder(n), out var result)) return Marshal.Encode(result);
+            }
+            return null;
+        }
+
+        /// <summary>Sets a DynamicObject custom property (Security.TrySetMember); an existing property under another spelling of the name is updated</summary>
+        [JSExport]
+        public static bool DynamicSet(int handle, string name, [JSMarshalAs<JSType.Any>] object value, int kind)
+        {
+            var dynamic = (System.Dynamic.DynamicObject)ObjectRegistry.Get(handle);
+            // new properties are stored snake_case, as a Python algorithm would (`security.slow_ema = …`), so `security.get(T, "slow_ema")` finds them
+            var key = DynamicNames(name).FirstOrDefault(n => dynamic.TryGetMember(new NamedGetBinder(n), out _)) ?? DynamicNames(name).Skip(1).FirstOrDefault(n => n.ToLowerInvariant() == n) ?? name;
+            return dynamic.TrySetMember(new NamedSetBinder(key), Marshal.DecodeArg(value, kind));
+        }
+
+        private sealed class NamedGetBinder : System.Dynamic.GetMemberBinder
+        {
+            public NamedGetBinder(string name) : base(name, false) { }
+            public override System.Dynamic.DynamicMetaObject FallbackGetMember(System.Dynamic.DynamicMetaObject target, System.Dynamic.DynamicMetaObject errorSuggestion) => throw new NotSupportedException();
+        }
+
+        private sealed class NamedSetBinder : System.Dynamic.SetMemberBinder
+        {
+            public NamedSetBinder(string name) : base(name, false) { }
+            public override System.Dynamic.DynamicMetaObject FallbackSetMember(System.Dynamic.DynamicMetaObject target, System.Dynamic.DynamicMetaObject value, System.Dynamic.DynamicMetaObject errorSuggestion) => throw new NotSupportedException();
         }
 
         /// <summary>Hash code of an object (for JS maps keyed by managed objects)</summary>

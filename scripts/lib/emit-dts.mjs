@@ -449,6 +449,7 @@ function emitType(t, ctx) {
     }
   }
 
+  if (t.dynamic && !isInterface) body.push(`${indent}  /** DynamicObject: custom properties by name (security.feeFactor = 0.00002) */\n${indent}  [key: string]: any;`);
   const tpl = typeParamList(t.typeParams, ctx, true);
   const enumerable = enumerableElement(t, ctx, tps);
   if (isInterface) {

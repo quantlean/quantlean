@@ -7,3 +7,4 @@ lean/**/obj/
 runtime/
 tests/.runs/
 cache/
+__pycache__/
