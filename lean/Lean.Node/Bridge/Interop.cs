@@ -164,6 +164,61 @@ namespace QuantConnect.Node.Bridge
             return array.ToString(Formatting.None);
         }
 
+        /// <summary>Reflection dump of the public API for the type generator (see ApiManifest.cs)</summary>
+        [JSExport]
+        public static string ApiManifest() => Bridge.ApiManifest.Build();
+
+        /// <summary>Diagnostic: checks that System.Reflection.Emit can define a runtime subclass (needed for JS custom data types)</summary>
+        [JSExport]
+        public static string TestReflectionEmit()
+        {
+            try
+            {
+                var builder = System.Reflection.Emit.AssemblyBuilder
+                    .DefineDynamicAssembly(new System.Reflection.AssemblyName("QcLeanEmitProbe"), System.Reflection.Emit.AssemblyBuilderAccess.Run)
+                    .DefineDynamicModule("MainModule")
+                    .DefineType("Probe", System.Reflection.TypeAttributes.Class | System.Reflection.TypeAttributes.Public, typeof(QuantConnect.Data.BaseData));
+                var type = builder.CreateType();
+                var instance = Activator.CreateInstance(type);
+                return $"ok: {type.FullName} : {type.BaseType.Name}, instance {instance.GetType().Name}";
+            }
+            catch (Exception e)
+            {
+                return "error: " + e;
+            }
+        }
+
+        /// <summary>Diagnostic: emits a subclass with an IL method body (needed for JS subclasses of managed types)</summary>
+        [JSExport]
+        public static string TestEmitOverride()
+        {
+            try
+            {
+                var builder = System.Reflection.Emit.AssemblyBuilder
+                    .DefineDynamicAssembly(new System.Reflection.AssemblyName("QcLeanEmitProbe2"), System.Reflection.Emit.AssemblyBuilderAccess.Run)
+                    .DefineDynamicModule("MainModule")
+                    .DefineType("Probe2", System.Reflection.TypeAttributes.Class | System.Reflection.TypeAttributes.Public, typeof(QuantConnect.Data.BaseData));
+                var baseMethod = typeof(QuantConnect.Data.BaseData).GetMethod("Clone", Type.EmptyTypes);
+                var method = builder.DefineMethod("Clone", System.Reflection.MethodAttributes.Public | System.Reflection.MethodAttributes.Virtual | System.Reflection.MethodAttributes.HideBySig, typeof(QuantConnect.Data.BaseData), Type.EmptyTypes);
+                var il = method.GetILGenerator();
+                var helper = typeof(Interop).GetMethod(nameof(ProbeHelper), System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Public);
+                il.Emit(System.Reflection.Emit.OpCodes.Ldarg_0);
+                il.Emit(System.Reflection.Emit.OpCodes.Call, helper);
+                il.Emit(System.Reflection.Emit.OpCodes.Ret);
+                builder.DefineMethodOverride(method, baseMethod);
+                var type = builder.CreateType();
+                var instance = (QuantConnect.Data.BaseData)Activator.CreateInstance(type);
+                var clone = instance.Clone();
+                return $"ok: clone is {clone.GetType().Name}, value {clone.Value}";
+            }
+            catch (Exception e)
+            {
+                return "error: " + e;
+            }
+        }
+
+        public static QuantConnect.Data.BaseData ProbeHelper(QuantConnect.Data.BaseData self) => new QuantConnect.Data.Market.TradeBar { Value = 42 };
+
         /// <summary>Materializes an enumerable: primitives → typed arrays / string[], objects → tagged handle array</summary>
         [JSExport]
         [return: JSMarshalAs<JSType.Any>]

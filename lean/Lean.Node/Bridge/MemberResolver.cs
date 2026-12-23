@@ -98,6 +98,20 @@ namespace QuantConnect.Node.Bridge
                 group.Event = members.OfType<EventInfo>().FirstOrDefault();
                 if (!group.IsEmpty) break;
             }
+            if (group.IsEmpty)
+            {
+                // acronyms: `ema` → EMA, `rsi` → RSI, `ohlc` → OHLC (the generated typings use camelCase for every member)
+                var members = GetMembers(type, ToPascal(jsName), flags | BindingFlags.IgnoreCase);
+                var exact = members.Select(m => m.Name).Distinct(StringComparer.Ordinal).ToArray();
+                if (exact.Length == 1)
+                {
+                    group.Name = exact[0];
+                    group.Methods = members.OfType<MethodInfo>().Where(m => !m.IsSpecialName).Distinct(MethodSignatureComparer.Instance).ToArray();
+                    group.Property = members.OfType<PropertyInfo>().FirstOrDefault(p => p.GetIndexParameters().Length == 0);
+                    group.Field = members.OfType<FieldInfo>().FirstOrDefault();
+                    group.Event = members.OfType<EventInfo>().FirstOrDefault();
+                }
+            }
             if (!isStatic && (jsName == "get" || jsName == "set"))
             {
                 group.Indexers = Indexers(type);

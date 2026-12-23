@@ -46,6 +46,7 @@ namespace QuantConnect.Node.Bridge
             {
                 typeof(QuantConnect.Algorithm.QCAlgorithm).Assembly,
                 typeof(QuantConnect.Algorithm.Framework.Alphas.AlphaModel).Assembly,
+                typeof(QuantConnect.Algorithm.Framework.Alphas.ConstantAlphaModel).Assembly,
                 typeof(QuantConnect.Algorithm.CSharp.BasicTemplateAlgorithm).Assembly,
                 typeof(QuantConnect.Indicators.SimpleMovingAverage).Assembly,
                 typeof(QuantConnect.Lean.Engine.Engine).Assembly,

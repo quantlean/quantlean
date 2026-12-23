@@ -1,6 +1,6 @@
 // Port of Algorithm.Python/BasicTemplateAlgorithm.py — expected statistics from Algorithm.CSharp/BasicTemplateAlgorithm.cs
 export class BasicTemplateAlgorithm extends QCAlgorithm {
-  private spy!: Symbol;
+  private spy!: QCSymbol;
 
   /** Initialise the data and resolution required, as well as the cash and start-end dates for your algorithm. */
   initialize(): void {

@@ -34,4 +34,14 @@ describe('bridge', () => {
     const error = packets.find((p) => p.type === 'RuntimeError');
     expect(error?.packet?.Message).toContain('boom from onData');
   }, 120_000);
+
+  test('member naming: camelCase, acronym methods, C# constant names, enums, string → Symbol, events, collections', async () => {
+    const { summary, packets, log } = await run('MemberNamingAlgorithm');
+    const error = packets.find((p) => p.type === 'RuntimeError');
+    expect(error?.packet?.Message ?? '').toBe('');
+    expect(summary.status).toBe('Completed');
+    // algorithm.log() goes to the result handler's log file, not to the engine log
+    const algorithmLog = fs.readFileSync(path.join(runsRoot, 'bridge', 'MemberNamingAlgorithm', 'MemberNamingAlgorithm-log.txt'), 'utf8');
+    expect(algorithmLog).toMatch(/bars \d+, ema updates \d+, ema \d+\.\d+/);
+  }, 120_000);
 });

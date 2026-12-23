@@ -37,7 +37,7 @@
   "type": "module",
   "main": "./index.mjs",
   "module": "./index.mjs",
-  "types": "./types.d.ts",
+  "types": "types/globals.d.ts",
   "exports": {
     ".": {
       "types": "./types.d.ts",
@@ -58,13 +58,17 @@
   "scripts": {
     "test": "vitest run",
     "test:regression": "QC_REGRESSION=all vitest run tests/regression/csharp.test.mjs",
-    "catalog": "node scripts/gen-regression-catalog.mjs"
+    "catalog": "node scripts/gen-regression-catalog.mjs",
+    "gen:api": "node scripts/gen-api.mjs",
+    "typecheck": "tsc -p tsconfig.json",
+    "test:bridge": "vitest run tests/bridge tests/typings tests/regression/typescript.test.mjs"
   },
   "sideEffects": false,
   "publishConfig": {
     "access": "public"
   },
   "devDependencies": {
+    "typescript": "^5.9.3",
     "vitest": "^5.1.2"
   }
 }

@@ -58,3 +58,11 @@
 - Порты: `BasicTemplateAlgorithm`, `BasicTemplateFrameworkAlgorithm` (конструкторы моделей фреймворка, массив `Symbol`, `TimeSpan`, enum'ы), `SecurityToSymbolRegressionAlgorithm` и `DefaultSchedulingSymbolRegressionAlgorithm` (`schedule.on`, строка→`Symbol`, `RegressionTestException` из JS), `CorrectConsolidatedBarTypeForTickTypesAlgorithm` (`consolidate`, `instanceof`, `quit`). **5/5 проходят**, плюс `tests/bridge` (исключение из `onData` → `RuntimeError`).
 - Диагностика перегрузок `QC_BRIDGE_TRACE=1`, экспорт `Interop.SetTrace`.
 - Полный прогон C# перезапущен на снимке рантайма (`tests/.runs/runtime-snapshot`): первый прогон был испорчен пересборками (`dotnet publish` переписывает бандл под работающими воркерами → 488 ложных `Crashed`).
+
+### Фаза 4 — ApiGen ([ADR-8](02-architecture-decisions.md))
+- `Interop.ApiManifest()` + `scripts/gen-api.mjs` → `api-manifest.json` (2762 типа, 2689 глобалов) и `types/globals.d.ts`. Первый `tsc` дал 31 ошибку четырёх видов: скрытие перегрузок в наследниках (домешиваем базовые перегрузки), статические члены generic-классов с `T` (→ `any`), наследование от прелюдийных интерфейсов (`extends` → declaration merging), rest-параметры с функциональным типом (скобки). Сейчас — 0 ошибок в strict-режиме.
+- Выяснилось, что сборка `QuantConnect.Algorithm.Framework` (ConstantAlphaModel и др.) не загружалась до `Init` — каталог типов её не видел; `Runtime.EnsureAssembliesLoaded()` теперь форсирует и её, а `TypeRegistry` зовёт его сам.
+- Мост: регистр имён — fallback без учёта регистра (`ema` → `EMA`); `installGlobals` скрывает `QuantConnect.Algorithm.CSharp`/`Node`/`Python` (доступны через `Lean.type`).
+- Тесты: `tests/typings` (имена глобалов в манифесте = имена в рантайме; `tsc -p tsconfig.json` по портам и фикстурам), фикстура `MemberNamingAlgorithm` (ema/sma, `Market.USA`, enum'ы, `string → Symbol`, события `.add`, `toArray`, `TimeSpan`).
+- Урок: поле TS-класса с именем члена API (`private ema!: ...`) затеняет метод (`this.ema` становится `undefined` — семантика define для полей класса); typecheck это ловит.
+- Проверено: `System.Reflection.Emit` работает в browser-wasm, включая тела методов через `ILGenerator` (пробы `TestReflectionEmit`, `TestEmitOverride`) — основа для JS-подклассов managed-типов.

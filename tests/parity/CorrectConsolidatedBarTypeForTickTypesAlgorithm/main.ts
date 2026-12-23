@@ -26,14 +26,14 @@ export class CorrectConsolidatedBarTypeForTickTypesAlgorithm extends QCAlgorithm
 
   private quoteTickConsolidationHandler(consolidatedBar: QuoteBar): void {
     if (!(consolidatedBar instanceof QuoteBar)) {
-      throw new Error(`Expected the consolidated bar to be of type QuoteBar but was ${consolidatedBar.constructor.name}`);
+      throw new Error(`Expected the consolidated bar to be of type QuoteBar but was ${(consolidatedBar as object).constructor.name}`);
     }
     this.quoteTickConsolidationHandlerCalled = true;
   }
 
   private tradeTickConsolidationHandler(consolidatedBar: TradeBar): void {
     if (!(consolidatedBar instanceof TradeBar)) {
-      throw new Error(`Expected the consolidated bar to be of type TradeBar but was ${consolidatedBar.constructor.name}`);
+      throw new Error(`Expected the consolidated bar to be of type TradeBar but was ${(consolidatedBar as object).constructor.name}`);
     }
     this.tradeTickConsolidationHandlerCalled = true;
   }
