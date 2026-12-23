@@ -53,7 +53,7 @@ dotnet publish -c Release
 
 Ключевые свойства `Lean.Node.csproj`:
 
-- `RuntimeIdentifier=browser-wasm`, `OutputType=Exe`, `PublishTrimmed=false`, `RunAOTCompilation=false` (пока интерпретатор).
+- `RuntimeIdentifier=browser-wasm`, `OutputType=Exe`, `PublishTrimmed=false`, `RunAOTCompilation=false` (интерпретатор; обоснование — ADR-16 в 02-architecture-decisions.md).
 - `WasmBuildNative=true` + `EmccExtraLDFlags=-sNODERAWFS=1` — Emscripten работает напрямую с файловой системой Node (см. 02-architecture-decisions.md).
 - `EmccMaximumHeapSize=4294967296`, `WasmEnableSIMD=true`, ICU включён (`InvariantGlobalization=false`).
 

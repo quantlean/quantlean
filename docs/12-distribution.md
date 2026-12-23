@@ -1,0 +1,58 @@
+# Дистрибутив npm (фаза 10)
+
+Цель фазы (PLAN.md §9, фаза 10): `npm pack` → тарбол; `npm install -g` даёт `qc-lean`; `runtime/` собирается `qc-lean build` на машине сопровождающего пакета; бандл платформонезависим. Критерий: `npm install -g` + `qc-lean init/create-project/backtest/live deploy` работают на чистой машине без .NET SDK.
+
+## Состав пакета
+
+`package.json` → `files`:
+
+| Путь | Что | Размер (распакованный) |
+|---|---|---|
+| `runtime/` (без `runtime/docs/`) | опубликованный `AppBundle` Lean.Node: `_framework/dotnet.js`, `dotnet.boot.js`, `dotnet.native.wasm`, 214 сборок `*.wasm` (LEAN + BCL), ICU `*.dat`, `main.mjs` | ~60 МБ |
+| `api-manifest.json`, `types/` | ApiGen: манифест API и `globals.d.ts` (6,7 МБ) | ~15 МБ |
+| `lib/`, `bin/`, `index.mjs`, `types.d.ts` | движок (загрузчик wasm, воркеры), мост, загрузчик стратегий, CLI, live, оптимизатор | <1 МБ |
+| `sample-data/` | SPY minute/hour/daily 2013-10, map/factor-файлы, market-hours, symbol-properties — копируется `init` в `data/` | 2 МБ |
+| `README.md`, `LICENSE` | | |
+
+Тарбол `qc-lean-0.1.0.tgz`: **20,7 МБ** сжатый, 70 МБ распакованный, 310 файлов. В пакет не входят `lean/` (форк и патчи), `scripts/`, `tests/`, `docs/`, `runtime/docs/*.xml` (нужны только ApiGen при `qc-lean build`).
+
+Зависимости времени выполнения — только `@babel/*` (транспиляция TS стратегий) и `dotenv`; .NET SDK не требуется: wasm-рантайм в пакете, `dotnet.js` исполняется самим Node (`NODERAWFS`, см. ADR в 02).
+
+## Сборка релиза
+
+```bash
+node scripts/apply-patches.mjs   # lean/upstream с патчами
+npm run build:runtime            # qc-lean build: dotnet publish → runtime/ (+ runtime/docs/*.xml), ApiGen → api-manifest.json, types/globals.d.ts
+npm run sample-data              # (при обновлении LEAN) data/ → sample-data/
+npm test                         # быстрые наборы
+npm run test:dist                # pack → install -g в временный prefix → init/create-project/backtest/live deploy без dotnet в PATH
+npm pack                         # prepack = scripts/check-dist.mjs
+```
+
+`scripts/check-dist.mjs` (хук `prepack`) не даёт собрать тарбол без рантайма (`runtime/_framework/dotnet.js`, `dotnet.boot.js`, `dotnet.native.wasm`, сборка `Lean.Node.*.wasm`), без `api-manifest.json`/`types/globals.d.ts`, `sample-data/`, `README.md`, и если `runtime/docs/` не исключён из `files`. Пишет в stderr: `npm pack --json` читает stdout.
+
+`runtime/` в `.gitignore`: артефакт сборки, в репозитории его нет, в пакет попадает с машины сопровождающего (как и планировалось). Версия пакета и `qc-lean --version` — из `package.json` (0.1.0 — первый устанавливаемый дистрибутив).
+
+## Поиск рантайма в установленном пакете
+
+`lib/engine/runtime-path.mjs`: `QC_LEAN_RUNTIME` → `engine-runtime` пользовательского конфига → `<пакет>/runtime` → `lean/Lean.Node/bin/.../AppBundle` (только checkout). При глобальной установке `<пакет>` = `<prefix>/lib/node_modules/qc-lean`, третий кандидат срабатывает без настройки. `qc-lean build --output DIR` на машине с SDK сохраняет `engine-runtime` для нестандартного места.
+
+## Типы в workspace
+
+`qc-lean init` делает `node_modules/qc-lean` → symlink (junction на Windows) на установленный пакет и `tsconfig.json` с `"types": ["qc-lean/types/globals"]`, так что `tsc`/редактор видят глобалы LEAN и `qc-lean/live`, `qc-lean/types/live`. В рантайме ссылка не нужна: глобалы ставит сам CLI (ClientLoader), `import ... from 'qc-lean'` разрешается алиасом загрузчика.
+
+## Тест дистрибутива
+
+`tests/dist/pack.test.mjs` (`npm run test:dist`, пропуск при `QC_DIST_TEST=0`):
+
+1. `npm pack --json` в временную папку: в списке файлов есть `runtime/_framework/dotnet.js`, нет `runtime/docs/`, `lean/`, `scripts/`, `tests/`, `docs/`.
+2. `npm install -g --prefix <tmp>` тарбола (зависимости Babel ставятся из реестра) → `<prefix>/bin/qc-lean`.
+3. Установленный CLI запускается с `PATH` из папки node и системных `bin` — `command -v dotnet` там не находит ничего: `--version`, `init` (lean.json, data/ с sample-data), `create-project`, `backtest` (`Total Orders 1`, `Purchased Stock`, `backtests/<ts>/` с summary и log), `tsc --noEmit` проекта против типов установленного пакета, `live deploy --brokerage "Paper Trading" --data-provider-live replay -d` (replay-фикстура) до первого `Filled` в `live/<ts>/log.txt`, `live stop` снимает pid-файл.
+4. В установленном пакете есть `runtime/_framework/dotnet.native.wasm`, `types/globals.d.ts`, `api-manifest.json`, `sample-data/equity`; нет `lean/` и `runtime/docs`.
+
+## Отклонения от плана и ограничения
+
+- **AOT не включён** (план: «AOT-сборка как default, интерпретатор — `--debug local-platform`»). Рантайм — Mono-интерпретатор (`RunAOTCompilation=false`): AOT всех сборок LEAN удлиняет публикацию с ~2 минут до десятков минут, требует Emscripten-тулчейна на машине сопровождающего и многократно увеличивает `dotnet.native.wasm` (>100 МБ до сжатия — у npm нет жёсткого лимита, но установка и старт воркера на каждый бэктест заметно тяжелеют). Показатели интерпретатора задокументированы в 01/05 (старт 250 мс, корпус регрессии проходит). Переключение — `-p:RunAOTCompilation=true` в `qc-lean build` (флаг не выведен в CLI, пока нет измерений выигрыша на реальных стратегиях); `--debug local-platform` сейчас не нужен — интерпретатор и есть единственный режим.
+- Проверено на Linux x64 (этот контейнер). macOS/Windows: бандл платформонезависим (wasm + JS), пути в `lib/` собираются через `path.join`, symlink типов на Windows — junction; но прогон `tests/dist` на этих ОС не делался.
+- `npm install -g` тянет `@babel/*` из реестра — офлайн-установка невозможна без зеркала.
+- Публикация в реестр (`npm publish`) не выполнялась: нужен аккаунт сопровождающего.

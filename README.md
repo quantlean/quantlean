@@ -1,0 +1,127 @@
+# qc-lean
+
+[QuantConnect LEAN](https://github.com/QuantConnect/Lean) for Node.js: backtest, optimize and live-trade **TypeScript strategies** with the real LEAN engine, running as WebAssembly inside Node. No Docker, no .NET SDK, no Python: `npm install -g qc-lean` is the whole setup.
+
+- The full LEAN engine (algorithm framework, securities, indicators, brokerage models, result handlers) compiled to wasm with the .NET `browser-wasm` runtime and loaded in a worker thread.
+- Strategies are TypeScript (or JavaScript) classes extending `QCAlgorithm`, with the complete LEAN API typed in `types/globals.d.ts` (generated from the engine's own metadata and XML docs).
+- A command line compatible with [lean-cli](https://github.com/QuantConnect/lean-cli): `init`, `create-project`, `backtest`, `optimize`, `live deploy|stop|submit-order|cancel-order|liquidate`, `data generate|download`, `logs`, `config`.
+- Brokerages and live data feeds are JavaScript modules (`modules/<name>.brokerage.ts`, `modules/<name>.data.ts`) with a small contract; a paper brokerage and a replay data feed are included.
+- Results are LEAN results: the same JSON files, statistics and log format lean-cli produces, so existing tooling keeps working.
+
+The engine is a patched LEAN (patches are conditional on running in wasm and keep behaviour identical: the regression corpus of LEAN's own algorithms is replayed against their expected statistics in this repository's tests).
+
+## Requirements
+
+- Node.js 20 or newer (22 recommended). Linux, macOS and Windows: the engine bundle is platform independent.
+- About 70 MB on disk for the package (the wasm runtime is 60 MB).
+
+## Quick start
+
+```bash
+npm install -g qc-lean
+mkdir my-quant && cd my-quant
+qc-lean init --language typescript      # lean.json, data/ with sample data, tsconfig for the LEAN typings
+qc-lean create-project "My Project"     # My Project/main.ts, config.json, research.ipynb placeholder
+qc-lean backtest "My Project"           # → My Project/backtests/<timestamp>/ with LEAN result files
+```
+
+The generated `main.ts`:
+
+```ts
+export class MyProject extends QCAlgorithm {
+  private spy!: QCSymbol;
+
+  initialize(): void {
+    this.setStartDate(2013, 10, 7);
+    this.setEndDate(2013, 10, 11);
+    this.setCash(100000);
+    this.spy = this.addEquity('SPY', Resolution.Minute).symbol;
+  }
+
+  onData(data: Slice): void {
+    if (!this.portfolio.invested) {
+      this.setHoldings(this.spy, 1);
+      this.debug('Purchased Stock');
+    }
+  }
+}
+```
+
+Every LEAN type is a global (`QCAlgorithm`, `Resolution`, `Slice`, `SimpleMovingAverage`, `OrderStatus`, ...), with camelCase members as in LEAN's Python API; `import { ... } from 'qc-lean'` works too. The engine runs each backtest in its own worker thread, so an infinite loop or a crash in a strategy never takes the CLI down.
+
+## Commands
+
+| Command | Description |
+|---|---|
+| `qc-lean init [--language typescript\|javascript]` | Create a workspace: `lean.json`, `data/` (sample SPY data, market hours, symbol properties), TypeScript configuration. |
+| `qc-lean create-project NAME` | Create a project with a sample strategy and `config.json`. |
+| `qc-lean backtest PROJECT [--output DIR] [--parameter NAME VALUE]... [--debug local-platform] [-d]` | Run a backtest; results in `PROJECT/backtests/<timestamp>/`. |
+| `qc-lean optimize PROJECT [--strategy "Grid Search"\|"Euler Search"] [--target "Sharpe Ratio"] [--target-direction max\|min] [--parameter NAME MIN MAX STEP]... [--constraint "Drawdown < 0.25"]... [--estimate] [--max-concurrent-backtests N]` | Parameter optimization with LEAN's Grid and Euler search strategies, backtests running in parallel workers; results in `PROJECT/optimizations/<timestamp>/`. |
+| `qc-lean live deploy PROJECT --brokerage NAME --data-provider-live NAME [-d]` | Live trading with a JavaScript brokerage and data feed module (`Paper Trading` and `replay` are built in). |
+| `qc-lean live stop\|liquidate\|submit-order\|cancel-order\|update-order PROJECT ...` | Control a running deployment through command files, like lean-cli. |
+| `qc-lean data generate --start yyyyMMdd --symbol-count N [--resolution Minute] [--security-type Equity] ...` | Random market data with LEAN's RandomDataGenerator. |
+| `qc-lean data download --data-provider-historical MODULE --ticker A,B --resolution Minute --start yyyyMMdd [--end yyyyMMdd]` | Historical data from a JavaScript data provider module written as LEAN zip files into `data/`. |
+| `qc-lean logs [--backtest\|--live\|--optimization] [--project NAME]` | Show the latest log. |
+| `qc-lean config set\|get\|list\|unset` | User settings (`default-language`, `engine-runtime`, ...). |
+| `qc-lean build` | Rebuild the wasm engine from a source checkout (needs the .NET 10 SDK; not needed for using the package). |
+
+`qc-lean COMMAND --help` lists every option. Project layout, `config.json` parameters (`this.getParameter('name')`), `lean.json` and the `backtests/`, `live/`, `optimizations/` folders follow lean-cli so projects can move between the two.
+
+## Writing brokerages and data feeds
+
+A live deployment loads two modules from the workspace or the project:
+
+```ts
+// modules/my.data.ts — a live data feed
+import type { LeanDataProvider, LiveEngine, LiveSubscription } from 'qc-lean/types/live';
+
+export default class MyData implements LeanDataProvider {
+  private engine!: LiveEngine;
+  initialize(engine: LiveEngine) { this.engine = engine; }
+  subscribe(sub: LiveSubscription) { /* start a stream, then this.engine.pushTradeBars(sub.symbolId, bars) */ }
+  unsubscribe(sub: LiveSubscription) {}
+  // optional: lets `qc-lean data download --data-provider-historical my` use this module
+  async getHistory(request) { return null; }
+}
+```
+
+```ts
+// modules/my.brokerage.ts — a brokerage
+import { LeanBrokerage } from 'qc-lean/live';
+
+export default class MyBrokerage extends LeanBrokerage {
+  async connect() { /* ...; */ this.emit('connected'); }
+  async placeOrder(order) { /* send; */ this.orderEvent(order, 'Submitted'); return true; }
+  async cancelOrder(order) { return true; }
+  async updateOrder(order) { return false; }
+  async getCashBalance() { return [{ currency: 'USD', amount: 100000 }]; }
+  async getAccountHoldings() { return []; }
+  async getOpenOrders() { return []; }
+}
+```
+
+The engine asks the brokerage synchronously from the wasm thread (orders, balances, holdings) through a bridge that keeps the asynchronous JavaScript side free: a brokerage can `await` network calls while LEAN waits for the answer. Market data is pushed and delivered to `onData` on the next engine step (100 ms by default).
+
+## How it works
+
+- `lean/Lean.Node` is a .NET project that references the LEAN engine and publishes it for `browser-wasm`; small, wasm-only patches to LEAN replace threads with a step-based loop (the engine advances on a timer instead of running blocking threads).
+- `lib/engine` boots the runtime in a worker thread, feeds it a lean-cli style configuration and streams logs and result packets back.
+- `lib/bridge` is the JavaScript ↔ C# object bridge: strategies are plain classes; the engine calls `initialize`, `onData`, scheduled events, indicator callbacks and so on through proxies with overload resolution, and every LEAN object is reachable as a typed proxy.
+- `lib/loader` compiles TypeScript strategies with Babel at load time (no build step), with `.env` files and `config/*.config.*` hooks for workspace customization.
+
+The design, the patch list, the test strategy and the work log are documented in [`docs/`](docs/) (in Russian).
+
+## Development
+
+```bash
+git clone https://github.com/qc-lean/leanjs && cd leanjs && npm install
+node scripts/apply-patches.mjs      # clones LEAN into lean/upstream and applies lean/patches
+npm run build:runtime               # dotnet publish → runtime/ (needs the .NET 10 SDK with the wasm-tools workload)
+npm run gen:api                     # api-manifest.json + types/globals.d.ts from the published assemblies
+npm test                            # vitest: bridge, CLI, live, optimizer, regression smoke
+QC_REGRESSION=all npm run test:regression   # all LEAN regression algorithms against their expected statistics
+```
+
+## License
+
+MIT. LEAN is Apache 2.0, © QuantConnect Corporation; the engine bundle in this package is a build of LEAN with the patches in `lean/patches/`.

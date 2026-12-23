@@ -91,3 +91,8 @@ QC_INCLUDE_KNOWN=1 ...                            # запускать и алг
 - `tests/cli/optimize.test.mjs` — `qc-lean optimize` на фикстуре `tests/cli/fixtures/param-sma` (SMA-тренд с параметрами `period`/`exit` на SPY sample-data): валидация, `--estimate`, Grid из трёх бэктестов по два параллельно (разные Sharpe, оптимум = максимум, `logs --optimization`), `--optimizer-config` с Euler и невыполнимым ограничением.
 - `tests/cli/data.test.mjs` — `data generate` (валидация до движка; Daily Equity ×2 c seed → zip + map/factor + coarse; бэктест читает сгенерированный тикер) и `data download` (replay-провайдер с `getHistory` из `lean/upstream/Data` → zip в workspace побайтно равны источнику; бэктест стартового проекта на них; ошибки).
 - `tests/cli/build.test.mjs` — `qc-lean build`: `--help`, проверки исходников/SDK; полная сборка только с `QC_BUILD_TEST=1`.
+
+## Фаза 10: дистрибутив
+
+- `tests/dist/pack.test.mjs` (`npm run test:dist`, `QC_DIST_TEST=0` — пропуск): `npm pack --json` → `npm install -g --prefix <tmp>` → установленный `qc-lean` с `PATH` без dotnet и без checkout: `--version`, `init`, `create-project`, `backtest`, `tsc --noEmit` проекта по типам установленного пакета, `live deploy` (Paper Trading + replay) до первого `Filled`, `live stop`. Проверяет также состав тарбола (есть `runtime/_framework/dotnet.js`, нет `runtime/docs/`, `lean/`, `scripts/`, `tests/`, `docs/`). Требует доступ к реестру npm (Babel). ~40 с.
+- `scripts/check-dist.mjs` — prepack-проверка готовности пакета (запускается `npm pack`/`npm publish`, вручную — `npm run check:dist`).

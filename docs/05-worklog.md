@@ -16,7 +16,7 @@
 | 7. Live-контур C# | ✅ | replay 5 дней SPY minute через live-контур на `PaperBrokerage` = бэктест того же периода: 11 сделок (id, время, количество, цена, комиссия), 5 scheduled-событий по `ManualTimeProvider` с теми же ценами, `cash/fees/qty/equity` в `onEndOfAlgorithm` равны; `qc-lean live stop` → `onEndOfAlgorithm` → финальные результаты; `tests/live` 8/8 (~50 с) |
 | 8. JS-брокер, live-команды | ✅ | симулятор биржи в transport-воркере: тики в `onData` с медианной задержкой 2 мс (≤ шаг 100 мс), `marketOrder` → Submitted → Filled через `emitOrderEvent`, update/cancel через события, обрыв → `onBrokerageDisconnect`, восстановление → `onBrokerageReconnect` + сверка, дедлайн переподключения → runtime error; `live submit-order/cancel-order/stop` с JS-брокером; `static options` → флаги CLI; `tests/live` 16/16 |
 | 9. optimize/data/build | ✅ | `optimize` (порт Grid/Euler на JS, пул воркеров), `data generate` (RandomDataGenerator в wasm), `data download` (`getHistory` провайдера → LeanDataWriter), `build`; [11-optimize-data-build.md](11-optimize-data-build.md) |
-| 10. Дистрибутив | ⏳ | |
+| 10. Дистрибутив | ✅ (Linux; AOT не включён) | `npm pack` 20,7 МБ с рантаймом; `npm install -g` тарбола во временный prefix → `qc-lean init/create-project/backtest/live deploy` без `dotnet` в PATH — `tests/dist/pack.test.mjs`; [12-distribution.md](12-distribution.md) |
 
 ## 2026-12-23
 
@@ -168,3 +168,13 @@
 5. **`build`** (`lib/cli/commands/build.mjs`): поиск `dotnet`, проверки исходников, `dotnet publish`, копия AppBundle + XML-доков в `runtime/`, `gen-api.mjs --runtime`, `config set engine-runtime` при нестандартном `--output`. Тест `tests/cli/build.test.mjs` (полная сборка — `QC_BUILD_TEST=1`).
 6. **Регрессия по пути**: при выносе `packHistory` из transport-worker удалён импорт `packTradeBars/packQuoteBars/packTicks`, которыми пользуется путь пушей (`pushTicks`) — `tests/live/brokerage.test.mjs` завис после `connected` (исключение в воркере транспорта глоталось). Найдено `git stash` одного файла + прогон smoke-скрипта; импорт возвращён. Урок: smoke брокера надо гонять после любой правки transport-worker, а не только `tests/cli`.
 7. **Проверки**: `tests/cli tests/live tests/bridge tests/typings tests/optimizer` зелёные; регрессионный smoke 16/16; полный TS-корпус паритета (фоновый прогон после патчей движка фаз 8–9): 342 passed, 3 skipped за 52 мин; `tsc` 0 ошибок; `npm run gen:api` перегенерировал `api-manifest.json`/`globals.d.ts` (скрыты `QuantConnect.ToolBox`, `QuantConnect.Node.Tooling`).
+
+## Фаза 10: дистрибутив npm
+
+Подробности — [12-distribution.md](12-distribution.md); решение — ADR-16.
+
+1. **Состав пакета.** `files` уже включал `runtime/`; добавлено исключение `!runtime/docs/` (XML-доки нужны только ApiGen), `README.md` (его не было, хотя он был в `files`), версия 0.1.0. `runtime/` собран `node bin/qc-lean.mjs build --skip-publish --skip-api` из текущей публикации (61 МБ, 214 сборок `.wasm`). Тарбол: 20,7 МБ сжатый / 70 МБ распакованный / 310 файлов.
+2. **`scripts/check-dist.mjs`** на хуке `prepack`: рантайм (`dotnet.js`, `dotnet.boot.js`, `dotnet.native.wasm`, `Lean.Node.*.wasm`), `api-manifest.json`, `types/globals.d.ts`, `sample-data/`, `README.md`, исключение `runtime/docs/`. Первый вариант проверял `blazor.boot.json` — в .NET 10 манифест загрузки называется `dotnet.boot.js`; и печатал в stdout — ломал `npm pack --json` (тест читал «qc-lean check-dist: ok» как JSON). Исправлено: `dotnet.boot.js`, вывод в stderr.
+3. **`tests/dist/pack.test.mjs`** (`npm run test:dist`): `npm pack --json` → `npm install -g --prefix <tmp>` → установленный CLI с `PATH` без dotnet: `--version`, `init`, `create-project`, `backtest` (1 ордер, `Purchased Stock`, файлы результата), `tsc --noEmit` проекта против типов установленного пакета (`tsconfig.json` лежит в проекте, а не в workspace — первая версия теста искала его не там), `live deploy … Paper Trading / replay -d` до первого `Filled`, `live stop`. 3/3 за 39 с (из них установка Babel из реестра ~8 с).
+4. **AOT не включён** — отклонение от плана, обоснование в ADR-16 и 12-distribution.md. macOS/Windows не проверялись (бандл платформонезависим, пути через `path.join`, junction для symlink типов).
+5. **Проверки**: `tests/dist` 3/3; `node scripts/check-dist.mjs` ok; `npm pack` без предупреждений.
