@@ -1,0 +1,515 @@
+diff --git a/Common/Data/DataMonitor.cs b/Common/Data/DataMonitor.cs
+index f2b9f0d..7a45a71 100644
+--- a/Common/Data/DataMonitor.cs
++++ b/Common/Data/DataMonitor.cs
+@@ -200,6 +200,12 @@ namespace QuantConnect.Data
+ 
+                 _cancellationTokenSource = new CancellationTokenSource();
+ 
++                if (OperatingSystem.IsBrowser())
++                {
++                    // single threaded runtime (wasm): no request rate thread
++                    return;
++                }
++
+                 _requestRateCalculationThread = new Thread(() =>
+                 {
+                     while (!_cancellationTokenSource.Token.WaitHandle.WaitOne(3000))
+diff --git a/Common/Extensions.cs b/Common/Extensions.cs
+index e4c8e45..8717e76 100644
+--- a/Common/Extensions.cs
++++ b/Common/Extensions.cs
+@@ -1124,7 +1124,10 @@ namespace QuantConnect
+         public static string ToMD5(this string str)
+         {
+             var builder = new StringBuilder(32);
+-            var data = MD5.HashData(Encoding.UTF8.GetBytes(str));
++            // browser-wasm has no MD5 implementation
++            var data = OperatingSystem.IsBrowser()
++                ? Util.ManagedMd5.HashData(Encoding.UTF8.GetBytes(str))
++                : MD5.HashData(Encoding.UTF8.GetBytes(str));
+             for (var i = 0; i < 16; i++)
+             {
+                 builder.Append(data[i].ToStringInvariant("x2"));
+@@ -2442,6 +2445,11 @@ namespace QuantConnect
+         /// <returns>The MD5 hash</returns>
+         public static byte[] GetMD5Hash(this Stream stream)
+         {
++            if (OperatingSystem.IsBrowser())
++            {
++                // browser-wasm has no MD5 implementation
++                return Util.ManagedMd5.HashData(stream);
++            }
+             using (var md5 = MD5.Create())
+             {
+                 return md5.ComputeHash(stream);
+diff --git a/Common/Isolator.cs b/Common/Isolator.cs
+index 511a945..05a7681 100644
+--- a/Common/Isolator.cs
++++ b/Common/Isolator.cs
+@@ -57,6 +57,13 @@ namespace QuantConnect
+         /// <returns>True if algorithm exited successfully, false if cancelled because it exceeded limits.</returns>
+         public bool ExecuteWithTimeLimit(TimeSpan timeSpan, Func<IsolatorLimitResult> withinCustomLimits, Action codeBlock, long memoryCap = 1024, int sleepIntervalMillis = 1000, WorkerThread workerThread = null)
+         {
++            if (OperatingSystem.IsBrowser())
++            {
++                // single threaded runtime (wasm): no monitor thread, run the code block inline
++                codeBlock();
++                return true;
++            }
++
+             workerThread?.Add(codeBlock);
+ 
+             var task = workerThread == null
+diff --git a/Common/Util/Composer.cs b/Common/Util/Composer.cs
+index 9cb00c1..ca3c555 100644
+--- a/Common/Util/Composer.cs
++++ b/Common/Util/Composer.cs
+@@ -32,6 +32,15 @@ using QuantConnect.Logging;
+ 
+ namespace QuantConnect.Util
+ {
++    /// <summary>
++    /// Marks an assembly whose exported types should be considered by the <see cref="Composer"/>
++    /// when running on a runtime without assemblies on disk (wasm)
++    /// </summary>
++    [AttributeUsage(AttributeTargets.Assembly)]
++    public sealed class ComposerPluginAssemblyAttribute : Attribute
++    {
++    }
++
+     /// <summary>
+     /// Provides methods for obtaining exported MEF instances
+     /// </summary>
+@@ -59,6 +68,13 @@ namespace QuantConnect.Util
+         /// </summary>
+         public Composer()
+         {
++            if (OperatingSystem.IsBrowser())
++            {
++                // wasm: there are no assemblies on disk, use the ones already loaded in the app domain
++                LoadPartsFromLoadedAssemblies();
++                return;
++            }
++
+             // Determine what directory to grab our assemblies from if not defined by 'composer-dll-directory' configuration key
+             var dllDirectoryString = Config.Get("composer-dll-directory");
+             if (string.IsNullOrWhiteSpace(dllDirectoryString))
+@@ -346,6 +362,48 @@ namespace QuantConnect.Util
+             }
+         }
+ 
++        private void LoadPartsFromLoadedAssemblies()
++        {
++            var exportedTypes = new List<Type>();
++            var catalogs = new List<ComposablePartCatalog>();
++            foreach (var assembly in AppDomain.CurrentDomain.GetAssemblies())
++            {
++                var name = assembly.GetName().Name ?? string.Empty;
++                if (assembly.IsDynamic || name.StartsWith("System", StringComparison.Ordinal) || name.StartsWith("Microsoft", StringComparison.Ordinal)
++                    || name == "mscorlib" || name == "netstandard")
++                {
++                    continue;
++                }
++                try
++                {
++                    var isLean = name.StartsWith($"{nameof(QuantConnect)}.", StringComparison.InvariantCulture)
++                        || assembly == Assembly.GetEntryAssembly()
++                        || assembly.GetCustomAttributes(typeof(ComposerPluginAssemblyAttribute), false).Length > 0;
++                    if (isLean)
++                    {
++                        foreach (var type in assembly.ExportedTypes.Where(type => !type.IsAbstract && !type.IsInterface && !type.IsEnum))
++                        {
++                            exportedTypes.Add(type);
++                        }
++                    }
++                    var asmCatalog = new AssemblyCatalog(assembly);
++                    if (asmCatalog.Parts.Any())
++                    {
++                        catalogs.Add(asmCatalog);
++                    }
++                }
++                catch (Exception ex)
++                {
++                    Log.Trace($"Composer.LoadPartsFromLoadedAssemblies({name}): Skipping {ex.GetType().Name}: {ex.Message}");
++                }
++            }
++
++            _exportedTypes = exportedTypes;
++            var aggregate = new AggregateCatalog(catalogs);
++            _compositionContainer = new CompositionContainer(aggregate);
++            _composableParts = _compositionContainer.Catalog.Parts.ToList();
++        }
++
+         private void LoadPartsSafely(IEnumerable<string> files)
+         {
+             try
+diff --git a/Common/Util/ManagedMd5.cs b/Common/Util/ManagedMd5.cs
+new file mode 100644
+index 0000000..f7791ba
+--- /dev/null
++++ b/Common/Util/ManagedMd5.cs
+@@ -0,0 +1,113 @@
++/*
++ * QUANTCONNECT.COM - Democratizing Finance, Empowering Individuals.
++ * Lean Algorithmic Trading Engine v2.0. Copyright 2014 QuantConnect Corporation.
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++*/
++
++using System;
++using System.IO;
++
++namespace QuantConnect.Util
++{
++    /// <summary>
++    /// Pure managed MD5 (RFC 1321). The browser-wasm runtime does not provide <see cref="System.Security.Cryptography.MD5"/>,
++    /// so <see cref="Extensions.ToMD5"/> and <see cref="Extensions.GetMD5Hash"/> fall back to this implementation there.
++    /// MD5 is only used for cache file names and order list hashes, never for security.
++    /// </summary>
++    public static class ManagedMd5
++    {
++        private static readonly uint[] K = new uint[64];
++        private static readonly int[] S =
++        {
++            7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22,
++            5, 9, 14, 20, 5, 9, 14, 20, 5, 9, 14, 20, 5, 9, 14, 20,
++            4, 11, 16, 23, 4, 11, 16, 23, 4, 11, 16, 23, 4, 11, 16, 23,
++            6, 10, 15, 21, 6, 10, 15, 21, 6, 10, 15, 21, 6, 10, 15, 21
++        };
++
++        static ManagedMd5()
++        {
++            for (var i = 0; i < 64; i++)
++            {
++                K[i] = (uint)(Math.Abs(Math.Sin(i + 1)) * 4294967296.0);
++            }
++        }
++
++        /// <summary>
++        /// Computes the MD5 digest of the given bytes
++        /// </summary>
++        public static byte[] HashData(byte[] input)
++        {
++            var a0 = 0x67452301u;
++            var b0 = 0xefcdab89u;
++            var c0 = 0x98badcfeu;
++            var d0 = 0x10325476u;
++
++            var paddedLength = ((input.Length + 8) / 64 + 1) * 64;
++            var message = new byte[paddedLength];
++            Buffer.BlockCopy(input, 0, message, 0, input.Length);
++            message[input.Length] = 0x80;
++            var bitLength = (ulong)input.Length * 8;
++            for (var i = 0; i < 8; i++)
++            {
++                message[paddedLength - 8 + i] = (byte)(bitLength >> (8 * i));
++            }
++
++            var m = new uint[16];
++            for (var offset = 0; offset < paddedLength; offset += 64)
++            {
++                for (var i = 0; i < 16; i++)
++                {
++                    m[i] = BitConverter.ToUInt32(message, offset + i * 4);
++                }
++
++                uint a = a0, b = b0, c = c0, d = d0;
++                for (var i = 0; i < 64; i++)
++                {
++                    uint f;
++                    int g;
++                    if (i < 16) { f = (b & c) | (~b & d); g = i; }
++                    else if (i < 32) { f = (d & b) | (~d & c); g = (5 * i + 1) % 16; }
++                    else if (i < 48) { f = b ^ c ^ d; g = (3 * i + 5) % 16; }
++                    else { f = c ^ (b | ~d); g = (7 * i) % 16; }
++
++                    var temp = d;
++                    d = c;
++                    c = b;
++                    var x = a + f + K[i] + m[g];
++                    b = b + ((x << S[i]) | (x >> (32 - S[i])));
++                    a = temp;
++                }
++                a0 += a; b0 += b; c0 += c; d0 += d;
++            }
++
++            var result = new byte[16];
++            Buffer.BlockCopy(BitConverter.GetBytes(a0), 0, result, 0, 4);
++            Buffer.BlockCopy(BitConverter.GetBytes(b0), 0, result, 4, 4);
++            Buffer.BlockCopy(BitConverter.GetBytes(c0), 0, result, 8, 4);
++            Buffer.BlockCopy(BitConverter.GetBytes(d0), 0, result, 12, 4);
++            return result;
++        }
++
++        /// <summary>
++        /// Computes the MD5 digest of a stream (read to the end)
++        /// </summary>
++        public static byte[] HashData(Stream stream)
++        {
++            using (var memory = new MemoryStream())
++            {
++                stream.CopyTo(memory);
++                return HashData(memory.ToArray());
++            }
++        }
++    }
++}
+diff --git a/Engine/DataFeeds/SubscriptionUtils.cs b/Engine/DataFeeds/SubscriptionUtils.cs
+index 5f9c5b0..e809ac6 100644
+--- a/Engine/DataFeeds/SubscriptionUtils.cs
++++ b/Engine/DataFeeds/SubscriptionUtils.cs
+@@ -81,14 +81,26 @@ namespace QuantConnect.Lean.Engine.DataFeeds
+                 return GetEndedSubscription(request);
+             }
+             var exchangeHours = request.Security.Exchange.Hours;
+-            var enqueueable = new EnqueueableEnumerator<SubscriptionData>(true);
+             var timeZoneOffsetProvider = new TimeZoneOffsetProvider(request.ExchangeHours.TimeZone, request.StartTimeUtc, request.EndTimeUtc);
+-            var subscription = new Subscription(request, enqueueable, timeZoneOffsetProvider);
++            Subscription subscription;
++            EnqueueableEnumerator<SubscriptionData> enqueueable = null;
++            SynchronousProducerEnumerator<SubscriptionData> synchronous = null;
++            if (OperatingSystem.IsBrowser())
++            {
++                // single threaded runtime (wasm): the subscription pulls from the enumerator directly, no worker
++                synchronous = new SynchronousProducerEnumerator<SubscriptionData>(enumerator);
++                subscription = new Subscription(request, synchronous, timeZoneOffsetProvider);
++            }
++            else
++            {
++                enqueueable = new EnqueueableEnumerator<SubscriptionData>(true);
++                subscription = new Subscription(request, enqueueable, timeZoneOffsetProvider);
++            }
+             var config = subscription.Configuration;
+             enablePriceScale = enablePriceScale && config.PricesShouldBeScaled();
+             var lastTradableDate = DateTime.MinValue;
+ 
+-            ScheduleEnumerator(config.Symbol, enumerator, enqueueable, data =>
++            Func<BaseData, SubscriptionData> processDataPoint = data =>
+             {
+                 // Use our config filter to see if we should emit this
+                 // This currently catches Auxiliary data that we don't want to emit
+@@ -125,11 +137,104 @@ namespace QuantConnect.Lean.Engine.DataFeeds
+                     data,
+                     requestMode,
+                     enablePriceScale ? request.Configuration.PriceScaleFactor : null);
+-            });
++            };
++
++            if (synchronous != null)
++            {
++                synchronous.SetProcessor(processDataPoint);
++            }
++            else
++            {
++                ScheduleEnumerator(config.Symbol, enumerator, enqueueable, processDataPoint);
++            }
+ 
+             return subscription;
+         }
+ 
++        /// <summary>
++        /// Enumerator which applies the worker logic of <see cref="ScheduleEnumerator{T}"/> synchronously,
++        /// pulling from the source enumerator on demand. Used on single threaded runtimes (wasm)
++        /// </summary>
++        private sealed class SynchronousProducerEnumerator<T> : IEnumerator<T>
++            where T : class
++        {
++            private readonly IEnumerator<BaseData> _source;
++            private readonly bool _endOnNullDataPoint;
++            private Func<BaseData, T> _processDataPoint;
++            private bool _ended;
++
++            public T Current { get; private set; }
++            object System.Collections.IEnumerator.Current => Current;
++
++            public SynchronousProducerEnumerator(IEnumerator<BaseData> source, Func<BaseData, T> processDataPoint = null, bool endOnNullDataPoint = false)
++            {
++                _source = source;
++                _processDataPoint = processDataPoint;
++                _endOnNullDataPoint = endOnNullDataPoint;
++            }
++
++            public void SetProcessor(Func<BaseData, T> processDataPoint)
++            {
++                _processDataPoint = processDataPoint;
++            }
++
++            public bool MoveNext()
++            {
++                if (_ended)
++                {
++                    return false;
++                }
++                try
++                {
++                    while (_source.MoveNext())
++                    {
++                        var data = _source.Current;
++                        if (data == null && _endOnNullDataPoint)
++                        {
++                            break;
++                        }
++
++                        var processedDataPoint = _processDataPoint(data);
++                        if (data != null && processedDataPoint == null)
++                        {
++                            // filtered out
++                            continue;
++                        }
++
++                        Current = processedDataPoint;
++                        return true;
++                    }
++                }
++                catch (Exception exception)
++                {
++                    Log.Error(exception, "Synchronous enumerator exception.");
++                }
++
++                End();
++                return false;
++            }
++
++            private void End()
++            {
++                if (!_ended)
++                {
++                    _ended = true;
++                    Current = null;
++                    _source.DisposeSafely();
++                }
++            }
++
++            public void Reset()
++            {
++                throw new NotImplementedException();
++            }
++
++            public void Dispose()
++            {
++                End();
++            }
++        }
++
+         /// <summary>
+         /// Sets up a worker task to enumerate the given enumerator, feeding a blocking <see cref="EnqueueableEnumerator{T}"/> which is returned.
+         /// Useful for enumerators which perform blocking IO, like the live warmup enumerators performing history requests, so that they run
+@@ -141,6 +246,11 @@ namespace QuantConnect.Lean.Engine.DataFeeds
+         /// <returns>A blocking enumerator providing the data</returns>
+         public static IEnumerator<BaseData> ScheduleEnumerator(Symbol symbol, IEnumerator<BaseData> enumerator)
+         {
++            if (OperatingSystem.IsBrowser())
++            {
++                // single threaded runtime (wasm): consume the enumerator directly
++                return new SynchronousProducerEnumerator<BaseData>(enumerator, data => data, endOnNullDataPoint: true);
++            }
+             var enqueueable = new EnqueueableEnumerator<BaseData>(blocking: true);
+             ScheduleEnumerator(symbol, enumerator, enqueueable, data => data, endOnNullDataPoint: true);
+             return enqueueable;
+diff --git a/Engine/Engine.cs b/Engine/Engine.cs
+index c237069..7294983 100644
+--- a/Engine/Engine.cs
++++ b/Engine/Engine.cs
+@@ -74,7 +74,10 @@ namespace QuantConnect.Lean.Engine
+             _liveMode = liveMode;
+             SystemHandlers = systemHandlers;
+             AlgorithmHandlers = algorithmHandlers;
+-            _marketHoursDatabaseTask = Task.Run(StaticInitializations);
++            _marketHoursDatabaseTask = OperatingSystem.IsBrowser()
++                // single threaded runtime (wasm): initialize synchronously
++                ? Task.FromResult(StaticInitializations())
++                : Task.Run(StaticInitializations);
+         }
+ 
+         /// <summary>
+@@ -435,7 +438,8 @@ namespace QuantConnect.Lean.Engine
+                 //Wait for the threads to complete:
+                 var millisecondInterval = 10;
+                 var millisecondTotalWait = 0;
+-                while ((AlgorithmHandlers.Results.IsActive
++                while (!OperatingSystem.IsBrowser()
++                    && (AlgorithmHandlers.Results.IsActive
+                     || (AlgorithmHandlers.Transactions != null && AlgorithmHandlers.Transactions.IsActive)
+                     || (AlgorithmHandlers.DataFeed != null && AlgorithmHandlers.DataFeed.IsActive)
+                     || (AlgorithmHandlers.RealTime != null && AlgorithmHandlers.RealTime.IsActive))
+diff --git a/Engine/Results/BacktestingResultHandler.cs b/Engine/Results/BacktestingResultHandler.cs
+index bc5eb24..627733a 100644
+--- a/Engine/Results/BacktestingResultHandler.cs
++++ b/Engine/Results/BacktestingResultHandler.cs
+@@ -799,6 +799,11 @@ namespace QuantConnect.Lean.Engine.Results
+ 
+                 SendFinalResult();
+ 
++                if (OperatingSystem.IsBrowser())
++                {
++                    DrainMessages();
++                }
++
+                 base.Exit();
+             }
+         }
+@@ -878,6 +883,13 @@ namespace QuantConnect.Lean.Engine.Results
+                     RuntimeStatistic(pair.Key, pair.Value);
+                 }
+             }
++
++            if (OperatingSystem.IsBrowser())
++            {
++                // single threaded runtime (wasm): no update runner thread, pump from the algorithm thread
++                DrainMessages();
++                Update();
++            }
+         }
+ 
+         /// <summary>
+diff --git a/Engine/Results/BaseResultsHandler.cs b/Engine/Results/BaseResultsHandler.cs
+index aa5d62c..2eeb923 100644
+--- a/Engine/Results/BaseResultsHandler.cs
++++ b/Engine/Results/BaseResultsHandler.cs
+@@ -516,8 +516,11 @@ namespace QuantConnect.Lean.Engine.Results
+             AlgorithmId = parameters.Job.AlgorithmId;
+             ProjectId = parameters.Job.ProjectId;
+             RamAllocation = parameters.Job.RamAllocation.ToStringInvariant();
+-            _updateRunner = new Thread(Run, 0) { IsBackground = true, Name = "Result Thread" };
+-            _updateRunner.Start();
++            if (!OperatingSystem.IsBrowser())
++            {
++                _updateRunner = new Thread(Run, 0) { IsBackground = true, Name = "Result Thread" };
++                _updateRunner.Start();
++            }
+             State["Hostname"] = _hostName;
+             MapFileProvider = parameters.MapFileProvider;
+             PerformanceTrackingTool = parameters.PerformanceTrackingTool;
+@@ -682,10 +685,22 @@ namespace QuantConnect.Lean.Engine.Results
+         /// </summary>
+         protected void StopUpdateRunner()
+         {
+-            _updateRunner.StopSafely(TimeSpan.FromMinutes(10));
++            _updateRunner?.StopSafely(TimeSpan.FromMinutes(10));
+             _updateRunner = null;
+         }
+ 
++        /// <summary>
++        /// Synchronously sends all the queued packets through the messaging handler.
++        /// Used by single threaded runtimes (wasm) where there is no update runner thread.
++        /// </summary>
++        protected void DrainMessages()
++        {
++            while (Messages.TryDequeue(out var packet))
++            {
++                MessagingHandler.Send(packet);
++            }
++        }
++
+         /// <summary>
+         /// Gets the algorithm net return
+         /// </summary>

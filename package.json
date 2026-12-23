@@ -56,10 +56,15 @@
     "node": ">=20"
   },
   "scripts": {
-    "test": "node ./index.mjs"
+    "test": "vitest run",
+    "test:regression": "QC_REGRESSION=all vitest run tests/regression/csharp.test.mjs",
+    "catalog": "node scripts/gen-regression-catalog.mjs"
   },
   "sideEffects": false,
   "publishConfig": {
     "access": "public"
+  },
+  "devDependencies": {
+    "vitest": "^5.1.2"
   }
 }

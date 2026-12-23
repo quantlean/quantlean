@@ -1,0 +1,49 @@
+# Журнал работ
+
+Формат: дата, что сделано, чем проверено, что обнаружено. Самые свежие записи — внизу.
+
+## Статус фаз (PLAN.md §9)
+
+| Фаза | Статус | Критерий |
+|---|---|---|
+| 0. Каркас, интероп | ✅ | `Ping`, `Date`, `byte[]`, колбэк JS→C#→JS, исключения в обе стороны, `new Thread` → `PlatformNotSupportedException`; тот же бандл в `worker_threads` |
+| 1. Ядро LEAN в wasm | ✅ | `dotnet publish -r browser-wasm` всех проектов ядра без ошибок, бандл 51 МБ, старт 250 мс, `typeof(QCAlgorithm/Engine/Brokerage)` резолвятся |
+| 2. Бэктест C# без потоков | 🔄 | `BasicTemplateAlgorithm` даёт точные `ExpectedStatistics`; харнес регрессии на vitest; smoke-набор — см. записи ниже |
+| 3. Мост JS↔C# | ⏳ | |
+| 4. ApiGen, глобалы | ⏳ | |
+| 5. CLI и загрузчик | ⏳ | |
+| 6. Корпус паритета TS | ⏳ | |
+| 7. Live-контур C# | ⏳ | |
+| 8. JS-брокер, live-команды | ⏳ | |
+| 9. optimize/data/build | ⏳ | |
+| 10. Дистрибутив | ⏳ | |
+
+## 2026-12-23
+
+### Фаза 0
+- Поставлен .NET SDK 10.0.405 (`dotnet-install.sh`) и workload `wasm-tools`. LEAN склонирован на `b07eecfc` (HEAD upstream на эту дату совпадает с коммитом из плана).
+- Проект-проба `browser-wasm`: `[JSExport]`/`[JSImport]`, `setModuleImports`. Под Node 22 работают: строки, `int`, `double`, `byte[]` ↔ `Uint8Array`, `DateTime` как мс, вызов JS-функции из C# (`JSObject`), исключения C# → JS `ManagedError` с `managed_stack`; `new Thread().Start()` → `PlatformNotSupportedException`. Тот же бандл грузится в `worker_threads` (старт ~190 мс).
+
+### Фаза 1
+- `lean/Lean.Node/Lean.Node.csproj` с `ProjectReference` на Common, Algorithm, Algorithm.Framework, Indicators, Engine (транзитивно Brokerages, Api, Algorithm.CSharp), AlgorithmFactory, Configuration, Logging, Compression, Queues. **Собралось с первого раза**, включая `Python.Runtime.wasm`, Accord, NodaTime, Newtonsoft (ADR-2). Бандл 51 МБ, старт 243 мс.
+
+### Фаза 2
+- Прочитан путь бэктеста (`Engine.Run`, `AlgorithmManager.Run`, `BaseResultsHandler`, `BacktestingSetupHandler`, `Composer`, `Isolator`, `SubscriptionUtils`, `WeightedWorkScheduler`, `DataMonitor`, `OS`, `BrokerageTransactionHandler`, `JobQueue`, `Config`, `Globals`). Список правок — [04-lean-patches.md](04-lean-patches.md).
+- Проверен `-sNODERAWFS=1`: не сработал без `WasmBuildNative=true` (нативная часть берётся готовой из пакета и не перелинковывается), с ним — `File.*` из wasm идёт в ФС хоста (ADR-1).
+- Написаны `NodeApi` (сгенерирован из `IApi.cs` скриптом), `NodeMessagingHandler`, `NodeLogHandler`, `NodeSetupHandler`, `NodeLeanManager`, `NodeJobQueue`, `Runtime.Initialize/RunBacktest`, экспорты `Init/RunBacktest`.
+- Ошибки по пути и их починка: `LocalLeanManager.SetAlgorithm` приводит `IApi` к `Api.Api` → `NodeLeanManager`; `JobQueue.AcknowledgeJob` зовёт `Console.Read()` → `NodeJobQueue`; синтаксическая опечатка в патче `Engine.cs`.
+- **Первый бэктест `BasicTemplateAlgorithm` в wasm под Node: статистика совпала с `ExpectedStatistics` по всем ключам.** 3 943 точки за 2,4 с (интерпретатор Mono, ~2k точек/с — замер скорости для фазы 2 зафиксирован; AOT — позже).
+- Раннер на 11 алгоритмов: 8 совпали полностью; `CoarseFineFundamentalRegressionAlgorithm` — 0 ордеров (нужен `TestFundamentalDataProvider` из `Tests/`, как и в харнесе LEAN); `ConsolidateRegressionAlgorithm` — кастомные данные качаются по HTTP синхронно, в wasm «reader was empty» (ADR-7); `BasicTemplateFuturesAlgorithm` — статистика разошлась (разбирается). Два процесса не завершились после готового результата — таймеры LEAN в event loop (ADR-5): воркер теперь всегда `terminate()`.
+
+### Разработка через тесты (по запросу)
+- Перенесён харнес `Tests/RegressionTests.cs` + `AlgorithmRunner.cs` на vitest: [03-testing.md](03-testing.md). Каталог из 788 алгоритмов строится рефлексией в wasm (`RegressionCatalog()`), 768 запускаемы локально, 344 с Python-двойником. Первая генерация дала 37 ошибок `NullReferenceException` в `SecurityIdentifier.GetFirstTickerAndDate`: конструкторы алгоритмов создают `Symbol`, нужна инициализация map-file-провайдера как в `TestGlobals.Initialize()` — исправлено, 0 ошибок.
+- Расхождение `AlgorithmHistoryDataPoints` (ожидалось 0, получено 6) у `BasicTemplateAlgorithm`: `BacktestingResultHandler.RunResultsAnalysis` вызывает `ResultsAnalyzer`, который делает `History(SPY, Daily)`. В харнесе LEAN это отключено через `RegressionResultHandler.RunResultsAnalysis = false` — добавлен такой же `Testing/RegressionResultHandler` и подключён в харнесе.
+
+### Smoke-набор: 16/16
+- Три падения smoke-набора разобраны:
+  - `ParameterizedAlgorithm` — ждал параметры `ema-fast`/`ema-slow` из `Launcher/config.json`; харнес теперь передаёт их как `parameters`.
+  - `CustomDataRegressionAlgorithm`, `ConsolidateRegressionAlgorithm` — две причины. (1) Нет download-провайдера: сделан хост-вызов `download` (ADR-7, `lib/engine/download.mjs`, `NodeApi.Download/DownloadBytes`, регистрация в `NodeLeanManager`). (2) После этого загрузка всё равно не стартовала, без единой строки в логе: `HandleRemoteSourceFile` глотает исключения. Диагностический экспорт `TestCrypto()` показал, что в browser-wasm `MD5.HashData` бросает `CryptographicException: Cryptography_UnknownHashAlgorithm` (SHA-256 работает), а имя файла кэша — `url.ToMD5()`. Патч: `Common/Util/ManagedMd5.cs` + ветки `IsBrowser()` в `Extensions.ToMD5/GetMD5Hash` (проверено против `md5sum`).
+- Диагностические экспорты `TestDownload(url)`/`TestCrypto()` оставлены в `Bridge/Exports.cs` — дёшевы и полезны при отладке окружения.
+- **Smoke-набор vitest: 16 из 16 за 82 с (`QC_JOBS=4`).** Самый долгий — `BasicTemplateFuturesHistoryAlgorithm`, 56 с.
+- Патчи форка экспортированы в `lean/patches/lean-browser.patch` (`scripts/export-patches.mjs`, обратная проверка `git apply --check -R` проходит); `scripts/apply-patches.mjs` воспроизводит форк на чистом клоне. Добавлен `global.json` (SDK 10.0.405).
+- Запущен полный прогон C# (`QC_REGRESSION=all`, 768 алгоритмов, `QC_JOBS=4`) — отчёт `tests/.runs/full-csharp.json`; результаты — следующей записью.

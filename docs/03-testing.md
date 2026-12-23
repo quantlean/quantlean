@@ -1,0 +1,51 @@
+# Разработка через тесты
+
+## Принцип
+
+Эталон правильности — сам LEAN. В репозитории LEAN есть готовый регрессионный корпус, и порт обязан его проходить:
+
+1. **`Algorithm.CSharp/*.cs`** — 788 регрессионных алгоритмов (на коммите `b07eecfc`; в PLAN.md указано 727 — цифра устарела). Каждый реализует `IRegressionAlgorithmDefinition` (`Common/Interfaces/IRegressionAlgorithmDefinition.cs`):
+   `ExpectedStatistics` (словарь «Total Orders», «Sharpe Ratio», «End Equity», …), `Languages`, `DataPoints`, `AlgorithmHistoryDataPoints`, `AlgorithmStatus`, `CanRunLocally`, `CustomConfigurations`. Пример: `Algorithm.CSharp/BasicTemplateAlgorithm.cs:93`.
+2. **`Algorithm.Python/*.py`** — Python-версии. Ожидаемой статистики в них нет: у 344 C#-алгоритмов в `Languages` указан `Language.Python`, и одноимённый `.py` обязан дать те же `ExpectedStatistics` из C#-файла. Пара «`X.cs` + `X.py`» — готовый эталон для порта на TypeScript: числа берутся из C#, код переносится с Python (правила переноса — PLAN.md §8).
+3. **Харнес в `Tests/`:** `Tests/RegressionTests.cs` собирает все алгоритмы по языкам (`GetRegressionTestParameters`), для каждого вызывает `AlgorithmRunner.RunLocalBacktest(...)` (`Tests/AlgorithmRunner.cs`), который сравнивает фактическую статистику с ожидаемой построчно (строковое сравнение, `AssertAlgorithmState`), а тест дополнительно сверяет `DataPoints` и `AlgorithmHistoryDataPoints` (если не `-1`). Данные — папка `Data/` репозитория.
+
+Этот харнес перенесён на vitest один в один. Любое изменение в движке/мосте/CLI проверяется прогоном корпуса; порт стратегии на TS считается готовым, когда её статистика совпадает с C#-эталоном.
+
+## Что перенесено
+
+| LEAN (`Tests/`) | qc-lean |
+|---|---|
+| `GetRegressionTestParameters` (рефлексия по `Algorithm.CSharp`) | `[JSExport] RegressionCatalog()` (`Lean.Node/Testing/RegressionCatalog.cs`) → `scripts/gen-regression-catalog.mjs` → **`tests/regression/catalog.json`** (788 записей; генерируется из сборок, обрабатывает наследование определений). Перед инстанцированием инициализируются map/factor-провайдеры, как в `TestGlobals.Initialize()`: конструкторы алгоритмов создают `Symbol`. |
+| `AlgorithmRunner.RunLocalBacktest` | `tests/regression/helpers.mjs: runRegressionCase()` — конфиг как в раннере: `setup-handler` → `NodeSetupHandler`, `result-handler` → `Testing.RegressionResultHandler` (`RunResultsAnalysis=false`, фиксирует runtime error), `data-monitor` → `NullDataMonitor`, `fundamental-data-provider` → `TestFundamentalDataProvider`, плюс `CustomConfigurations` алгоритма. Запуск — `lib/engine/backtest.mjs` в отдельном `worker_thread`, один wasm на прогон. |
+| `AssertAlgorithmState` | `compareRun()` — статус, `hasRuntimeError` при ожидаемом `Completed`, каждый ключ `ExpectedStatistics` строкой (нормализация `-0`→`0`), `DataPoints`, `AlgorithmHistoryDataPoints`. `OrderListHash` не сверяется: C#-харнес считает его по собственному логу ордеров. |
+| `RegressionTests.AlgorithmStatisticsRegression` для `Language.CSharp` | **`tests/regression/csharp.test.mjs`** — доказывает верность самого порта движка (алгоритм на C#, движок в wasm) |
+| то же для `Language.Python` | **`tests/regression/typescript.test.mjs`** (фаза 3+) — для каждой пары `X.cs + X.py` запускается `tests/parity/X/main.ts`, ожидания из C# |
+
+## Как запускать
+
+```bash
+npm run catalog                                   # пересобрать tests/regression/catalog.json (после смены коммита upstream)
+npm test                                          # QC_REGRESSION=smoke — 20 представительных алгоритмов
+QC_REGRESSION=all npm test                        # весь корпус (768 локально запускаемых)
+QC_REGRESSION=python npm test                     # только алгоритмы с Python-двойником (344)
+QC_REGRESSION=BasicTemplateAlgorithm,HistoryAlgorithm npm test
+QC_REGRESSION='/Option.*Regression/' npm test
+QC_JOBS=4 ...                                     # параллельных воркеров движка (по умолчанию min(cpu, 8))
+QC_INCLUDE_KNOWN=1 ...                            # запускать и алгоритмы из known-failures.json
+```
+
+Артефакты каждого прогона: `tests/.runs/<lang>/<Name>/` — `engine.log` (лог движка), `packets.json` (пакеты, кроме результата), `verdict.json` (вердикт и расхождения), `config` (конфиг, переданный движку) и файлы результата LEAN (`<Name>.json`, `-order-events.json`, `-log.txt`).
+
+## Конфигурация прогона
+
+Харнес повторяет `AlgorithmRunner.RunLocalBacktest`: `RegressionResultHandler` (без `ResultsAnalyzer`), `NullDataMonitor`, `TestFundamentalDataProvider`, `regression-test: true`, `debug-mode: true`, `customConfigurations` алгоритма поверх. Параметры алгоритма — `{"ema-fast": 10, "ema-slow": 20}` из `Launcher/config.json` (на них опирается `ParameterizedAlgorithm`). Удалённые кастомные данные (`CustomDataRegressionAlgorithm`, `ConsolidateRegressionAlgorithm` и др.) качаются с внешних URL через хост (ADR-7) и кэшируются в `./cache/data` — прогон требует сети при первом запуске.
+
+Артефакты каждого кейса — в `tests/.runs/<lang>/<Name>/`: `engine.log` (все строки лога LEAN), `packets.json`, `verdict.json` (список расхождений), `config`, результат бэктеста `<Name>.json`.
+
+## Известные расхождения
+
+`tests/regression/known-failures.json` — `{ "CSharp": { "Name": "причина" }, "TypeScript": {...} }`. Алгоритмы из списка по умолчанию помечаются `skip` с причиной в имени теста, чтобы прогон оставался зелёным, а пробелы — видимыми. Правило: запись добавляется только с диагнозом (почему расходится, что нужно для исправления) и удаляется, как только тест проходит.
+
+## Таймауты и зависания
+
+Таймаут одного кейса — 25 минут (`runRegressionCase`), теста vitest — 30. По завершении воркер движка всегда уничтожается (`worker.terminate()`): таймеры LEAN в однопоточном wasm иначе держат процесс живым.

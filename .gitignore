@@ -5,3 +5,5 @@ lean/upstream/
 lean/**/bin/
 lean/**/obj/
 runtime/
+tests/.runs/
+cache/

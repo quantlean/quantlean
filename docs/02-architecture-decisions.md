@@ -1,0 +1,52 @@
+# Архитектурные решения и отклонения от PLAN.md
+
+Каждое решение: что в плане, что сделано, почему.
+
+## ADR-1. Файловый ввод-вывод: NODERAWFS вместо хост-функций `readFile/writeFile`
+
+**План (§4.1, §4.2):** `NodeDataProvider`/`NodeObjectStore` через `[JSImport] readFile/writeFile/listDir`, метаданные `Data/` — в виртуальную ФС через `WasmFilesToIncludeInFileSystem`.
+
+**Сделано:** нативная часть рантайма перелинкована с флагом Emscripten `-sNODERAWFS=1` (`WasmBuildNative=true`, `EmccExtraLDFlags`). В этом режиме `System.IO.File/Directory/FileStream` внутри wasm обращаются напрямую к файловой системе Node: `Directory.GetCurrentDirectory()` = `process.cwd()`, абсолютные и относительные пути хоста работают как есть, zip читается через `System.IO.Compression`.
+
+**Следствия:** `DefaultDataProvider`, `LocalDiskMapFileProvider`, `LocalDiskFactorFileProvider`, `LocalObjectStore`, `MarketHoursDatabase.FromDataFolder()`, `SymbolPropertiesDatabase`, запись результатов `BacktestingResultHandler.SaveResults`, чтение `Config` — всё это работает без единой правки и без дублирования формата. `data-folder` в `lean.json` указывает на реальную папку. Ограничение — только Node (не браузер), что и так является целью проекта. Проверено на Linux; Windows-пути требуют проверки на фазе 10.
+
+## ADR-2. pythonnet не удаляется из сборки (пока)
+
+**План (§3, фаза 1):** удалить Python из ~110 файлов и 969 generated-файлов, снять `PackageReference QuantConnect.pythonnet`.
+
+**Сделано:** `QuantConnect.pythonnet` — чисто managed-сборка (`Python.Runtime.dll`, ~500 КБ), она компилируется в `browser-wasm` без изменений и инертна, пока никто не вызывает `Py.GIL()`/`PythonEngine`. В путях бэктеста/лайва для `Language.CSharp` этого не происходит.
+
+**Почему:** нулевой объём правок вместо тысячи файлов; патч-серия к upstream остаётся маленькой и обозримой. Удаление остаётся возможным позже (размер бандла, время старта), но не является условием работоспособности. Риск: случайный вызов Python-перегрузки из TS-прокси — исключается генератором API (фаза 4), который не экспортирует члены с `PyObject` в сигнатуре.
+
+## ADR-3. Форк как патч-серия поверх закреплённого коммита
+
+**План (§9, фаза 0):** форк `QuantConnect/Lean`, тег `node-base`, ветка `node`.
+
+**Сделано:** upstream клонируется на `b07eecfc` в `lean/upstream/` (gitignored), правки хранятся как `lean/patches/*.patch` и применяются скриптом; `Lean.Node` ссылается на проекты upstream через `ProjectReference` с относительными путями (`$(LeanRoot)`). Отдельный репозиторий-форк под организацией `qc-lean` можно завести позже без изменения структуры — патчи ложатся на ветку `node` как коммиты.
+
+**Правило для правок upstream:** все изменения поведения — под `OperatingSystem.IsBrowser()` (runtime-проверка, не `#if`), чтобы тот же исходник собирался и работал в обычном .NET без изменений. Полный список — в [04-lean-patches.md](04-lean-patches.md).
+
+## ADR-4. Однопоточность: инлайн вместо потоков, «pump» вместо фоновых циклов
+
+Все места, где LEAN заводит поток или ждёт другой поток (`Isolator`, result thread, `WeightedWorkScheduler`-воркеры подписок, `DataMonitor`), в браузерном рантайме заменены на синхронный вызов на том же потоке:
+
+- `Isolator.ExecuteWithTimeLimit` → `codeBlock()` inline (лимиты времени/памяти не контролируются — их контролирует JS-сторона через таймаут воркера и `worker.terminate()`).
+- Поток результатов → `DrainMessages()` + `Update()` вызываются из `ProcessSynchronousEvents` (каждый time slice) и из `Exit()`.
+- Подкачка данных подписок (`SubscriptionUtils.CreateAndScheduleWorker`) → `SynchronousProducerEnumerator`, тянущий из enumerator-стека по требованию с той же логикой фильтрации/масштабирования цен, что и воркер.
+- `Composer` → сканирование `AppDomain.CurrentDomain.GetAssemblies()` вместо каталога `*.dll`; `Lean.Node` форсирует загрузку всех сборок LEAN до первого обращения и помечен `[assembly: ComposerPluginAssembly]`, чтобы его `Node*`-классы находились по имени из `lean.json`.
+
+## ADR-5. Жизненный цикл процесса — на стороне JS
+
+Один wasm-экземпляр = один `worker_thread` = одно задание (бэктест, каталог, позже live-сессия). После завершения воркер всегда `terminate()`-ится: таймеры LEAN (`ZipDataCacheProvider`, `LocalZipMapFileProvider`) в однопоточном wasm переезжают в event loop Node и иначе держат процесс живым (наблюдалось: процесс не завершался после готового результата). Таймаут задания — тоже на JS-стороне.
+
+## ADR-6. Конфигурация — файл `config` рядом с результатами, как в lean-cli
+
+JS сливает `lean.json` → environment → `config.json` проекта → флаги CLI в один объект (`lib/engine/config.mjs`), пишет его в `<output>/config` и передаёт путь в `Init(configPath)`; C# делает `Config.SetConfigurationFile(path); Config.Reset(); Globals.Reset()`. Это гарантирует, что `config.json` lean-cli-проекта в текущей папке не будет случайно прочитан LEAN как его собственный конфиг.
+
+## ADR-7. Удалённые кастомные данные (HTTP) из wasm
+
+`HttpClient` в browser-wasm работает поверх `fetch` и только асинхронно, а LEAN качает удалённые кастомные данные синхронно (`IDownloadProvider.DownloadBytes` из `RemoteFileSubscriptionStreamReader`, `QCAlgorithm.Download`).
+
+Решение: хост-функция `[JSImport("download", "lean-host")] byte[] Download(url, headersJson, user, pass)` (`Bridge/Host.cs`), реализована в `lib/engine/download.mjs` через `execFileSync(node -e fetch…)` — дочерний процесс делает `fetch` и пишет тело в stdout, поэтому вызов из C# остаётся синхронным. `NodeApi.Download/DownloadBytes` делегируют в неё, `NodeLeanManager` регистрирует `NodeApi` как download-провайдер. Basic-auth — через заголовок `Authorization`; ошибки логируются хостом, C# получает пустой массив (LEAN сам повторяет попытки в `DownloadBytesWithRetry`). Цена — запуск процесса Node на каждую загрузку (~1 с на 340 КБ CSV), приемлемо: результат кэшируется в `./cache/data` (как и в LEAN). Для live (§7.1) тот же вызов можно переключить на SyncBridge (воркер + `Atomics.wait`) без изменения C#.
+
+`SubscriptionTransportMedium.Rest` (`RestSubscriptionStreamReader`, статический `HttpClient`) пока не переведён — используется только в live-режиме.
