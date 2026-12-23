@@ -1,0 +1,112 @@
+/**
+ * `qc-lean optimize` end to end: a grid over the `period` parameter of the ParamSma fixture on the sample data, the
+ * lean-cli output layout (optimizations/<ts>/optimizer-config.json, log.txt, <backtestId>/<backtestId>.json), the
+ * estimate and the argument validation.
+ */
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { describe, test, expect, beforeAll, afterAll } from 'vitest';
+
+const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+const bin = path.join(repoRoot, 'bin', 'qc-lean.mjs');
+const fixture = path.join(repoRoot, 'tests', 'cli', 'fixtures', 'param-sma');
+
+let workspace;
+let home;
+const qc = (args, opts = {}) => {
+  const r = spawnSync(process.execPath, [bin, ...args], { cwd: opts.cwd ?? workspace, env: { ...process.env, QC_LEAN_HOME: home }, encoding: 'utf8', timeout: 15 * 60 * 1000 });
+  return { code: r.status, stdout: r.stdout, stderr: r.stderr, out: r.stdout + r.stderr };
+};
+
+beforeAll(() => {
+  workspace = fs.mkdtempSync(path.join(os.tmpdir(), 'qc-lean-opt-'));
+  home = fs.mkdtempSync(path.join(os.tmpdir(), 'qc-lean-home-'));
+  expect(qc(['init', '--language', 'typescript']).code).toBe(0);
+  fs.cpSync(fixture, path.join(workspace, 'ParamSma'), { recursive: true });
+});
+afterAll(() => {
+  fs.rmSync(workspace, { recursive: true, force: true });
+  fs.rmSync(home, { recursive: true, force: true });
+});
+
+describe('qc-lean optimize', () => {
+  test('argument validation: --strategy needs --target/--target-direction/--parameter; non interactive without a config', () => {
+    const r = qc(['optimize', 'ParamSma', '--strategy', 'Grid Search', '--target', 'Sharpe Ratio']);
+    expect(r.code).toBe(1);
+    expect(r.stderr).toMatch(/--target-direction/);
+    const r2 = qc(['optimize', 'ParamSma']);
+    expect(r2.code).toBe(1);
+    expect(r2.stderr).toMatch(/Not a terminal/);
+    const r3 = qc(['optimize', 'ParamSma', '--optimizer-config', 'x.json', '--strategy', 'Grid Search']);
+    expect(r3.stderr).toMatch(/mutually exclusive/);
+  });
+
+  test('--estimate counts the grid without running it', () => {
+    const r = qc(['optimize', 'ParamSma', '--strategy', 'Grid Search', '--target', 'Sharpe Ratio', '--target-direction', 'max', '--parameter', 'period', '10', '50', '10', '--parameter', 'exit', '0.001', '0.003', '0.001', '--estimate']);
+    expect(r.code, r.out).toBe(0);
+    expect(r.stdout).toMatch(/Total backtests: 15/);
+    expect(fs.existsSync(path.join(workspace, 'ParamSma', 'optimizations'))).toBe(false);
+  });
+
+  test('grid search over period: optimizer-config.json, per backtest folders, optimal parameters and the log format of LEAN', () => {
+    const r = qc(['optimize', 'ParamSma', '--strategy', 'Grid Search', '--target', 'Sharpe Ratio', '--target-direction', 'max', '--parameter', 'period', '20', '60', '20', '--constraint', 'Total Orders > 0', '--max-concurrent-backtests', '2']);
+    expect(r.code, r.out).toBe(0);
+    const optimizations = path.join(workspace, 'ParamSma', 'optimizations');
+    const runs = fs.readdirSync(optimizations);
+    expect(runs).toHaveLength(1);
+    const outputDir = path.join(optimizations, runs[0]);
+    const config = JSON.parse(fs.readFileSync(path.join(outputDir, 'optimizer-config.json'), 'utf8'));
+    expect(config['optimization-strategy']).toBe('QuantConnect.Optimizer.Strategies.GridSearchOptimizationStrategy');
+    expect(config.parameters).toEqual([{ name: 'period', min: 20, max: 60, step: 20 }]);
+    expect(config.constraints).toEqual([{ target: 'Statistics.Total Orders', operator: 'greater', 'target-value': 0 }]);
+    expect(config['maximum-concurrent-backtests']).toBe(2);
+    const log = fs.readFileSync(path.join(outputDir, 'log.txt'), 'utf8');
+    const match = log.match(/ParameterSet: \(([^)]+)\) backtestId '([^']+)'/);
+    expect(match, log).toBeTruthy();
+    const [, optimalParameters, optimalId] = match;
+    expect(optimalParameters).toMatch(/^period:(20|40|60)$/);
+    const backtestDirs = fs.readdirSync(outputDir).filter((n) => fs.statSync(path.join(outputDir, n)).isDirectory());
+    expect(backtestDirs).toHaveLength(3);
+    for (const id of backtestDirs) {
+      expect(fs.existsSync(path.join(outputDir, id, `${id}.json`)), id).toBe(true);
+      expect(fs.readFileSync(path.join(outputDir, id, 'log.txt'), 'utf8')).toMatch(/period=(20|40|60) exit=0\.001/);
+    }
+    const optimal = JSON.parse(fs.readFileSync(path.join(outputDir, optimalId, `${optimalId}.json`), 'utf8'));
+    expect(Number(optimal.statistics['Total Orders'])).toBeGreaterThan(0);
+    // the three backtests differ (the parameter reached the strategy)
+    const sharpes = backtestDirs.map((id) => JSON.parse(fs.readFileSync(path.join(outputDir, id, `${id}.json`), 'utf8')).statistics['Sharpe Ratio']);
+    expect(new Set(sharpes).size).toBeGreaterThan(1);
+    const best = Math.max(...sharpes.map(Number));
+    expect(Number(optimal.statistics['Sharpe Ratio'])).toBe(best);
+    expect(r.stdout).toMatch(new RegExp(`Optimal parameters: ${optimalParameters.replace(':', ': ')}`));
+    expect(r.stdout).toMatch(/STATISTICS:: Sharpe Ratio/);
+    expect(r.stdout).toMatch(/Backtests: 3 completed, 0 failed/);
+    expect(r.stdout).toMatch(/Successfully optimized 'ParamSma'/);
+    // logs --optimization finds it
+    const logs = qc(['logs', '--optimization', '--project', 'ParamSma']);
+    expect(logs.code, logs.out).toBe(0);
+    expect(logs.stdout).toMatch(/Optimization has ended/);
+  });
+
+  test('--optimizer-config file (Euler search with a target value) and a failing constraint leaves no solution', () => {
+    const configFile = path.join(workspace, 'opt.json');
+    fs.writeFileSync(configFile, JSON.stringify({
+      'algorithm-type-name': 'ignored',
+      'optimization-strategy': 'QuantConnect.Optimizer.Strategies.EulerSearchOptimizationStrategy',
+      'optimization-strategy-settings': { $type: 'QuantConnect.Optimizer.Strategies.StepBaseOptimizationStrategySettings, QuantConnect.Optimizer', 'default-segment-amount': 2 },
+      'optimization-criterion': { target: 'Statistics.Sharpe Ratio', extremum: 'max', 'target-value': 1000 },
+      constraints: [{ target: 'Total Orders', operator: 'greater', 'target-value': 100000 }],
+      parameters: [{ name: 'period', min: 20, max: 40, step: 20, 'min-step': 20 }],
+      'maximum-concurrent-backtests': 2,
+    }));
+    const r = qc(['optimize', 'ParamSma', '--optimizer-config', configFile, '--output', path.join(workspace, 'opt-out')]);
+    expect(r.code, r.out).toBe(1);
+    expect(r.stderr).toMatch(/No backtest met the constraints/);
+    const config = JSON.parse(fs.readFileSync(path.join(workspace, 'opt-out', 'optimizer-config.json'), 'utf8'));
+    expect(config['algorithm-type-name']).toBeUndefined();
+    expect(fs.readFileSync(path.join(workspace, 'opt-out', 'log.txt'), 'utf8')).toMatch(/Result was not reached/);
+  });
+});

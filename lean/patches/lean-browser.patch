@@ -88,6 +88,31 @@ index f2b9f0d..7a45a71 100644
                  _requestRateCalculationThread = new Thread(() =>
                  {
                      while (!_cancellationTokenSource.Token.WaitHandle.WaitOne(3000))
+diff --git a/Common/Data/LeanDataWriter.cs b/Common/Data/LeanDataWriter.cs
+index 232eb5a..cd089fa 100644
+--- a/Common/Data/LeanDataWriter.cs
++++ b/Common/Data/LeanDataWriter.cs
+@@ -149,10 +149,18 @@ namespace QuantConnect.Data
+                             var file = outputFile;
+                             var fileData = currentFileData;
+                             var fileSymbol = symbol;
+-                            writeTasks.Enqueue(Task.Run(() =>
++                            if (OperatingSystem.IsBrowser())
+                             {
++                                // single threaded runtime: a thread pool task could not run while we wait for it below
+                                 WriteFile(file, fileData, fileSymbol);
+-                            }));
++                            }
++                            else
++                            {
++                                writeTasks.Enqueue(Task.Run(() =>
++                                {
++                                    WriteFile(file, fileData, fileSymbol);
++                                }));
++                            }
+                         }
+ 
+                         // Reset our dictionary and store new output file
 diff --git a/Common/Extensions.cs b/Common/Extensions.cs
 index e4c8e45..8717e76 100644
 --- a/Common/Extensions.cs
@@ -1015,3 +1040,26 @@ index de59f2f..7334d42 100644
              }
  
              NewOrderEvent += (s, e) => _signalExport.OnOrderEvent(e);
+diff --git a/ToolBox/CoarseUniverseGenerator/CoarseUniverseGeneratorProgram.cs b/ToolBox/CoarseUniverseGenerator/CoarseUniverseGeneratorProgram.cs
+index d3de07d..9f0a647 100644
+--- a/ToolBox/CoarseUniverseGenerator/CoarseUniverseGeneratorProgram.cs
++++ b/ToolBox/CoarseUniverseGenerator/CoarseUniverseGeneratorProgram.cs
+@@ -133,7 +133,8 @@ namespace QuantConnect.ToolBox.CoarseUniverseGenerator
+             var dailyPricesByTicker = new ConcurrentDictionary<string, List<TradeBar>>();
+             var outputCoarseContent = new ConcurrentDictionary<DateTime, List<CoarseFundamental>>();
+ 
+-            var parallelOptions = new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, Environment.ProcessorCount / 2) };
++            // the browser (wasm) runtime has no worker threads: the loops below run on the calling thread
++            var parallelOptions = new ParallelOptions { MaxDegreeOfParallelism = OperatingSystem.IsBrowser() ? 1 : Math.Max(1, Environment.ProcessorCount / 2) };
+             try
+             {
+                 Parallel.ForEach(securityIdentifierContexts, parallelOptions, sidContext =>
+@@ -216,7 +217,7 @@ namespace QuantConnect.ToolBox.CoarseUniverseGenerator
+ 
+                 _destinationFolder.Create();
+                 var startWriting = DateTime.UtcNow;
+-                Parallel.ForEach(outputCoarseContent, coarseByDate =>
++                Parallel.ForEach(outputCoarseContent, parallelOptions, coarseByDate =>
+                 {
+                     var filename = $"{coarseByDate.Key.ToString(DateFormat.EightCharacter, CultureInfo.InvariantCulture)}.csv";
+                     var filePath = Path.Combine(_destinationFolder.FullName, filename);

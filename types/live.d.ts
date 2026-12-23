@@ -130,6 +130,11 @@ export class LeanDataProvider {
   pushTradeBars(symbolId: string, bars: TradeBarInput[], options?: PushOptions): number;
   pushQuoteBars(symbolId: string, bars: QuoteBarInput[], options?: PushOptions): number;
   pushTicks(symbolId: string, ticks: TickInput[], options?: Pick<PushOptions, 'exchangeTime'>): number;
+  /**
+   * Historical data (optional): answers `qc-lean data download --data-provider-historical <module>` requests (one per
+   * symbol, data type and month for intraday resolutions) with bars/ticks; null when the provider has none.
+   */
+  getHistory?(request: HistoryRequestSnapshot): Promise<HistoryAnswer> | HistoryAnswer;
 }
 
 // ---- brokerages (phase 8) --------------------------------------------------------------------------------------------

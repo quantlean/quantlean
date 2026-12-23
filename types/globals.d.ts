@@ -132417,6 +132417,12 @@ declare global {
        */
       readonly timeLimit: AlgorithmTimeLimitManager;
       /**
+       * Single threaded runtimes (wasm) set this handler: when the synchronizer yields a null time slice, meaning it has no
+       * data for now, the loop awaits the returned task instead of blocking a thread, handing control back to the host
+       * until the next step. Null (the default) treats a null time slice as the end of the stream.
+       */
+      waitForDataAsync: () => any;
+      /**
        * Helper method to apply a dividend to an algorithm instance
        */
       static handleDividends(timeSlice: TimeSlice, algorithm: IAlgorithm, liveMode: boolean): void;
@@ -132444,6 +132450,11 @@ declare global {
        * @param cancellationTokenSource Cancellation token source to monitor
        */
       run(job: AlgorithmNodePacket, algorithm: IAlgorithm, synchronizer: ISynchronizer, transactions: ITransactionHandler, results: IResultHandler, realtime: IRealTimeHandler, leanManager: ILeanManager, cancellationTokenSource: any, performanceTrackingTool: PerformanceTrackingTool): void;
+      /**
+       * Launch the algorithm manager to run this strategy, see `Run`. The returned task completes when the algorithm ends;
+       * it only suspends while waiting for live data through `WaitForDataAsync`.
+       */
+      runAsync(job: AlgorithmNodePacket, algorithm: IAlgorithm, synchronizer: ISynchronizer, transactions: ITransactionHandler, results: IResultHandler, realtime: IRealTimeHandler, leanManager: ILeanManager, cancellationTokenSource: any, performanceTrackingTool: PerformanceTrackingTool): any;
       /**
        * Set the quit state.
        */
@@ -132688,6 +132699,15 @@ declare global {
        * @param handleData Handler for data if HandlesData=true
        */
       addEnumerator(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, enumerator: any, shouldMoveNext?: () => boolean, enumeratorFinished?: (arg0: BaseDataExchange_EnumeratorHandler) => void, handleData?: (arg0: BaseData) => void): void;
+      /**
+       * True if the given error is fatal for this exchange (see `SetErrorHandler`)
+       */
+      isFatalError(error: any): boolean;
+      /**
+       * Advances every enumerator once, invoking the handlers of the data they produce. Returns true if any data was handled.
+       * Used instead of the consumer thread on single threaded runtimes.
+       */
+      pumpOnce(): boolean;
       /**
        * Removes and returns enumerator handler with the specified symbol.
        * The removed handler is returned, null if not found
@@ -136283,6 +136303,10 @@ declare global {
        */
       readonly systemHandlers: LeanEngineSystemHandlers;
       /**
+       * Creates the synchronizer feeding the algorithm manager: `LiveSynchronizer` in live mode, `Synchronizer` otherwise
+       */
+      protected createSynchronizer(): Synchronizer;
+      /**
        * Runs a single backtest/live job from the job queue
        * @param job The algorithm job to be processed
        * @param manager The algorithm manager instance
@@ -136290,6 +136314,15 @@ declare global {
        * @param workerThread The worker thread instance
        */
       run(job: AlgorithmNodePacket, manager: AlgorithmManager, assemblyPath: string, workerThread: WorkerThread): void;
+      /**
+       * Runs a single backtest/live job from the job queue. On single threaded runtimes (wasm) the live algorithm loop is
+       * driven step by step by the host: the returned task completes when the job ends.
+       * @param job The algorithm job to be processed
+       * @param manager The algorithm manager instance
+       * @param assemblyPath The path to the algorithm's assembly
+       * @param workerThread The worker thread instance
+       */
+      runAsync(job: AlgorithmNodePacket, manager: AlgorithmManager, assemblyPath: string, workerThread: WorkerThread): any;
       /**
        * Initializes a new instance of the `Engine` class using the specified handlers
        * @param systemHandlers The system handlers for controlling acquisition of jobs, messaging, and api calls
@@ -139467,6 +139500,10 @@ declare global {
        * only the last 2 days.
        */
       protected trimCharts(utcNow: Date): void;
+      /**
+       * Every so often send an update to the browser with the current state of the algorithm.
+       */
+      protected update(): void;
       protected updateBenchmarkValue(time: Date, force?: boolean): void;
       protected updatePortfolioValues(time: Date, force?: boolean): void;
       /**
@@ -139900,14 +139937,14 @@ declare global {
        */
       protected getOpenOrders(algorithm: IAlgorithm, resultHandler: IResultHandler, transactionHandler: ITransactionHandler, brokerage: IBrokerage): void;
       /**
+       * Primary entry point to setup a new algorithm
+       * @returns True on successfully setting up the algorithm state, or false on error.
+       */
+      protected getUtcNow(): Date;
+      /**
        * Loads existing holdings and orders
        */
       protected loadExistingHoldingsAndOrders(brokerage: IBrokerage, algorithm: IAlgorithm, parameters: SetupHandlerParameters): boolean;
-      /**
-       * Primary entry point to setup a new algorithm
-       * @param parameters The parameters object to use
-       * @returns True on successfully setting up the algorithm state, or false on error.
-       */
       setup(parameters: SetupHandlerParameters): boolean;
       /**
        * Initializes a new BrokerageSetupHandler

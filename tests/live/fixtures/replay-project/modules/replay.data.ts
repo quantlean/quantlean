@@ -4,7 +4,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { LeanDataProvider, readLeanCsv, zonedTimeToUtc } from 'qc-lean/live';
-import type { LiveEngine, LiveSubscription, TradeBarInput, QuoteBarInput } from 'qc-lean/types/live';
+import type { LiveEngine, LiveSubscription, TradeBarInput, QuoteBarInput, HistoryRequestSnapshot, HistoryAnswer } from 'qc-lean/types/live';
 
 const DAY = 86_400_000;
 const MINUTE = 60_000;
@@ -51,6 +51,31 @@ export default class ReplayDataProvider extends LeanDataProvider {
     if (!this.hold) this.engine.stop();
   }
 
+  /**
+   * Historical data for `qc-lean data download --data-provider-historical replay`: minute trade/quote bars of an equity read
+   * from another LEAN data folder (QC_REPLAY_SOURCE, defaults to the workspace data folder). Times are the exchange wall clock.
+   */
+  async getHistory(request: HistoryRequestSnapshot): Promise<HistoryAnswer> {
+    if (request.symbol.securityType !== 'Equity' || request.resolution !== 'Minute') return null;
+    const source = process.env.QC_REPLAY_SOURCE ?? this.engine.dataFolder;
+    const folder = path.join(source, 'equity', request.symbol.market.toLowerCase(), 'minute', request.symbol.value.toLowerCase());
+    const suffix = request.tickType === 'Quote' ? 'quote' : 'trade';
+    const bars: Array<TradeBarInput | QuoteBarInput> = [];
+    // request.start/end are UTC; the files are named by the exchange calendar day
+    const startDay = Date.UTC(...dayParts(request.start, request.exchangeTimeZone));
+    const endDay = Date.UTC(...dayParts(request.end - 1, request.exchangeTimeZone));
+    for (let day = startDay; day <= endDay; day += DAY) {
+      const d = new Date(day);
+      const stamp = `${d.getUTCFullYear()}${String(d.getUTCMonth() + 1).padStart(2, '0')}${String(d.getUTCDate()).padStart(2, '0')}`;
+      for (const line of readLeanCsv(path.join(folder, `${stamp}_${suffix}.zip`))) {
+        const f = line.split(',').map(Number);
+        if (suffix === 'trade') bars.push({ time: day + f[0], open: f[1] / 10000, high: f[2] / 10000, low: f[3] / 10000, close: f[4] / 10000, volume: f[5] });
+        else bars.push({ time: day + f[0], bid: f[4] ? { open: f[1] / 10000, high: f[2] / 10000, low: f[3] / 10000, close: f[4] / 10000 } : undefined, lastBidSize: f[5], ask: f[9] ? { open: f[6] / 10000, high: f[7] / 10000, low: f[8] / 10000, close: f[9] / 10000 } : undefined, lastAskSize: f[10] });
+      }
+    }
+    return { bars, exchangeTime: true };
+  }
+
   /** end time (UTC ms) → symbol id → bars (local wall clock encoded as UTC, exchangeTime: true) */
   private loadDay(day: number): Map<number, Map<string, { trade: TradeBarInput[]; quote: QuoteBarInput[] }>> {
     const slots = new Map<number, Map<string, { trade: TradeBarInput[]; quote: QuoteBarInput[] }>>();
@@ -94,4 +119,11 @@ export default class ReplayDataProvider extends LeanDataProvider {
     }
     return slots;
   }
+}
+
+/** [year, month index, day] of a UTC instant in a time zone */
+function dayParts(utcMs: number, timeZone: string): [number, number, number] {
+  const parts = new Intl.DateTimeFormat('en-US', { timeZone, year: 'numeric', month: 'numeric', day: 'numeric' }).formatToParts(new Date(utcMs));
+  const get = (type: string) => Number(parts.find((p) => p.type === type)!.value);
+  return [get('year'), get('month') - 1, get('day')];
 }

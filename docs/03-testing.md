@@ -84,3 +84,10 @@ QC_INCLUDE_KNOWN=1 ...                            # запускать и алг
 - `afterAll` убивает отвязанный процесс движка, если `pid` остался, — иначе он держал бы workspace.
 - `brokerage.test.mjs` (фаза 8), фикстура `tests/live/fixtures/sim-project` (`main.ts` — `SimLive` на тиках BTCUSD, `modules/sim.brokerage.ts` — симулятор биржи в transport-воркере). API: сценарий `disconnect:3500:1000` за 7 с — Submitted/Filled market-ордера, Submitted/UpdateSubmitted/Canceled limit-ордера, `BrokerageDisconnect`/`BrokerageReconnect`, латентность тиков (медиана ≤ шаг + 50 мс, максимум ≤ 2.5 с), `Total Orders` = 2; `disconnect:1500:never` с дедлайном 2 с → runtime error; `connect()` с ошибкой → деплой не стартует. CLI: `--help` с флагами брокера, `deploy --brokerage "Sim Exchange" -d`, `submit-order` Crypto/coinbase, `cancel-order`, `stop`. ~35 с.
 - `bridge-unit.test.mjs` — SyncBridge между двумя потоками (ответ, ошибка, таймаут, пропуск просроченного ответа) и kill switch `LeanBrokerage` (cancel + liquidate) без движка.
+
+## Фаза 9: optimize, data, build
+
+- `tests/optimizer/strategies.test.mjs` — порт оптимизатора без движка: сетки/порядок/валидация, `Target`/`Constraint`, Grid и Euler (сходимость к оптимуму за несколько раундов), оркестрация с фейковым раннером (пул, падение бэктеста, ранний конец по `target-value`, формат журнала), round-trip `optimizer-config.json`.
+- `tests/cli/optimize.test.mjs` — `qc-lean optimize` на фикстуре `tests/cli/fixtures/param-sma` (SMA-тренд с параметрами `period`/`exit` на SPY sample-data): валидация, `--estimate`, Grid из трёх бэктестов по два параллельно (разные Sharpe, оптимум = максимум, `logs --optimization`), `--optimizer-config` с Euler и невыполнимым ограничением.
+- `tests/cli/data.test.mjs` — `data generate` (валидация до движка; Daily Equity ×2 c seed → zip + map/factor + coarse; бэктест читает сгенерированный тикер) и `data download` (replay-провайдер с `getHistory` из `lean/upstream/Data` → zip в workspace побайтно равны источнику; бэктест стартового проекта на них; ошибки).
+- `tests/cli/build.test.mjs` — `qc-lean build`: `--help`, проверки исходников/SDK; полная сборка только с `QC_BUILD_TEST=1`.

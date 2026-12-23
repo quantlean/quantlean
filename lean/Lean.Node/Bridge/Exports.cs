@@ -81,6 +81,18 @@ namespace QuantConnect.Node.Bridge
         /// <summary>
         /// JSON description of every regression algorithm in QuantConnect.Algorithm.CSharp (test harness)
         /// </summary>
+        /// <summary>qc-lean data generate: LEAN's RandomDataGenerator (see Tooling/DataTools.cs)</summary>
+        [JSExport]
+        public static string GenerateData(string json) => Tooling.DataTools.GenerateRandomData(json);
+
+        /// <summary>qc-lean data download: SecurityIdentifier and time zones of a symbol</summary>
+        [JSExport]
+        public static string SymbolInfo(string json) => Tooling.DataTools.SymbolInfo(json);
+
+        /// <summary>qc-lean data download: writes bars/ticks into the data folder as LEAN zip files</summary>
+        [JSExport]
+        public static string WriteData(string json, double[] values) => Tooling.DataTools.WriteData(json, values);
+
         [JSExport]
         public static string RegressionCatalog() => Testing.RegressionCatalog.Build();
 

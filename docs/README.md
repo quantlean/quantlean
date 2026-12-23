@@ -14,5 +14,6 @@
 | [08-parity-corpus.md](08-parity-corpus.md) | Корпус паритета Python → TS: объём, конвейер «py2ts → tsc → прогон», что делает транслятор, дыры моста, найденные корпусом |
 | [09-live.md](09-live.md) | Live-контур фазы 7: шаговый цикл без потоков (RunAsync + гейт), JS-провайдеры данных, PaperBrokerage, команды, паритет replay ↔ бэктест, CLI `live` |
 | [10-brokerage.md](10-brokerage.md) | Брокер на JS (фаза 8): `LeanBrokerage`, транспорт-воркер, SyncBridge (SAB + Atomics), асинхронные ордера, события, сверка, kill switch, динамические флаги CLI, симулятор биржи |
+| [11-optimize-data-build.md](11-optimize-data-build.md) | Фаза 9: порт `QuantConnect.Optimizer` на JS (Grid/Euler, пул воркеров, формат lean-cli), `data generate` (RandomDataGenerator в wasm), `data download` (`getHistory` провайдера → LeanDataWriter), `build` (dotnet publish + ApiGen → runtime/) |
 
 Состояние фаз плана ведётся в [05-worklog.md](05-worklog.md), раздел «Статус фаз».

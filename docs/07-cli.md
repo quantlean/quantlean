@@ -81,3 +81,14 @@ qc-lean backtest "My Project"     # результаты в "My Project/backtest
 `qc-lean live deploy PROJECT --brokerage "Paper Trading" --data-provider-live <module> [-d]` и команды к запущенному деплою `stop | liquidate | submit-order | cancel-order | update-order | add-security | command --data JSON` — `lib/cli/commands/live.mjs`. Деплой пишет `PROJECT/live/<ts>/{config,log.txt,pid}`; команды находят последний каталог с живым `pid`, кладут `command-<uuid>.json` (формат файлов команд LEAN) и ждут `result-<uuid>.json`. Конфигурация — `liveEngineConfig` (`lib/cli/engine-config.mjs`), таблица брокеров `LIVE_BROKERAGES` (пока только `Paper Trading`). Подробности — [09-live.md](09-live.md).
 
 `--brokerage` принимает и JavaScript-брокера (фаза 8): `brokerageName` или модуль `modules/<name>.brokerage.ts`; его `static options` становятся флагами команды (`lib/cli/brokerage-modules.mjs`, `extendLiveDeployOptions` в `main.mjs` до разбора argv), значения — флаг → env → `lean.json` → default → prompt. См. [10-brokerage.md](10-brokerage.md).
+
+## Фаза 9: optimize, data generate/download, build
+
+| Команда | Что делает | Отличия от lean-cli |
+|---|---|---|
+| `optimize PROJECT [--optimizer-config FILE \| --strategy … --target … --target-direction … --parameter NAME MIN MAX STEP…] [--constraint …] [--estimate] [--max-concurrent-backtests N] [--output DIR] [-d]` | порт `QuantConnect.Optimizer` на JS (`lib/optimizer`), бэктесты в worker-потоках; `optimizations/<ts>/{optimizer-config.json, log.txt, <backtestId>/…}` | без Docker/`--image`; мастер — текстовые вопросы; `--estimate` по последнему бэктесту проекта |
+| `data generate --start … [--end] (--symbol-count N \| --tickers A,B) [--security-type] [--resolution] [--data-density] [--include-coarse] [--market] [--random-seed] [--*-percentage] [--option-price-engine] [--volatility-model-resolution] [--chain-symbol-count]` | `RandomDataGenerator` LEAN в wasm, пишет в `data/` рабочей области | те же флаги; валидация до запуска движка |
+| `data download --data-provider-historical MODULE --ticker A,B --resolution R [--security-type] [--market] [--data-type Trade,Quote,OpenInterest] --start … [--end] [--overwrite] [-y]` | `getHistory` JS-провайдера → `LeanDataWriter` → zip LEAN в `data/` | источник — JS-модуль, не QuantConnect Data Library (`--dataset` игнорируется) |
+| `build [--output DIR] [--source DIR] [--configuration Release\|Debug] [--skip-publish] [--skip-api]` | `dotnet publish` `lean/Lean.Node` + копия AppBundle и XML-доков + ApiGen; `config set engine-runtime` для нестандартного `--output` | своя команда (в lean-cli нет) |
+
+Подробности — [11-optimize-data-build.md](11-optimize-data-build.md).
