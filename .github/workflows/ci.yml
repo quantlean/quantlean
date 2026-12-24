@@ -1,0 +1,158 @@
+# Build and test on every push to main (and on pull requests). The build job compiles the LEAN fork to WebAssembly with the
+# .NET SDK and packs the npm tarball WITH the prebuilt runtime, so that `npm install quantlean` never needs .NET: the tarball
+# is kept as a workflow artifact and, for a version tag (v1.2.3), published to npm with the NPM_TOKEN secret.
+name: CI
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+  DOTNET_NOLOGO: '1'
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: '1'
+
+jobs:
+  build:
+    name: Build the wasm runtime and pack the npm tarball
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    outputs:
+      tarball: ${{ steps.pack.outputs.tarball }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Install the wasm-tools workload
+        run: dotnet workload install wasm-tools
+
+      - name: Restore the LEAN sources (clone at lean/patches/UPSTREAM, cached by commit)
+        id: upstream
+        uses: actions/cache@v4
+        with:
+          path: lean/upstream
+          key: lean-upstream-${{ hashFiles('lean/patches/UPSTREAM', 'lean/patches/*.patch') }}
+
+      - run: npm ci
+
+      - name: Clone LEAN and apply the patches
+        if: steps.upstream.outputs.cache-hit != 'true'
+        run: node scripts/apply-patches.mjs
+
+      - name: Build the runtime (dotnet publish browser-wasm, ApiGen)
+        run: npm run build:runtime
+
+      - name: Check the distribution and pack
+        id: pack
+        run: |
+          npm run check:dist
+          npm pack --pack-destination dist --json > pack.json
+          echo "tarball=$(node -e "console.log(require('./pack.json')[0].filename)")" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: runtime
+          path: |
+            runtime/
+            !runtime/docs/
+          retention-days: 7
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: npm-tarball
+          path: dist/*.tgz
+          retention-days: 30
+
+  test:
+    name: Tests (${{ matrix.suite.name }})
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        suite:
+          - { name: cli, command: 'npx vitest run tests/cli' }
+          - { name: live, command: 'npx vitest run tests/live' }
+          - { name: bridge, command: 'npx vitest run tests/bridge tests/typings' }
+          - { name: regression-smoke, command: 'npx vitest run tests/regression/csharp.test.mjs tests/regression/typescript.test.mjs' }
+          - { name: dist, command: 'npx vitest run tests/dist' }
+          - { name: examples, command: 'npx vitest run tests/examples' }
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Restore the LEAN sources (the data folder of the tests)
+        id: upstream
+        uses: actions/cache@v4
+        with:
+          path: lean/upstream
+          key: lean-upstream-${{ hashFiles('lean/patches/UPSTREAM', 'lean/patches/*.patch') }}
+
+      - name: Clone LEAN and apply the patches
+        if: steps.upstream.outputs.cache-hit != 'true'
+        run: node scripts/apply-patches.mjs
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: runtime
+          path: runtime
+
+      - name: ${{ matrix.suite.name }}
+        run: ${{ matrix.suite.command }}
+        env:
+          CI: 'true'
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-results-${{ matrix.suite.name }}
+          path: tests/.runs/junit.xml
+          if-no-files-found: ignore
+
+  publish:
+    name: Publish to npm (version tags)
+    needs: [build, test]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          registry-url: https://registry.npmjs.org
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: npm-tarball
+          path: dist
+
+      - name: Publish the tarball (prebuilt wasm runtime included)
+        run: npm publish --provenance --access public dist/${{ needs.build.outputs.tarball }}
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}

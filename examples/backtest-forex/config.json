@@ -1,0 +1,5 @@
+{
+  "algorithm-language": "TypeScript",
+  "parameters": {},
+  "description": "Forex on generated minute quote bars: quote bars, bid/ask, leverage and lot sizes"
+}

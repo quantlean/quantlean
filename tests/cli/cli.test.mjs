@@ -43,7 +43,7 @@ describe('qc-lean CLI', () => {
     expect(fs.existsSync(path.join(workspace, 'lean.json'))).toBe(true);
     expect(fs.existsSync(path.join(workspace, 'data', 'market-hours', 'market-hours.json'))).toBe(true);
     expect(fs.existsSync(path.join(workspace, 'data', 'equity', 'usa', 'minute', 'spy', '20131007_trade.zip'))).toBe(true);
-    expect(fs.realpathSync(path.join(workspace, 'node_modules', 'qc-lean'))).toBe(fs.realpathSync(repoRoot));
+    expect(fs.realpathSync(path.join(workspace, 'node_modules', 'quantlean'))).toBe(fs.realpathSync(repoRoot));
     expect(qc(['init']).stderr).toMatch(/already exists/);
   });
 

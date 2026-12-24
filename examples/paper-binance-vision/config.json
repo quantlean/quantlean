@@ -1,0 +1,5 @@
+{
+  "algorithm-language": "TypeScript",
+  "parameters": {},
+  "description": "A data adapter for Binance over HTTP (no websocket): historical klines from Binance Vision archives for qc-lean data download, and polled klines for paper trading"
+}

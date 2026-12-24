@@ -1,22 +1,16 @@
 /**
- * leanjs — QuantConnect LEAN engine for Node.js.
+ * quantlean — QuantConnect LEAN for Node.js (TypeScript strategies, the LEAN engine compiled to WebAssembly, lean-cli compatible CLI `qc-lean`).
  *
- * This is a placeholder release that reserves the package name.
- * The real API (QCAlgorithm, Slice, Resolution, LeanBrokerage, CLI) is
- * under construction: https://github.com/qc-lean/leanjs
+ * Inside a strategy the LEAN API is global and `import ... from 'quantlean'` resolves to it (the strategy loader); this module is what
+ * the package exports to ordinary Node code: the live-trading base classes and helpers (`quantlean/live`) and the package version.
+ * The command line lives in bin/qc-lean.mjs.
  */
+import { createRequire } from 'node:module';
 
-export const name = 'leanjs';
-export const version = '0.0.1';
-export const status = 'placeholder';
-export const repository = 'https://github.com/qc-lean/leanjs';
+export { LeanDataProvider, toMillis } from './lib/live/data-provider.mjs';
+export { LeanBrokerage } from './lib/live/brokerage.mjs';
+export { readZipEntries, readLeanCsv, zonedTimeToUtc, tzOffsetMs } from './lib/live/zip.mjs';
+export { LIVE_EXPORTS, LIVE_ALIASES } from './lib/live/exports.mjs';
 
-/**
- * Returns a short notice about the current state of the package.
- * @returns {string}
- */
-export function about() {
-  return `${name}@${version} is a placeholder. The LEAN-on-Node.js runtime is under construction: ${repository}`;
-}
-
-export default { name, version, status, repository, about };
+export const name = 'quantlean';
+export const version = createRequire(import.meta.url)('./package.json').version;

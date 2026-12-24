@@ -41,7 +41,7 @@ describe.skipIf(process.env.QC_DIST_TEST === '0')('npm pack + install -g', () =>
     expect(names.some((n) => /^(lean|scripts|tests|docs)\//.test(n))).toBe(false);
     const install = spawnSync('npm', ['install', '-g', '--prefix', prefix, '--no-fund', '--no-audit', tarball], { cwd: scratch, encoding: 'utf8', timeout: 10 * 60 * 1000, env: { ...process.env, npm_config_update_notifier: 'false' } });
     if (install.status !== 0) throw new Error(`npm install -g failed: ${install.stdout}\n${install.stderr}`);
-    pkgDir = path.join(prefix, 'lib', 'node_modules', 'qc-lean');
+    pkgDir = path.join(prefix, 'lib', 'node_modules', 'quantlean');
     cli = path.join(pkgDir, 'bin', 'qc-lean.mjs');
     expect(fs.existsSync(path.join(prefix, 'bin', 'qc-lean'))).toBe(true);
   }, 15 * 60 * 1000);

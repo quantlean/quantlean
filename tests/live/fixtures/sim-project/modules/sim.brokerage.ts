@@ -1,8 +1,8 @@
 // Simulated exchange brokerage (tests/live and the template of docs/10-brokerage.md): random walk ticks every 100 ms on the
 // real clock, REST-like latency on orders, fills with a 0.1% fee, scripted disconnects (QC_SIM_SCENARIO=disconnect:<at ms>:<for ms|never>)
 // and an automatic stop after QC_SIM_DURATION_MS.
-import { LeanBrokerage } from 'qc-lean/live';
-import type { LiveSubscription, OrderSnapshot, HoldingSnapshot, CashAmountInput, SymbolSnapshot } from 'qc-lean/types/live';
+import { LeanBrokerage } from 'quantlean/live';
+import type { LiveSubscription, OrderSnapshot, HoldingSnapshot, CashAmountInput, SymbolSnapshot } from 'quantlean/types/live';
 
 const delay = (ms: number) => new Promise((r) => setTimeout(r, ms));
 

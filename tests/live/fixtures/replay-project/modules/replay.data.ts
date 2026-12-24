@@ -3,8 +3,8 @@
 // template for custom live data providers (see docs/09-live.md).
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { LeanDataProvider, readLeanCsv, zonedTimeToUtc } from 'qc-lean/live';
-import type { LiveEngine, LiveSubscription, TradeBarInput, QuoteBarInput, HistoryRequestSnapshot, HistoryAnswer } from 'qc-lean/types/live';
+import { LeanDataProvider, readLeanCsv, zonedTimeToUtc } from 'quantlean/live';
+import type { LiveEngine, LiveSubscription, TradeBarInput, QuoteBarInput, HistoryRequestSnapshot, HistoryAnswer } from 'quantlean/types/live';
 
 const DAY = 86_400_000;
 const MINUTE = 60_000;

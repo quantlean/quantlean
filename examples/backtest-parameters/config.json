@@ -1,0 +1,9 @@
+{
+  "algorithm-language": "TypeScript",
+  "parameters": {
+    "period": "30",
+    "exit-pct": "0.2",
+    "label": "config"
+  },
+  "description": "Strategy parameters from config.json and --parameter overrides"
+}

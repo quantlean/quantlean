@@ -31,15 +31,25 @@ npm pack                         # prepack = scripts/check-dist.mjs
 
 `scripts/check-dist.mjs` (хук `prepack`) не даёт собрать тарбол без рантайма (`runtime/_framework/dotnet.js`, `dotnet.boot.js`, `dotnet.native.wasm`, сборка `Lean.Node.*.wasm`), без `api-manifest.json`/`types/globals.d.ts`, `sample-data/`, `README.md`, и если `runtime/docs/` не исключён из `files`. Пишет в stderr: `npm pack --json` читает stdout.
 
-`runtime/` в `.gitignore`: артефакт сборки, в репозитории его нет, в пакет попадает с машины сопровождающего (как и планировалось). Версия пакета и `qc-lean --version` — из `package.json` (0.1.0 — первый устанавливаемый дистрибутив).
+`runtime/` в `.gitignore`: артефакт сборки, в репозитории его нет, в пакет попадает с машины, где собран, — в релизе это CI (см. ниже). `.npmignore` дублирует запреты списка `files` (`docs/`, `scripts/`, `tests/`, `examples/`, `lean/`, `.github/`, `runtime/docs/`), чтобы случайное расширение `files` не утащило их в тарбол. Версия пакета и `qc-lean --version` — из `package.json` (0.1.0 — первый устанавливаемый дистрибутив).
+
+## CI: `.github/workflows/ci.yml` ([ADR-23](02-architecture-decisions.md))
+
+Запуск: push в `main`, теги `v*`, pull request, вручную. Три job:
+
+1. `build` — `actions/setup-node` 22, `actions/setup-dotnet` по `global.json`, `dotnet workload install wasm-tools`, кэш `lean/upstream` по хэшу `lean/patches/UPSTREAM` и патчей (при промахе — `node scripts/apply-patches.mjs`), `npm ci`, `npm run build:runtime`, `npm run check:dist`, `npm pack --pack-destination dist` → артефакты `runtime` (без `runtime/docs`) и `npm-tarball`.
+2. `test` — матрица `cli`, `live`, `bridge` (`tests/bridge tests/typings`), `regression-smoke` (`csharp.test.mjs`, `typescript.test.mjs`), `dist`, `examples`; восстанавливает кэш `lean/upstream` и скачивает артефакт `runtime` вместо повторной сборки; junit-отчёт `tests/.runs/junit.xml` выкладывается артефактом.
+3. `publish` — только по тегу `v*`, после `build` и `test`: `npm publish --provenance --access public dist/<tarball>` с секретом `NPM_TOKEN` (окружение `npm`). Публикуется ровно тот тарбол, что собран в `build`, — с готовым wasm; у пользователя пакета .NET не нужен.
+
+Пользователь, ставящий пакет из npm, получает `runtime/` в тарболе; `qc-lean build` ему не нужен и остаётся инструментом сопровождающего.
 
 ## Поиск рантайма в установленном пакете
 
-`lib/engine/runtime-path.mjs`: `QC_LEAN_RUNTIME` → `engine-runtime` пользовательского конфига → `lean/Lean.Node/bin/.../AppBundle` (только checkout: свежая публикация важнее устаревшей копии `runtime/`) → `<пакет>/runtime`. При глобальной установке `<пакет>` = `<prefix>/lib/node_modules/qc-lean`, `AppBundle` отсутствует и срабатывает `runtime/` без настройки. `qc-lean build --output DIR` на машине с SDK сохраняет `engine-runtime` для нестандартного места.
+`lib/engine/runtime-path.mjs`: `QC_LEAN_RUNTIME` → `engine-runtime` пользовательского конфига → `lean/Lean.Node/bin/.../AppBundle` (только checkout: свежая публикация важнее устаревшей копии `runtime/`) → `<пакет>/runtime`. При глобальной установке `<пакет>` = `<prefix>/lib/node_modules/quantlean`, `AppBundle` отсутствует и срабатывает `runtime/` без настройки. `qc-lean build --output DIR` на машине с SDK сохраняет `engine-runtime` для нестандартного места.
 
 ## Типы в workspace
 
-`qc-lean init` делает `node_modules/qc-lean` → symlink (junction на Windows) на установленный пакет и `tsconfig.json` с `"types": ["qc-lean/types/globals"]`, так что `tsc`/редактор видят глобалы LEAN и `qc-lean/live`, `qc-lean/types/live`. В рантайме ссылка не нужна: глобалы ставит сам CLI (ClientLoader), `import ... from 'qc-lean'` разрешается алиасом загрузчика.
+`qc-lean init` делает `node_modules/quantlean` → symlink (junction на Windows) на установленный пакет и `tsconfig.json` с `"types": ["quantlean/types/globals"]`, так что `tsc`/редактор видят глобалы LEAN и `quantlean/live`, `quantlean/types/live`. В рантайме ссылка не нужна: глобалы ставит сам CLI (ClientLoader), `import ... from 'quantlean'` разрешается алиасом загрузчика.
 
 ## Тест дистрибутива
 

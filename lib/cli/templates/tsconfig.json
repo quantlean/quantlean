@@ -10,7 +10,7 @@
     "skipLibCheck": true,
     "resolveJsonModule": true,
     "jsx": "preserve",
-    "types": ["qc-lean/types/globals"],
+    "types": ["quantlean/types/globals"],
     "baseUrl": ".",
     "paths": {
       "*": ["./*", "../*"]

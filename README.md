@@ -1,6 +1,6 @@
 # qc-lean
 
-[QuantConnect LEAN](https://github.com/QuantConnect/Lean) for Node.js: backtest, optimize and live-trade **TypeScript strategies** with the real LEAN engine, running as WebAssembly inside Node. No Docker, no .NET SDK, no Python: `npm install -g qc-lean` is the whole setup.
+[QuantConnect LEAN](https://github.com/QuantConnect/Lean) for Node.js: backtest, optimize and live-trade **TypeScript strategies** with the real LEAN engine, running as WebAssembly inside Node. No Docker, no .NET SDK, no Python: `npm install -g quantlean` is the whole setup (the package ships the prebuilt WebAssembly engine; the command is `qc-lean`).
 
 - The full LEAN engine (algorithm framework, securities, indicators, brokerage models, result handlers) compiled to wasm with the .NET `browser-wasm` runtime and loaded in a worker thread.
 - Strategies are TypeScript (or JavaScript) classes extending `QCAlgorithm`, with the complete LEAN API typed in `types/globals.d.ts` (generated from the engine's own metadata and XML docs).
@@ -18,7 +18,7 @@ The engine is a patched LEAN (patches are conditional on running in wasm and kee
 ## Quick start
 
 ```bash
-npm install -g qc-lean
+npm install -g quantlean
 mkdir my-quant && cd my-quant
 qc-lean init --language typescript      # lean.json, data/ with sample data, tsconfig for the LEAN typings
 qc-lean create-project "My Project"     # My Project/main.ts, config.json, research.ipynb placeholder
@@ -78,7 +78,7 @@ A live deployment loads two modules from the workspace or the project:
 
 ```ts
 // modules/my.data.ts — a live data feed
-import type { LeanDataProvider, LiveEngine, LiveSubscription } from 'qc-lean/types/live';
+import type { LeanDataProvider, LiveEngine, LiveSubscription } from 'quantlean/types/live';
 
 export default class MyData implements LeanDataProvider {
   private engine!: LiveEngine;
@@ -92,7 +92,7 @@ export default class MyData implements LeanDataProvider {
 
 ```ts
 // modules/my.brokerage.ts — a brokerage
-import { LeanBrokerage } from 'qc-lean/live';
+import { LeanBrokerage } from 'quantlean/live';
 
 export default class MyBrokerage extends LeanBrokerage {
   async connect() { /* ...; */ this.emit('connected'); }
@@ -106,6 +106,15 @@ export default class MyBrokerage extends LeanBrokerage {
 ```
 
 The engine asks the brokerage synchronously from the wasm thread (orders, balances, holdings) through a bridge that keeps the asynchronous JavaScript side free: a brokerage can `await` network calls while LEAN waits for the answer. Market data is pushed and delivered to `onData` on the next engine step (100 ms by default).
+
+## Examples
+
+[`examples/`](examples/) holds self-contained projects, one per feature group: `backtest-*` (indicators, orders, consolidators,
+universes, crypto/forex/futures/options data, custom datasets and data types, libraries, multi-file TypeScript, reports,
+research), `paper-*` (replayed bars with every live command, HTTP data adapters for Yahoo Finance and Binance Vision) and
+`live-*` (a simulated exchange brokerage, a REST brokerage template). Each has a `package.json` depending on `quantlean`
+and an English README whose commands double as the test suite (`npm run test:examples`). The index in
+[`examples/README.md`](examples/README.md) maps every CLI command and option to the example that shows it.
 
 ## How it works
 
@@ -124,8 +133,13 @@ node scripts/apply-patches.mjs      # clones LEAN into lean/upstream and applies
 npm run build:runtime               # dotnet publish → runtime/ (needs the .NET 10 SDK with the wasm-tools workload)
 npm run gen:api                     # api-manifest.json + types/globals.d.ts from the published assemblies
 npm test                            # vitest: bridge, CLI, live, optimizer, regression smoke
+npm run test:examples               # runs the README of every example in examples/
 QC_REGRESSION=all npm run test:regression   # all LEAN regression algorithms against their expected statistics
 ```
+
+Continuous integration (`.github/workflows/ci.yml`) builds the WebAssembly runtime on every push to `main`, runs the test
+matrix against it and, on a `v*` tag, publishes the npm package with the prebuilt runtime inside, so installing the package
+never requires the .NET SDK.
 
 ## License
 

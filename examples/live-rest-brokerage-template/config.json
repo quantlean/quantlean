@@ -1,0 +1,5 @@
+{
+  "algorithm-language": "TypeScript",
+  "parameters": {},
+  "description": "A template of a real exchange adapter: LeanBrokerage over a REST API with HMAC-signed requests, polling for fills, market data from a separate provider"
+}

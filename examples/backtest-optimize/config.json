@@ -1,0 +1,8 @@
+{
+  "algorithm-language": "TypeScript",
+  "parameters": {
+    "period": "30",
+    "exit-pct": "0.2"
+  },
+  "description": "Parameter optimization: grid search, Euler search from a config file, constraints, estimates"
+}

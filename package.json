@@ -89,7 +89,8 @@
     "build:runtime": "node bin/qc-lean.mjs build",
     "check:dist": "node scripts/check-dist.mjs",
     "prepack": "node scripts/check-dist.mjs",
-    "test:dist": "vitest run tests/dist"
+    "test:dist": "vitest run tests/dist",
+    "test:examples": "vitest run tests/examples"
   },
   "sideEffects": false,
   "publishConfig": {

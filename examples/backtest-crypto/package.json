@@ -1,0 +1,15 @@
+{
+  "name": "quantlean-example-backtest-crypto",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Crypto trading on generated hourly Binance data: account currency, cash account, crypto symbols and fees",
+  "type": "module",
+  "scripts": {
+    "setup": "qc-lean init --language typescript",
+    "generate": "qc-lean data generate --start 20240101 --end 20240131 --tickers BTCUSDT,ETHUSDT --security-type Crypto --market binance --resolution Hour --random-seed 7",
+    "backtest": "qc-lean backtest ."
+  },
+  "dependencies": {
+    "quantlean": "file:../.."
+  }
+}

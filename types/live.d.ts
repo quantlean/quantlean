@@ -1,7 +1,7 @@
 /**
  * Live trading surface of qc-lean: data providers (phase 7) feed the engine with ticks/bars; JavaScript brokerages
  * (LeanBrokerage, phase 8) execute orders and report account/order events. `import { LeanDataProvider, LeanBrokerage } from
- * 'qc-lean/live'` inside a strategy workspace resolves to this module (the ClientLoader aliases it, the package exports it as `./live`).
+ * 'quantlean/live'` inside a strategy workspace resolves to this module (the ClientLoader aliases it, the package exports it as `./live`).
  */
 
 /** A data stream the algorithm subscribed to (one SubscriptionDataConfig of LEAN) */
@@ -331,8 +331,8 @@ export class LeanBrokerage extends LeanDataProvider {
   log(message: string): void;
 }
 
-/** Entries of a zip file (LEAN data files): name → bytes */
-export function readZipEntries(file: string | Uint8Array): Record<string, Uint8Array>;
+/** Entries of a zip file (LEAN data files, or zip bytes downloaded over HTTP): name → bytes */
+export function readZipEntries(file: string | Uint8Array | ArrayBuffer): Record<string, Uint8Array>;
 /** Lines of the csv inside a LEAN data zip ([] when the file does not exist) */
 export function readLeanCsv(file: string): string[];
 /** exchange wall clock (encoded as UTC ms) → UTC instant ms */

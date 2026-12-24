@@ -1,0 +1,5 @@
+{
+  "algorithm-language": "TypeScript",
+  "parameters": {},
+  "description": "Consolidators: consolidate() helper, LEAN consolidator classes, indicators on consolidated bars, a custom consolidator in TypeScript"
+}

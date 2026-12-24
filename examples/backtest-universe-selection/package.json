@@ -1,0 +1,15 @@
+{
+  "name": "quantlean-example-backtest-universe-selection",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Coarse fundamental universe selection on generated equity data with coarse universe files (data generate --include-coarse)",
+  "type": "module",
+  "scripts": {
+    "setup": "qc-lean init --language typescript",
+    "generate": "qc-lean data generate --start 20240102 --end 20240131 --symbol-count 8 --resolution Daily --include-coarse true --random-seed 11",
+    "backtest": "qc-lean backtest ."
+  },
+  "dependencies": {
+    "quantlean": "file:../.."
+  }
+}

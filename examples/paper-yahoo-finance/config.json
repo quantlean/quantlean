@@ -1,0 +1,5 @@
+{
+  "algorithm-language": "TypeScript",
+  "parameters": {},
+  "description": "A data adapter for Yahoo Finance over HTTP (no websocket): polling minute bars for paper trading and history for qc-lean data download"
+}

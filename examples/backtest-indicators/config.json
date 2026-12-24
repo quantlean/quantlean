@@ -1,0 +1,5 @@
+{
+  "algorithm-language": "TypeScript",
+  "parameters": {},
+  "description": "Indicators (SMA, EMA, RSI, Bollinger), warm-up, indicator events and charts; --verbose step lines and detached runs"
+}

@@ -1,0 +1,19 @@
+{
+  "name": "quantlean-example-backtest-multi-file-typescript",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Multi-file TypeScript projects: imports with or without extensions, barrels, .tsx, JSON, workspace shared folders, .env files and config hooks",
+  "type": "module",
+  "scripts": {
+    "setup": "qc-lean init --language typescript",
+    "backtest": "qc-lean backtest .",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "quantlean": "file:../.."
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "typescript": "^5.9.3"
+  }
+}

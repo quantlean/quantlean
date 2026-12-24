@@ -1,0 +1,14 @@
+{
+  "name": "quantlean-example-live-sim-brokerage",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A JavaScript brokerage (LeanBrokerage) with static options as CLI flags, testnet mode and reconnection, trading a simulated exchange",
+  "type": "module",
+  "scripts": {
+    "setup": "qc-lean init --language typescript",
+    "live": "qc-lean live deploy . --brokerage \"Sim Exchange\" --sim-api-key demo --testnet"
+  },
+  "dependencies": {
+    "quantlean": "file:../.."
+  }
+}

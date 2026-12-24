@@ -1,0 +1,5 @@
+{
+  "algorithm-language": "TypeScript",
+  "parameters": {},
+  "description": "Equity options on generated data: option chains, filters, contract selection, Greeks and exercise"
+}

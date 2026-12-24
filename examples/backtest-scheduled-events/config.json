@@ -1,0 +1,5 @@
+{
+  "algorithm-language": "TypeScript",
+  "parameters": {},
+  "description": "Scheduled events: date and time rules, end-of-day hooks, time-based logic"
+}

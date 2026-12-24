@@ -40,7 +40,7 @@
 
 DTO плоские (`lean/Lean.Node/Live/LiveSnapshots.cs`, типы — `types/live.d.ts`): `SymbolSnapshot {value, id, market, securityType}` (`id` — `SecurityIdentifier.ToString()`, по нему символ восстанавливается точно), `OrderSnapshot` (id, brokerIds, symbol, type, direction, quantity, limit/stop/trigger price, trailing, status, time ms, tag, timeInForce, group), `OrderEventInput`, `HoldingSnapshot`, `CashAmountInput`, `HistoryRequestSnapshot`. Ордера от брокера (`getOpenOrders`) переводятся в JSON-форму `OrderJsonConverter` LEAN и читаются его же `CreateOrderFromJObject`. История: `getHistory(request)` возвращает массив баров/тиков (или `{bars|ticks, exchangeTime}`), транспорт упаковывает их в те же `Float64Array`-раскладки, что и push-данные (`DataCodec`).
 
-## Контракт `LeanBrokerage` (`lib/live/brokerage.mjs`, `qc-lean/live`)
+## Контракт `LeanBrokerage` (`lib/live/brokerage.mjs`, `quantlean/live`)
 
 ```ts
 export default class MyBrokerage extends LeanBrokerage {
@@ -63,7 +63,7 @@ export default class MyBrokerage extends LeanBrokerage {
 }
 ```
 
-Конструктор получает `settings` — значения `static options`. Модуль брокера импортирует только `qc-lean/live` (в транспорте нет wasm, глобалов `QCAlgorithm`/`Lean` там нет). Данные пушатся через `RemoteEngine` транспорта: пачки за один оборот event loop склеиваются и передаются в engine-воркер `Float64Array` с transfer; `engine.step()/stop()/setTime()` — сообщения.
+Конструктор получает `settings` — значения `static options`. Модуль брокера импортирует только `quantlean/live` (в транспорте нет wasm, глобалов `QCAlgorithm`/`Lean` там нет). Данные пушатся через `RemoteEngine` транспорта: пачки за один оборот event loop склеиваются и передаются в engine-воркер `Float64Array` с transfer; `engine.step()/stop()/setTime()` — сообщения.
 
 ## Testnet-режим (`static testnet`, `--testnet`)
 

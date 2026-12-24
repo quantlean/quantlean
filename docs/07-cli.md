@@ -21,10 +21,14 @@ lib/engine/job.mjs          общий исполнитель задания д�
 sample-data/                минимальные данные для `init` (SPY minute/hour/daily 2013-10, market-hours.json, symbol-properties); сборка — scripts/build-sample-data.mjs
 ```
 
+## Примеры
+
+`examples/` — по проекту на каждую группу возможностей (`backtest-*`, `paper-*`, `live-*`), README на английском с командами; индекс и таблица «команда/флаг → пример» — [examples/README.md](../examples/README.md). README примеров исполняются тестом `tests/examples` ([03-testing.md](03-testing.md)), поэтому каждый новый флаг CLI должен появиться в каком-нибудь примере.
+
 ## Сценарий приёмки (PLAN §9, фаза 5)
 
 ```bash
-qc-lean init                      # lean.json + data/ (sample-data) + storage/ + node_modules/qc-lean → типы для tsc
+qc-lean init                      # lean.json + data/ (sample-data) + storage/ + node_modules/quantlean → типы для tsc
 qc-lean create-project "My Project"
 qc-lean backtest "My Project"     # результаты в "My Project/backtests/<yyyy-MM-dd_HH-mm-ss>/" в формате LEAN
 ```
@@ -35,7 +39,7 @@ qc-lean backtest "My Project"     # результаты в "My Project/backtest
 
 | Команда | Что делает | Отличия от lean-cli |
 |---|---|---|
-| `init [-l typescript]` | `lean.json` (шаблон — формат `Launcher/config.json`, с комментариями), `data/` из `sample-data`, `storage/`, ссылка `node_modules/qc-lean` → установленный пакет (для `"types": ["qc-lean/types/globals"]` в tsconfig) | нет логина в QuantConnect, нет выбора Python |
+| `init [-l typescript]` | `lean.json` (шаблон — формат `Launcher/config.json`, с комментариями), `data/` из `sample-data`, `storage/`, ссылка `node_modules/quantlean` → установленный пакет (для `"types": ["quantlean/types/globals"]` в tsconfig) | нет логина в QuantConnect, нет выбора Python |
 | `create-project NAME` (алиас `project-create`) | `main.ts` (класс `<Name>` extends QCAlgorithm, без импортов), `config.json` `{"algorithm-language":"TypeScript","parameters":{},"description":"","local-id":N}`, `research.ts`, `tsconfig.json`, `.vscode/launch.json` (attach к 9229) | язык только TypeScript; `research.ts` вместо `research.ipynb` |
 | `delete-project PROJECT` | удаляет папку проекта (только с `config.json`) | без облачной части |
 | `backtest PROJECT [--output DIR] [-d/--detach] [--debug inspector] [--parameter NAME VALUE]… [--backtest-name TEXT] [--data-provider-historical Local] [--lean-config FILE] [--verbose]` | строит конфиг движка, грузит `main.ts` через ClientLoader, печатает Debug-сообщения алгоритма и `STATISTICS::` как LEAN, пишет `log.txt`; код выхода 1 при runtime error; `--verbose` — строки `Backtest step` раз в секунду ([09-live.md](09-live.md)) | `--debug inspector` вместо `pycharm/ptvsd/vsdbg/rider`; `--detach` — отдельный процесс Node с файлом `pid`, а не контейнер |
@@ -72,7 +76,7 @@ qc-lean backtest "My Project"     # результаты в "My Project/backtest
 
 ## Типы в проекте без `npm install`
 
-`tsconfig.json` проекта: `"types": ["qc-lean/types/globals"]`. Разрешается через `exports` пакета (`"./types/globals": {"types": "./types/globals.d.ts"}`); чтобы это работало при глобальной установке CLI, `init`/`create-project` создают ссылку `<workspace>/node_modules/qc-lean` на установленный пакет (symlink; на Windows — junction). При локальном `npm install qc-lean` ссылка не нужна и не создаётся.
+`tsconfig.json` проекта: `"types": ["quantlean/types/globals"]`. Разрешается через `exports` пакета (`"./types/globals": {"types": "./types/globals.d.ts"}`); чтобы это работало при глобальной установке CLI, `init`/`create-project` создают ссылку `<workspace>/node_modules/quantlean` на установленный пакет (symlink; на Windows — junction). При локальном `npm install quantlean` ссылка не нужна и не создаётся.
 
 ## Тесты (`npm run test:cli`)
 

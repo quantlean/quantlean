@@ -1,0 +1,14 @@
+{
+  "name": "quantlean-example-backtest-indicators",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Indicators (SMA, EMA, RSI, Bollinger), warm-up, indicator events and charts; --verbose step lines and detached runs",
+  "type": "module",
+  "scripts": {
+    "setup": "qc-lean init --language typescript",
+    "backtest": "qc-lean backtest . --verbose"
+  },
+  "dependencies": {
+    "quantlean": "file:../.."
+  }
+}

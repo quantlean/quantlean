@@ -1,0 +1,5 @@
+{
+  "algorithm-language": "TypeScript",
+  "parameters": {},
+  "description": "The research environment: QuantBook scripts (qc-lean research --script) and the REPL"
+}

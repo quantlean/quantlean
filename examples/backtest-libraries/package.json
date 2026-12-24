@@ -1,0 +1,14 @@
+{
+  "name": "quantlean-example-backtest-libraries",
+  "version": "0.1.0",
+  "private": true,
+  "description": "npm packages and local libraries in a strategy: qc-lean library add/remove",
+  "type": "module",
+  "scripts": {
+    "setup": "qc-lean init --language typescript",
+    "backtest": "qc-lean backtest ."
+  },
+  "dependencies": {
+    "quantlean": "file:../.."
+  }
+}

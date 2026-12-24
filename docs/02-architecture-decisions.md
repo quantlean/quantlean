@@ -77,7 +77,7 @@ PLAN.md §4.3 предполагал набор duck-typing обёрток (`JsI
 
 **Отладка:** `worker_threads` с `--inspect-brk` не публикует порт инспектора наружу, поэтому при `--debug inspector` движок запускается в `child_process.fork` с `--inspect-brk=9229`; исполнитель задания общий (`lib/engine/job.mjs`), протокол сообщений тот же, что у воркера. В обычном режиме остаётся воркер: гарантированное завершение (`terminate`) и отсутствие второго процесса.
 
-**Типы без установки пакета в проект:** `exports["./types/globals"]` в `package.json` + ссылка `node_modules/qc-lean` в workspace, которую создаёт `init` — так `"types": ["qc-lean/types/globals"]` из плана работает и для глобально установленного CLI.
+**Типы без установки пакета в проект:** `exports["./types/globals"]` в `package.json` + ссылка `node_modules/quantlean` в workspace, которую создаёт `init` — так `"types": ["quantlean/types/globals"]` из плана работает и для глобально установленного CLI.
 
 ## ADR-11. Корпус паритета строится транслятором-черновиком, а не ручным переводом и не «Python в wasm»
 
@@ -103,7 +103,7 @@ PLAN.md §4.3 предполагал набор duck-typing обёрток (`JsI
 
 **План (§7):** `BrokerageJsWrapper` в части данных (`AggregationManager` + `pushTicks`).
 
-**Решение:** данные идут через `NodeDataQueueHandler : IDataQueueHandler` (тот же интерфейс и `IDataAggregator`, что у брокеров LEAN), а JavaScript-сторона — `LeanDataProvider` из `qc-lean/live`, выбираемый `--data-provider-live <module>` как в lean-cli. Причины: paper-торговля на чужом фиде (replay, CSV, вебсокет котировок без брокера) — основной сценарий фазы 7 и не требует брокера; replay-провайдер одновременно служит тестом паритета; контракт `pushTradeBars/pushQuoteBars/pushTicks` + ручные часы проще проверять отдельно от исполнения. JS-брокер фазы 8 реализует тот же контракт провайдера, когда он же источник данных.
+**Решение:** данные идут через `NodeDataQueueHandler : IDataQueueHandler` (тот же интерфейс и `IDataAggregator`, что у брокеров LEAN), а JavaScript-сторона — `LeanDataProvider` из `quantlean/live`, выбираемый `--data-provider-live <module>` как в lean-cli. Причины: paper-торговля на чужом фиде (replay, CSV, вебсокет котировок без брокера) — основной сценарий фазы 7 и не требует брокера; replay-провайдер одновременно служит тестом паритета; контракт `pushTradeBars/pushQuoteBars/pushTicks` + ручные часы проще проверять отдельно от исполнения. JS-брокер фазы 8 реализует тот же контракт провайдера, когда он же источник данных.
 
 ## ADR-14. JS-брокер живёт в отдельном воркере, блокирующие вызовы LEAN идут через SyncBridge, ордера асинхронны
 
@@ -135,7 +135,7 @@ PLAN.md §4.3 предполагал набор duck-typing обёрток (`JsI
 
 **Интерпретатор.** AOT (`RunAOTCompilation=true`) отложен: публикация удлиняется с ~2 минут до десятков минут и требует Emscripten-тулчейна, `dotnet.native.wasm` вырастает многократно (пакет >100 МБ), а выигрыш на реальных стратегиях не измерен — узкое место бэктеста сейчас мост JS↔C# на каждый `onData`, а не исполнение IL. Старт воркера 250 мс и прохождение всего регрессионного корпуса на интерпретаторе зафиксированы в 05-worklog. Решение пересматривается, когда появятся измерения: переключатель — свойство csproj в `qc-lean build`, формат пакета не меняется.
 
-**Типы.** Глобалы LEAN доступны редактору через `node_modules/qc-lean` → symlink на установленный пакет (делает `init`) и `"types": ["qc-lean/types/globals"]` в `tsconfig.json` проекта; в рантайме symlink не нужен.
+**Типы.** Глобалы LEAN доступны редактору через `node_modules/quantlean` → symlink на установленный пакет (делает `init`) и `"types": ["quantlean/types/globals"]` в `tsconfig.json` проекта; в рантайме symlink не нужен.
 
 ## ADR-17. research — REPL на wasm в процессе CLI; report — шаблон LEAN + SVG на JS; object-store и library — без движка
 
@@ -171,3 +171,27 @@ Babel-загрузчик (ADR-10) принимал только точное и�
 
 Хук Node (`Module._extensions['.ts']` + повтор `_resolveFilename` по вариантам) добавлен, чтобы код, который ClientLoader не исполняет сам (зависимости из `node_modules`, `createRequire`), видел TypeScript так же. Он идемпотентен и ставится конструктором загрузчика, т. е. только внутри процессов CLI.
 
+
+## ADR-22. Пакет `quantlean`, бинарь `qc-lean`; алиасы старого имени остаются
+
+**Контекст.** Проект переименован в `quantlean` (сопровождающий, ветка `main`). Имя пакета участвует в разрешении модулей: алиасы загрузчика (`import ... from 'quantlean'`, `'quantlean/live'`), ссылка `node_modules/quantlean` для типов, `"types": ["quantlean/types/globals"]` в шаблоне `tsconfig.json`, путь глобальной установки в `runtime-path`.
+
+**Решение.** Имя команды остаётся `qc-lean` (совместимость с lean-cli — цель плана). Все места, где имя пакета влияет на разрешение, читают `quantlean`; старые написания `qc-lean`, `qc-lean/live` остаются алиасами (`LIBRARY_NAMES`, `LIVE_ALIASES` в `lib/live/exports.mjs` — один объект, который расставляют все четыре места подстановки вместо четырёх копий литерала). Корневые `index.mjs`/`types.d.ts` перестали быть заглушками: из `import('quantlean')` вне стратегии доступны `LeanDataProvider`, `LeanBrokerage`, `readZipEntries`, `readLeanCsv`, `LIVE_EXPORTS`, `name`, `version`.
+
+**Последствия.** Стратегии и модули, написанные до переименования, работают без правок. Документация текущего состояния (07, 09–12, README) говорит `quantlean`; worklog сохраняет историю с прежним именем.
+
+## ADR-23. Готовый wasm — в npm-тарболе; собирает CI, а не пользователь
+
+**Контекст.** У пользователя пакета нет .NET SDK и workload `wasm-tools`; сборка рантайма занимает минуты и требует патченного клона LEAN (`lean/upstream`, в репозитории его нет — `.gitignore`).
+
+**Решение.** `runtime/` (dotnet.js, dotnet.native.wasm, сборки LEAN) входит в `files` пакета и попадает в тарбол с машины, где он собран; `scripts/check-dist.mjs` (`prepack`) отказывается паковать без него. `.github/workflows/ci.yml`: job `build` ставит .NET по `global.json`, кэширует `lean/upstream` по `lean/patches/UPSTREAM` и патчам, делает `npm run build:runtime`, `npm pack`, публикует артефакты `runtime` и `npm-tarball`; job `test` (матрица cli, live, bridge, regression-smoke, dist, examples) скачивает артефакт рантайма вместо повторной сборки; job `publish` по тегу `v*` делает `npm publish --provenance` из того же тарбола. `.npmignore` страхует `files` от случайных исключений (`docs/`, `scripts/`, `tests/`, `examples/`, `lean/`, `runtime/docs/`).
+
+**Альтернативы.** Сборка wasm в `postinstall` — отвергнута (SDK у пользователя нет); скачивание рантайма с GitHub Releases в `postinstall` — отвергнуто (офлайн-установка, доверие, лишняя точка отказа); хранить `runtime/` в git — отвергнуто (20 МБ бинарей на каждый коммит).
+
+## ADR-24. `examples/` — исполняемая документация CLI
+
+**Контекст.** Нужны примеры backtest/paper/live-проектов, по которым другой агент напишет документацию, и которые покрывают все команды и флаги CLI.
+
+**Решение.** Каждый пример — обособленный workspace с `package.json` (`"quantlean": "file:../.."`), `README.md` на английском, `main.ts`, `config.json`, `tsconfig.json`. README — это и инструкция, и тест: `tests/examples/examples.test.mjs` копирует пример, исполняет ```bash-блоки README по порядку и проверяет директивы `<!-- test: expect /regex/ -->`; `<!-- test: network -->` — только при `QC_EXAMPLES_NETWORK=1`, `<!-- test: skip -->` — никогда (нужен аккаунт биржи или отладчик). Второй тест разбирает `qc-lean --help` всех команд и требует, чтобы каждая команда и каждый флаг встречались хотя бы в одном README (включая индекс `examples/README.md`), — так примеры не отстают от CLI. Адаптеры данных (Yahoo Finance, Binance Vision) и шаблон REST-брокера лежат в примерах, а не в пакете: это образцы для копирования в `modules/`, а не поддерживаемые интеграции.
+
+**Последствия.** Новый флаг CLI без примера ломает `tests/examples`; примеры запускаются и в CI (матрица `examples`, без сетевых блоков).

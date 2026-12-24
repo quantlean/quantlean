@@ -44,6 +44,8 @@ namespace QuantConnect.Node.Bridge
             public const int Ref = 1;
             public const int RefArray = 2;
             public const int Type = 3;
+            /// <summary>[ [Json], "json" ]: a dynamic/JSON object (LEAN's Command payload of OnCommand) parsed into a plain JS object</summary>
+            public const int Json = 4;
         }
 
         /// <summary>Marker for a missing (undefined) JS argument, used to apply default parameter values</summary>
@@ -270,9 +272,35 @@ namespace QuantConnect.Node.Bridge
                 case object[] tuple: return tuple.Select(Encode).ToArray(); // [result, out1, ...] of a method with out parameters
                 case Type type: return new[] { Tag.Type, TypeRegistry.IdOf(type) };
                 case JSObject js: return js;
+                case Newtonsoft.Json.Linq.JToken token: return new object[] { new[] { Tag.Json }, token.ToString(Newtonsoft.Json.Formatting.None) };
+                case QuantConnect.Commands.Command command:
+                    // the payload handed to OnCommand: a DynamicObject whose members only exist dynamically, so a proxy could not read them
+                    // (Security and PythonData are DynamicObjects too but have real members: they stay handles)
+                    try { return new object[] { new[] { Tag.Json }, Newtonsoft.Json.JsonConvert.SerializeObject(CommandMembers(command)) }; }
+                    catch { return new[] { Tag.Ref, ObjectRegistry.Add(value), TypeRegistry.IdOf(value.GetType()) }; }
                 default:
                     return new[] { Tag.Ref, ObjectRegistry.Add(value), TypeRegistry.IdOf(value.GetType()) };
             }
+        }
+
+        private static readonly FieldInfo CommandStorage = typeof(QuantConnect.Commands.Command).GetField("_storage", BindingFlags.Instance | BindingFlags.NonPublic);
+
+        /// <summary>The dynamic members of a LEAN Command (its private storage; the class has no GetDynamicMemberNames) plus the public properties of a subclass</summary>
+        private static Dictionary<string, object> CommandMembers(QuantConnect.Commands.Command command)
+        {
+            var members = new Dictionary<string, object>(StringComparer.Ordinal);
+            if (CommandStorage?.GetValue(command) is Dictionary<string, object> storage)
+            {
+                foreach (var pair in storage) members[pair.Key] = pair.Value;
+            }
+            if (command.GetType() != typeof(QuantConnect.Commands.Command))
+            {
+                foreach (var property in command.GetType().GetProperties(BindingFlags.Public | BindingFlags.Instance))
+                {
+                    if (property.GetIndexParameters().Length == 0 && !members.ContainsKey(property.Name)) members[property.Name] = property.GetValue(command);
+                }
+            }
+            return members;
         }
 
         /// <summary>Encodes a sequence of managed objects as a tagged handle array (every item gets a handle)</summary>

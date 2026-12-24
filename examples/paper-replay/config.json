@@ -1,0 +1,5 @@
+{
+  "algorithm-language": "TypeScript",
+  "parameters": {},
+  "description": "Paper trading on replayed historical data: every live command of the CLI (deploy, submit/update/cancel orders, liquidate, add-security, custom commands, stop) against the paper brokerage"
+}
