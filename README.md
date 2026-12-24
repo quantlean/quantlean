@@ -112,7 +112,7 @@ The engine asks the brokerage synchronously from the wasm thread (orders, balanc
 - `lean/Lean.Node` is a .NET project that references the LEAN engine and publishes it for `browser-wasm`; small, wasm-only patches to LEAN replace threads with a step-based loop (the engine advances on a timer instead of running blocking threads).
 - `lib/engine` boots the runtime in a worker thread, feeds it a lean-cli style configuration and streams logs and result packets back.
 - `lib/bridge` is the JavaScript ↔ C# object bridge: strategies are plain classes; the engine calls `initialize`, `onData`, scheduled events, indicator callbacks and so on through proxies with overload resolution, and every LEAN object is reachable as a typed proxy.
-- `lib/loader` compiles TypeScript strategies with Babel at load time (no build step), with `.env` files and `config/*.config.*` hooks for workspace customization.
+- `lib/loader` compiles TypeScript strategies and modules (`.ts`/`.tsx`) with Babel at load time (no build step); imports resolve like TypeScript and Node expect them to (`./x`, `./x.ts`, `./x.js` for `x.ts`, folder barrels `index.*`, `.mjs`/`.cjs`/`.json`), with `.env` files and `config/*.config.*` hooks for workspace customization.
 
 The design, the patch list, the test strategy and the work log are documented in [`docs/`](docs/) (in Russian).
 

@@ -73,7 +73,7 @@ QC_INCLUDE_KNOWN=1 ...                            # запускать и алг
 ## Тесты CLI и загрузчика (`npm run test:cli`, `tests/cli/`)
 
 - `args.test.mjs` — парсер команд без побочных эффектов (мс).
-- `client-loader.test.mjs` — ClientLoader на fixtures `tests/cli/fixtures/workspace` с библиотекой-заглушкой вместо wasm: `.env`, `config/*.config.ts`, алиасы папок, циклы, TSX, выбор класса стратегии (мс).
+- `client-loader.test.mjs` — ClientLoader на fixtures `tests/cli/fixtures/workspace` с библиотекой-заглушкой вместо wasm: `.env`, `config/*.config.ts`, алиасы папок, циклы, TSX, выбор класса стратегии, варианты разрешения имени файла (`.js`→`.ts`, barrel-index, `.mjs/.cjs`) и Node-хук `require` для `.ts` (мс).
 - `cli.test.mjs` — реальный движок во временной папке (`fs.mkdtemp`), `QC_LEAN_HOME` указывает на временный каталог, чтобы не трогать `~/.qc-lean`; сценарий приёмки фазы 5 целиком, ~30 с. Тесты файла зависят друг от друга по порядку (init → create-project → backtest → logs), поэтому запускать файл целиком, а не `-t`.
 - Если `--debug inspector`-тест падает с текстом статистики вместо `Debugger listening` — порт 9229 занят зависшим `process-host.mjs` от предыдущего прерванного запуска: `pkill -f process-host.mjs`.
 

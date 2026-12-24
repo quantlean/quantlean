@@ -13,9 +13,10 @@ lib/cli/engine-config.mjs   lean.json + environments → конфигураци�
 lib/cli/commands/*.mjs      init, create-project/delete-project, backtest, logs, config
 lib/cli/templates/          lean.json, main.ts, research.ts, tsconfig.json, .vscode/launch.json
 lib/loader/transpile.mjs    Babel: TS/TSX/ESM/CJS → CommonJS-функция, inline source maps
+lib/loader/resolve.mjs      варианты имени файла (index.*, как написано, без расширения) — единое разрешение путей загрузчика и CLI
 lib/loader/client-loader.mjs ClientLoader: eval с собственным require, алиасы, кэш модулей, выбор класса стратегии
 lib/loader/project-env.mjs  .env (workspace → project), config/{setup,loader,alias}.config.*
-lib/loader/override-module.mjs require('qc-lean') из обычного CommonJS → экземпляр библиотеки CLI
+lib/loader/override-module.mjs require('qc-lean') из обычного CommonJS → экземпляр библиотеки CLI; хук Node для require .ts/.tsx
 lib/engine/job.mjs          общий исполнитель задания движка для worker_threads (worker.mjs) и child_process (process-host.mjs)
 sample-data/                минимальные данные для `init` (SPY minute/hour/daily 2013-10, market-hours.json, symbol-properties); сборка — scripts/build-sample-data.mjs
 ```
@@ -55,7 +56,10 @@ qc-lean backtest "My Project"     # результаты в "My Project/backtest
 
 1. Файл читается с диска и транспилируется Babel (`preset-env` под текущий Node, `modules: commonjs`; `preset-typescript`; `preset-react` для `.tsx/.jsx`; `import.meta` переписывается через `__filename`). Inline source maps + `process.setSourceMapsEnabled(true)` в движке → стек-трейсы и точки останова по исходным строкам.
 2. Код исполняется `vm.compileFunction(code, ['exports','require','module','__filename','__dirname'])` — обычная CommonJS-обёртка, модули кэшируются по абсолютному пути, циклы получают частично заполненный `exports` (как в Node).
-3. Порядок `require`: таблица алиасов (`config/alias.config`) → `'qc-lean' | 'lean' | 'AlgorithmImports'` (пространство `Lean` моста, тот же экземпляр что и глобалы) → `./`, `../`, абсолютные пути (расширения `.ts .tsx .mts .cts .mjs .cjs .js .jsx .json`, `index.*` для папок) → имя верхнеуровневой папки проекта или workspace (`shared`, `shared/util/strings`; исключены `backtests live optimizations modules config node_modules data storage`) → встроенные модули и `node_modules` через `createRequire(<project>/package.json)`.
+3. Порядок `require`: таблица алиасов (`config/alias.config`) → `'qc-lean' | 'lean' | 'AlgorithmImports'` (пространство `Lean` моста, тот же экземпляр что и глобалы) → `./`, `../`, абсолютные пути → имя верхнеуровневой папки проекта или workspace (`shared`, `shared/util/strings`; исключены `backtests live optimizations modules config node_modules data storage`) → встроенные модули и `node_modules` через `createRequire(<project>/package.json)`.
+   - **Имя файла** (`lib/loader/resolve.mjs`, список-кандидат `GET_EXT_VARIANTS_FN` из `@backtest-kit/cli`): для спецификатора `p` по порядку пробуются `p/index.<ext>` (barrel-папка), `p`, `p.<ext>`, затем `p` без известного расширения и с каждым расширением; расширения в порядке `.cjs .mjs .ts .tsx .mts .cts .js .jsx .json`. Поэтому `./x`, `./x.ts`, `./x.js` (соглашение tsc/ESM) и `./folder` ведут к одному `x.ts`/`folder/index.ts`, один экземпляр модуля в кэше; при одновременном наличии `x.ts` и `x/index.ts` побеждает barrel (как в backtest-kit). Отбрасывается только известное расширение (`data.v2` не трогается). Та же функция разрешает `config/*.config.*`, `modules/<name>.brokerage.*`, `modules/<name>.data.*` и путь к файлу стратегии в `qc-lean backtest <file>` (`main.js` → `main.ts`).
+   - **Node-хук** (`registerTypeScriptRequire`, ставится конструктором ClientLoader): `Module._extensions` для `.ts .tsx .mts .cts .jsx` (Babel через `transpile`), а `Module._resolveFilename` после `MODULE_NOT_FOUND` для относительного/абсолютного запроса пробует те же варианты. Так обычный `require` из `node_modules` или `createRequire` тоже грузит TypeScript и понимает `./x.js` → `x.ts`.
+   - `import()` внутри стратегии preset-env превращает в отложенный `require` с тем же разрешением; `require.resolve` возвращает найденный файл.
 4. Окружение проекта: `.env` workspace, затем `.env` проекта с override (dotenv); `config/setup.config.*` (побочные эффекты), `config/loader.config.*` (default export — async-функция, ожидается до стратегии), `config/alias.config.*` (default export — карта или async-фабрика карты); каждый ищется в проекте, потом в workspace.
 5. `overrideModule('qc-lean', Lean)` подменяет `require('qc-lean')` и для обычных CommonJS-зависимостей из `node_modules` (`Module._cache` + хук `Module._resolveFilename`): экземпляр рантайма один.
 6. Класс стратегии (`pickAlgorithmClass`): `default` export → единственный экспорт, наследующий `QCAlgorithm` → экспорт с именем `algorithm-type-name` из `config.json`; если класс объявлен, но не экспортирован — ошибка называет его и просит `export`.
@@ -73,7 +77,7 @@ qc-lean backtest "My Project"     # результаты в "My Project/backtest
 ## Тесты (`npm run test:cli`)
 
 - `tests/cli/args.test.mjs` — парсер: позиционные, `nargs: 2` + `multiple`, `--opt=value`, env-умолчания, ошибки использования, точный текст `--help` и `Usage/Try … --help/Error:` при ошибке.
-- `tests/cli/client-loader.test.mjs` — fixtures `tests/cli/fixtures/workspace`: `.env` с переопределением, три `config/*.config.ts`, алиасы папок workspace, относительные импорты, JSON, цикл модулей, `node_modules`, `import.meta`, enum/parameter properties/TSX, выбор класса стратегии и сообщения об ошибках — всё без wasm (библиотека-заглушка).
+- `tests/cli/client-loader.test.mjs` — fixtures `tests/cli/fixtures/workspace`: `.env` с переопределением, три `config/*.config.ts`, алиасы папок workspace, относительные импорты, JSON, цикл модулей, `node_modules`, `import.meta`, enum/parameter properties/TSX, выбор класса стратегии и сообщения об ошибках — всё без wasm (библиотека-заглушка). Разрешение имён: точный список `extensionVariants`, `resolve-probe.ts` со всеми написаниями импорта (`.js`→`.ts`, явный `.ts`, без расширения, barrel `widgets/index.tsx`, `both.ts` против `both/index.ts`, `.mjs/.cjs`, json, `import()`), Node-`require` `.ts`-файла и `./x.js`-спецификатора.
 - `tests/cli/cli.test.mjs` — реальный движок во временном workspace: сценарий приёмки, `--backtest-name`/`--parameter`/`--output`/путь к файлу, runtime error → exit 1, синтаксическая ошибка TS с именем файла и строкой, `logs`, `config`, `delete-project`, `--help`, `--debug inspector`.
 
 ## Группа `live` (фаза 7)

@@ -8,7 +8,8 @@ import { fileURLToPath } from 'node:url';
 import { describe, test, expect, beforeAll } from 'vitest';
 import { ClientLoader, pickAlgorithmClass } from '../../lib/loader/client-loader.mjs';
 import { loadDotEnv, applyWorkspaceConfigs, findConfigFile } from '../../lib/loader/project-env.mjs';
-import { overrideModule } from '../../lib/loader/override-module.mjs';
+import { overrideModule, registerTypeScriptRequire } from '../../lib/loader/override-module.mjs';
+import { extensionVariants, resolveModulePath, looksLikePath } from '../../lib/loader/resolve.mjs';
 import { transpile } from '../../lib/loader/transpile.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -60,6 +61,48 @@ describe('ClientLoader', () => {
     expect(p.tsVersion).toBe('string');
     expect(p.file).toBe('main.ts');
     expect(p.meta).toBe('main.ts'); // import.meta.url rewritten from __filename
+  });
+
+  test('extensionVariants lists folder/index.*, the name as written and the name without its extension (GET_EXT_VARIANTS_FN order)', () => {
+    const v = extensionVariants('/p/x.js');
+    const exts = ['.cjs', '.mjs', '.ts', '.tsx', '.mts', '.cts', '.js', '.jsx', '.json'];
+    expect(v.slice(0, 9)).toEqual(exts.map((e) => `/p/x.js/index${e}`));
+    expect(v[9]).toBe('/p/x.js');
+    expect(v.slice(10, 19)).toEqual(exts.map((e) => `/p/x.js${e}`));
+    expect(v[19]).toBe('/p/x');
+    expect(v.slice(20)).toEqual(exts.filter((e) => e !== '.js').map((e) => `/p/x${e}`)); // /p/x.js already listed
+    expect(extensionVariants('/p/data.v2')).not.toContain('/p/data'); // only a known extension is stripped
+    expect(resolveModulePath(path.join(projectDir, 'lib', 'helper.js'))).toBe(path.join(projectDir, 'lib', 'helper.ts'));
+    expect(resolveModulePath(path.join(projectDir, 'widgets'))).toBe(path.join(projectDir, 'widgets', 'index.tsx'));
+    expect(resolveModulePath(path.join(projectDir, 'nothing'))).toBe(null);
+    expect(looksLikePath('./x')).toBe(true); expect(looksLikePath('x.ts')).toBe(true); expect(looksLikePath('Sim Exchange')).toBe(false);
+  });
+
+  test('every import spelling reaches the same files: .js → .ts, explicit .ts, no extension, folder barrels, .mjs/.cjs, json, dynamic import()', async () => {
+    const loader = new ClientLoader({ projectDir, workspaceDir, library });
+    const m = loader.load('resolve-probe.ts');
+    const r = m.resolved;
+    expect(r.helperJs).toBe('helper'); expect(r.helperTs).toBe('helper'); expect(r.helperBare).toBe('helper');
+    expect(r.widgetName).toBe('widgets-barrel'); expect(r.w2).toBe('widgets-barrel'); expect(r.w3).toBe('widgets-barrel');
+    expect(r.which).toBe('index'); // both.ts and both/index.ts: the barrel wins, like @backtest-kit/cli
+    expect(r.fromMjs).toBe('mjs'); expect(r.mjsBare).toBe('mjs');
+    expect(r.fromCjs).toBe('cjs'); expect(r.cjsBare).toBe('cjs');
+    expect(r.shout).toBe('OK');
+    expect(r.dataBare).toEqual({ answer: 42 }); expect(r.dataJson).toEqual({ answer: 42 });
+    expect(r.resolvedPath).toBe(path.join(projectDir, 'lib', 'helper.ts'));
+    expect(loader.cache.get(path.join(projectDir, 'lib', 'helper.ts'))).toBeTruthy(); // one module instance for all spellings
+    await expect(m.loadDynamic()).resolves.toBe('helper');
+  });
+
+  test("Node's own require loads .ts files and resolves .js → .ts once a ClientLoader exists", () => {
+    registerTypeScriptRequire();
+    const req = createRequire(path.join(projectDir, 'package.json'));
+    const dep = req('./plain-dep.ts');
+    expect(dep.plain).toBe('plain-ts');
+    expect(dep.default('x')).toBe('hi x');
+    expect(req('./plain-dep.js').plain).toBe('plain-ts'); // tsc style specifier through the resolve hook
+    expect(req('./widgets').widgetName).toBe('widgets-barrel'); // barrel index.tsx
+    expect(() => req('./missing-dep.js')).toThrow(/Cannot find module/);
   });
 
   test('full TypeScript through Babel: enums, parameter properties, TSX', () => {
