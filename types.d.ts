@@ -1,25 +1,11 @@
 /**
- * leanjs — QuantConnect LEAN engine for Node.js.
+ * quantlean — QuantConnect LEAN for Node.js.
  *
- * Placeholder type declarations. The real API surface (QCAlgorithm, Slice,
- * Resolution, Symbol, LeanBrokerage, ...) will be generated from the LEAN
- * assemblies in a later release.
+ * The LEAN API is global inside strategies: a project's tsconfig.json lists "quantlean/types/globals" in "types" (the file is
+ * generated from the LEAN assemblies). This module is the package root (`import { LeanBrokerage } from 'quantlean'`): the live
+ * trading surface of `quantlean/live` and the package version.
  */
-
-export declare const name: 'leanjs';
+/// <reference path="./types/globals.d.ts" />
+export * from './types/live';
+export declare const name: 'quantlean';
 export declare const version: string;
-export declare const status: 'placeholder';
-export declare const repository: string;
-
-/** Returns a short notice about the current state of the package. */
-export declare function about(): string;
-
-declare const _default: {
-  name: typeof name;
-  version: typeof version;
-  status: typeof status;
-  repository: typeof repository;
-  about: typeof about;
-};
-
-export default _default;

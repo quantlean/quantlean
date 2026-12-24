@@ -1,0 +1,202 @@
+/**
+ * Phase 5 remainder: object-store, library add/remove, report, research (QuantBook on the wasm engine in the CLI process).
+ */
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
+import { describe, test, expect, beforeAll, afterAll } from 'vitest';
+
+const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+const bin = path.join(repoRoot, 'bin', 'quantlean.mjs');
+
+let workspace;
+let home;
+const qc = (args, opts = {}) => {
+  const started = Date.now();
+  const r = spawnSync(process.execPath, [bin, ...args], { cwd: opts.cwd ?? workspace, env: { ...process.env, QUANTLEAN_HOME: home, ...(opts.env ?? {}) }, encoding: 'utf8', input: opts.input, timeout: Number(process.env.QC_TEST_SPAWN_TIMEOUT ?? 10 * 60 * 1000) });
+  if (process.env.QC_TEST_TRACE) fs.appendFileSync(process.env.QC_TEST_TRACE, `${Date.now() - started} ms  status=${r.status} signal=${r.signal}  quantlean ${args.join(' ')}\n`);
+  return { code: r.status, stdout: r.stdout, stderr: r.stderr, out: r.stdout + r.stderr };
+};
+
+beforeAll(() => {
+  workspace = fs.mkdtempSync(path.join(os.tmpdir(), 'quantlean-tools-'));
+  home = fs.mkdtempSync(path.join(os.tmpdir(), 'quantlean-home-'));
+  expect(qc(['init', '--language', 'typescript']).code).toBe(0);
+});
+afterAll(() => {
+  fs.rmSync(workspace, { recursive: true, force: true });
+  fs.rmSync(home, { recursive: true, force: true });
+});
+
+describe('quantlean object-store', () => {
+  test('set/get/list/properties/delete on storage/ and a strategy reading and writing the same store', () => {
+    fs.writeFileSync(path.join(workspace, 'greeting.txt'), 'hello from cli\n');
+    expect(qc(['object-store', 'set', 'greeting', 'greeting.txt']).code).toBe(0);
+    expect(qc(['object-store', 'set', '/sub\\dir/data.json', 'greeting.txt']).code).toBe(0);
+    expect(fs.existsSync(path.join(workspace, 'storage', 'sub', 'dir', 'data.json'))).toBe(true);
+    const list = qc(['object-store', 'list']);
+    expect(list.stdout).toMatch(/greeting\s+15 B/);
+    expect(list.stdout).toMatch(/sub\/dir\/data\.json/);
+    expect(qc(['object-store', 'ls', 'sub/']).stdout).not.toMatch(/^greeting/m);
+    expect(qc(['object-store', 'get', 'greeting']).stdout).toBe('hello from cli\n');
+    const props = qc(['object-store', 'properties', 'sub/dir/data.json']);
+    expect(props.stdout).toMatch(/Key:\s+sub\/dir\/data\.json/);
+    expect(props.stdout).toMatch(/Size:\s+15 B/);
+    expect(qc(['object-store', 'get', 'greeting', '--destination-folder', 'out']).code).toBe(0);
+    expect(fs.readFileSync(path.join(workspace, 'out', 'greeting'), 'utf8')).toBe('hello from cli\n');
+    expect(qc(['object-store', 'delete', 'sub/dir/data.json']).code).toBe(0);
+    expect(fs.existsSync(path.join(workspace, 'storage', 'sub'))).toBe(false);
+    expect(qc(['object-store', 'get', 'missing']).stderr).toMatch(/does not exist/);
+    expect(qc(['object-store', 'set', '../escape', 'greeting.txt']).stderr).toMatch(/Invalid object store key/);
+
+    expect(qc(['create-project', 'Os']).code).toBe(0);
+    fs.writeFileSync(path.join(workspace, 'Os', 'main.ts'), `export class Os extends QCAlgorithm {
+  initialize(): void {
+    this.setStartDate(2013, 10, 7); this.setEndDate(2013, 10, 8); this.setCash(100000);
+    this.addEquity('SPY', Resolution.Daily);
+    this.debug(\`greeting=\${this.objectStore.read('greeting').trim()}\`);
+    this.objectStore.save('from-algo', 'saved by the algorithm');
+  }
+  onData(data: Slice): void {}
+}
+`);
+    const bt = qc(['backtest', 'Os']);
+    expect(bt.code, bt.out).toBe(0);
+    expect(bt.stdout).toMatch(/greeting=hello from cli/);
+    expect(qc(['object-store', 'get', 'from-algo']).stdout).toBe('saved by the algorithm');
+  });
+});
+
+describe('quantlean library', () => {
+  test('add installs an npm package the strategy can import; remove uninstalls it; local folders become file: dependencies', () => {
+    expect(qc(['create-project', 'Lib']).code).toBe(0);
+    const add = qc(['library', 'add', 'Lib', 'ms', '--version', '2.1.3']);
+    expect(add.code, add.out).toBe(0);
+    const pkg = JSON.parse(fs.readFileSync(path.join(workspace, 'Lib', 'package.json'), 'utf8'));
+    expect(pkg.dependencies.ms).toBe('^2.1.3');
+    expect(fs.existsSync(path.join(workspace, 'Lib', 'node_modules', 'ms', 'package.json'))).toBe(true);
+    fs.writeFileSync(path.join(workspace, 'Lib', 'main.ts'), `import ms from 'ms';
+export class Lib extends QCAlgorithm {
+  initialize(): void {
+    this.setStartDate(2013, 10, 7); this.setEndDate(2013, 10, 8); this.setCash(100000);
+    this.addEquity('SPY', Resolution.Daily);
+    this.debug(\`two days = \${ms('2 days')} ms\`);
+  }
+  onData(data: Slice): void {}
+}
+`);
+    const bt = qc(['backtest', 'Lib']);
+    expect(bt.code, bt.out).toBe(0);
+    expect(bt.stdout).toMatch(/two days = 172800000 ms/);
+    // a local library folder
+    fs.mkdirSync(path.join(workspace, 'Library', 'Utils'), { recursive: true });
+    fs.writeFileSync(path.join(workspace, 'Library', 'Utils', 'index.ts'), 'export const answer = 42;\n');
+    const local = qc(['library', 'add', 'Lib', 'Library/Utils', '--no-local']);
+    expect(local.code, local.out).toBe(0);
+    expect(JSON.parse(fs.readFileSync(path.join(workspace, 'Lib', 'package.json'), 'utf8')).dependencies.Utils).toBe('file:../Library/Utils');
+    expect(qc(['library', 'remove', 'Lib', 'Library/Utils', '--no-local']).code).toBe(0);
+    const rm = qc(['library', 'remove', 'Lib', 'ms']);
+    expect(rm.code, rm.out).toBe(0);
+    expect(JSON.parse(fs.readFileSync(path.join(workspace, 'Lib', 'package.json'), 'utf8')).dependencies).toEqual({});
+    expect(fs.existsSync(path.join(workspace, 'Lib', 'node_modules', 'ms'))).toBe(false);
+    expect(qc(['library', 'remove', 'Lib', 'ms']).stderr).toMatch(/does not depend on ms/);
+    expect(qc(['library', 'add', 'Lib', 'not a package name!', '--no-local']).stderr).toMatch(/not a valid npm package name/);
+  });
+});
+
+describe('quantlean report', () => {
+  let hasPlaywright = false;
+  try { createRequire(import.meta.url)('playwright'); hasPlaywright = true; } catch { try { createRequire(path.join(os.homedir(), 'package.json'))('playwright'); hasPlaywright = true; } catch {} }
+
+  test('HTML report of the latest backtest and of an explicit result file', () => {
+    expect(qc(['create-project', 'Rep']).code).toBe(0);
+    fs.writeFileSync(path.join(workspace, 'Rep', 'config.json'), JSON.stringify({ 'algorithm-language': 'TypeScript', parameters: { period: '20', exit: '0.01' }, description: 'SMA demo strategy', 'local-id': 7 }));
+    fs.writeFileSync(path.join(workspace, 'Rep', 'main.ts'), `export class Rep extends QCAlgorithm {
+  private spy!: QCSymbol; private fast!: SimpleMovingAverage;
+  initialize(): void {
+    this.setStartDate(2013, 10, 7); this.setEndDate(2013, 10, 11); this.setCash(100000);
+    this.spy = this.addEquity('SPY', Resolution.Minute).symbol;
+    this.fast = this.sma(this.spy, parseInt(this.getParameter('period') ?? '20'));
+  }
+  onData(data: Slice): void {
+    if (!this.fast.isReady || !data.bars.containsKey(this.spy)) return;
+    const price = data.bars.get(this.spy).close;
+    if (price > this.fast.current.value && !this.portfolio.get(this.spy).isLong) this.setHoldings(this.spy, 1);
+    else if (price < this.fast.current.value && this.portfolio.get(this.spy).isLong) this.liquidate(this.spy);
+  }
+}
+`);
+    const bt = qc(['backtest', 'Rep']);
+    expect(bt.code, bt.out).toBe(0);
+    const r = qc(['report', '--report-destination', 'reports/latest.html', '--strategy-version', '1.2']);
+    expect(r.code, r.out).toBe(0);
+    expect(r.stdout).toMatch(/Generating a report from '.*Rep[\\/]backtests[\\/].*\.json'/);
+    const html = fs.readFileSync(path.join(workspace, 'reports', 'latest.html'), 'utf8');
+    expect(html).toMatch(/Strategy Report: Rep 1\.2/);           // project name as default strategy name
+    expect(html).toMatch(/SMA demo strategy/);                   // description from config.json
+    expect(html).not.toMatch(/\{\{\$/);                          // every placeholder filled
+    expect((html.match(/data:image\/svg\+xml;base64,/g) ?? []).length).toBeGreaterThanOrEqual(12);
+    expect(html).toMatch(/<td class="title">Runtime Days<\/td><td>4<\/td>/);
+    expect(html).toMatch(/<td class="title">CAGR<\/td><td>-?\d+\.\d%<\/td>/);
+    expect(html).toMatch(/Sharpe Ratio<\/td><td>-?\d+\.\d\d<\/td>/);
+    expect(html).toMatch(/<td class = "title"> period <\/td><td> 20 <\/td>/); // parameters page
+    expect(html).toMatch(/id="parameters" style=""/);
+    expect(html).toMatch(/class="page" style="display: none;"/);  // no crisis event in 2013-10
+    // explicit file, overwrite protection
+    const runs = fs.readdirSync(path.join(workspace, 'Rep', 'backtests'));
+    const resultFile = fs.readdirSync(path.join(workspace, 'Rep', 'backtests', runs[0])).find((n) => /^Rep\.json$/.test(n));
+    expect(resultFile).toBeTruthy();
+    const again = qc(['report', '--backtest-results', path.join('Rep', 'backtests', runs[0], resultFile), '--report-destination', 'reports/latest.html']);
+    expect(again.code).toBe(1);
+    expect(again.stderr).toMatch(/already exists, use --overwrite/);
+    const ok = qc(['report', '--backtest-results', path.join('Rep', 'backtests', runs[0], resultFile), '--report-destination', 'reports/latest.html', '--overwrite', '--strategy-name', 'Custom', '--css', 'extra.css'].filter((a, i, arr) => !(a === '--css' || arr[i - 1] === '--css')));
+    expect(ok.code, ok.out).toBe(0);
+    expect(fs.readFileSync(path.join(workspace, 'reports', 'latest.html'), 'utf8')).toMatch(/Strategy Report: Custom/);
+  });
+
+  test.skipIf(!hasPlaywright)('--pdf prints the report with Playwright', () => {
+    const runs = fs.readdirSync(path.join(workspace, 'Rep', 'backtests'));
+    const r = qc(['report', '--backtest-results', path.join('Rep', 'backtests', runs[0], 'Rep.json'), '--report-destination', 'reports/pdf.html', '--pdf']);
+    expect(r.code, r.out).toBe(0);
+    const pdf = fs.readFileSync(path.join(workspace, 'reports', 'pdf.pdf'));
+    expect(pdf.subarray(0, 4).toString()).toBe('%PDF');
+    expect(pdf.length).toBeGreaterThan(20_000);
+  });
+});
+
+describe('quantlean research', () => {
+  test('--script runs research.ts with a QuantBook; the REPL evaluates TypeScript against the LEAN globals', () => {
+    expect(qc(['create-project', 'Rs']).code).toBe(0);
+    const script = qc(['research', 'Rs', '--script']);
+    expect(script.code, script.out).toBe(0);
+    const bars = Number(script.stdout.match(/Rs research: (\d+) daily bars of SPY/)?.[1]);
+    expect(bars, script.out).toBeGreaterThanOrEqual(3);
+    expect(script.stdout.match(/close=\d+(\.\d+)?/g)?.length).toBe(bars);
+    const input = [
+      "const spy = qb.addEquity('SPY').symbol",
+      'spy.value',
+      '[...qb.history(spy, new Date(Date.UTC(2013, 9, 7)), new Date(Date.UTC(2013, 9, 10)), Resolution.Daily)].length',
+      'const x: number = 2 + 2',
+      "import nope from 'surely-missing-module-xyz'; console.log(nope)", // (an unused import would be elided by the TypeScript preset)
+      'x * 10',
+      '',
+    ].join('\n');
+    const repl = qc(['research', 'Rs'], { input });
+    expect(repl.code, repl.out).toBe(0);
+    expect(repl.stdout).toMatch(/'SPY'|SPY/);
+    expect(repl.stdout).toMatch(/\b[2-3]\b/);
+    expect(repl.stdout).toMatch(/\b40\b/);
+    expect(repl.out).toMatch(/surely-missing-module-xyz/); // the module error is reported and the REPL survives (x * 10 still evaluates)
+    const missing = qc(['research', 'Rs', '--script', '--file', 'nope.ts']);
+    expect(missing.code).toBe(1);
+    expect(missing.stderr).toMatch(/does not exist/);
+    fs.writeFileSync(path.join(workspace, 'Rs', 'bad.ts'), 'export default async function main(qb: QuantBook) { throw new Error("boom in script"); }\n');
+    const bad = qc(['research', 'Rs', '--script', '--file', 'bad.ts']);
+    expect(bad.code).toBe(1); // the process ends although the wasm runtime keeps timers alive
+    expect(bad.stderr).toMatch(/boom in script/);
+    expect(qc(['research', 'Rs', '--port', '9999', '--script']).stderr).toMatch(/--port is ignored/);
+  });
+});

@@ -1,0 +1,62 @@
+/**
+ * Bridge behaviour that the regression statistics do not cover: errors thrown by JS code, handle lifetime, marshaling.
+ */
+import path from 'node:path';
+import fs from 'node:fs';
+import { describe, test, expect } from 'vitest';
+import { runBacktest } from '../../lib/engine/backtest.mjs';
+import { buildEngineConfig } from '../../lib/engine/config.mjs';
+import { dataFolder, runsRoot } from '../regression/helpers.mjs';
+
+const fixtures = path.join(path.dirname(new URL(import.meta.url).pathname), 'fixtures');
+
+async function run(name, overrides = {}) {
+  const outputDir = path.join(runsRoot, 'bridge', name);
+  fs.rmSync(outputDir, { recursive: true, force: true });
+  fs.mkdirSync(outputDir, { recursive: true });
+  const config = buildEngineConfig({ dataFolder, outputDir, algorithmTypeName: name, overrides: { 'debug-mode': false, ...overrides } });
+  const packets = [];
+  const log = [];
+  const result = await runBacktest({
+    config,
+    algorithm: { entry: path.join(fixtures, `${name}.ts`) },
+    onLog: (level, message) => log.push(`${level}: ${message}`),
+    onPacket: (type, packet) => packets.push({ type, packet }),
+  });
+  return { ...result, packets, log };
+}
+
+describe('bridge', () => {
+  test('a JS exception in onData ends the backtest with a runtime error carrying the JS message', async () => {
+    const { summary, packets } = await run('ThrowingAlgorithm');
+    expect(summary.status).toBe('RuntimeError');
+    expect(summary.hasRuntimeError).toBe(true);
+    const error = packets.find((p) => p.type === 'RuntimeError');
+    expect(error?.packet?.Message).toContain('boom from onData');
+  }, 120_000);
+
+  test('member naming: camelCase, acronym methods, C# constant names, enums, string → Symbol, events, collections, Map/object → Dictionary', async () => {
+    const { summary, packets, log } = await run('MemberNamingAlgorithm');
+    const error = packets.find((p) => p.type === 'RuntimeError');
+    expect(error?.packet?.Message ?? '').toBe('');
+    expect(summary.status).toBe('Completed');
+    // algorithm.log() goes to the result handler's log file, not to the engine log
+    const algorithmLog = fs.readFileSync(path.join(runsRoot, 'bridge', 'MemberNamingAlgorithm', 'MemberNamingAlgorithm-log.txt'), 'utf8');
+    expect(algorithmLog).toMatch(/bars \d+, ema updates \d+, ema \d+\.\d+/);
+  }, 120_000);
+
+  test('consolidators from user code: a LEAN consolidator, a subclass calling protected aggregateBar (ref) and onDataConsolidated, a JsConsolidator from scratch', async () => {
+    const { summary, packets } = await run('CustomConsolidatorAlgorithm');
+    expect(packets.find((p) => p.type === 'RuntimeError')?.packet?.Message ?? '').toBe('');
+    expect(summary.status).toBe('Completed');
+    const log = fs.readFileSync(path.join(runsRoot, 'bridge', 'CustomConsolidatorAlgorithm', 'CustomConsolidatorAlgorithm-log.txt'), 'utf8');
+    const counts = Object.fromEntries([...log.matchAll(/(\w+)(\d\d:\d\d:\d\d|\d+\.\d\d:\d\d:\d\d)=(\d+)/g)].map((m) => [m[1] + m[2], Number(m[3])]));
+    // 6 trading days (2013-10-04 .. 10-11): one bar per day at 15:10 from the subclass; the 2-day and hourly bars from the JS consolidator
+    expect(counts).toEqual({ 'DailyTimeQuoteBarConsolidator1.00:00:00': 6, 'CustomQuoteBarConsolidator2.00:00:00': 3, 'CustomQuoteBarConsolidator01:00:00': 41, 'QuoteBarConsolidator5.00:00:00': 1 });
+    expect(log).toMatch(/sma ready true samples 41 value \d+\.\d+/);
+    // the rolling window keeps the default 2 bars; previous/current are the last two 2-day bars
+    expect(log).toMatch(/custom window 2 handlerSawWindow true inputTypeIsQuoteBar true previous 2013-10-09T\S+ consolidated 2013-10-11T/);
+    expect(log).toMatch(/orders [1-9]\d*/);
+    expect(log.match(/Bar Type: /g)?.length).toBe(51); // debug messages go to the algorithm log as well
+  }, 180_000);
+});

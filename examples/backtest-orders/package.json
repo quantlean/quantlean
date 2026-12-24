@@ -1,0 +1,15 @@
+{
+  "name": "quantlean-example-backtest-orders",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Every order type, order tickets (update, cancel), order events and the debugger",
+  "type": "module",
+  "scripts": {
+    "setup": "quantlean init --language typescript",
+    "backtest": "quantlean backtest .",
+    "debug": "quantlean backtest . --debug inspector"
+  },
+  "dependencies": {
+    "quantlean": "file:../.."
+  }
+}

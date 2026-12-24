@@ -1,0 +1,16 @@
+{
+  "name": "quantlean-example-paper-yahoo-finance",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A data adapter for Yahoo Finance over HTTP (no websocket): polling minute bars for paper trading and history for quantlean data download",
+  "type": "module",
+  "scripts": {
+    "setup": "quantlean init --language typescript",
+    "download": "quantlean data download --data-provider-historical yahoo --ticker SPY,AAPL --resolution Daily --security-type Equity --market usa --start 20240102 --end 20240201 -y",
+    "backtest": "quantlean backtest .",
+    "paper": "quantlean live deploy . --brokerage \"Paper Trading\" --data-provider-live yahoo"
+  },
+  "dependencies": {
+    "quantlean": "file:../.."
+  }
+}

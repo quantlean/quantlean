@@ -1,0 +1,5 @@
+{
+  "algorithm-language": "TypeScript",
+  "parameters": {},
+  "description": "Multi-file TypeScript projects: imports with or without extensions, barrels, .tsx, JSON, workspace shared folders, .env files and config hooks"
+}

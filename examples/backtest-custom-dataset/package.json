@@ -1,0 +1,15 @@
+{
+  "name": "quantlean-example-backtest-custom-dataset",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Importing CSV, JSON, JSONL, gzipped and Excel datasets into the data folder with quantlean data import and backtesting them",
+  "type": "module",
+  "scripts": {
+    "setup": "quantlean init --language typescript",
+    "datasets": "node scripts/make-datasets.mjs",
+    "backtest": "quantlean backtest ."
+  },
+  "dependencies": {
+    "quantlean": "file:../.."
+  }
+}

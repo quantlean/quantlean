@@ -1,3 +1,42 @@
+# dependencies and packaging
 node_modules/
 *.tgz
+package-lock.json
+!/package-lock.json
+
+# the LEAN C# sources: a clone of QuantConnect/Lean at lean/patches/UPSTREAM, recreated by `node scripts/apply-patches.mjs`
+# (only lean/Lean.Node and lean/patches are ours and tracked)
+lean/upstream/
+lean/**/bin/
+lean/**/obj/
+lean/**/.vs/
+lean/**/*.user
+lean/**/TestResults/
+
+# build output of `quantlean build` (shipped in the npm tarball, never committed)
+runtime/
+
+# test and example artifacts
+tests/.runs/
+examples/*/lean.json
+examples/*/data/
+examples/*/storage/
+examples/*/backtests/
+examples/*/live/
+examples/*/optimizations/
+examples/*/report.html
+examples/*/report.pdf
+examples/*/*.log
+
+# local environment
+.env
+!examples/*/.env
+.env.*
+!.env.example
+cache/
+__pycache__/
 .DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/launch.json

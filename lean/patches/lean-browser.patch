@@ -1,0 +1,1710 @@
+diff --git a/Algorithm/IAlgorithmWrapper.cs b/Algorithm/IAlgorithmWrapper.cs
+new file mode 100644
+index 0000000..05a1666
+--- /dev/null
++++ b/Algorithm/IAlgorithmWrapper.cs
+@@ -0,0 +1,54 @@
++/*
++ * QUANTCONNECT.COM - Democratizing Finance, Empowering Individuals.
++ * Lean Algorithmic Trading Engine v2.0. Copyright 2014 QuantConnect Corporation.
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++*/
++
++using System;
++using QuantConnect.Algorithm.Framework.Execution;
++using QuantConnect.Algorithm.Framework.Portfolio.SignalExports;
++using QuantConnect.Interfaces;
++
++namespace QuantConnect.Algorithm
++{
++    /// <summary>
++    /// An <see cref="IAlgorithm"/> implemented in another language (Python, JavaScript) wrapping a managed <see cref="QCAlgorithm"/>.
++    /// Lets the engine reach the managed base without knowing the concrete wrapper type.
++    /// </summary>
++    public interface IAlgorithmWrapper : IAlgorithm, IDisposable
++    {
++        /// <summary>
++        /// The wrapped managed algorithm instance
++        /// </summary>
++        QCAlgorithm BaseAlgorithm { get; }
++
++        /// <summary>
++        /// Signal export manager of the wrapped algorithm
++        /// </summary>
++        SignalExportManager SignalExport { get; }
++
++        /// <summary>
++        /// Execution model of the wrapped algorithm
++        /// </summary>
++        IExecutionModel Execution { get; }
++
++        /// <summary>
++        /// True if the user algorithm implements the parameterless end of day hook
++        /// </summary>
++        bool IsOnEndOfDayImplemented { get; }
++
++        /// <summary>
++        /// True if the user algorithm implements the end of day hook taking a symbol
++        /// </summary>
++        bool IsOnEndOfDaySymbolImplemented { get; }
++    }
++}
+diff --git a/AlgorithmFactory/Python/Wrappers/AlgorithmPythonWrapper.cs b/AlgorithmFactory/Python/Wrappers/AlgorithmPythonWrapper.cs
+index a0014c5..e0da3e0 100644
+--- a/AlgorithmFactory/Python/Wrappers/AlgorithmPythonWrapper.cs
++++ b/AlgorithmFactory/Python/Wrappers/AlgorithmPythonWrapper.cs
+@@ -47,7 +47,7 @@ namespace QuantConnect.AlgorithmFactory.Python.Wrappers
+     /// <summary>
+     /// Creates and wraps the algorithm written in python.
+     /// </summary>
+-    public class AlgorithmPythonWrapper : BasePythonWrapper<IAlgorithm>, IAlgorithm
++    public class AlgorithmPythonWrapper : BasePythonWrapper<IAlgorithm>, IAlgorithmWrapper
+     {
+         private readonly dynamic _onData;
+         private readonly dynamic _onMarginCall;
+diff --git a/Common/Algorithm/Framework/Portfolio/SignalExports/BaseSignalExport.cs b/Common/Algorithm/Framework/Portfolio/SignalExports/BaseSignalExport.cs
+index 9196d26..f2bcf89 100644
+--- a/Common/Algorithm/Framework/Portfolio/SignalExports/BaseSignalExport.cs
++++ b/Common/Algorithm/Framework/Portfolio/SignalExports/BaseSignalExport.cs
+@@ -29,7 +29,7 @@ namespace QuantConnect.Algorithm.Framework.Portfolio.SignalExports
+         /// <summary>
+         /// Lazy initialization of HttpClient to be used to send signals to different 3rd party APIs
+         /// </summary>
+-        private Lazy<HttpClient> _lazyClient = new Lazy<HttpClient>();
++        private Lazy<HttpClient> _lazyClient = new Lazy<HttpClient>(Util.HttpClientFactory.Create);
+ 
+         /// <summary>
+         /// List of all SecurityTypes present in LEAN
+diff --git a/Common/Algorithm/Framework/Portfolio/SignalExports/VBaseSignalExport.cs b/Common/Algorithm/Framework/Portfolio/SignalExports/VBaseSignalExport.cs
+index 4ceba38..04d8084 100644
+--- a/Common/Algorithm/Framework/Portfolio/SignalExports/VBaseSignalExport.cs
++++ b/Common/Algorithm/Framework/Portfolio/SignalExports/VBaseSignalExport.cs
+@@ -1,178 +1,181 @@
+-/*
+- * QUANTCONNECT.COM - Democratizing Finance, Empowering Individuals.
+- * Lean Algorithmic Trading Engine v2.0. Copyright 2014 QuantConnect Corporation.
+- *
+- * Licensed under the Apache License, Version 2.0 (the "License");
+- * you may not use this file except in compliance with the License.
+- * You may obtain a copy of the License at http://www.apache.org/licenses/LICENSE-2.0
+- *
+- * Unless required by applicable law or agreed to in writing, software
+- * distributed under the License is distributed on an "AS IS" BASIS,
+- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+- * See the License for the specific language governing permissions and
+- * limitations under the License.
+-*/
+-
+-using QuantConnect.Interfaces;
+-using QuantConnect.Util;
+-using System;
+-using System.Collections.Generic;
+-using System.Linq;
+-using System.Net.Http;
+-using System.Net.Http.Headers;
+-using System.Security.Cryptography;
+-using System.Text;
+-using System.Threading;
+-
+-namespace QuantConnect.Algorithm.Framework.Portfolio.SignalExports
+-{
+-    /// <summary>
+-    /// Exports signals of desired positions to vBase stamping API using JSON and HTTPS.
+-    /// Accepts signals in quantity(number of shares) i.e symbol:"SPY", quant:40
+-    /// </summary>
+-    public class VBaseSignalExport : BaseSignalExport
+-    {
+-        private const string ApiBaseUrl = "https://app.vbase.com/api";
+-
+-        /// <summary>
+-        /// API key provided by vBase
+-        /// </summary>
+-        private readonly string _apiKey;
+-
+-        /// <summary>
+-        /// The collection CID (SHA3-256 hash of collection name) to which we stamp signals
+-        /// </summary>
+-        private readonly string _collectionCid;
+-
+-        /// <summary>
+-        /// Whether vBase should store the stamped file (defaults true)
+-        /// </summary>
+-        private readonly bool _storeStampedFile;
+-
+-        /// <summary>
+-        /// Whether this request is idempotent (if true only first identical portfolio stored)
+-        /// </summary>
+-        private readonly bool _idempotent;
+-
+-        /// <summary>
+-        /// The name of this signal export
+-        /// </summary>
+-        protected override string Name => "vBase";
+-
+-        private static RateGate _requestsRateLimiter;
+-
+-        private readonly Uri _stampApiUrl;
+-
+-        /// <summary>
+-        /// Initializes a new instance of the <see cref="VBaseSignalExport"/> class.
+-        /// </summary>
+-        /// <param name="apiKey">The API key for vBase authentication.</param>
+-        /// <param name="collectionName">The target collection name.</param>
+-        /// <param name="storeStampedFile">Whether to store the stamped file (default true).</param>
+-        /// <param name="idempotent">
+-        /// A boolean indicating whether to make the request idempotent.
+-        /// If the request is idempotent, only the first stamp for a given portfolio will be made.
+-        /// If the request is not idempotent, a new stamp will be made for each request.
+-        /// </param>
+-        public VBaseSignalExport(
+-            string apiKey,
+-            string collectionName,
+-            bool storeStampedFile = true,
+-            bool idempotent = false)
+-        {
+-            _apiKey = apiKey;
+-
+-            if (string.IsNullOrWhiteSpace(_apiKey))
+-            {
+-                throw new ArgumentException("vBaseSignalExport: API key not provided");
+-            }
+-            if (string.IsNullOrWhiteSpace(collectionName))
+-            {
+-                throw new ArgumentException("vBaseSignalExport: Collection name not provided");
+-            }
+-
+-            _stampApiUrl = new Uri(ApiBaseUrl.TrimEnd('/') + "/v1/stamp/"); ;
+-
+-            var collectionCidBytes = SHA3_256.HashData(Encoding.UTF8.GetBytes(collectionName));
+-            _collectionCid = "0x" + collectionCidBytes.ToHexString().ToLowerInvariant();
+-
+-            _storeStampedFile = storeStampedFile;
+-            _idempotent = idempotent;
+-            _requestsRateLimiter = new RateGate(10, TimeSpan.FromMinutes(5));
+-        }
+-
+-        /// <summary>
+-        /// Converts targets to CSV and posts them to vBase stamping endpoint
+-        /// </summary>
+-        /// <param name="parameters">Signal export parameters (targets + algorithm)</param>
+-        /// <returns>True if request succeeded</returns>
+-        public override bool Send(SignalExportTargetParameters parameters)
+-        {
+-            if (!base.Send(parameters))
+-            {
+-                return false;
+-            }
+-
+-            var csv = BuildCsv(parameters);
+-            _requestsRateLimiter?.WaitToProceed();
+-            return Stamp(csv, parameters.Algorithm);
+-        }
+-
+-        /// <summary>
+-        /// Builds a CSV (sym,wt) for the given targets
+-        /// </summary>
+-        /// <param name="parameters">Signal export parameters</param>
+-        /// <returns>Resulting CSV string</returns>
+-        protected virtual string BuildCsv(SignalExportTargetParameters parameters)
+-        {
+-            var csv = "sym,wt\n";
+-
+-            foreach (var target in parameters.Targets)
+-            {
+-                csv += $"{target.Symbol.Value},{target.Quantity.ToStringInvariant()}\n";
+-            }
+-            return csv;
+-        }
+-
+-        /// <summary>
+-        /// Sends the CSV payload to the vBase stamping API
+-        /// </summary>
+-        private bool Stamp(string csv, IAlgorithm algorithm)
+-        {
+-            try
+-            {
+-                var contentPairs = new List<KeyValuePair<string, string>>
+-                {
+-                    new KeyValuePair<string, string>("collectionCid", _collectionCid),
+-                    new KeyValuePair<string, string>("data", csv),
+-                    new KeyValuePair<string, string>("storeStampedFile", _storeStampedFile.ToString()),
+-                    new KeyValuePair<string, string>("idempotent", _idempotent.ToString())
+-                };
+-
+-                using var httpContent = new FormUrlEncodedContent(contentPairs);
+-                using var request = new HttpRequestMessage(HttpMethod.Post, _stampApiUrl)
+-                {
+-                    Content = httpContent
+-                };
+-                request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _apiKey);
+-
+-                using var response = HttpClient.SendAsync(request).Result;
+-                var body = response.Content.ReadAsStringAsync().Result;
+-                if (!response.IsSuccessStatusCode)
+-                {
+-                    algorithm.Error($"vBase API returned {response.StatusCode}. Body: {body}");
+-                    return false;
+-                }
+-
+-                return true;
+-            }
+-            catch (Exception e)
+-            {
+-                algorithm.Error($"vBase signal export failed: {e.Message}");
+-                return false;
+-            }
+-        }
+-    }
+-}
+-
+-
++/*
++ * QUANTCONNECT.COM - Democratizing Finance, Empowering Individuals.
++ * Lean Algorithmic Trading Engine v2.0. Copyright 2014 QuantConnect Corporation.
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++*/
++
++using QuantConnect.Interfaces;
++using QuantConnect.Util;
++using System;
++using System.Collections.Generic;
++using System.Linq;
++using System.Net.Http;
++using System.Net.Http.Headers;
++using System.Security.Cryptography;
++using System.Text;
++using System.Threading;
++
++namespace QuantConnect.Algorithm.Framework.Portfolio.SignalExports
++{
++    /// <summary>
++    /// Exports signals of desired positions to vBase stamping API using JSON and HTTPS.
++    /// Accepts signals in quantity(number of shares) i.e symbol:"SPY", quant:40
++    /// </summary>
++    public class VBaseSignalExport : BaseSignalExport
++    {
++        private const string ApiBaseUrl = "https://app.vbase.com/api";
++
++        /// <summary>
++        /// API key provided by vBase
++        /// </summary>
++        private readonly string _apiKey;
++
++        /// <summary>
++        /// The collection CID (SHA3-256 hash of collection name) to which we stamp signals
++        /// </summary>
++        private readonly string _collectionCid;
++
++        /// <summary>
++        /// Whether vBase should store the stamped file (defaults true)
++        /// </summary>
++        private readonly bool _storeStampedFile;
++
++        /// <summary>
++        /// Whether this request is idempotent (if true only first identical portfolio stored)
++        /// </summary>
++        private readonly bool _idempotent;
++
++        /// <summary>
++        /// The name of this signal export
++        /// </summary>
++        protected override string Name => "vBase";
++
++        private static RateGate _requestsRateLimiter;
++
++        private readonly Uri _stampApiUrl;
++
++        /// <summary>
++        /// Initializes a new instance of the <see cref="VBaseSignalExport"/> class.
++        /// </summary>
++        /// <param name="apiKey">The API key for vBase authentication.</param>
++        /// <param name="collectionName">The target collection name.</param>
++        /// <param name="storeStampedFile">Whether to store the stamped file (default true).</param>
++        /// <param name="idempotent">
++        /// A boolean indicating whether to make the request idempotent.
++        /// If the request is idempotent, only the first stamp for a given portfolio will be made.
++        /// If the request is not idempotent, a new stamp will be made for each request.
++        /// </param>
++        public VBaseSignalExport(
++            string apiKey,
++            string collectionName,
++            bool storeStampedFile = true,
++            bool idempotent = false)
++        {
++            _apiKey = apiKey;
++
++            if (string.IsNullOrWhiteSpace(_apiKey))
++            {
++                throw new ArgumentException("vBaseSignalExport: API key not provided");
++            }
++            if (string.IsNullOrWhiteSpace(collectionName))
++            {
++                throw new ArgumentException("vBaseSignalExport: Collection name not provided");
++            }
++
++            _stampApiUrl = new Uri(ApiBaseUrl.TrimEnd('/') + "/v1/stamp/"); ;
++
++            // browser-wasm has no SHA3 implementation
++            var collectionCidBytes = OperatingSystem.IsBrowser()
++                ? ManagedSha3.Sha3_256(Encoding.UTF8.GetBytes(collectionName))
++                : SHA3_256.HashData(Encoding.UTF8.GetBytes(collectionName));
++            _collectionCid = "0x" + collectionCidBytes.ToHexString().ToLowerInvariant();
++
++            _storeStampedFile = storeStampedFile;
++            _idempotent = idempotent;
++            _requestsRateLimiter = new RateGate(10, TimeSpan.FromMinutes(5));
++        }
++
++        /// <summary>
++        /// Converts targets to CSV and posts them to vBase stamping endpoint
++        /// </summary>
++        /// <param name="parameters">Signal export parameters (targets + algorithm)</param>
++        /// <returns>True if request succeeded</returns>
++        public override bool Send(SignalExportTargetParameters parameters)
++        {
++            if (!base.Send(parameters))
++            {
++                return false;
++            }
++
++            var csv = BuildCsv(parameters);
++            _requestsRateLimiter?.WaitToProceed();
++            return Stamp(csv, parameters.Algorithm);
++        }
++
++        /// <summary>
++        /// Builds a CSV (sym,wt) for the given targets
++        /// </summary>
++        /// <param name="parameters">Signal export parameters</param>
++        /// <returns>Resulting CSV string</returns>
++        protected virtual string BuildCsv(SignalExportTargetParameters parameters)
++        {
++            var csv = "sym,wt\n";
++
++            foreach (var target in parameters.Targets)
++            {
++                csv += $"{target.Symbol.Value},{target.Quantity.ToStringInvariant()}\n";
++            }
++            return csv;
++        }
++
++        /// <summary>
++        /// Sends the CSV payload to the vBase stamping API
++        /// </summary>
++        private bool Stamp(string csv, IAlgorithm algorithm)
++        {
++            try
++            {
++                var contentPairs = new List<KeyValuePair<string, string>>
++                {
++                    new KeyValuePair<string, string>("collectionCid", _collectionCid),
++                    new KeyValuePair<string, string>("data", csv),
++                    new KeyValuePair<string, string>("storeStampedFile", _storeStampedFile.ToString()),
++                    new KeyValuePair<string, string>("idempotent", _idempotent.ToString())
++                };
++
++                using var httpContent = new FormUrlEncodedContent(contentPairs);
++                using var request = new HttpRequestMessage(HttpMethod.Post, _stampApiUrl)
++                {
++                    Content = httpContent
++                };
++                request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _apiKey);
++
++                using var response = HttpClient.SendAsync(request).Result;
++                var body = response.Content.ReadAsStringAsync().Result;
++                if (!response.IsSuccessStatusCode)
++                {
++                    algorithm.Error($"vBase API returned {response.StatusCode}. Body: {body}");
++                    return false;
++                }
++
++                return true;
++            }
++            catch (Exception e)
++            {
++                algorithm.Error($"vBase signal export failed: {e.Message}");
++                return false;
++            }
++        }
++    }
++}
++
++
+diff --git a/Common/Data/DataMonitor.cs b/Common/Data/DataMonitor.cs
+index f2b9f0d..7a45a71 100644
+--- a/Common/Data/DataMonitor.cs
++++ b/Common/Data/DataMonitor.cs
+@@ -200,6 +200,12 @@ namespace QuantConnect.Data
+ 
+                 _cancellationTokenSource = new CancellationTokenSource();
+ 
++                if (OperatingSystem.IsBrowser())
++                {
++                    // single threaded runtime (wasm): no request rate thread
++                    return;
++                }
++
+                 _requestRateCalculationThread = new Thread(() =>
+                 {
+                     while (!_cancellationTokenSource.Token.WaitHandle.WaitOne(3000))
+diff --git a/Common/Data/LeanDataWriter.cs b/Common/Data/LeanDataWriter.cs
+index 232eb5a..cd089fa 100644
+--- a/Common/Data/LeanDataWriter.cs
++++ b/Common/Data/LeanDataWriter.cs
+@@ -149,10 +149,18 @@ namespace QuantConnect.Data
+                             var file = outputFile;
+                             var fileData = currentFileData;
+                             var fileSymbol = symbol;
+-                            writeTasks.Enqueue(Task.Run(() =>
++                            if (OperatingSystem.IsBrowser())
+                             {
++                                // single threaded runtime: a thread pool task could not run while we wait for it below
+                                 WriteFile(file, fileData, fileSymbol);
+-                            }));
++                            }
++                            else
++                            {
++                                writeTasks.Enqueue(Task.Run(() =>
++                                {
++                                    WriteFile(file, fileData, fileSymbol);
++                                }));
++                            }
+                         }
+ 
+                         // Reset our dictionary and store new output file
+diff --git a/Common/Extensions.cs b/Common/Extensions.cs
+index e4c8e45..688fc78 100644
+--- a/Common/Extensions.cs
++++ b/Common/Extensions.cs
+@@ -347,7 +347,7 @@ namespace QuantConnect
+         /// <returns>The deserialized data</returns>
+         public static T DownloadData<T>(this string url, Dictionary<string, string> headers = null, JsonSerializerSettings settings = null)
+         {
+-            using var client = new HttpClient();
++            using var client = Util.HttpClientFactory.Create();
+             return client.DownloadData<T>(url, headers, settings);
+         }
+ 
+@@ -1124,7 +1124,10 @@ namespace QuantConnect
+         public static string ToMD5(this string str)
+         {
+             var builder = new StringBuilder(32);
+-            var data = MD5.HashData(Encoding.UTF8.GetBytes(str));
++            // browser-wasm has no MD5 implementation
++            var data = OperatingSystem.IsBrowser()
++                ? Util.ManagedMd5.HashData(Encoding.UTF8.GetBytes(str))
++                : MD5.HashData(Encoding.UTF8.GetBytes(str));
+             for (var i = 0; i < 16; i++)
+             {
+                 builder.Append(data[i].ToStringInvariant("x2"));
+@@ -2442,6 +2445,11 @@ namespace QuantConnect
+         /// <returns>The MD5 hash</returns>
+         public static byte[] GetMD5Hash(this Stream stream)
+         {
++            if (OperatingSystem.IsBrowser())
++            {
++                // browser-wasm has no MD5 implementation
++                return Util.ManagedMd5.HashData(stream);
++            }
+             using (var md5 = MD5.Create())
+             {
+                 return md5.ComputeHash(stream);
+diff --git a/Common/Isolator.cs b/Common/Isolator.cs
+index 511a945..05a7681 100644
+--- a/Common/Isolator.cs
++++ b/Common/Isolator.cs
+@@ -57,6 +57,13 @@ namespace QuantConnect
+         /// <returns>True if algorithm exited successfully, false if cancelled because it exceeded limits.</returns>
+         public bool ExecuteWithTimeLimit(TimeSpan timeSpan, Func<IsolatorLimitResult> withinCustomLimits, Action codeBlock, long memoryCap = 1024, int sleepIntervalMillis = 1000, WorkerThread workerThread = null)
+         {
++            if (OperatingSystem.IsBrowser())
++            {
++                // single threaded runtime (wasm): no monitor thread, run the code block inline
++                codeBlock();
++                return true;
++            }
++
+             workerThread?.Add(codeBlock);
+ 
+             var task = workerThread == null
+diff --git a/Common/Util/Composer.cs b/Common/Util/Composer.cs
+index 9cb00c1..ca3c555 100644
+--- a/Common/Util/Composer.cs
++++ b/Common/Util/Composer.cs
+@@ -32,6 +32,15 @@ using QuantConnect.Logging;
+ 
+ namespace QuantConnect.Util
+ {
++    /// <summary>
++    /// Marks an assembly whose exported types should be considered by the <see cref="Composer"/>
++    /// when running on a runtime without assemblies on disk (wasm)
++    /// </summary>
++    [AttributeUsage(AttributeTargets.Assembly)]
++    public sealed class ComposerPluginAssemblyAttribute : Attribute
++    {
++    }
++
+     /// <summary>
+     /// Provides methods for obtaining exported MEF instances
+     /// </summary>
+@@ -59,6 +68,13 @@ namespace QuantConnect.Util
+         /// </summary>
+         public Composer()
+         {
++            if (OperatingSystem.IsBrowser())
++            {
++                // wasm: there are no assemblies on disk, use the ones already loaded in the app domain
++                LoadPartsFromLoadedAssemblies();
++                return;
++            }
++
+             // Determine what directory to grab our assemblies from if not defined by 'composer-dll-directory' configuration key
+             var dllDirectoryString = Config.Get("composer-dll-directory");
+             if (string.IsNullOrWhiteSpace(dllDirectoryString))
+@@ -346,6 +362,48 @@ namespace QuantConnect.Util
+             }
+         }
+ 
++        private void LoadPartsFromLoadedAssemblies()
++        {
++            var exportedTypes = new List<Type>();
++            var catalogs = new List<ComposablePartCatalog>();
++            foreach (var assembly in AppDomain.CurrentDomain.GetAssemblies())
++            {
++                var name = assembly.GetName().Name ?? string.Empty;
++                if (assembly.IsDynamic || name.StartsWith("System", StringComparison.Ordinal) || name.StartsWith("Microsoft", StringComparison.Ordinal)
++                    || name == "mscorlib" || name == "netstandard")
++                {
++                    continue;
++                }
++                try
++                {
++                    var isLean = name.StartsWith($"{nameof(QuantConnect)}.", StringComparison.InvariantCulture)
++                        || assembly == Assembly.GetEntryAssembly()
++                        || assembly.GetCustomAttributes(typeof(ComposerPluginAssemblyAttribute), false).Length > 0;
++                    if (isLean)
++                    {
++                        foreach (var type in assembly.ExportedTypes.Where(type => !type.IsAbstract && !type.IsInterface && !type.IsEnum))
++                        {
++                            exportedTypes.Add(type);
++                        }
++                    }
++                    var asmCatalog = new AssemblyCatalog(assembly);
++                    if (asmCatalog.Parts.Any())
++                    {
++                        catalogs.Add(asmCatalog);
++                    }
++                }
++                catch (Exception ex)
++                {
++                    Log.Trace($"Composer.LoadPartsFromLoadedAssemblies({name}): Skipping {ex.GetType().Name}: {ex.Message}");
++                }
++            }
++
++            _exportedTypes = exportedTypes;
++            var aggregate = new AggregateCatalog(catalogs);
++            _compositionContainer = new CompositionContainer(aggregate);
++            _composableParts = _compositionContainer.Catalog.Parts.ToList();
++        }
++
+         private void LoadPartsSafely(IEnumerable<string> files)
+         {
+             try
+diff --git a/Common/Util/HttpClientFactory.cs b/Common/Util/HttpClientFactory.cs
+new file mode 100644
+index 0000000..f240743
+--- /dev/null
++++ b/Common/Util/HttpClientFactory.cs
+@@ -0,0 +1,43 @@
++/*
++ * QUANTCONNECT.COM - Democratizing Finance, Empowering Individuals.
++ * Lean Algorithmic Trading Engine v2.0. Copyright 2014 QuantConnect Corporation.
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++*/
++
++using System;
++using System.Net.Http;
++
++namespace QuantConnect.Util
++{
++    /// <summary>
++    /// Creates the <see cref="HttpClient"/> instances LEAN uses for synchronous HTTP (signal exports, <see cref="Extensions.DownloadData(string, System.Collections.Generic.Dictionary{string, string})"/>,
++    /// the REST subscription transport, the live option chain provider). A host can install a <see cref="HandlerFactory"/>:
++    /// the browser-wasm runtime has no blocking HTTP (its handler is asynchronous only and the runtime is single threaded),
++    /// so the Node host provides a handler that answers synchronously. Without a factory this is <c>new HttpClient()</c>.
++    /// </summary>
++    public static class HttpClientFactory
++    {
++        /// <summary>
++        /// Creates the message handler of every client made by <see cref="Create"/>; null for the platform default
++        /// </summary>
++        public static Func<HttpMessageHandler> HandlerFactory { get; set; }
++
++        /// <summary>
++        /// Creates a new <see cref="HttpClient"/>, with the handler of <see cref="HandlerFactory"/> when one is installed
++        /// </summary>
++        public static HttpClient Create()
++        {
++            var factory = HandlerFactory;
++            return factory == null ? new HttpClient() : new HttpClient(factory());
++        }
++    }
++}
+diff --git a/Common/Util/ManagedMd5.cs b/Common/Util/ManagedMd5.cs
+new file mode 100644
+index 0000000..f7791ba
+--- /dev/null
++++ b/Common/Util/ManagedMd5.cs
+@@ -0,0 +1,113 @@
++/*
++ * QUANTCONNECT.COM - Democratizing Finance, Empowering Individuals.
++ * Lean Algorithmic Trading Engine v2.0. Copyright 2014 QuantConnect Corporation.
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++*/
++
++using System;
++using System.IO;
++
++namespace QuantConnect.Util
++{
++    /// <summary>
++    /// Pure managed MD5 (RFC 1321). The browser-wasm runtime does not provide <see cref="System.Security.Cryptography.MD5"/>,
++    /// so <see cref="Extensions.ToMD5"/> and <see cref="Extensions.GetMD5Hash"/> fall back to this implementation there.
++    /// MD5 is only used for cache file names and order list hashes, never for security.
++    /// </summary>
++    public static class ManagedMd5
++    {
++        private static readonly uint[] K = new uint[64];
++        private static readonly int[] S =
++        {
++            7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22,
++            5, 9, 14, 20, 5, 9, 14, 20, 5, 9, 14, 20, 5, 9, 14, 20,
++            4, 11, 16, 23, 4, 11, 16, 23, 4, 11, 16, 23, 4, 11, 16, 23,
++            6, 10, 15, 21, 6, 10, 15, 21, 6, 10, 15, 21, 6, 10, 15, 21
++        };
++
++        static ManagedMd5()
++        {
++            for (var i = 0; i < 64; i++)
++            {
++                K[i] = (uint)(Math.Abs(Math.Sin(i + 1)) * 4294967296.0);
++            }
++        }
++
++        /// <summary>
++        /// Computes the MD5 digest of the given bytes
++        /// </summary>
++        public static byte[] HashData(byte[] input)
++        {
++            var a0 = 0x67452301u;
++            var b0 = 0xefcdab89u;
++            var c0 = 0x98badcfeu;
++            var d0 = 0x10325476u;
++
++            var paddedLength = ((input.Length + 8) / 64 + 1) * 64;
++            var message = new byte[paddedLength];
++            Buffer.BlockCopy(input, 0, message, 0, input.Length);
++            message[input.Length] = 0x80;
++            var bitLength = (ulong)input.Length * 8;
++            for (var i = 0; i < 8; i++)
++            {
++                message[paddedLength - 8 + i] = (byte)(bitLength >> (8 * i));
++            }
++
++            var m = new uint[16];
++            for (var offset = 0; offset < paddedLength; offset += 64)
++            {
++                for (var i = 0; i < 16; i++)
++                {
++                    m[i] = BitConverter.ToUInt32(message, offset + i * 4);
++                }
++
++                uint a = a0, b = b0, c = c0, d = d0;
++                for (var i = 0; i < 64; i++)
++                {
++                    uint f;
++                    int g;
++                    if (i < 16) { f = (b & c) | (~b & d); g = i; }
++                    else if (i < 32) { f = (d & b) | (~d & c); g = (5 * i + 1) % 16; }
++                    else if (i < 48) { f = b ^ c ^ d; g = (3 * i + 5) % 16; }
++                    else { f = c ^ (b | ~d); g = (7 * i) % 16; }
++
++                    var temp = d;
++                    d = c;
++                    c = b;
++                    var x = a + f + K[i] + m[g];
++                    b = b + ((x << S[i]) | (x >> (32 - S[i])));
++                    a = temp;
++                }
++                a0 += a; b0 += b; c0 += c; d0 += d;
++            }
++
++            var result = new byte[16];
++            Buffer.BlockCopy(BitConverter.GetBytes(a0), 0, result, 0, 4);
++            Buffer.BlockCopy(BitConverter.GetBytes(b0), 0, result, 4, 4);
++            Buffer.BlockCopy(BitConverter.GetBytes(c0), 0, result, 8, 4);
++            Buffer.BlockCopy(BitConverter.GetBytes(d0), 0, result, 12, 4);
++            return result;
++        }
++
++        /// <summary>
++        /// Computes the MD5 digest of a stream (read to the end)
++        /// </summary>
++        public static byte[] HashData(Stream stream)
++        {
++            using (var memory = new MemoryStream())
++            {
++                stream.CopyTo(memory);
++                return HashData(memory.ToArray());
++            }
++        }
++    }
++}
+diff --git a/Common/Util/ManagedSha3.cs b/Common/Util/ManagedSha3.cs
+new file mode 100644
+index 0000000..166b045
+--- /dev/null
++++ b/Common/Util/ManagedSha3.cs
+@@ -0,0 +1,128 @@
++/*
++ * QUANTCONNECT.COM - Democratizing Finance, Empowering Individuals.
++ * Lean Algorithmic Trading Engine v2.0. Copyright 2014 QuantConnect Corporation.
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++*/
++
++using System;
++using System.Buffers.Binary;
++
++namespace QuantConnect.Util
++{
++    /// <summary>
++    /// Pure managed SHA3-256 (FIPS 202, Keccak-f[1600], rate 1088 bits). The browser-wasm runtime does not provide
++    /// <see cref="System.Security.Cryptography.SHA3_256"/>, so <c>VBaseSignalExport</c> falls back to this implementation there
++    /// (the hash names a collection; it is not used for security).
++    /// </summary>
++    public static class ManagedSha3
++    {
++        private const int Rate = 136;
++        private const int OutputLength = 32;
++
++        private static readonly ulong[] RoundConstants =
++        {
++            0x0000000000000001UL, 0x0000000000008082UL, 0x800000000000808aUL, 0x8000000080008000UL,
++            0x000000000000808bUL, 0x0000000080000001UL, 0x8000000080008081UL, 0x8000000000008009UL,
++            0x000000000000008aUL, 0x0000000000000088UL, 0x0000000080008009UL, 0x000000008000000aUL,
++            0x000000008000808bUL, 0x800000000000008bUL, 0x8000000000008089UL, 0x8000000000008003UL,
++            0x8000000000008002UL, 0x8000000000000080UL, 0x000000000000800aUL, 0x800000008000000aUL,
++            0x8000000080008081UL, 0x8000000000008080UL, 0x0000000080000001UL, 0x8000000080008008UL
++        };
++
++        private static readonly int[] RotationOffsets = { 1, 3, 6, 10, 15, 21, 28, 36, 45, 55, 2, 14, 27, 41, 56, 8, 25, 43, 62, 18, 39, 61, 20, 44 };
++        private static readonly int[] PiLanes = { 10, 7, 11, 17, 18, 3, 5, 16, 8, 21, 24, 4, 15, 23, 19, 13, 12, 2, 20, 14, 22, 9, 6, 1 };
++
++        /// <summary>
++        /// Computes the SHA3-256 hash of <paramref name="data"/>
++        /// </summary>
++        public static byte[] Sha3_256(byte[] data)
++        {
++            data ??= Array.Empty<byte>();
++            var state = new ulong[25];
++            var offset = 0;
++            while (data.Length - offset >= Rate)
++            {
++                Absorb(state, data, offset);
++                KeccakF(state);
++                offset += Rate;
++            }
++            // the last block carries the SHA3 domain separation (0x06) and the pad10*1 end bit
++            var block = new byte[Rate];
++            Array.Copy(data, offset, block, 0, data.Length - offset);
++            block[data.Length - offset] = 0x06;
++            block[Rate - 1] |= 0x80;
++            Absorb(state, block, 0);
++            KeccakF(state);
++
++            var output = new byte[OutputLength];
++            for (var i = 0; i < OutputLength / 8; i++)
++            {
++                BinaryPrimitives.WriteUInt64LittleEndian(output.AsSpan(i * 8, 8), state[i]);
++            }
++            return output;
++        }
++
++        private static void Absorb(ulong[] state, byte[] data, int offset)
++        {
++            for (var i = 0; i < Rate / 8; i++)
++            {
++                state[i] ^= BinaryPrimitives.ReadUInt64LittleEndian(data.AsSpan(offset + i * 8, 8));
++            }
++        }
++
++        private static ulong Rotl(ulong value, int bits) => (value << bits) | (value >> (64 - bits));
++
++        private static void KeccakF(ulong[] a)
++        {
++            var c = new ulong[5];
++            for (var round = 0; round < 24; round++)
++            {
++                // theta
++                for (var x = 0; x < 5; x++)
++                {
++                    c[x] = a[x] ^ a[x + 5] ^ a[x + 10] ^ a[x + 15] ^ a[x + 20];
++                }
++                for (var x = 0; x < 5; x++)
++                {
++                    var d = c[(x + 4) % 5] ^ Rotl(c[(x + 1) % 5], 1);
++                    for (var y = 0; y < 25; y += 5)
++                    {
++                        a[x + y] ^= d;
++                    }
++                }
++                // rho and pi
++                var current = a[1];
++                for (var i = 0; i < 24; i++)
++                {
++                    var lane = PiLanes[i];
++                    var next = a[lane];
++                    a[lane] = Rotl(current, RotationOffsets[i]);
++                    current = next;
++                }
++                // chi
++                for (var y = 0; y < 25; y += 5)
++                {
++                    for (var x = 0; x < 5; x++)
++                    {
++                        c[x] = a[y + x];
++                    }
++                    for (var x = 0; x < 5; x++)
++                    {
++                        a[y + x] = c[x] ^ (~c[(x + 1) % 5] & c[(x + 2) % 5]);
++                    }
++                }
++                // iota
++                a[0] ^= RoundConstants[round];
++            }
++        }
++    }
++}
+diff --git a/Engine/AlgorithmManager.cs b/Engine/AlgorithmManager.cs
+index 166927a..ed4730d 100644
+--- a/Engine/AlgorithmManager.cs
++++ b/Engine/AlgorithmManager.cs
+@@ -18,6 +18,7 @@ using System;
+ using System.Collections.Generic;
+ using System.Linq;
+ using System.Threading;
++using System.Threading.Tasks;
+ using Fasterflect;
+ using QuantConnect.Util;
+ using QuantConnect.Algorithm;
+@@ -120,6 +121,24 @@ namespace QuantConnect.Lean.Engine
+         /// <remarks>Modify with caution</remarks>
+         public void Run(AlgorithmNodePacket job, IAlgorithm algorithm, ISynchronizer synchronizer, ITransactionHandler transactions, IResultHandler results, IRealTimeHandler realtime,
+             ILeanManager leanManager, CancellationTokenSource cancellationTokenSource, PerformanceTrackingTool performanceTrackingTool)
++        {
++            // only suspends when 'WaitForDataAsync' is set and the synchronizer reports it has no data (single threaded runtimes), elsewhere completes synchronously
++            RunAsync(job, algorithm, synchronizer, transactions, results, realtime, leanManager, cancellationTokenSource, performanceTrackingTool).GetAwaiter().GetResult();
++        }
++
++        /// <summary>
++        /// Single threaded runtimes (wasm) set this handler: when the synchronizer yields a null time slice, meaning it has no
++        /// data for now, the loop awaits the returned task instead of blocking a thread, handing control back to the host
++        /// until the next step. Null (the default) treats a null time slice as the end of the stream.
++        /// </summary>
++        public Func<Task> WaitForDataAsync { get; set; }
++
++        /// <summary>
++        /// Launch the algorithm manager to run this strategy, see <see cref="Run"/>. The returned task completes when the algorithm ends;
++        /// it only suspends while waiting for live data through <see cref="WaitForDataAsync"/>.
++        /// </summary>
++        public async Task RunAsync(AlgorithmNodePacket job, IAlgorithm algorithm, ISynchronizer synchronizer, ITransactionHandler transactions, IResultHandler results, IRealTimeHandler realtime,
++            ILeanManager leanManager, CancellationTokenSource cancellationTokenSource, PerformanceTrackingTool performanceTrackingTool)
+         {
+             //Initialize:
+             _algorithm = algorithm;
+@@ -190,6 +209,23 @@ namespace QuantConnect.Lean.Engine
+ 
+             foreach (var timeSlice in Stream(algorithm, synchronizer, results, token))
+             {
++                if (timeSlice == null)
++                {
++                    // the synchronizer has no data for now (single threaded live loop): park until the host runs the next step
++                    if (algorithm.RunTimeError != null)
++                    {
++                        Log.Error($"AlgorithmManager.Run(): Stopping, encountered a runtime error at {algorithm.UtcTime} UTC.");
++                        return;
++                    }
++                    if (WaitForDataAsync == null || token.IsCancellationRequested || _algorithm.Status != AlgorithmStatus.Running)
++                    {
++                        Log.Trace($"AlgorithmManager.Run(): No more data, algorithm state {_algorithm.Status}");
++                        break;
++                    }
++                    await WaitForDataAsync().ConfigureAwait(false);
++                    continue;
++                }
++
+                 // reset our timer on each loop
+                 TimeLimit.StartNewTimeStep();
+ 
+@@ -727,7 +763,7 @@ namespace QuantConnect.Lean.Engine
+ 
+             foreach (var timeSlice in synchronizer.StreamData(cancellationToken))
+             {
+-                if (algorithm.IsWarmingUp)
++                if (timeSlice != null && algorithm.IsWarmingUp)
+                 {
+                     var now = DateTime.UtcNow;
+                     if (now > nextWarmupStatusTime)
+diff --git a/Engine/DataFeeds/BaseDataExchange.cs b/Engine/DataFeeds/BaseDataExchange.cs
+index a2d7d91..b8b486e 100644
+--- a/Engine/DataFeeds/BaseDataExchange.cs
++++ b/Engine/DataFeeds/BaseDataExchange.cs
+@@ -143,6 +143,12 @@ namespace QuantConnect.Lean.Engine.DataFeeds
+         /// </summary>
+         public void Start()
+         {
++            if (OperatingSystem.IsBrowser())
++            {
++                // single threaded runtime: no consumer thread, the host calls 'PumpOnce' on each step
++                Log.Trace($"BaseDataExchange({Name}) Starting (single threaded, pumped by the host)...");
++                return;
++            }
+             var manualEvent = new ManualResetEventSlim(false);
+             _thread = new Thread(() =>
+             {
+@@ -161,9 +167,57 @@ namespace QuantConnect.Lean.Engine.DataFeeds
+         /// </summary>
+         public void Stop()
+         {
++            if (_thread == null)
++            {
++                _cancellationTokenSource.Cancel();
++                return;
++            }
+             _thread.StopSafely(TimeSpan.FromSeconds(5), _cancellationTokenSource);
+         }
+ 
++        /// <summary>
++        /// Advances every enumerator once, invoking the handlers of the data they produce. Returns true if any data was handled.
++        /// Used instead of the consumer thread on single threaded runtimes.
++        /// </summary>
++        public bool PumpOnce()
++        {
++            var handled = false;
++            foreach (var kvp in _enumerators)
++            {
++                if (_cancellationTokenSource.Token.IsCancellationRequested)
++                {
++                    return handled;
++                }
++                var enumeratorHandler = kvp.Value;
++                var enumerator = enumeratorHandler.Enumerator;
++
++                // check to see if we should advance this enumerator
++                if (!enumeratorHandler.ShouldMoveNext()) continue;
++
++                if (!enumerator.MoveNext())
++                {
++                    enumeratorHandler.OnEnumeratorFinished();
++                    enumeratorHandler.Enumerator.Dispose();
++                    _enumerators.TryRemove(enumeratorHandler.Symbol, out enumeratorHandler);
++                    continue;
++                }
++
++                if (enumerator.Current == null) continue;
++
++                handled = true;
++                enumeratorHandler.HandleData(enumerator.Current);
++            }
++            return handled;
++        }
++
++        /// <summary>
++        /// True if the given error is fatal for this exchange (see <see cref="SetErrorHandler"/>)
++        /// </summary>
++        public bool IsFatalError(Exception error)
++        {
++            return _isFatalError(error);
++        }
++
+         /// <summary> Entry point for queue consumption </summary>
+         /// <remarks> This function only returns after <see cref="Stop"/> is called or the token is cancelled</remarks>
+         private void ConsumeEnumerators()
+@@ -174,32 +228,11 @@ namespace QuantConnect.Lean.Engine.DataFeeds
+                 {
+                     // call move next on each enumerator and invoke the appropriate handlers
+                     _manualResetEventSlim.Reset();
+-                    var handled = false;
+-                    foreach (var kvp in _enumerators)
++                    var handled = PumpOnce();
++                    if (_cancellationTokenSource.Token.IsCancellationRequested)
+                     {
+-                        if (_cancellationTokenSource.Token.IsCancellationRequested)
+-                        {
+-                            Log.Trace($"BaseDataExchange({Name}).ConsumeQueue(): Exiting...");
+-                            return;
+-                        }
+-                        var enumeratorHandler = kvp.Value;
+-                        var enumerator = enumeratorHandler.Enumerator;
+-
+-                        // check to see if we should advance this enumerator
+-                        if (!enumeratorHandler.ShouldMoveNext()) continue;
+-
+-                        if (!enumerator.MoveNext())
+-                        {
+-                            enumeratorHandler.OnEnumeratorFinished();
+-                            enumeratorHandler.Enumerator.Dispose();
+-                            _enumerators.TryRemove(enumeratorHandler.Symbol, out enumeratorHandler);
+-                            continue;
+-                        }
+-
+-                        if (enumerator.Current == null) continue;
+-
+-                        handled = true;
+-                        enumeratorHandler.HandleData(enumerator.Current);
++                        Log.Trace($"BaseDataExchange({Name}).ConsumeQueue(): Exiting...");
++                        return;
+                     }
+ 
+                     if (!handled)
+diff --git a/Engine/DataFeeds/LiveOptionChainProvider.cs b/Engine/DataFeeds/LiveOptionChainProvider.cs
+index 57bf2ac..2dbb2bd 100644
+--- a/Engine/DataFeeds/LiveOptionChainProvider.cs
++++ b/Engine/DataFeeds/LiveOptionChainProvider.cs
+@@ -61,7 +61,10 @@ namespace QuantConnect.Lean.Engine.DataFeeds
+             // NET 4.5.2 and below does not enable these more secure protocols by default, so we add them in here
+             ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls11 | SecurityProtocolType.Tls12;
+ 
+-            _client = new HttpClient(new HttpClientHandler() { AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate });
++            // browser-wasm: the host's synchronous handler (fetch decompresses the body itself)
++            _client = OperatingSystem.IsBrowser()
++                ? QuantConnect.Util.HttpClientFactory.Create()
++                : new HttpClient(new HttpClientHandler() { AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate });
+             _client.DefaultRequestHeaders.Connection.Add("keep-alive");
+             _client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("*/*", 0.8));
+             _client.DefaultRequestHeaders.UserAgent.ParseAdd("Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:122.0) Gecko/20100101 Firefox/122.0");
+diff --git a/Engine/DataFeeds/SubscriptionUtils.cs b/Engine/DataFeeds/SubscriptionUtils.cs
+index 5f9c5b0..e809ac6 100644
+--- a/Engine/DataFeeds/SubscriptionUtils.cs
++++ b/Engine/DataFeeds/SubscriptionUtils.cs
+@@ -81,14 +81,26 @@ namespace QuantConnect.Lean.Engine.DataFeeds
+                 return GetEndedSubscription(request);
+             }
+             var exchangeHours = request.Security.Exchange.Hours;
+-            var enqueueable = new EnqueueableEnumerator<SubscriptionData>(true);
+             var timeZoneOffsetProvider = new TimeZoneOffsetProvider(request.ExchangeHours.TimeZone, request.StartTimeUtc, request.EndTimeUtc);
+-            var subscription = new Subscription(request, enqueueable, timeZoneOffsetProvider);
++            Subscription subscription;
++            EnqueueableEnumerator<SubscriptionData> enqueueable = null;
++            SynchronousProducerEnumerator<SubscriptionData> synchronous = null;
++            if (OperatingSystem.IsBrowser())
++            {
++                // single threaded runtime (wasm): the subscription pulls from the enumerator directly, no worker
++                synchronous = new SynchronousProducerEnumerator<SubscriptionData>(enumerator);
++                subscription = new Subscription(request, synchronous, timeZoneOffsetProvider);
++            }
++            else
++            {
++                enqueueable = new EnqueueableEnumerator<SubscriptionData>(true);
++                subscription = new Subscription(request, enqueueable, timeZoneOffsetProvider);
++            }
+             var config = subscription.Configuration;
+             enablePriceScale = enablePriceScale && config.PricesShouldBeScaled();
+             var lastTradableDate = DateTime.MinValue;
+ 
+-            ScheduleEnumerator(config.Symbol, enumerator, enqueueable, data =>
++            Func<BaseData, SubscriptionData> processDataPoint = data =>
+             {
+                 // Use our config filter to see if we should emit this
+                 // This currently catches Auxiliary data that we don't want to emit
+@@ -125,11 +137,104 @@ namespace QuantConnect.Lean.Engine.DataFeeds
+                     data,
+                     requestMode,
+                     enablePriceScale ? request.Configuration.PriceScaleFactor : null);
+-            });
++            };
++
++            if (synchronous != null)
++            {
++                synchronous.SetProcessor(processDataPoint);
++            }
++            else
++            {
++                ScheduleEnumerator(config.Symbol, enumerator, enqueueable, processDataPoint);
++            }
+ 
+             return subscription;
+         }
+ 
++        /// <summary>
++        /// Enumerator which applies the worker logic of <see cref="ScheduleEnumerator{T}"/> synchronously,
++        /// pulling from the source enumerator on demand. Used on single threaded runtimes (wasm)
++        /// </summary>
++        private sealed class SynchronousProducerEnumerator<T> : IEnumerator<T>
++            where T : class
++        {
++            private readonly IEnumerator<BaseData> _source;
++            private readonly bool _endOnNullDataPoint;
++            private Func<BaseData, T> _processDataPoint;
++            private bool _ended;
++
++            public T Current { get; private set; }
++            object System.Collections.IEnumerator.Current => Current;
++
++            public SynchronousProducerEnumerator(IEnumerator<BaseData> source, Func<BaseData, T> processDataPoint = null, bool endOnNullDataPoint = false)
++            {
++                _source = source;
++                _processDataPoint = processDataPoint;
++                _endOnNullDataPoint = endOnNullDataPoint;
++            }
++
++            public void SetProcessor(Func<BaseData, T> processDataPoint)
++            {
++                _processDataPoint = processDataPoint;
++            }
++
++            public bool MoveNext()
++            {
++                if (_ended)
++                {
++                    return false;
++                }
++                try
++                {
++                    while (_source.MoveNext())
++                    {
++                        var data = _source.Current;
++                        if (data == null && _endOnNullDataPoint)
++                        {
++                            break;
++                        }
++
++                        var processedDataPoint = _processDataPoint(data);
++                        if (data != null && processedDataPoint == null)
++                        {
++                            // filtered out
++                            continue;
++                        }
++
++                        Current = processedDataPoint;
++                        return true;
++                    }
++                }
++                catch (Exception exception)
++                {
++                    Log.Error(exception, "Synchronous enumerator exception.");
++                }
++
++                End();
++                return false;
++            }
++
++            private void End()
++            {
++                if (!_ended)
++                {
++                    _ended = true;
++                    Current = null;
++                    _source.DisposeSafely();
++                }
++            }
++
++            public void Reset()
++            {
++                throw new NotImplementedException();
++            }
++
++            public void Dispose()
++            {
++                End();
++            }
++        }
++
+         /// <summary>
+         /// Sets up a worker task to enumerate the given enumerator, feeding a blocking <see cref="EnqueueableEnumerator{T}"/> which is returned.
+         /// Useful for enumerators which perform blocking IO, like the live warmup enumerators performing history requests, so that they run
+@@ -141,6 +246,11 @@ namespace QuantConnect.Lean.Engine.DataFeeds
+         /// <returns>A blocking enumerator providing the data</returns>
+         public static IEnumerator<BaseData> ScheduleEnumerator(Symbol symbol, IEnumerator<BaseData> enumerator)
+         {
++            if (OperatingSystem.IsBrowser())
++            {
++                // single threaded runtime (wasm): consume the enumerator directly
++                return new SynchronousProducerEnumerator<BaseData>(enumerator, data => data, endOnNullDataPoint: true);
++            }
+             var enqueueable = new EnqueueableEnumerator<BaseData>(blocking: true);
+             ScheduleEnumerator(symbol, enumerator, enqueueable, data => data, endOnNullDataPoint: true);
+             return enqueueable;
+diff --git a/Engine/DataFeeds/Transport/RestSubscriptionStreamReader.cs b/Engine/DataFeeds/Transport/RestSubscriptionStreamReader.cs
+index 23668cf..34b28c9 100644
+--- a/Engine/DataFeeds/Transport/RestSubscriptionStreamReader.cs
++++ b/Engine/DataFeeds/Transport/RestSubscriptionStreamReader.cs
+@@ -28,7 +28,7 @@ namespace QuantConnect.Lean.Engine.DataFeeds.Transport
+     /// </summary>
+     public class RestSubscriptionStreamReader : IStreamReader
+     {
+-        private static readonly HttpClient _client = new HttpClient();
++        private static readonly HttpClient _client = QuantConnect.Util.HttpClientFactory.Create();
+ 
+         private readonly string _baseUrl;
+         private readonly Dictionary<string, string> _headers;
+diff --git a/Engine/Engine.cs b/Engine/Engine.cs
+index c237069..4083576 100644
+--- a/Engine/Engine.cs
++++ b/Engine/Engine.cs
+@@ -20,6 +20,7 @@ using System.Linq;
+ using System.Runtime.CompilerServices;
+ using System.Threading;
+ using System.Threading.Tasks;
++using QuantConnect.Algorithm;
+ using QuantConnect.AlgorithmFactory.Python.Wrappers;
+ using QuantConnect.Brokerages;
+ using QuantConnect.Configuration;
+@@ -74,7 +75,10 @@ namespace QuantConnect.Lean.Engine
+             _liveMode = liveMode;
+             SystemHandlers = systemHandlers;
+             AlgorithmHandlers = algorithmHandlers;
+-            _marketHoursDatabaseTask = Task.Run(StaticInitializations);
++            _marketHoursDatabaseTask = OperatingSystem.IsBrowser()
++                // single threaded runtime (wasm): initialize synchronously
++                ? Task.FromResult(StaticInitializations())
++                : Task.Run(StaticInitializations);
+         }
+ 
+         /// <summary>
+@@ -85,6 +89,20 @@ namespace QuantConnect.Lean.Engine
+         /// <param name="assemblyPath">The path to the algorithm's assembly</param>
+         /// <param name="workerThread">The worker thread instance</param>
+         public void Run(AlgorithmNodePacket job, AlgorithmManager manager, string assemblyPath, WorkerThread workerThread)
++        {
++            // the asynchronous variant only suspends on single threaded runtimes (see AlgorithmManager.RunAsync), elsewhere it completes synchronously
++            RunAsync(job, manager, assemblyPath, workerThread).GetAwaiter().GetResult();
++        }
++
++        /// <summary>
++        /// Runs a single backtest/live job from the job queue. On single threaded runtimes (wasm) the live algorithm loop is
++        /// driven step by step by the host: the returned task completes when the job ends.
++        /// </summary>
++        /// <param name="job">The algorithm job to be processed</param>
++        /// <param name="manager">The algorithm manager instance</param>
++        /// <param name="assemblyPath">The path to the algorithm's assembly</param>
++        /// <param name="workerThread">The worker thread instance</param>
++        public async Task RunAsync(AlgorithmNodePacket job, AlgorithmManager manager, string assemblyPath, WorkerThread workerThread)
+         {
+             var algorithm = default(IAlgorithm);
+             var algorithmManager = manager;
+@@ -113,7 +131,7 @@ namespace QuantConnect.Lean.Engine
+ 
+                 IBrokerage brokerage = null;
+                 DataManager dataManager = null;
+-                var synchronizer = _liveMode ? new LiveSynchronizer() : new Synchronizer();
++                var synchronizer = CreateSynchronizer();
+                 try
+                 {
+                     // we get the mhdb before creating the algorithm instance,
+@@ -352,7 +370,23 @@ namespace QuantConnect.Lean.Engine
+                         var isolator = new Isolator();
+ 
+                         // Execute the Algorithm Code:
+-                        var complete = isolator.ExecuteWithTimeLimit(AlgorithmHandlers.Setup.MaximumRuntime, algorithmManager.TimeLimit.IsWithinLimit, () =>
++                        bool complete;
++                        if (OperatingSystem.IsBrowser())
++                        {
++                            // single threaded runtime: no isolator thread, the algorithm manager yields to the host while waiting for live data
++                            try
++                            {
++                                await algorithmManager.RunAsync(job, algorithm, synchronizer, AlgorithmHandlers.Transactions, AlgorithmHandlers.Results, AlgorithmHandlers.RealTime, SystemHandlers.LeanManager, isolator.CancellationTokenSource, performanceTrackingTool).ConfigureAwait(false);
++                                Log.Trace("Engine.Run(): Exiting Algorithm Manager");
++                            }
++                            catch (Exception err)
++                            {
++                                algorithm.SetRuntimeError(err, "AlgorithmManager.Run");
++                            }
++                            complete = true;
++                        }
++                        else
++                        complete = isolator.ExecuteWithTimeLimit(AlgorithmHandlers.Setup.MaximumRuntime, algorithmManager.TimeLimit.IsWithinLimit, () =>
+                         {
+                             try
+                             {
+@@ -435,7 +469,8 @@ namespace QuantConnect.Lean.Engine
+                 //Wait for the threads to complete:
+                 var millisecondInterval = 10;
+                 var millisecondTotalWait = 0;
+-                while ((AlgorithmHandlers.Results.IsActive
++                while (!OperatingSystem.IsBrowser()
++                    && (AlgorithmHandlers.Results.IsActive
+                     || (AlgorithmHandlers.Transactions != null && AlgorithmHandlers.Transactions.IsActive)
+                     || (AlgorithmHandlers.DataFeed != null && AlgorithmHandlers.DataFeed.IsActive)
+                     || (AlgorithmHandlers.RealTime != null && AlgorithmHandlers.RealTime.IsActive))
+@@ -478,10 +513,18 @@ namespace QuantConnect.Lean.Engine
+                 AlgorithmHandlers.Transactions.Exit();
+                 AlgorithmHandlers.RealTime.Exit();
+                 AlgorithmHandlers.DataMonitor.Exit();
+-                (algorithm as AlgorithmPythonWrapper)?.DisposeSafely();
++                (algorithm as IAlgorithmWrapper)?.DisposeSafely();
+             }
+         }
+ 
++        /// <summary>
++        /// Creates the synchronizer feeding the algorithm manager: <see cref="LiveSynchronizer"/> in live mode, <see cref="Synchronizer"/> otherwise
++        /// </summary>
++        protected virtual Synchronizer CreateSynchronizer()
++        {
++            return _liveMode ? new LiveSynchronizer() : new Synchronizer();
++        }
++
+         /// <summary>
+         /// Handle an error in the algorithm.Run method.
+         /// </summary>
+diff --git a/Engine/RealTime/BaseRealTimeHandler.cs b/Engine/RealTime/BaseRealTimeHandler.cs
+index b9f959b..9847f3e 100644
+--- a/Engine/RealTime/BaseRealTimeHandler.cs
++++ b/Engine/RealTime/BaseRealTimeHandler.cs
+@@ -123,7 +123,13 @@ namespace QuantConnect.Lean.Engine.RealTime
+             TimeMonitor = new TimeMonitor(GetTimeMonitorTimeout()) { UserWarningHandler = message => ResultHandler?.DebugMessage(message) };
+             IsolatorLimitProvider = isolatorLimitProvider;
+ 
+-            if (job.Language == Language.CSharp)
++            if (Algorithm is IAlgorithmWrapper algorithmWrapper)
++            {
++                // algorithm implemented in another language (Python, JavaScript): the wrapper knows which hooks the user defined
++                _implementsOnEndOfDaySymbol = algorithmWrapper.IsOnEndOfDaySymbolImplemented;
++                _implementsOnEndOfDay = algorithmWrapper.IsOnEndOfDayImplemented;
++            }
++            else if (job.Language == Language.CSharp)
+             {
+                 var method = Algorithm.GetType().GetMethod("OnEndOfDay", new[] { typeof(Symbol) });
+                 var method2 = Algorithm.GetType().GetMethod("OnEndOfDay", new[] { typeof(string) });
+@@ -143,12 +149,7 @@ namespace QuantConnect.Lean.Engine.RealTime
+             }
+             else if (job.Language == Language.Python)
+             {
+-                var wrapper = Algorithm as AlgorithmPythonWrapper;
+-                if (wrapper != null)
+-                {
+-                    _implementsOnEndOfDaySymbol = wrapper.IsOnEndOfDaySymbolImplemented;
+-                    _implementsOnEndOfDay = wrapper.IsOnEndOfDayImplemented;
+-                }
++                // a Python algorithm always comes wrapped (handled above)
+             }
+             else
+             {
+diff --git a/Engine/RealTime/LiveTradingRealTimeHandler.cs b/Engine/RealTime/LiveTradingRealTimeHandler.cs
+index efbc4f7..d92daff 100644
+--- a/Engine/RealTime/LiveTradingRealTimeHandler.cs
++++ b/Engine/RealTime/LiveTradingRealTimeHandler.cs
+@@ -129,8 +129,10 @@ namespace QuantConnect.Lean.Engine.RealTime
+         /// <param name="time"></param>
+         public override void SetTime(DateTime time)
+         {
+-            if (Algorithm.IsWarmingUp)
++            if (Algorithm.IsWarmingUp || OperatingSystem.IsBrowser())
+             {
++                // single threaded runtime: no real time thread, the events due at the time slice fire here (like backtesting)
++                // and the host fires the ones falling between slices (see Lean.Node NodeLiveRealTimeHandler.Tick)
+                 base.SetTime(time);
+             }
+             else if (_realTimeThread == null)
+@@ -161,7 +163,15 @@ namespace QuantConnect.Lean.Engine.RealTime
+         /// </summary>
+         public override void Exit()
+         {
+-            _realTimeThread.StopSafely(TimeSpan.FromMinutes(1), _cancellationTokenSource);
++            if (_realTimeThread != null)
++            {
++                _realTimeThread.StopSafely(TimeSpan.FromMinutes(1), _cancellationTokenSource);
++            }
++            else if (!_cancellationTokenSource.IsCancellationRequested)
++            {
++                // no real time thread (single threaded runtime): Exit can be called twice (engine run + finally)
++                _cancellationTokenSource.Cancel();
++            }
+             _cancellationTokenSource.DisposeSafely();
+             base.Exit();
+         }
+diff --git a/Engine/Results/BacktestingResultHandler.cs b/Engine/Results/BacktestingResultHandler.cs
+index bc5eb24..f6fde71 100644
+--- a/Engine/Results/BacktestingResultHandler.cs
++++ b/Engine/Results/BacktestingResultHandler.cs
+@@ -67,7 +67,7 @@ namespace QuantConnect.Lean.Engine.Results
+ 
+         private QCAlgorithm _algorithmInstance;
+ 
+-        private QCAlgorithm AlgorithmInstance => _algorithmInstance ??= _job.Language == Language.Python ? (Algorithm as AlgorithmPythonWrapper)?.BaseAlgorithm : Algorithm as QCAlgorithm;
++        private QCAlgorithm AlgorithmInstance => _algorithmInstance ??= Algorithm is IAlgorithmWrapper wrapper ? wrapper.BaseAlgorithm : Algorithm as QCAlgorithm;
+ 
+         /// <summary>
+         /// Whether or not to run the results analysis at the end of the backtest.
+@@ -799,6 +799,11 @@ namespace QuantConnect.Lean.Engine.Results
+ 
+                 SendFinalResult();
+ 
++                if (OperatingSystem.IsBrowser())
++                {
++                    DrainMessages();
++                }
++
+                 base.Exit();
+             }
+         }
+@@ -878,6 +883,13 @@ namespace QuantConnect.Lean.Engine.Results
+                     RuntimeStatistic(pair.Key, pair.Value);
+                 }
+             }
++
++            if (OperatingSystem.IsBrowser())
++            {
++                // single threaded runtime (wasm): no update runner thread, pump from the algorithm thread
++                DrainMessages();
++                Update();
++            }
+         }
+ 
+         /// <summary>
+diff --git a/Engine/Results/BaseResultsHandler.cs b/Engine/Results/BaseResultsHandler.cs
+index aa5d62c..2eeb923 100644
+--- a/Engine/Results/BaseResultsHandler.cs
++++ b/Engine/Results/BaseResultsHandler.cs
+@@ -516,8 +516,11 @@ namespace QuantConnect.Lean.Engine.Results
+             AlgorithmId = parameters.Job.AlgorithmId;
+             ProjectId = parameters.Job.ProjectId;
+             RamAllocation = parameters.Job.RamAllocation.ToStringInvariant();
+-            _updateRunner = new Thread(Run, 0) { IsBackground = true, Name = "Result Thread" };
+-            _updateRunner.Start();
++            if (!OperatingSystem.IsBrowser())
++            {
++                _updateRunner = new Thread(Run, 0) { IsBackground = true, Name = "Result Thread" };
++                _updateRunner.Start();
++            }
+             State["Hostname"] = _hostName;
+             MapFileProvider = parameters.MapFileProvider;
+             PerformanceTrackingTool = parameters.PerformanceTrackingTool;
+@@ -682,10 +685,22 @@ namespace QuantConnect.Lean.Engine.Results
+         /// </summary>
+         protected void StopUpdateRunner()
+         {
+-            _updateRunner.StopSafely(TimeSpan.FromMinutes(10));
++            _updateRunner?.StopSafely(TimeSpan.FromMinutes(10));
+             _updateRunner = null;
+         }
+ 
++        /// <summary>
++        /// Synchronously sends all the queued packets through the messaging handler.
++        /// Used by single threaded runtimes (wasm) where there is no update runner thread.
++        /// </summary>
++        protected void DrainMessages()
++        {
++            while (Messages.TryDequeue(out var packet))
++            {
++                MessagingHandler.Send(packet);
++            }
++        }
++
+         /// <summary>
+         /// Gets the algorithm net return
+         /// </summary>
+diff --git a/Engine/Results/LiveTradingResultHandler.cs b/Engine/Results/LiveTradingResultHandler.cs
+index 3e50387..6f0c071 100644
+--- a/Engine/Results/LiveTradingResultHandler.cs
++++ b/Engine/Results/LiveTradingResultHandler.cs
+@@ -158,7 +158,7 @@ namespace QuantConnect.Lean.Engine.Results
+         /// <summary>
+         /// Every so often send an update to the browser with the current state of the algorithm.
+         /// </summary>
+-        private void Update()
++        protected void Update()
+         {
+             //Error checks if the algorithm & threads have not loaded yet, or are closing down.
+             if (Algorithm?.Transactions == null || TransactionHandler.Orders == null || !Algorithm.GetLocked())
+diff --git a/Engine/Setup/BrokerageSetupHandler.cs b/Engine/Setup/BrokerageSetupHandler.cs
+index f4da219..5ac9ab0 100644
+--- a/Engine/Setup/BrokerageSetupHandler.cs
++++ b/Engine/Setup/BrokerageSetupHandler.cs
+@@ -97,7 +97,7 @@ namespace QuantConnect.Lean.Engine.Setup
+         /// <param name="assemblyPath">The path to the assembly's location</param>
+         /// <param name="algorithmNodePacket">Details of the task required</param>
+         /// <returns>A new instance of IAlgorithm, or throws an exception if there was an error</returns>
+-        public IAlgorithm CreateAlgorithmInstance(AlgorithmNodePacket algorithmNodePacket, string assemblyPath)
++        public virtual IAlgorithm CreateAlgorithmInstance(AlgorithmNodePacket algorithmNodePacket, string assemblyPath)
+         {
+             string error;
+             IAlgorithm algorithm;
+@@ -117,7 +117,7 @@ namespace QuantConnect.Lean.Engine.Setup
+         /// <param name="uninitializedAlgorithm">The algorithm instance before Initialize has been called</param>
+         /// <param name="factory">The brokerage factory</param>
+         /// <returns>The brokerage instance, or throws if error creating instance</returns>
+-        public IBrokerage CreateBrokerage(AlgorithmNodePacket algorithmNodePacket, IAlgorithm uninitializedAlgorithm, out IBrokerageFactory factory)
++        public virtual IBrokerage CreateBrokerage(AlgorithmNodePacket algorithmNodePacket, IAlgorithm uninitializedAlgorithm, out IBrokerageFactory factory)
+         {
+             var liveJob = algorithmNodePacket as LiveNodePacket;
+             if (liveJob == null)
+@@ -145,7 +145,15 @@ namespace QuantConnect.Lean.Engine.Setup
+         /// </summary>
+         /// <param name="parameters">The parameters object to use</param>
+         /// <returns>True on successfully setting up the algorithm state, or false on error.</returns>
+-        public bool Setup(SetupHandlerParameters parameters)
++        /// <summary>
++        /// Current UTC time used to initialize the algorithm clock; overridable so replays can run the live setup on a manual clock
++        /// </summary>
++        protected virtual DateTime GetUtcNow()
++        {
++            return DateTime.UtcNow;
++        }
++
++        public virtual bool Setup(SetupHandlerParameters parameters)
+         {
+             var algorithm = parameters.Algorithm;
+             var brokerage = parameters.Brokerage;
+@@ -186,7 +194,7 @@ namespace QuantConnect.Lean.Engine.Setup
+ 
+                 // messages the brokerage raises while connecting are logged with the algorithm time,
+                 // which is otherwise still the default start date
+-                algorithm.SetDateTime(DateTime.UtcNow);
++                algorithm.SetDateTime(GetUtcNow());
+ 
+                 Log.Trace("BrokerageSetupHandler.Setup(): Connecting to brokerage...");
+                 try
+@@ -253,7 +261,7 @@ namespace QuantConnect.Lean.Engine.Setup
+                         algorithm.SetAlgorithmMode(liveJob.AlgorithmMode);
+ 
+                         //Initialize the algorithm's starting date
+-                        algorithm.SetDateTime(DateTime.UtcNow);
++                        algorithm.SetDateTime(GetUtcNow());
+ 
+                         //Set the source impl for the event scheduling
+                         algorithm.Schedule.SetEventSchedule(parameters.RealTimeHandler);
+diff --git a/Engine/TransactionHandlers/BrokerageTransactionHandler.cs b/Engine/TransactionHandlers/BrokerageTransactionHandler.cs
+index de59f2f..7334d42 100644
+--- a/Engine/TransactionHandlers/BrokerageTransactionHandler.cs
++++ b/Engine/TransactionHandlers/BrokerageTransactionHandler.cs
+@@ -231,10 +231,10 @@ namespace QuantConnect.Lean.Engine.TransactionHandlers
+             }
+             else
+             {
+-                var pyAlgorithmWrapper = _algorithm as AlgorithmPythonWrapper;
+-                _qcAlgorithmInstance = pyAlgorithmWrapper.BaseAlgorithm;
+-                _signalExport = pyAlgorithmWrapper.SignalExport;
+-                _executionModel = pyAlgorithmWrapper.Execution;
++                var algorithmWrapper = (IAlgorithmWrapper)_algorithm;
++                _qcAlgorithmInstance = algorithmWrapper.BaseAlgorithm;
++                _signalExport = algorithmWrapper.SignalExport;
++                _executionModel = algorithmWrapper.Execution;
+             }
+ 
+             NewOrderEvent += (s, e) => _signalExport.OnOrderEvent(e);
+diff --git a/Research/QuantBook.cs b/Research/QuantBook.cs
+index 5aef727..599ce84 100644
+--- a/Research/QuantBook.cs
++++ b/Research/QuantBook.cs
+@@ -55,6 +55,13 @@ namespace QuantConnect.Research
+ 
+         static QuantBook()
+         {
++            if (OperatingSystem.IsBrowser())
++            {
++                // quantlean: no Python runtime in wasm, the notebook is a Node REPL/script (JavaScript caller)
++                _isPythonNotebook = false;
++                Logging.Log.Trace("QuantBook started; wasm runtime, JavaScript caller");
++                return;
++            }
+             //Determine if we are in a Python Notebook
+             try
+             {
+@@ -94,9 +101,12 @@ namespace QuantConnect.Research
+             try
+             {
+                 Messages.SetAlgorithmLanguage(_isPythonNotebook ? Language.Python : Language.CSharp);
+-                using (Py.GIL())
++                if (!OperatingSystem.IsBrowser())
+                 {
+-                    _pandas = Py.Import("pandas");
++                    using (Py.GIL())
++                    {
++                        _pandas = Py.Import("pandas");
++                    }
+                 }
+ 
+                 // Issue #4892 : Set start time relative to NY time
+@@ -114,8 +124,11 @@ namespace QuantConnect.Research
+                     SetStartDate(newYorkTime - TimeSpan.FromDays(1));
+                 }
+ 
+-                // Sets PandasConverter
+-                SetPandasConverter();
++                // Sets PandasConverter (quantlean: not in wasm, its static constructor imports pandas)
++                if (!OperatingSystem.IsBrowser())
++                {
++                    SetPandasConverter();
++                }
+ 
+                 // Reset our composer; needed for re-creation of QuantBook
+                 Composer.Instance.Reset();
+diff --git a/ToolBox/CoarseUniverseGenerator/CoarseUniverseGeneratorProgram.cs b/ToolBox/CoarseUniverseGenerator/CoarseUniverseGeneratorProgram.cs
+index d3de07d..9f0a647 100644
+--- a/ToolBox/CoarseUniverseGenerator/CoarseUniverseGeneratorProgram.cs
++++ b/ToolBox/CoarseUniverseGenerator/CoarseUniverseGeneratorProgram.cs
+@@ -133,7 +133,8 @@ namespace QuantConnect.ToolBox.CoarseUniverseGenerator
+             var dailyPricesByTicker = new ConcurrentDictionary<string, List<TradeBar>>();
+             var outputCoarseContent = new ConcurrentDictionary<DateTime, List<CoarseFundamental>>();
+ 
+-            var parallelOptions = new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, Environment.ProcessorCount / 2) };
++            // the browser (wasm) runtime has no worker threads: the loops below run on the calling thread
++            var parallelOptions = new ParallelOptions { MaxDegreeOfParallelism = OperatingSystem.IsBrowser() ? 1 : Math.Max(1, Environment.ProcessorCount / 2) };
+             try
+             {
+                 Parallel.ForEach(securityIdentifierContexts, parallelOptions, sidContext =>
+@@ -216,7 +217,7 @@ namespace QuantConnect.ToolBox.CoarseUniverseGenerator
+ 
+                 _destinationFolder.Create();
+                 var startWriting = DateTime.UtcNow;
+-                Parallel.ForEach(outputCoarseContent, coarseByDate =>
++                Parallel.ForEach(outputCoarseContent, parallelOptions, coarseByDate =>
+                 {
+                     var filename = $"{coarseByDate.Key.ToString(DateFormat.EightCharacter, CultureInfo.InvariantCulture)}.csv";
+                     var filePath = Path.Combine(_destinationFolder.FullName, filename);

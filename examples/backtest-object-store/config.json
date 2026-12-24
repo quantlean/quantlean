@@ -1,0 +1,5 @@
+{
+  "algorithm-language": "TypeScript",
+  "parameters": {},
+  "description": "The object store: settings read by the strategy, results written for later runs, and the object-store CLI commands"
+}

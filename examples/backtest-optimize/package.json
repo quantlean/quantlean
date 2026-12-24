@@ -1,0 +1,14 @@
+{
+  "name": "quantlean-example-backtest-optimize",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Parameter optimization: grid search, Euler search from a config file, constraints, estimates",
+  "type": "module",
+  "scripts": {
+    "setup": "quantlean init --language typescript",
+    "optimize": "quantlean optimize . --strategy \"Grid Search\" --target \"Sharpe Ratio\" --target-direction max --parameter period 10 50 20"
+  },
+  "dependencies": {
+    "quantlean": "file:../.."
+  }
+}

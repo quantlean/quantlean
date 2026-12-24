@@ -1,0 +1,6 @@
+{
+  "algorithm-language": "TypeScript",
+  "parameters": { "period": "30", "exit": "0.001" },
+  "description": "SMA trend strategy with a period parameter (optimize test fixture)",
+  "local-id": 424242
+}

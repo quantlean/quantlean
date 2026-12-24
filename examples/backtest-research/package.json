@@ -1,0 +1,14 @@
+{
+  "name": "quantlean-example-backtest-research",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The research environment: QuantBook scripts (quantlean research --script) and the REPL",
+  "type": "module",
+  "scripts": {
+    "setup": "quantlean init --language typescript",
+    "research": "quantlean research . --script"
+  },
+  "dependencies": {
+    "quantlean": "file:../.."
+  }
+}

@@ -1,0 +1,5 @@
+{
+  "algorithm-language": "TypeScript",
+  "parameters": {},
+  "description": "The HTML report of a backtest: every quantlean report option, custom CSS and template, PDF"
+}

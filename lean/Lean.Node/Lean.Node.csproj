@@ -1,0 +1,48 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <RuntimeIdentifier>browser-wasm</RuntimeIdentifier>
+    <AssemblyName>Lean.Node</AssemblyName>
+    <RootNamespace>QuantConnect.Node</RootNamespace>
+    <Nullable>disable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <WasmMainJSPath>main.mjs</WasmMainJSPath>
+    <PublishTrimmed>false</PublishTrimmed>
+    <RunAOTCompilation>false</RunAOTCompilation>
+    <InvariantGlobalization>false</InvariantGlobalization>
+    <WasmEnableSIMD>true</WasmEnableSIMD>
+    <EmccMaximumHeapSize>4294967296</EmccMaximumHeapSize>
+    <!-- relink the native runtime so emscripten uses the host file system directly (Node only) -->
+    <WasmBuildNative>true</WasmBuildNative>
+    <EmccExtraLDFlags>-sNODERAWFS=1</EmccExtraLDFlags>
+    <WasmEmitSymbolMap>false</WasmEmitSymbolMap>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <NoWarn>CA1416;CS1591;CA1062;CA2007;CA1303;CA1031</NoWarn>
+    <AnalysisMode>None</AnalysisMode>
+    <EnableNETAnalyzers>false</EnableNETAnalyzers>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <LeanRoot>$(MSBuildThisFileDirectory)../upstream/</LeanRoot>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="$(LeanRoot)Common/QuantConnect.csproj" />
+    <ProjectReference Include="$(LeanRoot)Algorithm/QuantConnect.Algorithm.csproj" />
+    <ProjectReference Include="$(LeanRoot)Algorithm.Framework/QuantConnect.Algorithm.Framework.csproj" />
+    <ProjectReference Include="$(LeanRoot)Indicators/QuantConnect.Indicators.csproj" />
+    <ProjectReference Include="$(LeanRoot)Engine/QuantConnect.Lean.Engine.csproj" />
+    <ProjectReference Include="$(LeanRoot)AlgorithmFactory/QuantConnect.AlgorithmFactory.csproj" />
+    <ProjectReference Include="$(LeanRoot)Configuration/QuantConnect.Configuration.csproj" />
+    <ProjectReference Include="$(LeanRoot)Logging/QuantConnect.Logging.csproj" />
+    <ProjectReference Include="$(LeanRoot)Compression/QuantConnect.Compression.csproj" />
+    <ProjectReference Include="$(LeanRoot)Queues/QuantConnect.Queues.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- ToolBox sources compiled in for `quantlean data generate` (the console Program is replaced by Data/DataTools.cs) -->
+    <Compile Include="$(LeanRoot)ToolBox/RandomDataGenerator/*.cs" Exclude="$(LeanRoot)ToolBox/RandomDataGenerator/RandomDataGeneratorProgram.cs" />
+    <Compile Include="$(LeanRoot)ToolBox/CoarseUniverseGenerator/*.cs" />
+    <Compile Include="$(LeanRoot)ToolBox/TickAggregator.cs" />
+    <!-- QuantBook for `quantlean research` (the Research project itself pulls Plotly.NET/F#, the sources alone do not) -->
+    <Compile Include="$(LeanRoot)Research/*.cs" />
+  </ItemGroup>
+</Project>

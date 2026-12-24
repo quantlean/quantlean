@@ -1,0 +1,40 @@
+{
+  // quantlean workspace configuration. The format is LEAN's Launcher/config.json: the engine's C# Config reads it as is,
+  // the CLI adds the per-run keys (algorithm, output folder, parameters) and the Node engine handlers on top.
+  // Environment names can be anything; "backtesting" and "live-paper" are used by `quantlean backtest` and `quantlean live deploy`.
+
+  // folder with the market data in LEAN's layout (data/equity/usa/minute/spy/..., data/market-hours/...)
+  "data-folder": "data",
+
+  // limits on the number of symbols the engine lets an algorithm subscribe to
+  "symbol-minute-limit": 10000,
+  "symbol-second-limit": 10000,
+  "symbol-tick-limit": 10000,
+
+  // retry lookback periods for automatic security seed history requests
+  "seed-lookback-period": 5,
+  "seed-retry-minute-lookback-period": 1440,
+  "seed-retry-hour-lookback-period": 24,
+  "seed-retry-daily-lookback-period": 10,
+
+  // charting limits
+  "maximum-data-points-per-chart-series": 1000000,
+  "maximum-chart-series": 30,
+
+  // log the data files the engine could not find (useful when the data folder is incomplete)
+  "show-missing-data-logs": false,
+
+  // default parameters passed to every algorithm (config.json of the project adds its own)
+  "parameters": {},
+
+  "environments": {
+    "backtesting": {
+      "live-mode": false
+    },
+    "live-paper": {
+      "live-mode": true,
+      "live-mode-brokerage": "PaperBrokerage",
+      "data-queue-handler": "PaperBrokerage"
+    }
+  }
+}

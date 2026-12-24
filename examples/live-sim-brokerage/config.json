@@ -1,0 +1,5 @@
+{
+  "algorithm-language": "TypeScript",
+  "parameters": {},
+  "description": "A JavaScript brokerage (LeanBrokerage) with static options as CLI flags, testnet mode and reconnection, trading a simulated exchange"
+}

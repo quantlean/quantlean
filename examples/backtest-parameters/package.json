@@ -1,0 +1,14 @@
+{
+  "name": "quantlean-example-backtest-parameters",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Strategy parameters from config.json and --parameter overrides",
+  "type": "module",
+  "scripts": {
+    "setup": "quantlean init --language typescript",
+    "backtest": "quantlean backtest ."
+  },
+  "dependencies": {
+    "quantlean": "file:../.."
+  }
+}

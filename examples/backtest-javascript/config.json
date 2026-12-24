@@ -1,0 +1,5 @@
+{
+  "algorithm-language": "TypeScript",
+  "parameters": {},
+  "description": "A strategy written in plain JavaScript (main.js) instead of TypeScript"
+}

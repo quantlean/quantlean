@@ -1,0 +1,5 @@
+{
+  "algorithm-language": "TypeScript",
+  "parameters": {},
+  "description": "Crypto trading on generated hourly Binance data: account currency, cash account, crypto symbols and fees"
+}

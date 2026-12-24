@@ -1,0 +1,182 @@
+/**
+ * End to end: the phase 5 acceptance scenario `quantlean init && quantlean create-project T && quantlean backtest T` in an empty
+ * directory, plus logs/config/delete-project and the inspector debug mode. Runs the real engine (needs the wasm runtime).
+ */
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawn, spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { describe, test, expect, beforeAll, afterAll } from 'vitest';
+
+const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+const bin = path.join(repoRoot, 'bin', 'quantlean.mjs');
+const tsc = path.join(repoRoot, 'node_modules', '.bin', 'tsc');
+
+let workspace;
+let home;
+const env = () => ({ ...process.env, QUANTLEAN_HOME: home });
+const qc = (args, opts = {}) => {
+  const r = spawnSync(process.execPath, [bin, ...args], { cwd: opts.cwd ?? workspace, env: env(), encoding: 'utf8', timeout: 10 * 60 * 1000 });
+  return { code: r.status, stdout: r.stdout, stderr: r.stderr, out: r.stdout + r.stderr };
+};
+
+beforeAll(() => {
+  workspace = fs.mkdtempSync(path.join(os.tmpdir(), 'quantlean-ws-'));
+  home = fs.mkdtempSync(path.join(os.tmpdir(), 'quantlean-home-'));
+});
+afterAll(() => {
+  fs.rmSync(workspace, { recursive: true, force: true });
+  fs.rmSync(home, { recursive: true, force: true });
+});
+
+describe('quantlean CLI', () => {
+  test('commands need a workspace: a clear error without lean.json', () => {
+    const r = qc(['create-project', 'X']);
+    expect(r.code).toBe(1);
+    expect(r.stderr).toMatch(/requires a Lean configuration file.*quantlean init/);
+  });
+
+  test('init scaffolds lean.json, data/ with the sample data and the typings link', () => {
+    const r = qc(['init']);
+    expect(r.code, r.out).toBe(0);
+    expect(fs.existsSync(path.join(workspace, 'lean.json'))).toBe(true);
+    expect(fs.existsSync(path.join(workspace, 'data', 'market-hours', 'market-hours.json'))).toBe(true);
+    expect(fs.existsSync(path.join(workspace, 'data', 'equity', 'usa', 'minute', 'spy', '20131007_trade.zip'))).toBe(true);
+    expect(fs.realpathSync(path.join(workspace, 'node_modules', 'quantlean'))).toBe(fs.realpathSync(repoRoot));
+    expect(qc(['init']).stderr).toMatch(/already exists/);
+  });
+
+  test('create-project writes main.ts, config.json, research.ts, tsconfig.json, .vscode/launch.json; the project type-checks', () => {
+    const r = qc(['create-project', 'My Project']);
+    expect(r.code, r.out).toBe(0);
+    expect(r.stdout).toMatch(/class MyProject/);
+    const dir = path.join(workspace, 'My Project');
+    for (const f of ['main.ts', 'config.json', 'research.ts', 'tsconfig.json', '.vscode/launch.json']) expect(fs.existsSync(path.join(dir, f)), f).toBe(true);
+    const config = JSON.parse(fs.readFileSync(path.join(dir, 'config.json'), 'utf8'));
+    expect(config['algorithm-language']).toBe('TypeScript');
+    expect(config.parameters).toEqual({});
+    expect(typeof config['local-id']).toBe('number');
+    expect(fs.readFileSync(path.join(dir, 'main.ts'), 'utf8')).toMatch(/^export class MyProject extends QCAlgorithm/m);
+    expect(fs.readFileSync(path.join(dir, 'main.ts'), 'utf8')).not.toMatch(/^import /m);
+    expect(qc(['create-project', 'My Project']).stderr).toMatch(/already exists/);
+    const t = spawnSync(tsc, ['-p', 'tsconfig.json'], { cwd: dir, encoding: 'utf8' });
+    expect(t.status, t.stdout + t.stderr).toBe(0);
+  });
+
+  test('project-create alias and nested paths', () => {
+    const r = qc(['project-create', 'nested/Deep Project']);
+    expect(r.code, r.out).toBe(0);
+    expect(fs.existsSync(path.join(workspace, 'nested', 'Deep Project', 'main.ts'))).toBe(true);
+  });
+
+  test('backtest runs the starter project: LEAN result files in PROJECT/backtests/<timestamp>, statistics printed, debug lines shown', () => {
+    const r = qc(['backtest', 'My Project', '--backtest-name', 'first', '--parameter', 'ema-fast', '10', '--parameter', 'ema-slow', '20']);
+    expect(r.code, r.out).toBe(0);
+    expect(r.stdout).toMatch(/Purchased Stock/);
+    expect(r.stdout).toMatch(/STATISTICS:: Total Orders\s+1\n/);
+    expect(r.stdout).toMatch(/STATISTICS:: End Equity\s+101691\.92\n/);
+    expect(r.stdout).toMatch(/Successfully ran 'My Project' in the backtesting environment/);
+    const runs = fs.readdirSync(path.join(workspace, 'My Project', 'backtests'));
+    expect(runs).toHaveLength(1);
+    expect(runs[0]).toMatch(/^\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}$/);
+    const runDir = path.join(workspace, 'My Project', 'backtests', runs[0]);
+    for (const f of ['MyProject.json', 'MyProject-order-events.json', 'MyProject-summary.json', 'log.txt', 'config']) expect(fs.existsSync(path.join(runDir, f)), f).toBe(true);
+    const config = JSON.parse(fs.readFileSync(path.join(runDir, 'config'), 'utf8'));
+    expect(config['backtest-name']).toBe('first');
+    expect(JSON.parse(config.parameters)).toEqual({ 'ema-fast': '10', 'ema-slow': '20' });
+    expect(config['data-folder']).toBe(path.join(workspace, 'data') + path.sep);
+    const result = JSON.parse(fs.readFileSync(path.join(runDir, 'MyProject.json'), 'utf8'));
+    expect(result.statistics['Total Orders']).toBe('1');
+    expect(fs.readFileSync(path.join(runDir, 'log.txt'), 'utf8')).toMatch(/Launching analysis for MyProject/);
+  });
+
+  test('backtest --verbose prints step lines (algorithm time, progress, equity, orders) and a final one', () => {
+    const r = qc(['backtest', 'My Project', '--verbose']);
+    expect(r.code, r.out).toBe(0);
+    const steps = r.stdout.split('\n').filter((l) => /Backtest step/.test(l));
+    expect(steps.length, r.stdout).toBeGreaterThanOrEqual(2);
+    expect(steps[0]).toMatch(/Backtest step: algorithm time 2013-10-\d{2} \d{2}:\d{2}:\d{2}, \d+% of 2013-10-07\.\.2013-10-11, equity [\d.]+, orders \d+, securities 1, loop iterations \d+, elapsed [\d.]+ s/);
+    expect(steps[steps.length - 1]).toMatch(/Backtest step \(final\): algorithm time 2013-10-1\d \d{2}:\d{2}:\d{2}, 100% of/);
+    expect(r.stdout).toMatch(/STATISTICS:: Total Orders\s+1\n/);
+  });
+
+  test('backtest accepts a file path and --output; a strategy error ends with exit code 1 and the message', () => {
+    const dir = path.join(workspace, 'Broken');
+    qc(['create-project', 'Broken']);
+    fs.writeFileSync(path.join(dir, 'main.ts'), `export class Broken extends QCAlgorithm {
+  initialize(): void { this.setStartDate(2013, 10, 7); this.setEndDate(2013, 10, 8); this.addEquity('SPY', Resolution.Minute); }
+  onData(data: Slice): void { throw new Error('kaboom from TS'); }
+}\n`);
+    const out = path.join(workspace, 'custom-out');
+    const r = qc(['backtest', path.join(dir, 'main.ts'), '--output', out]);
+    expect(r.code, r.out).toBe(1);
+    expect(r.out).toMatch(/kaboom from TS/);
+    expect(fs.existsSync(path.join(out, 'log.txt'))).toBe(true);
+  });
+
+  test('a TypeScript compile error names the file and line', () => {
+    const dir = path.join(workspace, 'Syntax');
+    qc(['create-project', 'Syntax']);
+    fs.writeFileSync(path.join(dir, 'main.ts'), `export class Syntax extends QCAlgorithm {\n  initialize(): void { const x: = 1; }\n}\n`);
+    const r = qc(['backtest', 'Syntax']);
+    expect(r.code).toBe(1);
+    expect(r.stderr).toMatch(/main\.ts.*\(2:/);
+  });
+
+  test('logs shows the latest backtest log (whole workspace, and per project)', () => {
+    const r = qc(['logs']);
+    expect(r.code, r.out).toBe(0);
+    // the newest run in the workspace is the failed 'Syntax' compile: its log.txt holds the engine trace and the error
+    expect(r.stdout).toMatch(/trace:: Using .*Syntax\/backtests/);
+    expect(r.stdout).toMatch(/Error: .*main\.ts/);
+    const p = qc(['logs', '--backtest', '--project', 'My Project']);
+    expect(p.stdout).toMatch(/Launching analysis for MyProject/);
+    expect(qc(['logs', '--live']).stderr).toMatch(/Could not find a recent live/);
+  });
+
+  test('config get/set/unset/list use ~/.quantlean/config (QUANTLEAN_HOME)', () => {
+    expect(qc(['config', 'get', 'default-language']).stdout).toBe('typescript\n');
+    expect(qc(['config', 'set', 'default-output-folder', '/tmp/x']).code).toBe(0);
+    expect(fs.existsSync(path.join(home, 'config'))).toBe(true);
+    expect(qc(['config', 'get', 'default-output-folder']).stdout).toBe('/tmp/x\n');
+    expect(qc(['config', 'list']).stdout).toMatch(/default-output-folder\s+\/tmp\/x/);
+    expect(qc(['config', 'unset', 'default-output-folder']).code).toBe(0);
+    expect(qc(['config', 'get', 'default-output-folder']).stderr).toMatch(/doesn't have a value set/);
+    expect(qc(['config', 'get', 'bogus']).stderr).toMatch(/doesn't exist an option/);
+  });
+
+  test('delete-project removes a project and refuses non projects', () => {
+    expect(qc(['delete-project', 'Syntax']).code).toBe(0);
+    expect(fs.existsSync(path.join(workspace, 'Syntax'))).toBe(false);
+    expect(qc(['delete-project', 'data']).stderr).toMatch(/not a project/);
+  });
+
+  test('--help output follows the lean-cli (click) layout', () => {
+    const r = qc(['--help']);
+    expect(r.stdout).toMatch(/^Usage: quantlean \[OPTIONS\] COMMAND \[ARGS\]\.\.\.\n\n  /);
+    expect(r.stdout).toMatch(/\nCommands:\n  backtest\s+Backtest a project locally/);
+    const b = qc(['backtest', '--help']);
+    expect(b.stdout).toMatch(/^Usage: quantlean backtest \[OPTIONS\] PROJECT\n/);
+    expect(b.stdout).toMatch(/--parameter NAME VALUE/);
+    expect(qc(['backtest']).stderr).toMatch(/^Usage: quantlean backtest \[OPTIONS\] PROJECT\nTry 'quantlean backtest --help' for help\.\n\nError: Missing argument 'PROJECT'\./);
+  });
+
+  test('--debug inspector starts the engine worker with the Node inspector waiting on port 9229', async () => {
+    // own process group: the CLI and its forked engine host (paused on --inspect-brk) are killed together
+    const child = spawn(process.execPath, [bin, 'backtest', 'My Project', '--debug', 'inspector'], { cwd: workspace, env: env(), detached: true });
+    let text = '';
+    const seen = new Promise((resolve) => {
+      const onData = (d) => { text += d; if (/Debugger listening on ws:\/\/127\.0\.0\.1:9229/.test(text)) resolve(true); };
+      child.stdout.on('data', onData);
+      child.stderr.on('data', onData);
+      setTimeout(() => resolve(false), 60_000);
+    });
+    const ok = await seen;
+    child.kill('SIGTERM'); // the CLI's signal handler takes the engine host down with it
+    await new Promise((r) => setTimeout(r, 300));
+    try { process.kill(-child.pid, 'SIGKILL'); } catch {}
+    expect(ok, text).toBe(true);
+    expect(text).toMatch(/waits for a Node debugger/);
+  });
+});

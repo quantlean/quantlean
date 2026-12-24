@@ -1,0 +1,582 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Reflection;
+using System.Runtime.InteropServices.JavaScript;
+
+namespace QuantConnect.Node.Bridge
+{
+    /// <summary>
+    /// Value conversion on the JS boundary.
+    ///
+    /// JS → C#: every argument comes as a JS value marshaled with JSType.Any (number → double, string, bool, Date → DateTime,
+    /// typed arrays → arrays, functions/objects → JSObject) plus a parallel "kind" code (<see cref="ArgKind"/>) telling
+    /// how to interpret it (plain value, object handle, type id, array of handles).
+    ///
+    /// C# → JS: primitives go as themselves (numbers as double, DateTime with the LEAN wall clock as UTC instant),
+    /// everything else is registered in <see cref="ObjectRegistry"/> and returned as an int[] tagged with <see cref="Tag"/>.
+    /// </summary>
+    public static class Marshal
+    {
+        /// <summary>Argument kinds sent from JS alongside the values</summary>
+        public static class ArgKind
+        {
+            public const int Plain = 0;
+            public const int Handle = 1;
+            public const int Type = 2;
+            public const int HandleArray = 3;
+            public const int StringArrayJson = 4;
+            public const int Undefined = 5;
+            public const int Function = 6;
+            /// <summary>JSON array of [key, value] pairs: a JS Map or plain object, converted to a managed dictionary by the parameter type</summary>
+            public const int EntriesJson = 7;
+            /// <summary>An instance of a plain JS class (no managed base): implements the interface the parameter asks for</summary>
+            public const int Duck = 8;
+            /// <summary>Float64Array of epoch milliseconds: a JS Date[] → DateTime[] (UTC fields = wall clock, as for a single Date)</summary>
+            public const int DateArray = 9;
+        }
+
+        /// <summary>Tags of int[] results sent to JS</summary>
+        public static class Tag
+        {
+            public const int Ref = 1;
+            public const int RefArray = 2;
+            public const int Type = 3;
+            /// <summary>[ [Json], "json" ]: a dynamic/JSON object (LEAN's Command payload of OnCommand) parsed into a plain JS object</summary>
+            public const int Json = 4;
+        }
+
+        /// <summary>Marker for a missing (undefined) JS argument, used to apply default parameter values</summary>
+        public sealed class Missing
+        {
+            public static readonly Missing Value = new();
+            private Missing() { }
+        }
+
+        /// <summary>Managed exception thrown by JS code (set through Interop.SetPendingException) waiting to be rethrown</summary>
+        public static Exception PendingException;
+
+        /// <summary>
+        /// Runs a call into JS; a managed exception rethrown by JS comes back as the original exception,
+        /// a JS error as a <see cref="JSException"/>
+        /// </summary>
+        public static object GuardJsCall(Func<object> call)
+        {
+            PendingException = null;
+            try
+            {
+                return call();
+            }
+            catch (JSException) when (PendingException != null)
+            {
+                var pending = PendingException;
+                PendingException = null;
+                System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(pending).Throw();
+                throw;
+            }
+        }
+
+        /// <summary>Decodes the (values, kinds) pair sent by JS into managed argument values (handles resolved, type ids → Type)</summary>
+        public static object[] DecodeArgs(object[] values, int[] kinds)
+        {
+            if (values == null || values.Length == 0) return Array.Empty<object>();
+            var result = new object[values.Length];
+            for (var i = 0; i < values.Length; i++)
+            {
+                result[i] = DecodeArg(values[i], kinds != null && i < kinds.Length ? kinds[i] : ArgKind.Plain);
+            }
+            return result;
+        }
+
+        /// <summary>Decodes a single argument</summary>
+        public static object DecodeArg(object value, int kind)
+        {
+            switch (kind)
+            {
+                case ArgKind.Handle:
+                    return ObjectRegistry.Get(ToInt(value));
+                case ArgKind.Type:
+                    return TypeRegistry.Get(ToInt(value));
+                case ArgKind.HandleArray:
+                {
+                    var handles = value as int[] ?? (value as double[])?.Select(d => (int)d).ToArray() ?? Array.Empty<int>();
+                    var items = new object[handles.Length];
+                    for (var i = 0; i < handles.Length; i++) items[i] = ObjectRegistry.Get(handles[i]);
+                    return new HandleArray(items);
+                }
+                case ArgKind.StringArrayJson:
+                    return Newtonsoft.Json.JsonConvert.DeserializeObject<string[]>((string)value);
+                case ArgKind.Undefined:
+                    return Missing.Value;
+                case ArgKind.Function:
+                    return new JsFunctionRef(ToInt(value));
+                case ArgKind.EntriesJson:
+                    return JsEntries.Parse((string)value);
+                case ArgKind.Duck:
+                    return new JsDuck((JSObject)value);
+                case ArgKind.DateArray:
+                {
+                    var ms = value as double[] ?? Array.Empty<double>();
+                    return ms.Select(m => DateTime.SpecifyKind(DateTimeOffset.FromUnixTimeMilliseconds((long)m).UtcDateTime, DateTimeKind.Unspecified)).ToArray();
+                }
+                default:
+                    if (value is DateTime dateTime)
+                    {
+                        // JS Date → LEAN wall clock: the instant's UTC fields are the clock values
+                        return DateTime.SpecifyKind(dateTime.ToUniversalTime(), DateTimeKind.Unspecified);
+                    }
+                    return value;
+            }
+        }
+
+        /// <summary>
+        /// Decodes a value returned by JS (hook result / callback result): tagged int[] → managed object(s), Date → wall clock
+        /// </summary>
+        public static object DecodeJsResult(object raw)
+        {
+            if (raw is int[] tagged && tagged.Length > 0)
+            {
+                switch (tagged[0])
+                {
+                    case Tag.Ref:
+                        return ObjectRegistry.Get(tagged[1]);
+                    case Tag.RefArray:
+                    {
+                        var items = new object[(tagged.Length - 1) / 2];
+                        for (var i = 0; i < items.Length; i++) items[i] = ObjectRegistry.Get(tagged[1 + i * 2]);
+                        return new HandleArray(items);
+                    }
+                    case Tag.Type:
+                        return TypeRegistry.Get(tagged[1]);
+                }
+            }
+            if (raw is JSObject js)
+            {
+                // a JS Map / plain object, or an instance of a plain JS class, returned from JS (see encode() in index.mjs)
+                if (js.HasProperty("$entries")) return JsEntries.Parse(js.GetPropertyAsString("$entries"));
+                if (js.HasProperty("$duck")) return new JsDuck(js.GetPropertyAsJSObject("$duck"));
+                if (js.HasProperty("$tuple")) return Newtonsoft.Json.Linq.JArray.Parse(js.GetPropertyAsString("$tuple")).Select(JsEntries.Scalar).ToArray();
+            }
+            return DecodeArg(raw, ArgKind.Plain);
+        }
+
+        /// <summary>
+        /// An instance of a JS class without a managed base (`class MySettlementModel { applyFunds(p) {…} scan(p) {…} }`):
+        /// like a Python duck typed model, it becomes an implementation of whatever interface the parameter asks for
+        /// </summary>
+        public sealed class JsDuck
+        {
+            public readonly JSObject Js;
+            public JsDuck(JSObject js) { Js = js; }
+        }
+
+        /// <summary>Key/value pairs of a JS Map or plain object; converted to Dictionary&lt;K,V&gt; by <see cref="TryConvert"/></summary>
+        public sealed class JsEntries
+        {
+            public readonly List<KeyValuePair<object, object>> Items = new();
+
+            public static JsEntries Parse(string json)
+            {
+                var entries = new JsEntries();
+                foreach (var pair in Newtonsoft.Json.Linq.JArray.Parse(json))
+                {
+                    entries.Items.Add(new KeyValuePair<object, object>(Scalar(pair[0]), Scalar(pair[1])));
+                }
+                return entries;
+            }
+
+            public static object Scalar(Newtonsoft.Json.Linq.JToken token)
+            {
+                switch (token.Type)
+                {
+                    case Newtonsoft.Json.Linq.JTokenType.Null: return null;
+                    case Newtonsoft.Json.Linq.JTokenType.Integer:
+                    case Newtonsoft.Json.Linq.JTokenType.Float: return token.ToObject<double>();
+                    case Newtonsoft.Json.Linq.JTokenType.String: return token.ToObject<string>();
+                    case Newtonsoft.Json.Linq.JTokenType.Boolean: return token.ToObject<bool>();
+                    case Newtonsoft.Json.Linq.JTokenType.Array:
+                        return ((Newtonsoft.Json.Linq.JArray)token).Select(Scalar).ToArray() is var items && items.All(i => i is double) ? items.Cast<double>().ToArray() : items.All(i => i is string) ? items.Cast<string>().ToArray() : items;
+                    case Newtonsoft.Json.Linq.JTokenType.Object:
+                    {
+                        var obj = (Newtonsoft.Json.Linq.JObject)token;
+                        if (obj.TryGetValue("$h", out var handle)) return ObjectRegistry.Get(handle.ToObject<int>());
+                        if (obj.TryGetValue("$t", out var type)) return TypeRegistry.Get(type.ToObject<int>());
+                        if (obj.TryGetValue("$d", out var ms)) return DateTime.SpecifyKind(DateTimeOffset.FromUnixTimeMilliseconds(ms.ToObject<long>()).UtcDateTime, DateTimeKind.Unspecified);
+                        if (obj.TryGetValue("$entries", out var nested)) return Parse(nested.ToString());
+                        return null;
+                    }
+                    default: return token.ToString();
+                }
+            }
+        }
+
+        /// <summary>A JS function registered on the JS side under an id (functions cannot cross the boundary as JSObject)</summary>
+        public sealed class JsFunctionRef
+        {
+            public readonly int Id;
+            public JsFunctionRef(int id) { Id = id; }
+        }
+
+        /// <summary>Array of managed objects coming from a JS array of proxies</summary>
+        public sealed class HandleArray
+        {
+            public readonly object[] Items;
+            public HandleArray(object[] items) { Items = items; }
+        }
+
+        private static int ToInt(object value) => value switch
+        {
+            int i => i,
+            double d => (int)d,
+            long l => (int)l,
+            _ => Convert.ToInt32(value, CultureInfo.InvariantCulture)
+        };
+
+        /// <summary>Encodes a managed value for JS</summary>
+        public static object Encode(object value)
+        {
+            // a duck typed model goes back to JS as the JS object it came from (its managed wrapper is an implementation detail)
+            if (value != null && JsSubclass.TryGetDuckJs(value, out var duckJs)) return duckJs;
+            switch (value)
+            {
+                case null: return null;
+
+                case string s: return s;
+                case bool b: return b;
+                case double d: return d;
+                case int i: return (double)i;
+                case long l: return (double)l;
+                case decimal m: return (double)m;
+                case float f: return (double)f;
+                case short sh: return (double)sh;
+                case byte by: return (double)by;
+                case uint ui: return (double)ui;
+                case ulong ul: return (double)ul;
+                case ushort us: return (double)us;
+                case sbyte sb: return (double)sb;
+                case char c: return c.ToString();
+                case Enum e: return Convert.ToDouble(e, CultureInfo.InvariantCulture);
+                case DateTime dt:
+                    // LEAN wall clock → JS Date whose UTC fields equal the clock values
+                    return DateTime.SpecifyKind(dt, DateTimeKind.Utc);
+                case byte[] bytes: return bytes;
+                case double[] doubles: return doubles;
+                case int[] ints: return ints.Select(x => (double)x).ToArray();
+                case decimal[] decimals: return decimals.Select(x => (double)x).ToArray();
+                case long[] longs: return longs.Select(x => (double)x).ToArray();
+                case float[] floats: return floats.Select(x => (double)x).ToArray();
+                case string[] strings: return strings;
+                case DateTime[] dates: return dates.Select(d => Encode(d)).ToArray();
+                case object[] tuple: return tuple.Select(Encode).ToArray(); // [result, out1, ...] of a method with out parameters
+                case Type type: return new[] { Tag.Type, TypeRegistry.IdOf(type) };
+                case JSObject js: return js;
+                case Newtonsoft.Json.Linq.JToken token: return new object[] { new[] { Tag.Json }, token.ToString(Newtonsoft.Json.Formatting.None) };
+                case QuantConnect.Commands.Command command:
+                    // the payload handed to OnCommand: a DynamicObject whose members only exist dynamically, so a proxy could not read them
+                    // (Security and PythonData are DynamicObjects too but have real members: they stay handles)
+                    try { return new object[] { new[] { Tag.Json }, Newtonsoft.Json.JsonConvert.SerializeObject(CommandMembers(command)) }; }
+                    catch { return new[] { Tag.Ref, ObjectRegistry.Add(value), TypeRegistry.IdOf(value.GetType()) }; }
+                default:
+                    return new[] { Tag.Ref, ObjectRegistry.Add(value), TypeRegistry.IdOf(value.GetType()) };
+            }
+        }
+
+        private static readonly FieldInfo CommandStorage = typeof(QuantConnect.Commands.Command).GetField("_storage", BindingFlags.Instance | BindingFlags.NonPublic);
+
+        /// <summary>The dynamic members of a LEAN Command (its private storage; the class has no GetDynamicMemberNames) plus the public properties of a subclass</summary>
+        private static Dictionary<string, object> CommandMembers(QuantConnect.Commands.Command command)
+        {
+            var members = new Dictionary<string, object>(StringComparer.Ordinal);
+            if (CommandStorage?.GetValue(command) is Dictionary<string, object> storage)
+            {
+                foreach (var pair in storage) members[pair.Key] = pair.Value;
+            }
+            if (command.GetType() != typeof(QuantConnect.Commands.Command))
+            {
+                foreach (var property in command.GetType().GetProperties(BindingFlags.Public | BindingFlags.Instance))
+                {
+                    if (property.GetIndexParameters().Length == 0 && !members.ContainsKey(property.Name)) members[property.Name] = property.GetValue(command);
+                }
+            }
+            return members;
+        }
+
+        /// <summary>Encodes a sequence of managed objects as a tagged handle array (every item gets a handle)</summary>
+        public static int[] EncodeRefArray(IEnumerable items)
+        {
+            var list = new List<int> { Tag.RefArray };
+            foreach (var item in items)
+            {
+                if (item == null)
+                {
+                    list.Add(0);
+                    list.Add(0);
+                }
+                else
+                {
+                    list.Add(ObjectRegistry.Add(item));
+                    list.Add(TypeRegistry.IdOf(item.GetType()));
+                }
+            }
+            return list.ToArray();
+        }
+
+        /// <summary>
+        /// Tries to convert a decoded JS argument to the given parameter type. Higher score = better match.
+        /// </summary>
+        public static bool TryConvert(object value, Type target, out object result, out int score)
+        {
+            result = null;
+            score = 0;
+
+            if (value is Missing)
+            {
+                return false;
+            }
+
+            var underlying = Nullable.GetUnderlyingType(target);
+            if (value == null)
+            {
+                if (!target.IsValueType || underlying != null)
+                {
+                    score = 1;
+                    return true;
+                }
+                return false;
+            }
+            if (underlying != null) target = underlying;
+
+            if (target == typeof(object))
+            {
+                result = value is HandleArray ha ? ha.Items : value;
+                score = 2;
+                return true;
+            }
+
+            var valueType = value.GetType();
+            if (target.IsAssignableFrom(valueType))
+            {
+                result = value;
+                score = 10;
+                return true;
+            }
+
+            switch (value)
+            {
+                case double d:
+                    return TryConvertNumber(d, target, out result, out score);
+                case string s:
+                    if (target.IsEnum)
+                    {
+                        if (Enum.TryParse(target, s, true, out var parsed)) { result = parsed; score = 4; return true; }
+                        return false;
+                    }
+                    if (target == typeof(char) && s.Length == 1) { result = s[0]; score = 8; return true; }
+                    if (target == typeof(decimal) && decimal.TryParse(s, NumberStyles.Any, CultureInfo.InvariantCulture, out var dec)) { result = dec; score = 2; return true; }
+                    if (target == typeof(Symbol))
+                    {
+                        // a ticker: the subscribed symbol of that name, else a US equity (as LEAN's Python universe selectors do); the implicit
+                        // operator would build a placeholder with an empty SecurityIdentifier whose data cannot be found
+                        result = SymbolCache.TryGetSymbol(s, out var cached) ? cached : Symbol.Create(s, SecurityType.Equity, Market.USA);
+                        score = 3;
+                        return true;
+                    }
+                    return TryImplicit(value, valueType, target, out result, out score);
+                case bool:
+                    return false;
+                case DateTime:
+                    return TryImplicit(value, valueType, target, out result, out score);
+                case Type t:
+                    if (target == typeof(Type)) { result = t; score = 10; return true; }
+                    return false;
+                case JsFunctionRef fn:
+                    if (typeof(Delegate).IsAssignableFrom(target))
+                    {
+                        result = JsFunction.CreateDelegate(fn, target);
+                        // a JS function fits every delegate; when overloads tie, prefer the one whose result type accepts more
+                        // (IEnumerable<T> over T: a function returning an array must not bind to the scalar overload)
+                        var invoke = target.GetMethod("Invoke");
+                        var returns = invoke?.ReturnType;
+                        var general = returns != null && (returns == typeof(object) || returns != typeof(string) && typeof(System.Collections.IEnumerable).IsAssignableFrom(returns));
+                        score = general ? 7 : 6;
+                        return true;
+                    }
+                    return false;
+                case JSObject:
+                    return false;
+                case JsEntries entries:
+                    return TryConvertEntries(entries, target, out result, out score);
+                case JsDuck duck:
+                    if (target.IsInterface || (target.IsAbstract && !target.IsSealed && target.GetConstructor(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic, null, Type.EmptyTypes, null) != null))
+                    {
+                        result = JsSubclass.Implement(target, duck.Js);
+                        score = 4;
+                        return true;
+                    }
+                    return false;
+                case HandleArray handles:
+                    return TryConvertSequence(handles.Items, target, out result, out score);
+                case double[] doubles:
+                    return TryConvertSequence(doubles.Cast<object>().ToArray(), target, out result, out score);
+                case DateTime[] dates:
+                    return TryConvertSequence(dates.Cast<object>().ToArray(), target, out result, out score);
+                case string[] strings:
+                    return TryConvertSequence(strings, target, out result, out score);
+                case byte[] bytes:
+                    return TryConvertSequence(bytes.Cast<object>().ToArray(), target, out result, out score);
+                case object[] mixed:
+                    return TryConvertSequence(mixed, target, out result, out score);
+                default:
+                    return TryImplicit(value, valueType, target, out result, out score);
+            }
+        }
+
+        private static bool TryConvertNumber(double d, Type target, out object result, out int score)
+        {
+            result = null;
+            score = 0;
+            var integral = Math.Abs(d % 1) < double.Epsilon && Math.Abs(d) < 9.2e18;
+            if (target.IsEnum)
+            {
+                if (!integral) return false;
+                result = Enum.ToObject(target, (long)d);
+                // TS enums are numbers: a defined member outranks decimal/double overloads at the same position
+                // (EMA(symbol, 30, Resolution.Daily) must not bind to EMA(symbol, period, decimal smoothingFactor))
+                score = Enum.IsDefined(target, result) ? 9 : 5;
+                return true;
+            }
+            switch (Type.GetTypeCode(target))
+            {
+                case TypeCode.Double: result = d; score = 9; return true;
+                case TypeCode.Decimal:
+                    if (double.IsNaN(d) || double.IsInfinity(d)) return false;
+                    result = (decimal)d; score = 8; return true;
+                case TypeCode.Single: result = (float)d; score = 6; return true;
+                case TypeCode.Int32: if (!integral || d > int.MaxValue || d < int.MinValue) return false; result = (int)d; score = 7; return true;
+                case TypeCode.Int64: if (!integral) return false; result = (long)d; score = 6; return true;
+                case TypeCode.Int16: if (!integral) return false; result = (short)d; score = 5; return true;
+                case TypeCode.Byte: if (!integral) return false; result = (byte)d; score = 5; return true;
+                case TypeCode.UInt32: if (!integral) return false; result = (uint)d; score = 5; return true;
+                case TypeCode.UInt64: if (!integral) return false; result = (ulong)d; score = 5; return true;
+                case TypeCode.UInt16: if (!integral) return false; result = (ushort)d; score = 5; return true;
+                case TypeCode.SByte: if (!integral) return false; result = (sbyte)d; score = 5; return true;
+                case TypeCode.Boolean: return false;
+                default:
+                    if (target == typeof(TimeSpan)) { result = TimeSpan.FromMilliseconds(d); score = 2; return true; }
+                    return TryImplicit(d, typeof(double), target, out result, out score)
+                        || TryImplicit((decimal)d, typeof(decimal), target, out result, out score)
+                        || (integral && TryImplicit((int)d, typeof(int), target, out result, out score));
+            }
+        }
+
+        private static bool TryConvertEntries(JsEntries entries, Type target, out object result, out int score)
+        {
+            result = null;
+            score = 0;
+            Type keyType = null, valueType = null;
+            if (target == typeof(object) || target == typeof(IDictionary) || target == typeof(IEnumerable))
+            {
+                keyType = valueType = typeof(object);
+            }
+            else if (target.IsGenericType)
+            {
+                var def = target.GetGenericTypeDefinition();
+                var args = target.GetGenericArguments();
+                if (def == typeof(Dictionary<,>) || def == typeof(IDictionary<,>) || def == typeof(IReadOnlyDictionary<,>))
+                {
+                    keyType = args[0]; valueType = args[1];
+                }
+                else if ((def == typeof(IEnumerable<>) || def == typeof(IReadOnlyCollection<>) || def == typeof(ICollection<>)) && args[0].IsGenericType && args[0].GetGenericTypeDefinition() == typeof(KeyValuePair<,>))
+                {
+                    keyType = args[0].GetGenericArguments()[0]; valueType = args[0].GetGenericArguments()[1];
+                }
+            }
+            if (keyType == null) return false;
+            var dictionary = (IDictionary)Activator.CreateInstance(typeof(Dictionary<,>).MakeGenericType(keyType, valueType));
+            var minScore = 10;
+            foreach (var pair in entries.Items)
+            {
+                if (!TryConvert(pair.Key, keyType, out var key, out var keyScore) || key == null) return false;
+                object value = null;
+                var valueScore = 10;
+                if (pair.Value != null && !TryConvert(pair.Value, valueType, out value, out valueScore)) return false;
+                if (pair.Value == null && valueType.IsValueType && Nullable.GetUnderlyingType(valueType) == null) return false;
+                dictionary[key] = value;
+                minScore = Math.Min(minScore, Math.Min(keyScore, valueScore));
+            }
+            result = dictionary;
+            score = Math.Max(1, minScore - 1);
+            return true;
+        }
+
+        private static bool TryConvertSequence(object[] items, Type target, out object result, out int score)
+        {
+            result = null;
+            score = 0;
+            Type elementType = null;
+            if (target.IsArray) elementType = target.GetElementType();
+            else if (target.IsGenericType)
+            {
+                var def = target.GetGenericTypeDefinition();
+                if (def == typeof(IEnumerable<>) || def == typeof(IList<>) || def == typeof(List<>) || def == typeof(ICollection<>) || def == typeof(IReadOnlyList<>) || def == typeof(IReadOnlyCollection<>))
+                {
+                    elementType = target.GetGenericArguments()[0];
+                }
+            }
+            else if (target == typeof(IEnumerable) || target == typeof(IList) || target == typeof(ICollection))
+            {
+                elementType = typeof(object);
+            }
+            if (elementType == null) return false;
+
+            var array = Array.CreateInstance(elementType, items.Length);
+            var minScore = 10;
+            for (var i = 0; i < items.Length; i++)
+            {
+                if (!TryConvert(items[i], elementType, out var converted, out var itemScore)) return false;
+                array.SetValue(converted, i);
+                minScore = Math.Min(minScore, itemScore);
+            }
+
+            if (target.IsArray || target.IsInterface)
+            {
+                result = array;
+            }
+            else
+            {
+                result = Activator.CreateInstance(target, array);
+            }
+            score = Math.Max(1, minScore - 1);
+            return true;
+        }
+
+        private static bool TryImplicit(object value, Type from, Type target, out object result, out int score)
+        {
+            result = null;
+            score = 0;
+            var op = FindConversion(target, from, target) ?? FindConversion(from, from, target);
+            if (op == null) return false;
+            try { result = op.Invoke(null, new[] { value }); }
+            catch (TargetInvocationException) { return false; } // the conversion itself rejected the value (string → Symbol with a non-ticker string): not convertible
+            score = 3;
+            return true;
+        }
+
+        private static readonly Dictionary<(Type, Type, Type), MethodInfo> ConversionCache = new();
+
+        private static MethodInfo FindConversion(Type declaring, Type from, Type to)
+        {
+            var key = (declaring, from, to);
+            if (ConversionCache.TryGetValue(key, out var cached)) return cached;
+            var method = declaring.GetMethods(BindingFlags.Public | BindingFlags.Static)
+                .FirstOrDefault(m => (m.Name == "op_Implicit" || m.Name == "op_Explicit")
+                                     && m.ReturnType == to
+                                     && m.GetParameters().Length == 1
+                                     && m.GetParameters()[0].ParameterType.IsAssignableFrom(from));
+            ConversionCache[key] = method;
+            return method;
+        }
+    }
+}

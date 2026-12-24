@@ -1,7 +1,7 @@
 {
   "name": "quantlean",
-  "version": "0.0.1",
-  "description": "QuantConnect LEAN engine for Node.js: backtesting and live trading in TypeScript via WebAssembly. Placeholder release, API under construction.",
+  "version": "0.1.0",
+  "description": "QuantConnect LEAN engine for Node.js: backtesting and live trading of TypeScript strategies through a WebAssembly build of LEAN, with a lean-cli compatible command line.",
   "author": {
     "name": "Petr Tripolsky",
     "email": "tripolskypetr@gmail.com",
@@ -12,13 +12,13 @@
     "url": "http://paypal.me/tripolskypetr"
   },
   "license": "MIT",
-  "homepage": "https://github.com/qc-lean/leanjs#readme",
+  "homepage": "https://github.com/leanjs-dev/leanjs#readme",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/qc-lean/leanjs.git"
+    "url": "git+https://github.com/leanjs-dev/leanjs.git"
   },
   "bugs": {
-    "url": "https://github.com/qc-lean/leanjs/issues"
+    "url": "https://github.com/leanjs-dev/leanjs/issues"
   },
   "keywords": [
     "quantconnect",
@@ -37,18 +37,39 @@
   "type": "module",
   "main": "./index.mjs",
   "module": "./index.mjs",
-  "types": "./types.d.ts",
+  "types": "./types/globals.d.ts",
   "exports": {
     ".": {
       "types": "./types.d.ts",
       "import": "./index.mjs",
       "default": "./index.mjs"
     },
+    "./types/globals": {
+      "types": "./types/globals.d.ts"
+    },
+    "./types/globals.d.ts": "./types/globals.d.ts",
+    "./types/live": {
+      "types": "./types/live.d.ts"
+    },
+    "./types/live.d.ts": "./types/live.d.ts",
+    "./live": {
+      "types": "./types/live.d.ts",
+      "import": "./lib/live/index.mjs",
+      "default": "./lib/live/index.mjs"
+    },
+    "./lib/*": "./lib/*",
     "./package.json": "./package.json"
   },
   "files": [
     "index.mjs",
     "types.d.ts",
+    "bin/",
+    "lib/",
+    "types/",
+    "api-manifest.json",
+    "sample-data/",
+    "runtime/",
+    "!runtime/docs/",
     "README.md",
     "LICENSE"
   ],
@@ -56,10 +77,41 @@
     "node": ">=20"
   },
   "scripts": {
-    "test": "node ./index.mjs"
+    "test": "vitest run",
+    "test:regression": "QC_REGRESSION=all vitest run tests/regression/csharp.test.mjs",
+    "catalog": "node scripts/gen-regression-catalog.mjs",
+    "gen:api": "node scripts/gen-api.mjs",
+    "typecheck": "tsc -p tsconfig.json",
+    "test:bridge": "vitest run tests/bridge tests/typings tests/regression/typescript.test.mjs",
+    "test:cli": "vitest run tests/cli",
+    "sample-data": "node scripts/build-sample-data.mjs",
+    "test:live": "vitest run tests/live",
+    "build:runtime": "node bin/quantlean.mjs build",
+    "check:dist": "node scripts/check-dist.mjs",
+    "prepack": "node scripts/check-dist.mjs",
+    "test:dist": "vitest run tests/dist",
+    "test:examples": "vitest run tests/examples"
   },
   "sideEffects": false,
   "publishConfig": {
     "access": "public"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "hyparquet-writer": "^0.18.12",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "@babel/core": "^8.1.9",
+    "@babel/preset-env": "^8.1.5",
+    "@babel/preset-react": "^8.1.5",
+    "@babel/preset-typescript": "^8.1.8",
+    "dotenv": "^18.0.10",
+    "hyparquet": "^1.35.3",
+    "hyparquet-compressors": "^1.1.5"
+  },
+  "bin": {
+    "quantlean": "./bin/quantlean.mjs"
   }
 }

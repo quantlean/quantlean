@@ -1,0 +1,15 @@
+{
+  "name": "quantlean-example-backtest-options",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Equity options on generated data: option chains, filters, contract selection, Greeks and exercise",
+  "type": "module",
+  "scripts": {
+    "setup": "quantlean init --language typescript",
+    "data": "node scripts/make-option-data.mjs",
+    "backtest": "quantlean backtest ."
+  },
+  "dependencies": {
+    "quantlean": "file:../.."
+  }
+}

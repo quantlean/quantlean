@@ -1,0 +1,16 @@
+{
+  "name": "quantlean-example-paper-binance-vision",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A data adapter for Binance over HTTP (no websocket): historical klines from Binance Vision archives for quantlean data download, and polled klines for paper trading",
+  "type": "module",
+  "scripts": {
+    "setup": "quantlean init --language typescript",
+    "download": "quantlean data download --data-provider-historical binance --ticker BTCUSDT,ETHUSDT --resolution Hour --security-type Crypto --market binance --start 20240101 --end 20240201 -y",
+    "backtest": "quantlean backtest .",
+    "paper": "quantlean live deploy . --brokerage \"Paper Trading\" --data-provider-live binance"
+  },
+  "dependencies": {
+    "quantlean": "file:../.."
+  }
+}

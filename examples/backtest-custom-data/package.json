@@ -1,0 +1,14 @@
+{
+  "name": "quantlean-example-backtest-custom-data",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Custom data types in TypeScript (JsData): reading a CSV of your own format, local files and remote URLs",
+  "type": "module",
+  "scripts": {
+    "setup": "quantlean init --language typescript",
+    "backtest": "quantlean backtest ."
+  },
+  "dependencies": {
+    "quantlean": "file:../.."
+  }
+}

@@ -1,0 +1,20 @@
+# The tarball is defined by "files" in package.json (an allow list: bin/, lib/, types/, runtime/, sample-data/, ...).
+# This file documents what stays out and keeps it out of any folder that "files" includes. The npm package must work
+# without the .NET SDK: the prebuilt WebAssembly runtime (runtime/) is built by `quantlean build` before `npm pack`
+# (scripts/check-dist.mjs, the prepack hook, refuses to pack without it).
+docs/
+scripts/
+tests/
+examples/
+lean/
+.github/
+PLAN.md
+global.json
+tsconfig.json
+vitest.config.*
+runtime/docs/
+*.tgz
+*.log
+.env
+.env.*
+tests/.runs/

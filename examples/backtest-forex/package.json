@@ -1,0 +1,14 @@
+{
+  "name": "quantlean-example-backtest-forex",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Forex on generated minute quote bars: quote bars, bid/ask, leverage and lot sizes",
+  "type": "module",
+  "scripts": {
+    "setup": "quantlean init --language typescript",
+    "backtest": "quantlean backtest ."
+  },
+  "dependencies": {
+    "quantlean": "file:../.."
+  }
+}

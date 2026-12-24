@@ -1,0 +1,5 @@
+{
+  "algorithm-language": "TypeScript",
+  "parameters": {},
+  "description": "Every order type, order tickets (update, cancel), order events and the debugger"
+}

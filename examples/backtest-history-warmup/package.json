@@ -1,0 +1,14 @@
+{
+  "name": "quantlean-example-backtest-history-warmup",
+  "version": "0.1.0",
+  "private": true,
+  "description": "History requests, warm-up and rolling windows",
+  "type": "module",
+  "scripts": {
+    "setup": "quantlean init --language typescript",
+    "backtest": "quantlean backtest ."
+  },
+  "dependencies": {
+    "quantlean": "file:../.."
+  }
+}

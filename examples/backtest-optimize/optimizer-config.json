@@ -1,0 +1,11 @@
+{
+  "optimization-strategy": "QuantConnect.Optimizer.Strategies.EulerSearchOptimizationStrategy",
+  "optimization-strategy-settings": {
+    "$type": "QuantConnect.Optimizer.Strategies.StepBaseOptimizationStrategySettings, QuantConnect.Optimizer",
+    "default-segment-amount": 2
+  },
+  "optimization-criterion": { "target": "Statistics.Sharpe Ratio", "extremum": "max" },
+  "constraints": [{ "target": "Total Orders", "operator": "greaterOrEqual", "target-value": 1 }],
+  "parameters": [{ "name": "period", "min": 10, "max": 50, "step": 20, "min-step": 10 }],
+  "maximum-concurrent-backtests": 2
+}

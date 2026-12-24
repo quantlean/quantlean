@@ -1,0 +1,143 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using QuantConnect.Algorithm;
+using QuantConnect.Data;
+
+namespace QuantConnect.Node.Bridge
+{
+    /// <summary>
+    /// Infers the type arguments of a generic method from the runtime argument types when JavaScript does not pass them
+    /// explicitly (JS functions carry no parameter types, so <c>Action&lt;T&gt;</c> handlers cannot tell what T is).
+    /// Mirrors what LEAN's PyObject overloads do for Python: data-typed parameters are resolved from the symbol's subscription.
+    /// </summary>
+    public static class GenericInference
+    {
+        private static readonly MethodInfo GetSubscription = typeof(QCAlgorithm).GetMethod("GetSubscription", BindingFlags.Instance | BindingFlags.NonPublic);
+
+        /// <summary>
+        /// Tries to close a generic method definition for the given arguments. Returns null when a type argument cannot be inferred.
+        /// </summary>
+        public static MethodInfo TryClose(MethodInfo definition, object target, object[] args)
+        {
+            var typeParameters = definition.GetGenericArguments();
+            var inferred = new Type[typeParameters.Length];
+            var parameters = definition.GetParameters();
+
+            for (var i = 0; i < parameters.Length && i < args.Length; i++)
+            {
+                var argumentType = RuntimeType(args[i]);
+                if (argumentType != null) Unify(parameters[i].ParameterType, argumentType, typeParameters, inferred);
+            }
+
+            for (var i = 0; i < inferred.Length; i++)
+            {
+                if (inferred[i] != null) continue;
+                inferred[i] = InferFromConstraints(typeParameters[i], target, parameters, args);
+                if (inferred[i] == null) return null;
+            }
+
+            try
+            {
+                return definition.MakeGenericMethod(inferred);
+            }
+            catch (ArgumentException)
+            {
+                return null;
+            }
+        }
+
+        private static Type RuntimeType(object value) => value switch
+        {
+            null => null,
+            Marshal.Missing => null,
+            Marshal.JsFunctionRef => null,
+            Marshal.HandleArray array => array.Items.Length > 0 && array.Items.All(i => i != null) ? CommonBase(array.Items.Select(i => i.GetType())).MakeArrayType() : null,
+            Type => null,
+            _ => value.GetType()
+        };
+
+        private static Type CommonBase(IEnumerable<Type> types)
+        {
+            Type result = null;
+            foreach (var type in types)
+            {
+                if (result == null) { result = type; continue; }
+                while (result != null && !result.IsAssignableFrom(type)) result = result.BaseType;
+            }
+            return result ?? typeof(object);
+        }
+
+        private static void Unify(Type parameterType, Type argumentType, Type[] typeParameters, Type[] inferred)
+        {
+            if (parameterType.IsGenericParameter)
+            {
+                var index = Array.IndexOf(typeParameters, parameterType);
+                if (index >= 0 && inferred[index] == null) inferred[index] = argumentType;
+                return;
+            }
+            if (parameterType.IsArray && argumentType.IsArray)
+            {
+                Unify(parameterType.GetElementType(), argumentType.GetElementType(), typeParameters, inferred);
+                return;
+            }
+            if (!parameterType.IsGenericType) return;
+
+            var definition = parameterType.GetGenericTypeDefinition();
+            var match = Hierarchy(argumentType).FirstOrDefault(t => t.IsGenericType && t.GetGenericTypeDefinition() == definition);
+            if (match == null) return;
+            var parameterArguments = parameterType.GetGenericArguments();
+            var matchArguments = match.GetGenericArguments();
+            for (var i = 0; i < parameterArguments.Length && i < matchArguments.Length; i++)
+            {
+                Unify(parameterArguments[i], matchArguments[i], typeParameters, inferred);
+            }
+        }
+
+        private static IEnumerable<Type> Hierarchy(Type type)
+        {
+            for (var t = type; t != null; t = t.BaseType) yield return t;
+            foreach (var i in type.GetInterfaces()) yield return i;
+        }
+
+        /// <summary>
+        /// A type parameter constrained to market data (IBaseData) on a QCAlgorithm method is the data type of the symbol's
+        /// subscription, as the PyObject overloads of Consolidate do; otherwise the class constraint or object.
+        /// </summary>
+        private static Type InferFromConstraints(Type typeParameter, object target, ParameterInfo[] parameters, object[] args)
+        {
+            var constraints = typeParameter.GetGenericParameterConstraints();
+            if (constraints.Any(c => c == typeof(IBaseData) || typeof(IBaseData).IsAssignableFrom(c)))
+            {
+                if (target is QCAlgorithm algorithm && GetSubscription != null)
+                {
+                    var symbol = args.OfType<Symbol>().FirstOrDefault();
+                    if (symbol != null)
+                    {
+                        TickType? tickType = null;
+                        for (var i = 0; i < parameters.Length && i < args.Length; i++)
+                        {
+                            if (parameters[i].ParameterType == typeof(TickType?) && args[i] is double d) tickType = (TickType)(int)d;
+                        }
+                        try
+                        {
+                            // same rule as QCAlgorithm.Consolidate(..., PyObject handler): bars keep their type, anything else is BaseData
+                            var config = (SubscriptionDataConfig)GetSubscription.Invoke(algorithm, new object[] { symbol, tickType });
+                            if (config?.Type == typeof(Data.Market.TradeBar) || config?.Type == typeof(Data.Market.QuoteBar)) return config.Type;
+                        }
+                        catch (TargetInvocationException)
+                        {
+                            // no subscription: fall through to the generic fallback
+                        }
+                    }
+                }
+                return typeof(BaseData);
+            }
+            var classConstraint = constraints.FirstOrDefault(c => c.IsClass);
+            if (classConstraint != null) return classConstraint;
+            if (constraints.Length == 1 && constraints[0].IsInterface) return constraints[0];
+            return typeof(object);
+        }
+    }
+}

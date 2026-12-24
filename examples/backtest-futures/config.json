@@ -1,0 +1,5 @@
+{
+  "algorithm-language": "TypeScript",
+  "parameters": {},
+  "description": "Futures on generated CME data: contract chains, filters, the front contract, open interest and expiry"
+}

@@ -1,0 +1,5 @@
+{
+  "algorithm-language": "TypeScript",
+  "parameters": {},
+  "description": "Custom data types in TypeScript (JsData): reading a CSV of your own format, local files and remote URLs"
+}

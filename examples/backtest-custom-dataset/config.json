@@ -1,0 +1,5 @@
+{
+  "algorithm-language": "TypeScript",
+  "parameters": {},
+  "description": "Importing CSV, JSON, JSONL, gzipped and Excel datasets into the data folder with quantlean data import and backtesting them"
+}
