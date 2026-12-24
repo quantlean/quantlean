@@ -84,7 +84,7 @@ jobs:
     name: Tests (${{ matrix.suite.name }})
     needs: build
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 240   # GitHub caps a job at 360 minutes on every plan
     strategy:
       fail-fast: false
       # Every test of the repository runs on every push: the fast suites as one job each, the two regression corpora
