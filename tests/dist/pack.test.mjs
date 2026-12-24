@@ -12,13 +12,20 @@ import { describe, test, expect, beforeAll, afterAll } from 'vitest';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const replayFixture = path.join(repoRoot, 'tests', 'live', 'fixtures', 'replay-project');
-const nodeDir = path.dirname(process.execPath);
-// no dotnet, no repo: only node and the usual system folders
-const cleanPath = [nodeDir, '/usr/local/bin', '/usr/bin', '/bin'].join(path.delimiter);
+// no dotnet, no repo: the PATH holds one folder with links to node, sh and env only (CI images ship dotnet in /usr/bin,
+// so filtering the system folders is not enough), and the dotnet locations the CLI knows are blanked
+let cleanPath;
+function makeCleanBin(dir) {
+  fs.mkdirSync(dir);
+  const link = (name, target) => { if (target && fs.existsSync(target)) fs.symlinkSync(target, path.join(dir, name)); };
+  link('node', process.execPath);
+  for (const name of ['sh', 'env']) link(name, ['/usr/bin', '/bin'].map((d) => path.join(d, name)).find((f) => fs.existsSync(f)));
+  return dir;
+}
 
 let scratch, prefix, workspace, home, tarball, cli, pkgDir;
 const sh = (cmd, args, opts = {}) => {
-  const r = spawnSync(cmd, args, { cwd: opts.cwd ?? workspace, encoding: 'utf8', timeout: opts.timeout ?? 10 * 60 * 1000, env: { ...process.env, PATH: cleanPath, QUANTLEAN_HOME: home, QUANTLEAN_RUNTIME: '', ...(opts.env ?? {}) } });
+  const r = spawnSync(cmd, args, { cwd: opts.cwd ?? workspace, encoding: 'utf8', timeout: opts.timeout ?? 10 * 60 * 1000, env: { ...process.env, PATH: cleanPath, QUANTLEAN_HOME: home, QUANTLEAN_RUNTIME: '', QUANTLEAN_DOTNET: '', DOTNET_ROOT: '', ...(opts.env ?? {}) } });
   return { code: r.status, stdout: r.stdout, stderr: r.stderr, out: `${r.stdout}\n${r.stderr}` };
 };
 const qc = (args, opts = {}) => sh(process.execPath, [cli, ...args], opts);
@@ -31,6 +38,7 @@ describe.skipIf(process.env.QC_DIST_TEST === '0')('npm pack + install -g', () =>
     workspace = path.join(scratch, 'ws');
     home = path.join(scratch, 'home');
     fs.mkdirSync(prefix); fs.mkdirSync(workspace); fs.mkdirSync(home);
+    cleanPath = makeCleanBin(path.join(scratch, 'bin'));
     const pack = spawnSync('npm', ['pack', '--pack-destination', scratch, '--json'], { cwd: repoRoot, encoding: 'utf8', timeout: 10 * 60 * 1000 });
     if (pack.status !== 0) throw new Error(`npm pack failed: ${pack.stdout}\n${pack.stderr}`);
     const info = JSON.parse(pack.stdout)[0];

@@ -57,7 +57,7 @@ npm pack                         # prepack = scripts/check-dist.mjs
 
 1. `npm pack --json` в временную папку: в списке файлов есть `runtime/_framework/dotnet.js`, нет `runtime/docs/`, `lean/`, `scripts/`, `tests/`, `docs/`.
 2. `npm install -g --prefix <tmp>` тарбола (зависимости Babel ставятся из реестра) → `<prefix>/bin/quantlean`.
-3. Установленный CLI запускается с `PATH` из папки node и системных `bin` — `command -v dotnet` там не находит ничего: `--version`, `init` (lean.json, data/ с sample-data), `create-project`, `backtest` (`Total Orders 1`, `Purchased Stock`, `backtests/<ts>/` с summary и log), `tsc --noEmit` проекта против типов установленного пакета, `live deploy --brokerage "Paper Trading" --data-provider-live replay -d` (replay-фикстура) до первого `Filled` в `live/<ts>/log.txt`, `live stop` снимает pid-файл.
+3. Установленный CLI запускается с `PATH` из одной временной папки, где лежат только ссылки на `node`, `sh` и `env` (образы GitHub Actions держат dotnet в `/usr/bin`, поэтому фильтровать системные папки недостаточно), и с пустыми `QUANTLEAN_DOTNET`/`DOTNET_ROOT` — `command -v dotnet` там не находит ничего: `--version`, `init` (lean.json, data/ с sample-data), `create-project`, `backtest` (`Total Orders 1`, `Purchased Stock`, `backtests/<ts>/` с summary и log), `tsc --noEmit` проекта против типов установленного пакета, `live deploy --brokerage "Paper Trading" --data-provider-live replay -d` (replay-фикстура) до первого `Filled` в `live/<ts>/log.txt`, `live stop` снимает pid-файл.
 4. В установленном пакете есть `runtime/_framework/dotnet.native.wasm`, `types/globals.d.ts`, `api-manifest.json`, `sample-data/equity`; нет `lean/` и `runtime/docs`.
 
 ## Отклонения от плана и ограничения
