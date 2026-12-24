@@ -36,6 +36,8 @@ QC_INCLUDE_KNOWN=1 ...                            # запускать и алг
 
 Артефакты каждого прогона: `tests/.runs/<lang>/<Name>/` — `engine.log` (лог движка), `packets.json` (пакеты, кроме результата), `verdict.json` (вердикт и расхождения), `config` (конфиг, переданный движку) и файлы результата LEAN (`<Name>.json`, `-order-events.json`, `-log.txt`).
 
+`QC_SHARD=i/n` (оба набора регрессии) — i-я из n детерминированных частей выборки (сортировка по имени, по кругу): так CI гонит весь корпус параллельными job, не урезая его ([12-distribution.md](12-distribution.md)).
+
 ## TypeScript-порты (`tests/regression/typescript.test.mjs`)
 
 Аналог ветки `Language.Python` в `RegressionTests.cs`: для каждой папки `tests/parity/<Name>/main.ts` берётся запись каталога `<Name>` и её `ExpectedStatistics` из C#; алгоритм исполняется через мост (`lib/engine/algorithm-loader.mjs`), сравнение — тем же `compareRun`. Порт — перевод `Algorithm.Python/<Name>.py` по таблице PLAN.md §8 и дополнениям в 06-bridge.md. Запуск: `node_modules/.bin/vitest run tests/regression/typescript.test.mjs` (`QC_REGRESSION=Name1,Name2`, `QC_BRIDGE_TRACE=1` для диагностики перегрузок). Артефакты — `tests/.runs/typescript/<Name>/`.

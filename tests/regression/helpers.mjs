@@ -166,3 +166,16 @@ export function formatProblems(entry, result) {
   const tail = result.log.filter(l => /error|exception|runtime/i.test(l)).slice(-8).map(l => '    ' + l.slice(0, 400)).join('\n');
   return `${entry.name}: ${result.problems.length} mismatch(es) in ${result.elapsedMs} ms\n  ${result.problems.join('\n  ')}\n  output: ${result.outputDir}${tail ? '\n  log excerpt:\n' + tail : ''}`;
 }
+
+/**
+ * QC_SHARD=i/n splits a selection into n deterministic parts (sorted by name, round robin) so that CI can run the whole
+ * corpus as n parallel jobs; every algorithm lands in exactly one shard. Without QC_SHARD the selection is returned as is.
+ */
+export function shardEntries(entries, spec = process.env.QC_SHARD) {
+  if (!spec) return entries;
+  const m = /^(\d+)\/(\d+)$/.exec(spec.trim());
+  if (!m) throw new Error(`QC_SHARD must look like 2/6, got '${spec}'`);
+  const [index, total] = [Number(m[1]), Number(m[2])];
+  if (total < 1 || index < 1 || index > total) throw new Error(`QC_SHARD out of range: '${spec}'`);
+  return [...entries].sort((a, b) => a.name.localeCompare(b.name)).filter((_, i) => i % total === index - 1);
+}

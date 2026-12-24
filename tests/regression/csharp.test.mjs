@@ -4,12 +4,13 @@
  *
  *   QC_REGRESSION=smoke|all|python|Name1,Name2|/regex/   (default smoke)
  *   QC_JOBS=N                                             parallel engine workers
+ *   QC_SHARD=i/n                                          run the i-th of n deterministic parts of the selection (CI)
  *   QC_INCLUDE_KNOWN=1                                    also run algorithms listed in known-failures.json
  */
 import { describe, test, expect } from 'vitest';
-import { selectAlgorithms, runRegressionCase, formatProblems, loadKnownFailures } from './helpers.mjs';
+import { selectAlgorithms, runRegressionCase, formatProblems, loadKnownFailures, shardEntries } from './helpers.mjs';
 
-const entries = selectAlgorithms(undefined, { language: 'CSharp' });
+const entries = shardEntries(selectAlgorithms(undefined, { language: 'CSharp' }));
 const known = loadKnownFailures().CSharp ?? {};
 const includeKnown = process.env.QC_INCLUDE_KNOWN === '1';
 

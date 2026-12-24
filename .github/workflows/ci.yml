@@ -1,4 +1,4 @@
-# Build and test on every push to main (and on pull requests). The build job compiles the LEAN fork to WebAssembly with the
+# Build and run every test on every push to main (and on pull requests). The build job compiles the LEAN fork to WebAssembly with the
 # .NET SDK and packs the npm tarball WITH the prebuilt runtime, so that `npm install quantlean` never needs .NET: the tarball
 # is kept as a workflow artifact and, for a version tag (v1.2.3), published to npm with the NPM_TOKEN secret.
 name: CI
@@ -84,17 +84,29 @@ jobs:
     name: Tests (${{ matrix.suite.name }})
     needs: build
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 320   # GitHub caps a job at 360 minutes on every plan
     strategy:
       fail-fast: false
+      # Every test of the repository runs on every push: the fast suites as one job each, the two regression corpora
+      # (768 C# algorithms, 345 TypeScript ports; 43 and 26 minutes on a 4-core machine) split into deterministic shards
+      # (QC_SHARD=i/n in tests/regression/helpers.mjs, every algorithm in exactly one shard) so each job stays short.
       matrix:
         suite:
           - { name: cli, command: 'npx vitest run tests/cli' }
           - { name: live, command: 'npx vitest run tests/live' }
-          - { name: bridge, command: 'npx vitest run tests/bridge tests/typings' }
-          - { name: regression-smoke, command: 'npx vitest run tests/regression/csharp.test.mjs tests/regression/typescript.test.mjs' }
+          - { name: bridge, command: 'npx vitest run tests/bridge tests/typings tests/optimizer' }
           - { name: dist, command: 'npx vitest run tests/dist' }
-          - { name: examples, command: 'npx vitest run tests/examples' }
+          - { name: examples, command: 'QC_EXAMPLES_NETWORK=1 npx vitest run tests/examples' }
+          - { name: regression-csharp-1, command: 'QC_REGRESSION=all QC_SHARD=1/6 npx vitest run tests/regression/csharp.test.mjs' }
+          - { name: regression-csharp-2, command: 'QC_REGRESSION=all QC_SHARD=2/6 npx vitest run tests/regression/csharp.test.mjs' }
+          - { name: regression-csharp-3, command: 'QC_REGRESSION=all QC_SHARD=3/6 npx vitest run tests/regression/csharp.test.mjs' }
+          - { name: regression-csharp-4, command: 'QC_REGRESSION=all QC_SHARD=4/6 npx vitest run tests/regression/csharp.test.mjs' }
+          - { name: regression-csharp-5, command: 'QC_REGRESSION=all QC_SHARD=5/6 npx vitest run tests/regression/csharp.test.mjs' }
+          - { name: regression-csharp-6, command: 'QC_REGRESSION=all QC_SHARD=6/6 npx vitest run tests/regression/csharp.test.mjs' }
+          - { name: regression-typescript-1, command: 'QC_REGRESSION=all QC_SHARD=1/4 npx vitest run tests/regression/typescript.test.mjs' }
+          - { name: regression-typescript-2, command: 'QC_REGRESSION=all QC_SHARD=2/4 npx vitest run tests/regression/typescript.test.mjs' }
+          - { name: regression-typescript-3, command: 'QC_REGRESSION=all QC_SHARD=3/4 npx vitest run tests/regression/typescript.test.mjs' }
+          - { name: regression-typescript-4, command: 'QC_REGRESSION=all QC_SHARD=4/4 npx vitest run tests/regression/typescript.test.mjs' }
     steps:
       - uses: actions/checkout@v4
 
