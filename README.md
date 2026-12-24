@@ -123,7 +123,7 @@ and an English README whose commands double as the test suite (`npm run test:exa
 - `lib/bridge` is the JavaScript ↔ C# object bridge: strategies are plain classes; the engine calls `initialize`, `onData`, scheduled events, indicator callbacks and so on through proxies with overload resolution, and every LEAN object is reachable as a typed proxy.
 - `lib/loader` compiles TypeScript strategies and modules (`.ts`/`.tsx`) with Babel at load time (no build step); imports resolve like TypeScript and Node expect them to (`./x`, `./x.ts`, `./x.js` for `x.ts`, folder barrels `index.*`, `.mjs`/`.cjs`/`.json`), with `.env` files and `config/*.config.*` hooks for workspace customization.
 
-The design, the patch list, the test strategy and the work log are documented in [`docs/`](docs/) (in Russian).
+The design, the patch list, the test strategy and the work log are documented in [`docs/`](docs/) (in English).
 
 ## Development
 

@@ -1,15 +1,15 @@
-# Окружение и сборка
+# Environment and build
 
-## Инструменты
+## Tools
 
-| Инструмент | Версия | Зачем |
+| Tool | Version | Purpose |
 |---|---|---|
-| Node.js | ≥ 20 (проверено на 22.24) | хост wasm-рантайма, CLI, тесты |
-| .NET SDK | 10.0.405 (`global.json` фиксирует patch) | сборка `Lean.Node` в `browser-wasm` |
-| workload `wasm-tools` | из SDK 10.0.4xx (Emscripten 3.1.56, runtime pack 10.0.16) | `dotnet publish -r browser-wasm` с перелинковкой нативной части |
-| LEAN upstream | `QuantConnect/Lean` @ `b07eecfc0dfcb1cf375acface16fa080288327cb` | ядро движка, данные `Data/`, регрессионный корпус |
+| Node.js | ≥ 20 (verified on 22.24) | host of the wasm runtime, CLI, tests |
+| .NET SDK | 10.0.405 (`global.json` pins the patch) | building `Lean.Node` for `browser-wasm` |
+| workload `wasm-tools` | from SDK 10.0.4xx (Emscripten 3.1.56, runtime pack 10.0.16) | `dotnet publish -r browser-wasm` with relinking of the native part |
+| LEAN upstream | `QuantConnect/Lean` @ `b07eecfc0dfcb1cf375acface16fa080288327cb` | engine core, `Data/` data, regression corpus |
 
-Установка .NET на чистой Linux-машине:
+Installing .NET on a clean Linux machine:
 
 ```bash
 curl -sSL https://dot.net/v1/dotnet-install.sh | bash -s -- --channel 10.0 --install-dir /opt/dotnet
@@ -17,22 +17,22 @@ export PATH=/opt/dotnet:$PATH
 dotnet workload install wasm-tools
 ```
 
-## Раскладка репозитория
+## Repository layout
 
 ```
-leanjs/                      # npm-пакет quantlean (корень)
-  lib/engine/                # boot.mjs (старт wasm), worker.mjs (один экземпляр движка на worker_thread),
-                             # backtest.mjs (запуск задания и сбор результата), config.mjs (ключи конфигурации LEAN)
+leanjs/                      # npm package quantlean (root)
+  lib/engine/                # boot.mjs (wasm startup), worker.mjs (one engine instance per worker_thread),
+                             # backtest.mjs (running a job and collecting the result), config.mjs (LEAN configuration keys)
   lean/
-    upstream/                # клон LEAN на закреплённом коммите (gitignored; см. ниже) с применёнными патчами
-    Lean.Node/               # C#-проект browser-wasm: мост JS↔C#, Node*-обработчики, тестовые провайдеры
-    patches/                 # патчи к upstream (git diff относительно node-base), применяются скриптом
+    upstream/                # clone of LEAN at the pinned commit (gitignored; see below) with patches applied
+    Lean.Node/               # browser-wasm C# project: JS↔C# bridge, Node* handlers, test providers
+    patches/                 # patches to upstream (git diff against node-base), applied by a script
   scripts/                   # dev-backtest.mjs, regression.mjs, gen-regression-catalog.mjs
-  tests/regression/          # vitest-харнес регрессионного корпуса LEAN (см. 03-testing.md)
+  tests/regression/          # vitest harness for the LEAN regression corpus (see 03-testing.md)
   docs/
 ```
 
-`lean/upstream/` не хранится в git: это 500 МБ, из которых большая часть — `Data/`. Он воспроизводится так:
+`lean/upstream/` is not stored in git: it is 500 MB, most of which is `Data/`. It is reproduced as follows:
 
 ```bash
 mkdir -p lean/upstream && cd lean/upstream
@@ -41,43 +41,43 @@ git fetch --depth 1 origin b07eecfc0dfcb1cf375acface16fa080288327cb && git check
 git apply ../patches/*.patch
 ```
 
-## Сборка wasm-рантайма
+## Building the wasm runtime
 
 ```bash
 cd lean/Lean.Node
 dotnet publish -c Release
-# → bin/Release/net10.0/browser-wasm/AppBundle/  (dotnet.js, dotnet.native.wasm, *.wasm сборок, icu, ~51 МБ)
+# → bin/Release/net10.0/browser-wasm/AppBundle/  (dotnet.js, dotnet.native.wasm, *.wasm of the assemblies, icu, ~51 MB)
 ```
 
-Полная сборка с перелинковкой Emscripten — около 2 минут; инкрементальная (только C#) — 10–20 секунд.
+A full build with Emscripten relinking takes about 2 minutes; an incremental one (C# only) 10–20 seconds.
 
-Ключевые свойства `Lean.Node.csproj`:
+Key properties of `Lean.Node.csproj`:
 
-- `RuntimeIdentifier=browser-wasm`, `OutputType=Exe`, `PublishTrimmed=false`, `RunAOTCompilation=false` (интерпретатор; обоснование — ADR-16 в 02-architecture-decisions.md).
-- `WasmBuildNative=true` + `EmccExtraLDFlags=-sNODERAWFS=1` — Emscripten работает напрямую с файловой системой Node (см. 02-architecture-decisions.md).
-- `EmccMaximumHeapSize=4294967296`, `WasmEnableSIMD=true`, ICU включён (`InvariantGlobalization=false`).
+- `RuntimeIdentifier=browser-wasm`, `OutputType=Exe`, `PublishTrimmed=false`, `RunAOTCompilation=false` (interpreter; rationale in ADR-16 in 02-architecture-decisions.md).
+- `WasmBuildNative=true` + `EmccExtraLDFlags=-sNODERAWFS=1` — Emscripten works directly with the Node file system (see 02-architecture-decisions.md).
+- `EmccMaximumHeapSize=4294967296`, `WasmEnableSIMD=true`, ICU enabled (`InvariantGlobalization=false`).
 
-## Запуск движка под Node
+## Running the engine under Node
 
-Рантайм ищется в порядке: `QUANTLEAN_RUNTIME` → ключ `engine-runtime` пользовательского конфига → `lean/Lean.Node/bin/Release/net10.0/browser-wasm/AppBundle` (свежая публикация в checkout) → `<пакет>/runtime/` (npm-пакет) (см. `lib/engine/runtime-path.mjs`).
+The runtime is looked up in this order: `QUANTLEAN_RUNTIME` → the `engine-runtime` key of the user config → `lean/Lean.Node/bin/Release/net10.0/browser-wasm/AppBundle` (a fresh publish in the checkout) → `<package>/runtime/` (npm package) (see `lib/engine/runtime-path.mjs`).
 
-Быстрая проверка одного C#-алгоритма на данных репозитория LEAN:
+Quick check of a single C# algorithm on the LEAN repository data:
 
 ```bash
 node scripts/dev-backtest.mjs BasicTemplateAlgorithm /tmp/bt1
 ```
 
-В `/tmp/bt1` появляются файлы в формате LEAN: `BasicTemplateAlgorithm.json`, `-summary.json`, `-order-events.json`, `-log.txt`, `config`.
+Files in LEAN format appear in `/tmp/bt1`: `BasicTemplateAlgorithm.json`, `-summary.json`, `-order-events.json`, `-log.txt`, `config`.
 
-## Зависимости пакета (runtime)
+## Package dependencies (runtime)
 
-`@babel/core`, `@babel/preset-env`, `@babel/preset-typescript`, `@babel/preset-react` (транспиляция стратегий в ClientLoader), `dotenv` (`.env` workspace/проекта). Парсер командной строки и всё остальное — без зависимостей. Dev: `typescript`, `vitest`.
+`@babel/core`, `@babel/preset-env`, `@babel/preset-typescript`, `@babel/preset-react` (transpiling strategies in ClientLoader), `dotenv` (workspace/project `.env`). The command-line parser and everything else have no dependencies. Dev: `typescript`, `vitest`.
 
-## Запуск CLI из репозитория
+## Running the CLI from the repository
 
 ```bash
 node bin/quantlean.mjs --help
 mkdir /tmp/ws && cd /tmp/ws && node /path/to/leanjs/bin/quantlean.mjs init && node /path/to/leanjs/bin/quantlean.mjs create-project T && node /path/to/leanjs/bin/quantlean.mjs backtest T
 ```
 
-Рантайм ищется как и раньше (`QUANTLEAN_RUNTIME` → `quantlean config set engine-runtime …` → `<пакет>/runtime` → `lean/Lean.Node/bin/Release/.../AppBundle`).
+The runtime is looked up as before (`QUANTLEAN_RUNTIME` → `quantlean config set engine-runtime …` → `<package>/runtime` → `lean/Lean.Node/bin/Release/.../AppBundle`).

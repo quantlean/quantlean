@@ -1,167 +1,167 @@
-# Мост JS ↔ C# (фаза 3)
+# JS ↔ C# bridge (Phase 3)
 
-Код: C# — `lean/Lean.Node/Bridge/` (`ObjectRegistry`, `TypeRegistry`, `Marshal`, `MemberResolver`, `GenericInference`, `JsFunction`, `Interop`, `Host`), `lean/Lean.Node/Wrappers/AlgorithmJsWrapper.cs`; JS — `lib/bridge/index.mjs` (прокси), `lib/bridge/globals.mjs` (глобалы), `lib/engine/algorithm-loader.mjs` (загрузка модуля стратегии).
+Code: C# — `lean/Lean.Node/Bridge/` (`ObjectRegistry`, `TypeRegistry`, `Marshal`, `MemberResolver`, `GenericInference`, `JsFunction`, `Interop`, `Host`), `lean/Lean.Node/Wrappers/AlgorithmJsWrapper.cs`; JS — `lib/bridge/index.mjs` (proxies), `lib/bridge/globals.mjs` (globals), `lib/engine/algorithm-loader.mjs` (loading the strategy module).
 
-## Принцип
+## Principle
 
-JS никогда не держит managed-объект — только целочисленный handle (`ObjectRegistry`, таблица со свободным списком, дедупликация по ссылке) и id типа (`TypeRegistry`). На каждый managed-тип JS лениво строит **прокси-класс** (`classFor(typeId)`), наследование повторяет C#-иерархию (`TradeBar → Bar → BaseData → Managed`). Члены прокси определяются при первом обращении: `Proxy`-ловушка в корне цепочки прототипов спрашивает `Interop.MemberKind(typeId, name)` и **определяет** метод/аксессор на прототипе класса — дальше это обычный поиск по прототипу без ловушек. Статические члены — так же через цепочку прототипов самого конструктора (`TimeSpan.fromMinutes`, `QCSymbol.create`, `Market.USA`). Enum'ы — замороженные объекты имя↔значение (`Resolution.Minute === 2`).
+JS never holds a managed object — only an integer handle (`ObjectRegistry`, a table with a free list, deduplication by reference) and a type id (`TypeRegistry`). For each managed type JS lazily builds a **proxy class** (`classFor(typeId)`); inheritance mirrors the C# hierarchy (`TradeBar → Bar → BaseData → Managed`). Proxy members are defined on first access: a `Proxy` trap at the root of the prototype chain asks `Interop.MemberKind(typeId, name)` and **defines** the method/accessor on the class prototype — after that it is an ordinary prototype lookup with no traps. Static members work the same way, via the prototype chain of the constructor itself (`TimeSpan.fromMinutes`, `QCSymbol.create`, `Market.USA`). Enums are frozen name↔value objects (`Resolution.Minute === 2`).
 
-Поэтому **генератор не нужен для работы** — любой публичный член любого типа LEAN доступен из JS сразу. Генератор (фаза 4) даёт только типы `.d.ts` для `tsc`.
+Therefore **the generator is not needed for operation** — any public member of any LEAN type is available from JS immediately. The generator (Phase 4) only produces `.d.ts` types for `tsc`.
 
-## Протокол (Marshal.cs ↔ index.mjs)
+## Protocol (Marshal.cs ↔ index.mjs)
 
-JS → C#: `Interop.Call(handle, name, values[], kinds[])`. `values` маршалится рантаймом как `JSType.Any` (number→double, string, bool, `Date`→`DateTime`, typed arrays→массивы, объект→`JSObject`), `kinds[i]` говорит, как трактовать `values[i]`:
+JS → C#: `Interop.Call(handle, name, values[], kinds[])`. `values` is marshalled by the runtime as `JSType.Any` (number→double, string, bool, `Date`→`DateTime`, typed arrays→arrays, object→`JSObject`); `kinds[i]` says how to interpret `values[i]`:
 
-| kind | значение | C# |
+| kind | value | C# |
 |---|---|---|
-| 0 plain | примитив, `Date`, typed array, `null` | как есть (`Date` → `DateTime` c Kind=Unspecified, UTC-поля = wall clock LEAN) |
-| 1 handle | число | объект из `ObjectRegistry` |
-| 2 type | число | `Type` из `TypeRegistry` (класс-прокси передан как значение: `history(TradeBar, …)`) |
-| 3 handle array | `Int32Array` handle'ов | `HandleArray` → конвертируется в `T[]`/`IEnumerable<T>`/`List<T>` |
+| 0 plain | primitive, `Date`, typed array, `null` | as is (`Date` → `DateTime` with Kind=Unspecified, UTC fields = LEAN wall clock) |
+| 1 handle | number | object from `ObjectRegistry` |
+| 2 type | number | `Type` from `TypeRegistry` (a proxy class passed as a value: `history(TradeBar, …)`) |
+| 3 handle array | `Int32Array` of handles | `HandleArray` → converted to `T[]`/`IEnumerable<T>`/`List<T>` |
 | 4 string array | JSON | `string[]` |
-| 5 undefined | — | `Missing` → параметр по умолчанию |
-| 6 function | id в реестре колбэков | `JsFunctionRef` → делегат любой сигнатуры до 6 параметров (`JsFunction`) |
-| 7 entries | JSON пар `[key, value]` (`Map` или plain-object; скаляры как есть, handle `{$h}`, тип `{$t}`, дата `{$d}`, вложенные `{$entries}`) | `JsEntries` → `Dictionary<K,V>` для параметра `Dictionary`/`IDictionary`/`IReadOnlyDictionary`/`IEnumerable<KeyValuePair>`/`object`: `setParameters({...})`, `defaultMarkets = new Map(...)` |
-| 8 duck | `JSObject` экземпляра обычного JS-класса (не наследника managed-типа) | `JsDuck` → `JsSubclass.Implement(target, js)`: эмитится реализация интерфейса (или абстрактного класса с пустым конструктором), каждый член переадресуется JS-объекту — pythonnet-подобная duck-типизация `setSettlementModel(new CustomSettlementModel())` |
+| 5 undefined | — | `Missing` → default parameter value |
+| 6 function | id in the callback registry | `JsFunctionRef` → delegate of any signature with up to 6 parameters (`JsFunction`) |
+| 7 entries | JSON of `[key, value]` pairs (`Map` or plain object; scalars as is, handle `{$h}`, type `{$t}`, date `{$d}`, nested `{$entries}`) | `JsEntries` → `Dictionary<K,V>` for a `Dictionary`/`IDictionary`/`IReadOnlyDictionary`/`IEnumerable<KeyValuePair>`/`object` parameter: `setParameters({...})`, `defaultMarkets = new Map(...)` |
+| 8 duck | `JSObject` of an instance of an ordinary JS class (not a subclass of a managed type) | `JsDuck` → `JsSubclass.Implement(target, js)`: an implementation of the interface (or of an abstract class with a parameterless constructor) is emitted, with each member forwarding to the JS object — pythonnet-like duck typing `setSettlementModel(new CustomSettlementModel())` |
 
-Функции нельзя передать как `JSObject` в `Any`-массиве (рантайм бросает «JSObject proxy is not supported for function»), поэтому они живут в JS-реестре и передаются по id; C# зовёт `[JSImport] invokeCallback(id, args)`.
+Functions cannot be passed as `JSObject` in an `Any` array (the runtime throws "JSObject proxy is not supported for function"), so they live in a JS registry and are passed by id; C# calls `[JSImport] invokeCallback(id, args)`.
 
-C# → JS (`Marshal.Encode`): числа всех типов и `decimal` → `double`; enum → число; `DateTime` → `Date` (UTC-поля = локальное время алгоритма); `string`, `bool`, `byte[]`, `double[]`, `string[]` — как есть; `Type` → `Int32Array [3, typeId]`; **любой другой объект** → `Int32Array [1, handle, typeId]`; перечисления объектов (`ToArray`) → `Int32Array [2, h0, t0, h1, t1, …]`. JS декодирует тег по первому элементу.
+C# → JS (`Marshal.Encode`): numbers of all types and `decimal` → `double`; enum → number; `DateTime` → `Date` (UTC fields = the algorithm's local time); `string`, `bool`, `byte[]`, `double[]`, `string[]` — as is; `Type` → `Int32Array [3, typeId]`; **any other object** → `Int32Array [1, handle, typeId]`; enumerations of objects (`ToArray`) → `Int32Array [2, h0, t0, h1, t1, …]`. JS decodes the tag from the first element.
 
-Хуки и колбэки C# → JS: `[JSImport] invokeMember(instance, "onData", args)` / `invokeCallback(id, args)` с уже закодированными аргументами; результат декодируется `Marshal.DecodeJsResult`. Те же формы работают и на обратном пути (результат JS → C#): `Map`/plain-object приходит как `{ $entries: json }`, экземпляр JS-класса — `{ $duck: obj }`, смешанный массив — `{ $tuple: json }`. Duck-объект, вернувшийся из C# в JS (`security.settlementModel`), декодируется в исходный JS-объект, а не в прокси его managed-обёртки (`JsSubclass.TryGetDuckJs`).
+Hooks and callbacks C# → JS: `[JSImport] invokeMember(instance, "onData", args)` / `invokeCallback(id, args)` with already-encoded arguments; the result is decoded by `Marshal.DecodeJsResult`. The same forms work on the way back (JS result → C#): a `Map`/plain object arrives as `{ $entries: json }`, an instance of a JS class as `{ $duck: obj }`, a mixed array as `{ $tuple: json }`. A duck object returning from C# to JS (`security.settlementModel`) is decoded into the original JS object rather than into a proxy of its managed wrapper (`JsSubclass.TryGetDuckJs`).
 
-### `out`- и `ref`-параметры
+### `out` and `ref` parameters
 
-Метод с `out`-параметрами (`CanSubmitOrder(security, order, out BrokerageMessageEvent message)`) ведёт себя как в pythonnet: вызов из JS возвращает массив `[result, out1, …]` (для `void` — только `out`'ы), сам параметр — заглушка (`null`). Переопределение в JS-подклассе получает `null` на месте `out`-параметра и **обязано** вернуть такой же массив (`return [false, message]`, как `return False, message` в Python): эмитированный код раскладывает его по `out`-ссылкам (`JsSubclass.InvokeTuple`). `ref`-параметры по-прежнему не поддерживаются. В манифесте параметр помечен `out: true`, в d.ts тип возврата — кортеж `[boolean, BrokerageMessageEvent | null]`. `ref`-параметры (`QuoteBarConsolidator.AggregateBar(ref QuoteBar workingBar, QuoteBar data)`) — так же, но значение *передаётся*: `[this.pending] = this.aggregateBar(this.pending, data)`; в `.d.ts` метод возвращает `[QuoteBar]`. Переопределять члены с `ref` из JS по-прежнему нельзя (эмиссия их пропускает).
+A method with `out` parameters (`CanSubmitOrder(security, order, out BrokerageMessageEvent message)`) behaves as in pythonnet: a call from JS returns an array `[result, out1, …]` (for `void` — only the `out`s), and the parameter itself is a placeholder (`null`). An override in a JS subclass receives `null` in place of the `out` parameter and **must** return the same kind of array (`return [false, message]`, like `return False, message` in Python): the emitted code unpacks it into the `out` references (`JsSubclass.InvokeTuple`). In the manifest the parameter is marked `out: true`; in the d.ts the return type is a tuple `[boolean, BrokerageMessageEvent | null]`. `ref` parameters (`QuoteBarConsolidator.AggregateBar(ref QuoteBar workingBar, QuoteBar data)`) work the same way, but the value *is passed in*: `[this.pending] = this.aggregateBar(this.pending, data)`; in the `.d.ts` the method returns `[QuoteBar]`. Overriding members with `ref` from JS is still not possible (emission skips them).
 
-## Разрешение членов (MemberResolver)
+## Member resolution (MemberResolver)
 
-- Имя: `camelCase → PascalCase` (`setHoldings → SetHoldings`), также принимается исходное имя. Алиасы: `has → ContainsKey/Contains`, `length/size → Count/Length`, `toString`, `equals`; `get(key)`/`set(key, v)` → индексатор (если первый аргумент не класс-тип — тогда это generic `Get<T>`).
-- Перегрузки: все кандидаты с подходящей арностью (учитываются параметры по умолчанию и `params`), каждому аргументу — оценка конверсии (`Marshal.TryConvert`): точное соответствие 10, double→double 9, →decimal 8, →int 7, →enum 5, `op_Implicit/op_Explicit` (например `string → Symbol`) 3, `object` 2, `null` 1. Побеждает максимальная сумма; перегрузки с `PyObject`/`ref`/`out` исключаются. Результаты поиска членов кэшируются по `(Type, имя, static)`.
-- Generic-методы: явные типы-аргументы первыми параметрами (`history(TradeBar, symbol, 10)`, `addData(MyData, "BTC")`) или вывод (`GenericInference`): унификация типов параметров с runtime-типами аргументов (`IndicatorBase<T>` ← `SimpleMovingAverage`), а для `T : IBaseData` с JS-функцией-обработчиком (`consolidate(symbol, period, handler)`) — тип подписки символа по правилу PyObject-перегрузок LEAN: `TradeBar`/`QuoteBar` сохраняются, иначе `BaseData`.
-- События: `obj.someEvent.add(fn)`; присваивание свойства `obj.prop = v` → сеттер с конверсией.
-- Диагностика: `QC_BRIDGE_TRACE=1` (воркер зовёт `Interop.SetTrace(true)`) пишет в лог каждую отвергнутую перегрузку с причиной.
+- Name: `camelCase → PascalCase` (`setHoldings → SetHoldings`); the original name is accepted too. Aliases: `has → ContainsKey/Contains`, `length/size → Count/Length`, `toString`, `equals`; `get(key)`/`set(key, v)` → indexer (unless the first argument is a class type — then it is the generic `Get<T>`).
+- Overloads: all candidates with a suitable arity (default parameters and `params` are taken into account); each argument gets a conversion score (`Marshal.TryConvert`): exact match 10, double→double 9, →decimal 8, →int 7, →enum 5, `op_Implicit/op_Explicit` (e.g. `string → Symbol`) 3, `object` 2, `null` 1. The highest total wins; overloads with `PyObject`/`ref`/`out` are excluded. Member lookup results are cached by `(Type, name, static)`.
+- Generic methods: explicit type arguments as the first parameters (`history(TradeBar, symbol, 10)`, `addData(MyData, "BTC")`) or inference (`GenericInference`): unification of parameter types with the runtime types of the arguments (`IndicatorBase<T>` ← `SimpleMovingAverage`), and for `T : IBaseData` with a JS handler function (`consolidate(symbol, period, handler)`) — the symbol's subscription type by the rule of LEAN's PyObject overloads: `TradeBar`/`QuoteBar` are kept, otherwise `BaseData`.
+- Events: `obj.someEvent.add(fn)`; property assignment `obj.prop = v` → setter with conversion.
+- Diagnostics: `QC_BRIDGE_TRACE=1` (the worker calls `Interop.SetTrace(true)`) logs every rejected overload with the reason.
 
 ## AlgorithmJsWrapper
 
-Генерируется скриптом `scripts/gen-algorithm-js-wrapper.py` из `AlgorithmPythonWrapper.cs` (1343 строки): делегирующие члены `IAlgorithm` берутся дословно, конструктор и 20 хуков переписаны. При создании обёртка спрашивает у хоста (`hasMember`), какие хуки определены в JS-классе **самом** (цепочка прототипов до прокси-прототипа), и зовёт их через JS; остальные идут в managed-базу. `onEndOfDay` различается по `fn.length` (0 → без символа, 1 → с символом) — как в Python по числу аргументов.
+Generated by the script `scripts/gen-algorithm-js-wrapper.py` from `AlgorithmPythonWrapper.cs` (1343 lines): the delegating `IAlgorithm` members are taken verbatim; the constructor and 20 hooks are rewritten. On creation the wrapper asks the host (`hasMember`) which hooks are defined in the JS class **itself** (prototype chain up to the proxy prototype) and calls those via JS; the rest go to the managed base. `onEndOfDay` is distinguished by `fn.length` (0 → without a symbol, 1 → with a symbol) — as in Python by the argument count.
 
-Движок LEAN в 4 местах приводил `IAlgorithm` к `AlgorithmPythonWrapper` (`BrokerageTransactionHandler`, `BacktestingResultHandler`, `BaseRealTimeHandler`, `Engine.Dispose`). Патч вводит интерфейс `QuantConnect.Algorithm.IAlgorithmWrapper` (`BaseAlgorithm`, `SignalExport`, `Execution`, `IsOnEndOfDay*Implemented`, `IDisposable`), который реализуют обе обёртки — см. 04-lean-patches.md.
+The LEAN engine cast `IAlgorithm` to `AlgorithmPythonWrapper` in 4 places (`BrokerageTransactionHandler`, `BacktestingResultHandler`, `BaseRealTimeHandler`, `Engine.Dispose`). The patch introduces the interface `QuantConnect.Algorithm.IAlgorithmWrapper` (`BaseAlgorithm`, `SignalExport`, `Execution`, `IsOnEndOfDay*Implemented`, `IDisposable`), which both wrappers implement — see 04-lean-patches.md.
 
-## Создание стратегии
+## Creating a strategy
 
-`class MyAlgo extends QCAlgorithm` — конструктор прокси-класса сразу создаёт managed `QCAlgorithm` (`Interop.Construct`) и запоминает handle в `this[HANDLE]`. Загрузчик (`bindJsAlgorithm`) импортирует модуль (Node 22 сам снимает типы TS — «erasable syntax only»: без `enum`, `namespace`, parameter properties), выбирает класс (`default` → единственный наследник `QCAlgorithm` → по имени), создаёт экземпляр и регистрирует его `Interop.CreateAlgorithm(instance, handle)` → `NodeSetupHandler.AlgorithmFactory` вернёт `AlgorithmJsWrapper`.
+`class MyAlgo extends QCAlgorithm` — the proxy class constructor immediately creates a managed `QCAlgorithm` (`Interop.Construct`) and stores the handle in `this[HANDLE]`. The loader (`bindJsAlgorithm`) imports the module (Node 22 strips TS types itself — "erasable syntax only": no `enum`, `namespace`, parameter properties), picks the class (`default` → the only subclass of `QCAlgorithm` → by name), creates an instance and registers it with `Interop.CreateAlgorithm(instance, handle)` → `NodeSetupHandler.AlgorithmFactory` will return `AlgorithmJsWrapper`.
 
-## Исключения
+## Exceptions
 
-- C# → JS: исключение в `Interop.*` приходит как JS `Error` (`ManagedError`) с `message` и `managed_stack`; прокси его не ловят.
-- JS → C#: ошибка в хуке/колбэке → `JSException` с сообщением и JS-стеком → LEAN помечает `RuntimeError` (тест `tests/bridge/bridge.test.mjs`). Если из JS выброшен **прокси managed-исключения** (`throw new RegressionTestException("…")`), хост перед пробросом регистрирует его (`Interop.SetPendingException`), а `Marshal.GuardJsCall` на C#-стороне перебрасывает оригинальный объект.
+- C# → JS: an exception in `Interop.*` arrives as a JS `Error` (`ManagedError`) with `message` and `managed_stack`; proxies do not catch it.
+- JS → C#: an error in a hook/callback → `JSException` with the message and the JS stack → LEAN marks `RuntimeError` (test `tests/bridge/bridge.test.mjs`). If a **proxy of a managed exception** is thrown from JS (`throw new RegressionTestException("…")`), the host registers it before rethrowing (`Interop.SetPendingException`), and `Marshal.GuardJsCall` on the C# side rethrows the original object.
 
-## Время жизни объектов
+## Object lifetime
 
-JS держит `Map<handle, WeakRef<proxy>>`; `bridge.collect()` включает `--expose-gc` на лету (`v8.setFlagsFromString` + `vm.runInNewContext('gc')`), вызывает `gc()` и освобождает handle'ы, чьи `WeakRef` опустели (`Interop.Release`), когда с прошлого прохода создано ≥ 5000 прокси (`collectEvery`). Один и тот же managed-объект (по ссылке) всегда получает один handle и один прокси, пока прокси жив.
+JS holds a `Map<handle, WeakRef<proxy>>`; `bridge.collect()` enables `--expose-gc` on the fly (`v8.setFlagsFromString` + `vm.runInNewContext('gc')`), calls `gc()` and releases the handles whose `WeakRef`s have been emptied (`Interop.Release`) once ≥ 5000 proxies have been created since the previous pass (`collectEvery`). The same managed object (by reference) always gets one handle and one proxy as long as the proxy is alive.
 
-**Почему движок идёт шагами ([ADR-25](02-architecture-decisions.md)).** V8 держит цель каждого `WeakRef`, созданного или разыменованного в текущей job, до конца этой job (KeepDuringJob/ClearKeptObjects) — внутри одной синхронной job `gc()` не освобождает ни одного прокси, а `FinalizationRegistry` тоже срабатывает только между job. Поэтому бэктест, как и live, выполняется шагами: `BacktestStart()` запускает движок до первой паузы, `BacktestStep()` — следующую порцию; паузу даёт `NodeBacktestSynchronizer` (`Providers/`), который каждые `backtest-step-slices` срезов (по умолчанию 2000, ключ `lean.json`) отдаёт `null`-срез, и цикл `AlgorithmManager` паркуется на `WaitForDataAsync` — тот же механизм, что у live-гейта. Хост (`lib/engine/job.mjs`) между шагами делает `setImmediate` (граница job) и `bridge.collect()`; `LiveDriver.step` зовёт `collect()` после каждого `LiveStep`. Удержанные стратегией прокси (символы, индикаторы, сохранённый бар) живы, пока на них есть ссылка; до этого все прокси бэктеста жили до его конца, и тиковый `RegressionAlgorithm` (2,7 млн срезов) исчерпывал память.
+**Why the engine runs in steps ([ADR-25](02-architecture-decisions.md)).** V8 keeps the target of every `WeakRef` created or dereferenced in the current job until the end of that job (KeepDuringJob/ClearKeptObjects) — within a single synchronous job `gc()` frees no proxy at all, and `FinalizationRegistry` likewise fires only between jobs. Therefore a backtest, like live, runs in steps: `BacktestStart()` runs the engine until the first pause, `BacktestStep()` runs the next portion; the pause is provided by `NodeBacktestSynchronizer` (`Providers/`), which every `backtest-step-slices` slices (2000 by default, a `lean.json` key) yields a `null` slice, and the `AlgorithmManager` loop parks on `WaitForDataAsync` — the same mechanism as the live gate. Between steps the host (`lib/engine/job.mjs`) does a `setImmediate` (job boundary) and `bridge.collect()`; `LiveDriver.step` calls `collect()` after each `LiveStep`. Proxies retained by the strategy (symbols, indicators, a saved bar) stay alive as long as they are referenced; before this, all proxies of a backtest lived until its end, and the tick-level `RegressionAlgorithm` (2.7 million slices) ran out of memory.
 
-## Имена в TS
+## Names in TS
 
-Глобалы ставит `installGlobals`: все публичные типы сборок `QuantConnect.*` по короткому имени с приоритетом пространств имён (`QuantConnect` → `.Algorithm` → `.Data` → `.Data.Market` → … см. список в `globals.mjs`), плюс `System.TimeSpan/DateTime/Guid/Math/DayOfWeek`; объект `Lean` — те же имена, `Lean.type('Full.Name')` — любой тип. Коллизия с JS: managed `Symbol` доступен как **`QCSymbol`** (и `Lean.Symbol`). Дополнения к таблице переноса PLAN.md §8:
+Globals are installed by `installGlobals`: all public types of the `QuantConnect.*` assemblies by short name with namespace priority (`QuantConnect` → `.Algorithm` → `.Data` → `.Data.Market` → … see the list in `globals.mjs`), plus `System.TimeSpan/DateTime/Guid/Math/DayOfWeek`; the `Lean` object has the same names, and `Lean.type('Full.Name')` gives any type. Collision with JS: the managed `Symbol` is available as **`QCSymbol`** (and `Lean.Symbol`). Additions to the porting table in PLAN.md §8:
 
 | Python | TypeScript |
 |---|---|
 | `Symbol.create("SPY", SecurityType.EQUITY, Market.USA)` | `QCSymbol.create('SPY', SecurityType.Equity, Market.USA)` |
-| `self.time.time() != time(9, 30)` | `this.time.getUTCHours() !== 9 \|\| this.time.getUTCMinutes() !== 30` (поля UTC = локальное время алгоритма) |
-| `isinstance(bar, QuoteBar)` / `type(bar) == QuoteBar` | `bar instanceof QuoteBar` (прокси-классы наследуют как C#) |
+| `self.time.time() != time(9, 30)` | `this.time.getUTCHours() !== 9 \|\| this.time.getUTCMinutes() !== 30` (UTC fields = the algorithm's local time) |
+| `isinstance(bar, QuoteBar)` / `type(bar) == QuoteBar` | `bar instanceof QuoteBar` (proxy classes inherit like C#) |
 | `consolidator.data_consolidated += self.handler` | `consolidator.dataConsolidated.add((s, bar) => …)` |
-| `raise RegressionTestException("…")` | `throw new RegressionTestException('…')` (или любой JS `Error`) |
-| `order_event.status == OrderStatus.FILLED` | `orderEvent.status === OrderStatus.Filled` (enum'ы — числа) |
+| `raise RegressionTestException("…")` | `throw new RegressionTestException('…')` (or any JS `Error`) |
+| `order_event.status == OrderStatus.FILLED` | `orderEvent.status === OrderStatus.Filled` (enums are numbers) |
 | `FuncSecuritySeeder(self.get_last_known_prices)` | `new FuncSecuritySeeder((s: Security) => this.getLastKnownPrices(s))` |
-| `coin["High"] = float(data[2])` (PythonData) | `coin.high = Number(data[2])` (`declare high: number` в классе `extends JsData`) |
-| `datetime.strptime(data[1], "%Y-%m-%d")` | `new Date(Date.UTC(y, m - 1, d))` (поля UTC = время данных) |
+| `coin["High"] = float(data[2])` (PythonData) | `coin.high = Number(data[2])` (`declare high: number` in a class `extends JsData`) |
+| `datetime.strptime(data[1], "%Y-%m-%d")` | `new Date(Date.UTC(y, m - 1, d))` (UTC fields = data time) |
 
-### Вложенные типы и protected-члены
+### Nested types and protected members
 
-Публичные вложенные типы (`Futures.Indices`, `Futures.Metals`, `OptionPriceModels.QuantLib`) — статические члены объявляющего типа: `MemberResolver.MemberKind` возвращает `"type"`, `Interop.NestedType(typeId, name)` даёт id вложенного типа, прокси ставит на класс геттер, возвращающий класс вложенного типа; глобалами они не становятся (в d.ts — `Futures_Indices`, доступ `Futures.Indices.SP500EMINI`). Protected (`IsFamily`) члены видны резолверу — JS-подкласс может вызвать `super.shouldEmitInsight(...)` и движок вызывает его переопределение; private/internal члены, поля и события остаются недоступны.
+Public nested types (`Futures.Indices`, `Futures.Metals`, `OptionPriceModels.QuantLib`) are static members of the declaring type: `MemberResolver.MemberKind` returns `"type"`, `Interop.NestedType(typeId, name)` gives the id of the nested type, and the proxy defines a getter on the class that returns the nested type's class; they do not become globals (in the d.ts — `Futures_Indices`, accessed as `Futures.Indices.SP500EMINI`). Protected (`IsFamily`) members are visible to the resolver — a JS subclass can call `super.shouldEmitInsight(...)` and the engine calls its override; private/internal members, fields and events remain inaccessible.
 
-## JS-подклассы managed-типов (JsSubclass.cs)
+## JS subclasses of managed types (JsSubclass.cs)
 
-`class X extends ManagedType` для любого не-sealed типа (кроме `QCAlgorithm`, который идёт через `AlgorithmJsWrapper`) получает **настоящий managed-подкласс**, собранный в рантайме через `System.Reflection.Emit` (`Bridge/JsSubclass.cs`; пробы `TestReflectionEmit`/`TestEmitOverride` показали, что в browser-wasm работают и `TypeBuilder`, и тела методов через `ILGenerator`). Поэтому движок видит обычный C#-объект: `Activator.CreateInstance`, `Clone()`, `GetBaseDataInstance()`, `SecurityIdentifier.TypeMapping` — всё работает без специальных обёрток.
+`class X extends ManagedType` for any non-sealed type (except `QCAlgorithm`, which goes through `AlgorithmJsWrapper`) gets a **real managed subclass**, assembled at runtime via `System.Reflection.Emit` (`Bridge/JsSubclass.cs`; the `TestReflectionEmit`/`TestEmitOverride` probes showed that both `TypeBuilder` and method bodies via `ILGenerator` work in browser-wasm). So the engine sees an ordinary C# object: `Activator.CreateInstance`, `Clone()`, `GetBaseDataInstance()`, `SecurityIdentifier.TypeMapping` — everything works without special wrappers.
 
-- **Имя типа** — `QuantConnect.Node.Js.<ИмяJSКласса>` (без суффиксов: LEAN кладёт `Type.Name` в символ кастомных данных — `BTC.Bitcoin` — и в `TypeMapping`; суффикс `_2` получает только второй *другой* JS-класс с тем же именем).
-- **Переопределение**: для каждого виртуального метода/свойства базы эмитируется override, который спрашивает `Host.HasMember(js, name)` (собственные свойства JS-объекта и его прототипов до прокси-прототипа managed-типа) и либо вызывает JS-метод (`Host.InvokeMember`), либо `call base`; абстрактный член без JS-реализации → `NotImplementedException` с понятным текстом. Перегрузки различаются арностью (`Host.MemberArity`). `super.x()` из JS не зацикливается: `Interop.Call/Get/Set` ставят маркер `EnterBaseCall(target, member)`, и override при нём идёт в базу.
-- **Пропускаются**: `Equals/GetHashCode/Finalize/MemberwiseClone`, generic-методы, byref-параметры, `[Obsolete]`-перегрузки и перегрузки с `TextReader/Stream` (иначе эмитированный `Reader(config, StreamReader, …)` заставлял `ImplementsStreamReader()` выбрать потоковый путь, и JS получал `StreamReader` вместо строки — `line.trim is not a function` на каждой строке файла).
-- **Экземпляры, созданные из C#** (`Clone`, `Reader`, `Activator`): конструктор эмитированного типа зовёт `JsSubclass.OnConstructed`, который через `Host.CreateInstance(classId, handle)` создаёт JS-двойник (`new cls()` с `pendingAdopt`), так что JS-методы видят `this` своего класса. Один managed-объект ↔ один JS-объект (как и для обычных прокси).
-- **Передача в API**: `encodeArgs` отдаёт пользовательский класс как `KIND_TYPE` с id эмитированного типа, поэтому `addData(Bitcoin, 'BTC')`, `history(Bitcoin, …)`, `slice.get(Bitcoin)` работают с ним как с C#-типом.
-- **DynamicData**: для наследников (в т.ч. `JsData`) неизвестные свойства прокси (`coin.high = 1`) идут в `setProperty/getProperty` managed-объекта — они переживают `Clone()` и fill-forward (аналог `coin["High"]` в PythonData).
+- **Type name** — `QuantConnect.Node.Js.<JSClassName>` (no suffixes: LEAN puts `Type.Name` into the custom data symbol — `BTC.Bitcoin` — and into `TypeMapping`; only a second *different* JS class with the same name gets the `_2` suffix).
+- **Overriding**: for every virtual method/property of the base an override is emitted that asks `Host.HasMember(js, name)` (own properties of the JS object and of its prototypes up to the managed type's proxy prototype) and either calls the JS method (`Host.InvokeMember`) or does `call base`; an abstract member without a JS implementation → `NotImplementedException` with a clear message. Overloads are distinguished by arity (`Host.MemberArity`). `super.x()` from JS does not loop: `Interop.Call/Get/Set` set an `EnterBaseCall(target, member)` marker, and with it the override goes to the base.
+- **Skipped**: `Equals/GetHashCode/Finalize/MemberwiseClone`, generic methods, byref parameters, `[Obsolete]` overloads and overloads with `TextReader/Stream` (otherwise the emitted `Reader(config, StreamReader, …)` made `ImplementsStreamReader()` choose the stream path, and JS received a `StreamReader` instead of a string — `line.trim is not a function` on every line of the file).
+- **Instances created from C#** (`Clone`, `Reader`, `Activator`): the constructor of the emitted type calls `JsSubclass.OnConstructed`, which creates a JS twin via `Host.CreateInstance(classId, handle)` (`new cls()` with `pendingAdopt`), so JS methods see a `this` of their own class. One managed object ↔ one JS object (as for ordinary proxies).
+- **Passing to the API**: `encodeArgs` passes a user class as `KIND_TYPE` with the id of the emitted type, so `addData(Bitcoin, 'BTC')`, `history(Bitcoin, …)`, `slice.get(Bitcoin)` treat it like a C# type.
+- **DynamicData**: for subclasses (including `JsData`) unknown proxy properties (`coin.high = 1`) go to the managed object's `setProperty/getProperty` — they survive `Clone()` and fill-forward (the analogue of `coin["High"]` in PythonData).
 
-Базовые классы для частых случаев — `Api/JsBases.cs` (пространство `QuantConnect.Node`, глобалы):
+Base classes for common cases — `Api/JsBases.cs` (namespace `QuantConnect.Node`, globals):
 
-| Python | TypeScript | Замечания |
+| Python | TypeScript | Notes |
 |---|---|---|
-| `class Bitcoin(PythonData)` + `get_source`, `reader` | `class Bitcoin extends JsData` + `getSource`, `reader` | `EndTime` независим от `Time` (как в PythonData); динамические поля — `declare high: number` |
-| `class CSMA(PythonIndicator)` + `update(input) -> bool`, `self.value`, `self.warm_up_period` | `class CSMA extends JsIndicator` + `update(input: IBaseData): boolean`, `this.value`, `this.warmUpPeriod` | `JsIndicator` запечатывает `Update(IBaseData)` ради учёта `Samples/Current/Updated`; `update` из JS — это хук `ComputeNextValue`; `isReady` — возврат `update` или поле `isReady` |
-| `class Model(AlphaModel)` + `update(algorithm, data)` | `class Model extends AlphaModel` + `update(algorithm, data): Insight[]` | виртуальные методы в `.d.ts` возвращают `Iterable<T>`, чтобы можно было вернуть массив |
-| `class C(PythonConsolidator)` + `update`, `scan`, `self.working_data`, `self.on_data_consolidated(self, bar)` | `class C extends JsConsolidator` + `update(data)`, `scan(time)`, `this.workingData`, `this.onDataConsolidated(bar)` | `inputType`/`outputType` присваиваются типом (`this.inputType = QuoteBar`); `consolidated` ставится после события, окно (`current`, `previous`, `window.count`) — до; ADR-18 |
-| `class D(QuoteBarConsolidator)` + `update`/`scan` + `self.aggregate_bar(bar, data)` | `class D extends QuoteBarConsolidator` + `[this.pending] = this.aggregateBar(this.pending, data)`, `this.onDataConsolidated(bar)` | protected-члены доступны; `ref`-параметр возвращается в кортеже |
+| `class Bitcoin(PythonData)` + `get_source`, `reader` | `class Bitcoin extends JsData` + `getSource`, `reader` | `EndTime` is independent of `Time` (as in PythonData); dynamic fields — `declare high: number` |
+| `class CSMA(PythonIndicator)` + `update(input) -> bool`, `self.value`, `self.warm_up_period` | `class CSMA extends JsIndicator` + `update(input: IBaseData): boolean`, `this.value`, `this.warmUpPeriod` | `JsIndicator` seals `Update(IBaseData)` to account for `Samples/Current/Updated`; `update` from JS is the `ComputeNextValue` hook; `isReady` is the return value of `update` or the `isReady` field |
+| `class Model(AlphaModel)` + `update(algorithm, data)` | `class Model extends AlphaModel` + `update(algorithm, data): Insight[]` | virtual methods in the `.d.ts` return `Iterable<T>` so that an array can be returned |
+| `class C(PythonConsolidator)` + `update`, `scan`, `self.working_data`, `self.on_data_consolidated(self, bar)` | `class C extends JsConsolidator` + `update(data)`, `scan(time)`, `this.workingData`, `this.onDataConsolidated(bar)` | `inputType`/`outputType` are assigned a type (`this.inputType = QuoteBar`); `consolidated` is set after the event, the window (`current`, `previous`, `window.count`) — before it; ADR-18 |
+| `class D(QuoteBarConsolidator)` + `update`/`scan` + `self.aggregate_bar(bar, data)` | `class D extends QuoteBarConsolidator` + `[this.pending] = this.aggregateBar(this.pending, data)`, `this.onDataConsolidated(bar)` | protected members are accessible; the `ref` parameter is returned in a tuple |
 
-Типизация переопределений: в `.d.ts` невиртуальные перегрузки группы, где есть виртуальная, **расширяются** (`update(time: Date | IBaseData, value: number)`), иначе TS не позволил бы объявить в подклассе одну сигнатуру `update(input: IBaseData)` (метод должен подходить под все перегрузки базы). Виртуальность считается по всей иерархии — `JsIndicator` запечатывает `Update`, но хук остаётся.
+Typing of overrides: in the `.d.ts`, the non-virtual overloads of a group that has a virtual one are **widened** (`update(time: Date | IBaseData, value: number)`); otherwise TS would not allow declaring a single signature `update(input: IBaseData)` in a subclass (the method must be compatible with all base overloads). Virtuality is computed over the whole hierarchy — `JsIndicator` seals `Update`, but the hook remains.
 
-Пока **не поддержано**: duck-typing plain-объектов как реализаций интерфейсов (`{ update(...) {} }` вместо класса); переопределение членов с `ref`-параметрами.
+Not yet **supported**: duck typing of plain objects as interface implementations (`{ update(...) {} }` instead of a class); overriding members with `ref` parameters.
 
-## Ленивая итерация managed-перечислений
+## Lazy iteration of managed enumerables
 
-`for..of` по managed-объекту (`for (const tick of this.history(Tick, …))`) не материализует перечисление: прокси берёт `Interop.GetEnumerator(handle)` и тянет элементы через `Interop.EnumeratorNext(enumerator, count)` — первые 64 по одному, дальше пакетами до 1024. Так `break` в цикле читает из ленивого конвейера ровно столько, сколько C# (`HistoryTickRegressionAlgorithm` ждёт `AlgorithmHistoryDataPoints == 9`, а материализация дня тиков SPY — 2,7 млн точек и гигабайты памяти). При выходе из цикла до конца генератор в `finally` вызывает `EnumeratorDispose` (Dispose + освобождение handle). `py.list(x)`/`toArray()` по-прежнему материализуют за один вызов (`Interop.ToArray`).
+`for..of` over a managed object (`for (const tick of this.history(Tick, …))`) does not materialize the enumeration: the proxy takes `Interop.GetEnumerator(handle)` and pulls elements via `Interop.EnumeratorNext(enumerator, count)` — the first 64 one at a time, then in batches of up to 1024. So a `break` in the loop reads from the lazy pipeline exactly as much as C# does (`HistoryTickRegressionAlgorithm` expects `AlgorithmHistoryDataPoints == 9`, whereas materializing a day of SPY ticks is 2.7 million points and gigabytes of memory). On leaving the loop early, the generator calls `EnumeratorDispose` in `finally` (Dispose + releasing the handle). `py.list(x)`/`toArray()` still materialize in a single call (`Interop.ToArray`).
 
-## Числовое значение прокси
+## Numeric value of a proxy
 
-`valueOf()` managed-прокси → `Interop.ToNumber(handle)`: `IConvertible` (decimal/int в боксе) или `op_Implicit` в число (`IndicatorBase → decimal`), иначе возвращается сам прокси. Поэтому `emaFast > emaSlow` и `indicator * 2` работают как в Python с его неявным `__float__`.
+`valueOf()` of a managed proxy → `Interop.ToNumber(handle)`: `IConvertible` (boxed decimal/int) or `op_Implicit` to a number (`IndicatorBase → decimal`), otherwise the proxy itself is returned. So `emaFast > emaSlow` and `indicator * 2` work as in Python with its implicit `__float__`.
 
-## Равенство с примитивами
+## Equality with primitives
 
-`proxy.equals("?AAPL")`, `proxy.equals(3)` (и `py.eq`) идут в `Interop.EqualsPlain(handle, value)`: `a.Equals(b)` (у `Symbol` строка сравнивается через кэш символов), число — через `IConvertible`, иначе `op_Equality` с неявными преобразованиями. Между двумя прокси — `Interop.Equals` как прежде.
+`proxy.equals("?AAPL")`, `proxy.equals(3)` (and `py.eq`) go to `Interop.EqualsPlain(handle, value)`: `a.Equals(b)` (for `Symbol` a string is compared via the symbol cache), a number — via `IConvertible`, otherwise `op_Equality` with implicit conversions. Between two proxies — `Interop.Equals` as before.
 
-## DynamicObject: произвольные свойства (Security)
+## DynamicObject: arbitrary properties (Security)
 
-`Security` наследует `DynamicObject` и хранит пользовательские свойства (`security.feeFactor = 0.00002`, читает модель комиссий). Тип в `Interop.TypeInfo` помечен `isDynamicObject`; когда имя не является членом типа, прокси зовёт `Interop.DynamicHas/DynamicGet` (чтение) и `Interop.DynamicSet` (запись) — обёртки над `TryGetMember/TrySetMember` с простыми биндерами по имени. Имя ищется в нескольких написаниях (как есть, snake_case, camelCase, PascalCase): Python-алгоритм пишет `security.slow_ema`, TS-порт читает `security.slowEma`, C#-код — `Get<T>("SlowEma")`. Запись идёт в уже существующий вариант, новое свойство сохраняется в snake_case. JS-значения без managed-представления (`Map`, массивы, функции, простые объекты) хранятся как `JSObject` и возвращаются тем же объектом. Для индексатора (`security["fee_factor"]`) прокси отдаёт `proxy[Symbol.for('quantlean.dynamic')]` → `{has, get, set}`, которым пользуется прелюдия (`py.getItem/setItem`). В манифесте такие типы помечены `dynamic`, в d.ts у класса индексная сигнатура `[key: string]: any`. Кастомные данные (`DynamicData`) обслуживаются отдельной веткой (`hasProperty/getProperty/setProperty`), как раньше.
+`Security` inherits `DynamicObject` and stores user properties (`security.feeFactor = 0.00002`, read by the fee model). The type is marked `isDynamicObject` in `Interop.TypeInfo`; when a name is not a member of the type, the proxy calls `Interop.DynamicHas/DynamicGet` (read) and `Interop.DynamicSet` (write) — wrappers over `TryGetMember/TrySetMember` with simple name-based binders. The name is looked up in several spellings (as is, snake_case, camelCase, PascalCase): a Python algorithm writes `security.slow_ema`, the TS port reads `security.slowEma`, C# code — `Get<T>("SlowEma")`. A write goes to the already existing variant; a new property is stored in snake_case. JS values without a managed representation (`Map`, arrays, functions, plain objects) are stored as `JSObject` and returned as the same object. For the indexer (`security["fee_factor"]`) the proxy exposes `proxy[Symbol.for('quantlean.dynamic')]` → `{has, get, set}`, which the prelude uses (`py.getItem/setItem`). In the manifest such types are marked `dynamic`; in the d.ts the class has an index signature `[key: string]: any`. Custom data (`DynamicData`) is served by a separate branch (`hasProperty/getProperty/setProperty`), as before.
 
-## Операторы и массивы дат
+## Operators and date arrays
 
-`Interop.Operator(handle, name, other, kind, reversed)` → `MemberResolver.BinaryOperator`: статический `op_Addition`/`op_Subtraction`/`op_Multiply`/`op_Division` любого из типов операндов (с базовыми типами) с неявными конверсиями аргументов; прокси даёт метод `[Symbol.for('quantlean.operator')](name, other, reversed)`, прелюдия вызывает его из `py.add/sub` для managed-операндов (`SecurityChanges + SecurityChanges`). Массив JS `Date` передаётся как `KIND_DATE_ARRAY = 9` (`Float64Array` миллисекунд → `DateTime[]`, UTC-поля как настенное время), конвертируется в `DateTime[]`/`IEnumerable<DateTime>`/`params` (`dateRules.on([…])`, `universe.expiration([…])`). Строка на месте `Symbol`: `SymbolCache`, иначе `Symbol.Create(ticker, Equity, USA)` (а не `op_Implicit`, который вне кэша строит символ с пустым идентификатором).
+`Interop.Operator(handle, name, other, kind, reversed)` → `MemberResolver.BinaryOperator`: the static `op_Addition`/`op_Subtraction`/`op_Multiply`/`op_Division` of either operand type (including base types) with implicit argument conversions; the proxy provides a method `[Symbol.for('quantlean.operator')](name, other, reversed)`, which the prelude calls from `py.add/sub` for managed operands (`SecurityChanges + SecurityChanges`). A JS `Date` array is passed as `KIND_DATE_ARRAY = 9` (`Float64Array` of milliseconds → `DateTime[]`, UTC fields as wall-clock time) and converts to `DateTime[]`/`IEnumerable<DateTime>`/`params` (`dateRules.on([…])`, `universe.expiration([…])`). A string in place of a `Symbol`: `SymbolCache`, otherwise `Symbol.Create(ticker, Equity, USA)` (rather than `op_Implicit`, which outside the cache builds a symbol with an empty identifier).
 
-## Protected-члены
+## Protected members
 
-В манифест (и в резолвер) входят все protected instance-члены, не только virtual: pythonnet даёт Python-наследникам доступ к protected-членам базы (`self.market_hours_database` в регрессионных алгоритмах), JS-наследники получают то же через `protected` в d.ts. То же для protected static членов (`QCAlgorithm.DataProvider`) и protected полей. Свойство с protected-сеттером (`IndicatorBase.Name { get; protected set; }`) в резолвере — записываемое (`MemberResolver.VisibleSetter`): `this.name = "Jose"` в наследнике `PythonIndicator` работает как в Python.
+The manifest (and the resolver) includes all protected instance members, not only virtual ones: pythonnet gives Python subclasses access to protected members of the base (`self.market_hours_database` in regression algorithms), and JS subclasses get the same through `protected` in the d.ts. The same applies to protected static members (`QCAlgorithm.DataProvider`) and protected fields. A property with a protected setter (`IndicatorBase.Name { get; protected set; }`) is writable in the resolver (`MemberResolver.VisibleSetter`): `this.name = "Jose"` in a `PythonIndicator` subclass works as in Python.
 
-## Запись в read-only член
+## Writing to a read-only member
 
-Если у managed-члена нет сеттера, `set`-ловушка прокси после неудачного `Reflect.set` определяет собственное свойство на JS-объекте (`Reflect.defineProperty(receiver, …)`): Python-алгоритмы свободно затеняют атрибуты экземпляра, и TS-порт ведёт себя так же вместо `TypeError: 'set' on proxy`.
+If a managed member has no setter, the proxy's `set` trap, after a failed `Reflect.set`, defines an own property on the JS object (`Reflect.defineProperty(receiver, …)`): Python algorithms freely shadow instance attributes, and the TS port behaves the same instead of `TypeError: 'set' on proxy`.
 
-## Делегаты как функции
+## Delegates as functions
 
-Managed-делегат, пришедший в JS (`TimeInForce.GoodTilDate` — статическое свойство типа `Func<DateTime, TimeInForce>`), оборачивается в вызываемую функцию с `HANDLE`/`TYPE_ID` (`wrapDelegate`): `TimeInForce.GoodTilDate(expiry)` → `Interop.InvokeDelegate(handle, args, kinds)` → `Marshal.TryConvert` по параметрам `Invoke` → `DynamicInvoke`. При передаче назад в C# функция с `HANDLE` кодируется как handle, а не как JS-callback.
+A managed delegate arriving in JS (`TimeInForce.GoodTilDate` — a static property of type `Func<DateTime, TimeInForce>`) is wrapped in a callable function with `HANDLE`/`TYPE_ID` (`wrapDelegate`): `TimeInForce.GoodTilDate(expiry)` → `Interop.InvokeDelegate(handle, args, kinds)` → `Marshal.TryConvert` against the `Invoke` parameters → `DynamicInvoke`. When passed back to C#, a function with `HANDLE` is encoded as a handle, not as a JS callback.
 
-## Enum как type-аргумент
+## Enum as a type argument
 
-`isTypeRef` принимает и enum-объекты (замороженные объекты значений с `TYPE_ID`), поэтому `new (Lean.type("QuantConnect.Util.CircularQueue`1"))(OrderType, …)` закрывает generic-определение enum-типом; экземпляры и делегаты (с `HANDLE`) type-аргументами не считаются.
+`isTypeRef` also accepts enum objects (frozen value objects with `TYPE_ID`), so `new (Lean.type("QuantConnect.Util.CircularQueue`1"))(OrderType, …)` closes the generic definition with an enum type; instances and delegates (with `HANDLE`) are not treated as type arguments.
 
 ## JSON
 
-`JSON.stringify(managed)` зовёт `toJSON` прокси → `Interop.ToJson` (`JsonConvert.SerializeObject` с конвертерами LEAN: `Symbol` → `{"value","id","permtick"}`); при ошибке сериализации — строковое представление. Это даёт порту `json.JsonConvert.serialize_object(...)` → `JSON.stringify(...)` без расхождения формата с pythonnet.
+`JSON.stringify(managed)` calls the proxy's `toJSON` → `Interop.ToJson` (`JsonConvert.SerializeObject` with LEAN converters: `Symbol` → `{"value","id","permtick"}`); on a serialization error — the string representation. This gives the port `json.JsonConvert.serialize_object(...)` → `JSON.stringify(...)` with no format divergence from pythonnet.
 
-## Статические свойства с сеттером
+## Static properties with a setter
 
-`MarketOnCloseOrder.submissionTimeBuffer = timedelta(minutes=10)`: ленивый корень статических членов перехватывает и `set` — сначала определяет член на классе (`defineStaticMember`), затем `Reflect.set` доходит до `Interop.SetStatic`. Без ловушки присваивание создавало JS-свойство на классе и до C# не доходило (алгоритм молча работал с буфером по умолчанию).
+`MarketOnCloseOrder.submissionTimeBuffer = timedelta(minutes=10)`: the lazy root of static members also intercepts `set` — it first defines the member on the class (`defineStaticMember`), then `Reflect.set` reaches `Interop.SetStatic`. Without the trap the assignment created a JS property on the class and never reached C# (the algorithm silently ran with the default buffer).
 
-## Функции-фильтры (JsFunction.Result)
+## Filter functions (JsFunction.Result)
 
-Функция JS, привязанная к `Func<XFilterUniverse, XFilterUniverse>` (`setFilter(u => u.strikes(-2, 2))`), может вернуть не только вселенную: `null`/`undefined` — вселенная остаётся без фильтра (`OptionFilterReturnsNullRegressionAlgorithm`), массив `Symbol` или элементов вселенной (`OptionUniverse` через `op_Implicit` в `Symbol`) — `universe.WhereContains(list)`. Делегаты `Func1` передают первый аргумент в `Result`, чтобы вернуть его в этих случаях.
+A JS function bound to `Func<XFilterUniverse, XFilterUniverse>` (`setFilter(u => u.strikes(-2, 2))`) may return more than just a universe: `null`/`undefined` — the universe is left unfiltered (`OptionFilterReturnsNullRegressionAlgorithm`); an array of `Symbol` or of universe elements (`OptionUniverse` via `op_Implicit` to `Symbol`) — `universe.WhereContains(list)`. `Func1` delegates pass the first argument to `Result` so that it can be returned in these cases.
 
-## Разрешение перегрузок: уроки
+## Overload resolution: lessons
 
-- Явные type-аргументы generic-метода (`addData(Bitcoin, 'BTC', res)` → `AddData<Bitcoin>(string, Resolution?)`) засчитываются как точные совпадения (+10 каждый), иначе побеждала перегрузка `AddData(Type, Symbol underlying, …)` через неявное `string → Symbol` (оценка 3), а алгоритм получал кастомные данные «с базовым активом» и сидирование через `GetLastKnownPrices` возвращало пусто.
-- Enum-параметр, которому передано число — определённый член перечисления, оценивается 9 (выше `decimal` 8): `ema(symbol, 30, Resolution.Daily)` привязывался к `EMA(Symbol, int, decimal smoothingFactor)` и давал мусор `-6.3e14` вместо `EMA(Symbol, int, Resolution?)`. Число вне перечисления по-прежнему 5.
-- Необязательный параметр без значения по умолчанию (`[Optional]`) получает `default(T)`, а не `Type.Missing`: иначе эмитированный конструктор подкласса получал `System.Reflection.Missing` на месте `Nullable<double>`.
-- `Interop.Equals` (`py.eq`, `equals()`) при разных типах операндов пробует `op_Equality` с неявными преобразованиями: `symbol == optionContract` в Python истинно через `implicit operator Symbol(OptionContract)`.
-- Методы с параметром или результатом `PyObject` (`DynamicSecurityData.Get(Type)` → `PyObject`) исключаются из кандидатов: это Python-обёртки, а `data.get(LinkedData)` должен привязаться к `Get<T>()` с явным type-аргументом.
-- `out`-параметры принимаются (`IsOut`, +1 к оценке), `ref` — нет.
-- JS-функция подходит любому делегату; при равенстве перегрузок предпочитается та, чей результат шире (`Func<Security, IEnumerable<BaseData>>` над `Func<Security, BaseData>`), чтобы функция, возвращающая массив, не привязалась к скалярной перегрузке `FuncSecuritySeeder`.
+- Explicit type arguments of a generic method (`addData(Bitcoin, 'BTC', res)` → `AddData<Bitcoin>(string, Resolution?)`) count as exact matches (+10 each); otherwise the overload `AddData(Type, Symbol underlying, …)` won via the implicit `string → Symbol` (score 3), the algorithm got custom data "with an underlying asset", and seeding via `GetLastKnownPrices` returned nothing.
+- An enum parameter given a number that is a defined member of the enumeration scores 9 (above `decimal` 8): `ema(symbol, 30, Resolution.Daily)` was binding to `EMA(Symbol, int, decimal smoothingFactor)` and produced garbage `-6.3e14` instead of `EMA(Symbol, int, Resolution?)`. A number outside the enumeration still scores 5.
+- An optional parameter without a default value (`[Optional]`) receives `default(T)` rather than `Type.Missing`: otherwise the emitted subclass constructor received `System.Reflection.Missing` in place of `Nullable<double>`.
+- `Interop.Equals` (`py.eq`, `equals()`) with operands of different types tries `op_Equality` with implicit conversions: `symbol == optionContract` is true in Python via `implicit operator Symbol(OptionContract)`.
+- Methods with a `PyObject` parameter or result (`DynamicSecurityData.Get(Type)` → `PyObject`) are excluded from the candidates: they are Python wrappers, and `data.get(LinkedData)` must bind to `Get<T>()` with an explicit type argument.
+- `out` parameters are accepted (`IsOut`, +1 to the score), `ref` are not.
+- A JS function matches any delegate; when overloads tie, the one whose result is wider is preferred (`Func<Security, IEnumerable<BaseData>>` over `Func<Security, BaseData>`) so that a function returning an array does not bind to the scalar `FuncSecuritySeeder` overload.
