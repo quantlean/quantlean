@@ -1,5 +1,5 @@
 {
-  "name": "qc-lean",
+  "name": "quantlean",
   "version": "0.1.0",
   "description": "QuantConnect LEAN engine for Node.js: backtesting and live trading of TypeScript strategies through a WebAssembly build of LEAN, with a lean-cli compatible command line.",
   "author": {
