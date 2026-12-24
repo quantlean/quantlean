@@ -1,9 +1,9 @@
 /**
- * quantlean — QuantConnect LEAN for Node.js (TypeScript strategies, the LEAN engine compiled to WebAssembly, lean-cli compatible CLI `qc-lean`).
+ * quantlean — QuantConnect LEAN for Node.js (TypeScript strategies, the LEAN engine compiled to WebAssembly, lean-cli compatible CLI `quantlean`).
  *
  * Inside a strategy the LEAN API is global and `import ... from 'quantlean'` resolves to it (the strategy loader); this module is what
  * the package exports to ordinary Node code: the live-trading base classes and helpers (`quantlean/live`) and the package version.
- * The command line lives in bin/qc-lean.mjs.
+ * The command line lives in bin/quantlean.mjs.
  */
 import { createRequire } from 'node:module';
 

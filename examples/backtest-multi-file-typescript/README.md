@@ -15,20 +15,20 @@ A strategy split over several files, showing everything the module loader resolv
 and `config/alias.config.ts` (in the project or the workspace) run before it: side effects, an awaited async hook and a
 module alias table.
 
-Note: this example is its own workspace (`lean.json` is created in this folder by `qc-lean init`), so `shared/` and
+Note: this example is its own workspace (`lean.json` is created in this folder by `quantlean init`), so `shared/` and
 `config/` sit next to the strategy.
 
 ## Run
 
 ```bash
 npm install
-npx qc-lean init --language typescript
+npx quantlean init --language typescript
 ```
 
 <!-- test: expect /\[multi-file\] v1.2.0 env=demo secret=loaded/ -->
 <!-- test: expect /<section>equity \$[\d,.]+, orders \d+<\/section>/ -->
 ```bash
-npx qc-lean backtest .
+npx quantlean backtest .
 ```
 
 Type checking with the TypeScript compiler uses the same resolution (`tsconfig.json`: `allowImportingTsExtensions`, `allowJs`
@@ -40,4 +40,4 @@ npx tsc --noEmit -p tsconfig.json
 
 ## CLI reference used
 
-- `qc-lean backtest PROJECT`
+- `quantlean backtest PROJECT`

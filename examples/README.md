@@ -8,7 +8,7 @@ parameters, `tsconfig.json` the type checking against `quantlean/types/globals`.
 Every README is executable documentation: `tests/examples/examples.test.mjs` copies each example, runs the ```bash blocks of
 its README in order and checks the `<!-- test: expect /regex/ -->` assertions above them; blocks marked `<!-- test: network -->`
 only run with `QC_EXAMPLES_NETWORK=1`, `<!-- test: skip -->` blocks never (they need an exchange account or a debugger).
-A second test checks that every command and option of `qc-lean --help` appears in at least one README, so the examples
+A second test checks that every command and option of `quantlean --help` appears in at least one README, so the examples
 are a complete reference of the command line.
 
 Prefixes: `backtest-*` run on historical data, `paper-*` run the live code path against LEAN's paper brokerage with data
@@ -19,8 +19,8 @@ from a module (replay or HTTP adapters), `live-*` run JavaScript brokerages (a s
 ```bash
 cd examples/backtest-basic
 npm install
-npx qc-lean init --language typescript
-npx qc-lean backtest .
+npx quantlean init --language typescript
+npx quantlean backtest .
 ```
 
 ## Examples
@@ -57,15 +57,15 @@ npx qc-lean backtest .
 
 ## Commands not tied to an example
 
-- `qc-lean init [-l|--language typescript]` creates the workspace (`lean.json`, `data/` with the sample data, `storage/`,
+- `quantlean init [-l|--language typescript]` creates the workspace (`lean.json`, `data/` with the sample data, `storage/`,
   `node_modules/quantlean` for the typings); every example starts with it.
-- `qc-lean build [--output DIRECTORY] [--source DIRECTORY] [--configuration Release|Debug] [--skip-publish] [--skip-api] [--verbose]`
+- `quantlean build [--output DIRECTORY] [--source DIRECTORY] [--configuration Release|Debug] [--skip-publish] [--skip-api] [--verbose]`
   compiles the LEAN fork to WebAssembly with the .NET SDK. Package users never need it: the npm tarball ships the prebuilt
   runtime (`runtime/`), built by the CI workflow of the repository (`.github/workflows/ci.yml`) before `npm pack`.
 - Every command accepts `--lean-config FILE` (a configuration file other than the nearest `lean.json`), `--verbose` and `--help`.
 
 ## Writing your own
 
-Copy `backtest-basic`, change `"quantlean": "file:../.."` to the published version, and keep `npx qc-lean init` as the first
+Copy `backtest-basic`, change `"quantlean": "file:../.."` to the published version, and keep `npx quantlean init` as the first
 step in a new folder. The data adapters of `paper-yahoo-finance` and `paper-binance-vision` and the brokerage of
 `live-rest-brokerage-template` are meant to be copied into `modules/` of your workspace.

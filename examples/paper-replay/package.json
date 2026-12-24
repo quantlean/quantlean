@@ -5,9 +5,9 @@
   "description": "Paper trading on replayed historical data: every live command of the CLI (deploy, submit/update/cancel orders, liquidate, add-security, custom commands, stop) against the paper brokerage",
   "type": "module",
   "scripts": {
-    "setup": "qc-lean init --language typescript",
-    "backtest": "qc-lean backtest .",
-    "paper": "qc-lean live deploy . --brokerage \"Paper Trading\" --data-provider-live replay"
+    "setup": "quantlean init --language typescript",
+    "backtest": "quantlean backtest .",
+    "paper": "quantlean live deploy . --brokerage \"Paper Trading\" --data-provider-live replay"
   },
   "dependencies": {
     "quantlean": "file:../.."

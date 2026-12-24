@@ -8,7 +8,7 @@ bar, an indicator `updated` event and custom charts (`plot`). The README also sh
 
 ```bash
 npm install
-npx qc-lean init --language typescript
+npx quantlean init --language typescript
 ```
 
 `--verbose` prints the engine log and, about once a second, a `Backtest step` line with the algorithm time, the progress,
@@ -17,7 +17,7 @@ the equity and the order count, so a long or stuck backtest shows where it is:
 <!-- test: expect /Backtest step/ -->
 <!-- test: expect /slow SMA updated/ -->
 ```bash
-npx qc-lean backtest . --verbose
+npx quantlean backtest . --verbose
 ```
 
 A detached run returns immediately (the backtest keeps running in its own process, a `pid` file sits in the output folder)
@@ -25,12 +25,12 @@ and `logs --follow` tails the log until the run ends:
 
 <!-- test: expect /Successfully started|started the backtest/i -->
 ```bash
-npx qc-lean backtest . --detach --output ./backtests/detached
-npx qc-lean logs --backtest --project . -f
+npx quantlean backtest . --detach --output ./backtests/detached
+npx quantlean logs --backtest --project . -f
 ```
 
 ## CLI reference used
 
-- `qc-lean backtest PROJECT --verbose`
-- `qc-lean backtest PROJECT -d|--detach --output DIRECTORY`
-- `qc-lean logs --backtest --project PROJECT -f|--follow`
+- `quantlean backtest PROJECT --verbose`
+- `quantlean backtest PROJECT -d|--detach --output DIRECTORY`
+- `quantlean logs --backtest --project PROJECT -f|--follow`

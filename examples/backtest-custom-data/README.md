@@ -9,14 +9,14 @@ engine's HTTP client runs on Node), `reader` parses a line into a point with dyn
 
 ```bash
 npm install
-npx qc-lean init --language typescript
+npx quantlean init --language typescript
 ```
 
 <!-- test: expect /custom data end: [1-9] sentiment points/ -->
 ```bash
-npx qc-lean backtest .
+npx quantlean backtest .
 ```
 
 ## CLI reference used
 
-- `qc-lean backtest PROJECT`
+- `quantlean backtest PROJECT`

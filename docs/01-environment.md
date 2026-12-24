@@ -20,7 +20,7 @@ dotnet workload install wasm-tools
 ## Раскладка репозитория
 
 ```
-leanjs/                      # npm-пакет qc-lean (корень)
+leanjs/                      # npm-пакет quantlean (корень)
   lib/engine/                # boot.mjs (старт wasm), worker.mjs (один экземпляр движка на worker_thread),
                              # backtest.mjs (запуск задания и сбор результата), config.mjs (ключи конфигурации LEAN)
   lean/
@@ -59,7 +59,7 @@ dotnet publish -c Release
 
 ## Запуск движка под Node
 
-Рантайм ищется в порядке: `QC_LEAN_RUNTIME` → ключ `engine-runtime` пользовательского конфига → `lean/Lean.Node/bin/Release/net10.0/browser-wasm/AppBundle` (свежая публикация в checkout) → `<пакет>/runtime/` (npm-пакет) (см. `lib/engine/runtime-path.mjs`).
+Рантайм ищется в порядке: `QUANTLEAN_RUNTIME` → ключ `engine-runtime` пользовательского конфига → `lean/Lean.Node/bin/Release/net10.0/browser-wasm/AppBundle` (свежая публикация в checkout) → `<пакет>/runtime/` (npm-пакет) (см. `lib/engine/runtime-path.mjs`).
 
 Быстрая проверка одного C#-алгоритма на данных репозитория LEAN:
 
@@ -76,8 +76,8 @@ node scripts/dev-backtest.mjs BasicTemplateAlgorithm /tmp/bt1
 ## Запуск CLI из репозитория
 
 ```bash
-node bin/qc-lean.mjs --help
-mkdir /tmp/ws && cd /tmp/ws && node /path/to/leanjs/bin/qc-lean.mjs init && node /path/to/leanjs/bin/qc-lean.mjs create-project T && node /path/to/leanjs/bin/qc-lean.mjs backtest T
+node bin/quantlean.mjs --help
+mkdir /tmp/ws && cd /tmp/ws && node /path/to/leanjs/bin/quantlean.mjs init && node /path/to/leanjs/bin/quantlean.mjs create-project T && node /path/to/leanjs/bin/quantlean.mjs backtest T
 ```
 
-Рантайм ищется как и раньше (`QC_LEAN_RUNTIME` → `qc-lean config set engine-runtime …` → `<пакет>/runtime` → `lean/Lean.Node/bin/Release/.../AppBundle`).
+Рантайм ищется как и раньше (`QUANTLEAN_RUNTIME` → `quantlean config set engine-runtime …` → `<пакет>/runtime` → `lean/Lean.Node/bin/Release/.../AppBundle`).

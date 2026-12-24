@@ -1,6 +1,6 @@
 # backtest-report
 
-`qc-lean report` renders the LEAN Report Creator layout (key statistics, returns, drawdown, trades, exposure, crisis
+`quantlean report` renders the LEAN Report Creator layout (key statistics, returns, drawdown, trades, exposure, crisis
 events, parameters) from the result JSON of a backtest into a single HTML file with inline SVG charts. Without
 `--backtest-results` the most recent backtest of the workspace is used.
 
@@ -8,8 +8,8 @@ events, parameters) from the result JSON of a backtest into a single HTML file w
 
 ```bash
 npm install
-npx qc-lean init --language typescript
-npx qc-lean backtest . --backtest-name "report source"
+npx quantlean init --language typescript
+npx quantlean backtest . --backtest-name "report source"
 ```
 
 The report of the latest backtest, then the same with every option. The result file of a run is
@@ -18,8 +18,8 @@ The report of the latest backtest, then the same with every option. The result f
 
 <!-- test: expect /Successfully generated report|report.*html/i -->
 ```bash
-npx qc-lean report
-npx qc-lean report --backtest-results "$(ls -d backtests/*/ | tail -1)backtestreport.json" --report-destination report/report.html --strategy-name "Reported EMA cross" --strategy-version "1.0" --strategy-description "Fast/slow EMA crossover on SPY minute bars" --css report/extra.css --overwrite --verbose
+npx quantlean report
+npx quantlean report --backtest-results "$(ls -d backtests/*/ | tail -1)backtestreport.json" --report-destination report/report.html --strategy-name "Reported EMA cross" --strategy-version "1.0" --strategy-description "Fast/slow EMA crossover on SPY minute bars" --css report/extra.css --overwrite --verbose
 ls -la report/
 ```
 
@@ -29,9 +29,9 @@ results of a live deployment next to the backtest (see `../paper-replay`):
 
 <!-- test: skip -->
 ```bash
-npx qc-lean report --backtest-results "$(ls -d backtests/*/ | tail -1)backtestreport.json" --report-destination report/custom.html --html my-template.html --pdf --overwrite
+npx quantlean report --backtest-results "$(ls -d backtests/*/ | tail -1)backtestreport.json" --report-destination report/custom.html --html my-template.html --pdf --overwrite
 ```
 
 ## CLI reference used
 
-- `qc-lean report [--backtest-results FILE] [--live-results FILE] [--report-destination FILE] [--css FILE] [--html FILE] [--strategy-name TEXT] [--strategy-version TEXT] [--strategy-description TEXT] [--overwrite] [--pdf] [--lean-config FILE] [--verbose]`
+- `quantlean report [--backtest-results FILE] [--live-results FILE] [--report-destination FILE] [--css FILE] [--html FILE] [--strategy-name TEXT] [--strategy-version TEXT] [--strategy-description TEXT] [--overwrite] [--pdf] [--lean-config FILE] [--verbose]`

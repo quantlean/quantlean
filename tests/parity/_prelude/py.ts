@@ -135,7 +135,7 @@ export function getItem(container: unknown, key: unknown): any {
   return o[String(key)];
 }
 
-const DYNAMIC: unique symbol = Symbol.for('qc-lean.dynamic') as any;
+const DYNAMIC: unique symbol = Symbol.for('quantlean.dynamic') as any;
 type DynamicStore = { has(name: string): boolean; get(name: string): unknown; set(name: string, value: unknown): void };
 /** the DynamicObject property store of a managed proxy (Security), undefined for other values */
 function dynamicOf(o: unknown): DynamicStore | undefined {
@@ -716,7 +716,7 @@ export const raise = (kind: string, message?: unknown) => new PyError(kind, mess
 // ---------------------------------------------------------------- arithmetic over mixed Date / TimeSpan / number operands
 
 const isSpan = (x: unknown): x is TimeSpan => typeof x === 'object' && x !== null && typeof (x as AnyRec).totalMilliseconds === 'number' && !(x instanceof Date);
-const OPERATOR: unique symbol = Symbol.for('qc-lean.operator') as any;
+const OPERATOR: unique symbol = Symbol.for('quantlean.operator') as any;
 type Operand = { [OPERATOR]: (name: string, other: unknown, reversed: boolean) => unknown };
 /** a user-defined operator of a managed operand (SecurityChanges + SecurityChanges, TimeSpan * 2): the proxy forwards to op_Addition & co. */
 function managedOperator(name: string, a: unknown, b: unknown): any {

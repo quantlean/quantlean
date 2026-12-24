@@ -5,8 +5,8 @@
   "description": "Multi-file TypeScript projects: imports with or without extensions, barrels, .tsx, JSON, workspace shared folders, .env files and config hooks",
   "type": "module",
   "scripts": {
-    "setup": "qc-lean init --language typescript",
-    "backtest": "qc-lean backtest .",
+    "setup": "quantlean init --language typescript",
+    "backtest": "quantlean backtest .",
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {

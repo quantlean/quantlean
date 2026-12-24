@@ -1,5 +1,5 @@
 /**
- * Phase 10 acceptance: `npm pack` → `npm install -g` of the tarball into a throwaway prefix → the installed `qc-lean`
+ * Phase 10 acceptance: `npm pack` → `npm install -g` of the tarball into a throwaway prefix → the installed `quantlean`
  * runs init / create-project / backtest / live deploy without the .NET SDK or this checkout on the PATH.
  * Slow (installs the Babel dependencies from the registry): QC_DIST_TEST=0 skips it.
  */
@@ -18,7 +18,7 @@ const cleanPath = [nodeDir, '/usr/local/bin', '/usr/bin', '/bin'].join(path.deli
 
 let scratch, prefix, workspace, home, tarball, cli, pkgDir;
 const sh = (cmd, args, opts = {}) => {
-  const r = spawnSync(cmd, args, { cwd: opts.cwd ?? workspace, encoding: 'utf8', timeout: opts.timeout ?? 10 * 60 * 1000, env: { ...process.env, PATH: cleanPath, QC_LEAN_HOME: home, QC_LEAN_RUNTIME: '', ...(opts.env ?? {}) } });
+  const r = spawnSync(cmd, args, { cwd: opts.cwd ?? workspace, encoding: 'utf8', timeout: opts.timeout ?? 10 * 60 * 1000, env: { ...process.env, PATH: cleanPath, QUANTLEAN_HOME: home, QUANTLEAN_RUNTIME: '', ...(opts.env ?? {}) } });
   return { code: r.status, stdout: r.stdout, stderr: r.stderr, out: `${r.stdout}\n${r.stderr}` };
 };
 const qc = (args, opts = {}) => sh(process.execPath, [cli, ...args], opts);
@@ -26,7 +26,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 describe.skipIf(process.env.QC_DIST_TEST === '0')('npm pack + install -g', () => {
   beforeAll(() => {
-    scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'qc-lean-dist-'));
+    scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'quantlean-dist-'));
     prefix = path.join(scratch, 'prefix');
     workspace = path.join(scratch, 'ws');
     home = path.join(scratch, 'home');
@@ -42,8 +42,8 @@ describe.skipIf(process.env.QC_DIST_TEST === '0')('npm pack + install -g', () =>
     const install = spawnSync('npm', ['install', '-g', '--prefix', prefix, '--no-fund', '--no-audit', tarball], { cwd: scratch, encoding: 'utf8', timeout: 10 * 60 * 1000, env: { ...process.env, npm_config_update_notifier: 'false' } });
     if (install.status !== 0) throw new Error(`npm install -g failed: ${install.stdout}\n${install.stderr}`);
     pkgDir = path.join(prefix, 'lib', 'node_modules', 'quantlean');
-    cli = path.join(pkgDir, 'bin', 'qc-lean.mjs');
-    expect(fs.existsSync(path.join(prefix, 'bin', 'qc-lean'))).toBe(true);
+    cli = path.join(pkgDir, 'bin', 'quantlean.mjs');
+    expect(fs.existsSync(path.join(prefix, 'bin', 'quantlean'))).toBe(true);
   }, 15 * 60 * 1000);
 
   afterAll(() => {
@@ -60,9 +60,9 @@ describe.skipIf(process.env.QC_DIST_TEST === '0')('npm pack + install -g', () =>
     expect(fs.existsSync(path.join(pkgDir, 'lean'))).toBe(false);
     expect(fs.existsSync(path.join(pkgDir, 'runtime', 'docs'))).toBe(false);
     const version = JSON.parse(fs.readFileSync(path.join(repoRoot, 'package.json'), 'utf8')).version;
-    expect(qc(['--version']).stdout.trim()).toBe(`qc-lean, version ${version}`);
+    expect(qc(['--version']).stdout.trim()).toBe(`quantlean, version ${version}`);
     // the global bin shim works too
-    const shim = sh(path.join(prefix, 'bin', 'qc-lean'), ['--version']);
+    const shim = sh(path.join(prefix, 'bin', 'quantlean'), ['--version']);
     expect(shim.code, shim.out).toBe(0);
     expect(sh('sh', ['-c', 'command -v dotnet']).code).not.toBe(0);
   });

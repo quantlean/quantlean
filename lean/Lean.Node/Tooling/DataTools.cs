@@ -20,8 +20,8 @@ using QuantConnect.Util;
 namespace QuantConnect.Node.Tooling
 {
     /// <summary>
-    /// Data tooling of the CLI run inside the wasm engine: LEAN's RandomDataGenerator (`qc-lean data generate`) and
-    /// LeanDataWriter for bars/ticks a JavaScript data provider downloaded (`qc-lean data download`).
+    /// Data tooling of the CLI run inside the wasm engine: LEAN's RandomDataGenerator (`quantlean data generate`) and
+    /// LeanDataWriter for bars/ticks a JavaScript data provider downloaded (`quantlean data download`).
     /// </summary>
     public static class DataTools
     {

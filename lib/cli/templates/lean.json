@@ -1,7 +1,7 @@
 {
-  // qc-lean workspace configuration. The format is LEAN's Launcher/config.json: the engine's C# Config reads it as is,
+  // quantlean workspace configuration. The format is LEAN's Launcher/config.json: the engine's C# Config reads it as is,
   // the CLI adds the per-run keys (algorithm, output folder, parameters) and the Node engine handlers on top.
-  // Environment names can be anything; "backtesting" and "live-paper" are used by `qc-lean backtest` and `qc-lean live deploy`.
+  // Environment names can be anything; "backtesting" and "live-paper" are used by `quantlean backtest` and `quantlean live deploy`.
 
   // folder with the market data in LEAN's layout (data/equity/usa/minute/spy/..., data/market-hours/...)
   "data-folder": "data",

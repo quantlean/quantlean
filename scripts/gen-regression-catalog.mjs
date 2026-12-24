@@ -5,7 +5,7 @@ import os from 'node:os';
 import { runEngineJob } from '../lib/engine/backtest.mjs';
 import { buildEngineConfig } from '../lib/engine/config.mjs';
 
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'qc-lean-catalog-'));
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'quantlean-catalog-'));
 const config = buildEngineConfig({ dataFolder: path.resolve('lean/upstream/Data'), outputDir: tmp, algorithmTypeName: 'BasicTemplateAlgorithm' });
 const catalog = await runEngineJob({ config, job: 'regression-catalog', onLog: (l, m) => { if (l === 'error') console.error(m); } });
 const out = path.resolve('tests/regression/catalog.json');

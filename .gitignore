@@ -13,7 +13,7 @@ lean/**/.vs/
 lean/**/*.user
 lean/**/TestResults/
 
-# build output of `qc-lean build` (shipped in the npm tarball, never committed)
+# build output of `quantlean build` (shipped in the npm tarball, never committed)
 runtime/
 
 # test and example artifacts

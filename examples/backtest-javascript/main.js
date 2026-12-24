@@ -1,4 +1,4 @@
-// Plain JavaScript works too: the LEAN API is global, the entry file may be main.js (or .mjs/.cjs; `qc-lean backtest
+// Plain JavaScript works too: the LEAN API is global, the entry file may be main.js (or .mjs/.cjs; `quantlean backtest
 // ./main.js` also works). JSDoc gives editors the types from quantlean/types/globals.
 /** @typedef {import('quantlean/types/globals')} Globals */
 

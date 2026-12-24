@@ -1,5 +1,5 @@
 // Paper trades SPY and AAPL on minute bars polled from Yahoo Finance (modules/yahoo.data.ts). In a backtest the same code
-// runs on the data folder (fill it with `qc-lean data download --data-provider-historical yahoo ...`, see README).
+// runs on the data folder (fill it with `quantlean data download --data-provider-historical yahoo ...`, see README).
 export class YahooPaper extends QCAlgorithm {
   private symbols: QCSymbol[] = [];
   private bars = 0;

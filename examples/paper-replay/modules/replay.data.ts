@@ -2,7 +2,7 @@
 // clock (one engine step per minute bar, hourly pulses outside market hours). The engine time follows the data, so a paper
 // deployment replays a historical week with the live code path (PaperBrokerage, commands, live results).
 //   REPLAY_START / REPLAY_END  ISO dates of the exchange calendar days to replay (default 2013-10-07 .. 2013-10-11)
-//   REPLAY_HOLD=1              keep the deployment running after the last bar until `qc-lean live stop`
+//   REPLAY_HOLD=1              keep the deployment running after the last bar until `quantlean live stop`
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { LeanDataProvider, readLeanCsv, zonedTimeToUtc } from 'quantlean/live';
@@ -52,7 +52,7 @@ export default class ReplayDataProvider extends LeanDataProvider {
     if (!this.hold) this.engine.stop();
   }
 
-  /** `qc-lean data download --data-provider-historical replay`: minute bars of an equity from another LEAN data folder (REPLAY_SOURCE) */
+  /** `quantlean data download --data-provider-historical replay`: minute bars of an equity from another LEAN data folder (REPLAY_SOURCE) */
   async getHistory(request: HistoryRequestSnapshot): Promise<HistoryAnswer> {
     if (request.symbol.securityType !== 'Equity' || request.resolution !== 'Minute') return null;
     const source = process.env.REPLAY_SOURCE ?? this.engine.dataFolder;

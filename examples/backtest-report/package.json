@@ -2,12 +2,12 @@
   "name": "quantlean-example-backtest-report",
   "version": "0.1.0",
   "private": true,
-  "description": "The HTML report of a backtest: every qc-lean report option, custom CSS and template, PDF",
+  "description": "The HTML report of a backtest: every quantlean report option, custom CSS and template, PDF",
   "type": "module",
   "scripts": {
-    "setup": "qc-lean init --language typescript",
-    "backtest": "qc-lean backtest .",
-    "report": "qc-lean report --report-destination report/report.html --overwrite"
+    "setup": "quantlean init --language typescript",
+    "backtest": "quantlean backtest .",
+    "report": "quantlean report --report-destination report/report.html --overwrite"
   },
   "dependencies": {
     "quantlean": "file:../.."

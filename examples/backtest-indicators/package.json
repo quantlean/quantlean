@@ -5,8 +5,8 @@
   "description": "Indicators (SMA, EMA, RSI, Bollinger), warm-up, indicator events and charts; --verbose step lines and detached runs",
   "type": "module",
   "scripts": {
-    "setup": "qc-lean init --language typescript",
-    "backtest": "qc-lean backtest . --verbose"
+    "setup": "quantlean init --language typescript",
+    "backtest": "quantlean backtest . --verbose"
   },
   "dependencies": {
     "quantlean": "file:../.."

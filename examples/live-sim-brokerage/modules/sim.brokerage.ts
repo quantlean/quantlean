@@ -3,7 +3,7 @@
 // disconnects (QC_SIM_SCENARIO=disconnect:<at ms>:<for ms|never>) and an automatic stop after QC_SIM_DURATION_MS.
 //
 // What the CLI derives from this class:
-//   static brokerageName            → `qc-lean live deploy --brokerage "Sim Exchange"`
+//   static brokerageName            → `quantlean live deploy --brokerage "Sim Exchange"`
 //   static options                  → `--sim-latency-ms`, `--sim-api-key` flags (else env SIM_LATENCY_MS/SIM_API_KEY, else lean.json
 //                                     "sim-exchange-sim-api-key", else the default, else a prompt)
 //   static testnet / endpoints      → `--testnet` / `--no-testnet` (env SIM_EXCHANGE_TESTNET, lean.json "sim-exchange-testnet"),
@@ -23,7 +23,7 @@ export default class SimBrokerage extends LeanBrokerage {
     { name: 'sim-api-key', env: 'SIM_API_KEY', secret: true, default: 'demo', help: 'API key of the simulated exchange' },
   ];
   static reconcileOnReconnect = true;
-  // `qc-lean live deploy --testnet` (or SIM_EXCHANGE_TESTNET=true, "sim-exchange-testnet" in lean.json) → this.isTestnet / this.endpoint
+  // `quantlean live deploy --testnet` (or SIM_EXCHANGE_TESTNET=true, "sim-exchange-testnet" in lean.json) → this.isTestnet / this.endpoint
   static testnet = true;
   static endpoints = {
     live: { rest: 'https://api.sim.exchange', ws: 'wss://stream.sim.exchange' },

@@ -1,4 +1,4 @@
-# Документация qc-lean (LEAN → Node.js)
+# Документация quantlean (LEAN → Node.js)
 
 Исходный план — [`../PLAN.md`](../PLAN.md). Здесь — то, как план реализуется на практике: окружение, принятые решения и отклонения от плана, методика разработки через тесты и журнал шагов.
 
@@ -10,7 +10,7 @@
 | [04-lean-patches.md](04-lean-patches.md) | Все правки форка LEAN (ветка `node`), по файлам, с причиной каждой |
 | [05-worklog.md](05-worklog.md) | Хронологический журнал шагов: что сделано, что проверено, что сломалось и как починено |
 | [06-bridge.md](06-bridge.md) | Мост JS ↔ C#: протокол, прокси-классы, разрешение перегрузок, обёртка алгоритма, время жизни объектов, имена в TS |
-| [07-cli.md](07-cli.md) | CLI `qc-lean` (init, create-project, backtest, logs, config), ClientLoader (Babel, require-прокси, .env, config/*.config), отладка через inspector |
+| [07-cli.md](07-cli.md) | CLI `quantlean` (init, create-project, backtest, logs, config), ClientLoader (Babel, require-прокси, .env, config/*.config), отладка через inspector |
 | [08-parity-corpus.md](08-parity-corpus.md) | Корпус паритета Python → TS: объём, конвейер «py2ts → tsc → прогон», что делает транслятор, дыры моста, найденные корпусом |
 | [09-live.md](09-live.md) | Live-контур фазы 7: шаговый цикл без потоков (RunAsync + гейт), JS-провайдеры данных, PaperBrokerage, команды, паритет replay ↔ бэктест, CLI `live` |
 | [10-brokerage.md](10-brokerage.md) | Брокер на JS (фаза 8): `LeanBrokerage`, транспорт-воркер, SyncBridge (SAB + Atomics), асинхронные ордера, события, сверка, kill switch, динамические флаги CLI, симулятор биржи |

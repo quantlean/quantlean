@@ -1,4 +1,4 @@
-// Run with `qc-lean research . --script`: the default export receives a QuantBook (the LEAN API is global).
+// Run with `quantlean research . --script`: the default export receives a QuantBook (the LEAN API is global).
 // A QuantBook has no clock of its own: ask for history by dates.
 export default async function main(qb: QuantBook) {
   const spy = qb.addEquity('SPY', Resolution.Daily).symbol;

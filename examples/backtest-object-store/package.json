@@ -5,8 +5,8 @@
   "description": "The object store: settings read by the strategy, results written for later runs, and the object-store CLI commands",
   "type": "module",
   "scripts": {
-    "setup": "qc-lean init --language typescript",
-    "backtest": "qc-lean backtest ."
+    "setup": "quantlean init --language typescript",
+    "backtest": "quantlean backtest ."
   },
   "dependencies": {
     "quantlean": "file:../.."

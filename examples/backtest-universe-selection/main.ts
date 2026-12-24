@@ -1,5 +1,5 @@
 // A coarse universe: every day LEAN hands the CoarseFundamental rows (price, volume, dollar volume) of all equities in the
-// data folder to the selection function, which returns the symbols to hold. The data comes from `qc-lean data generate
+// data folder to the selection function, which returns the symbols to hold. The data comes from `quantlean data generate
 // --include-coarse` (random tickers, see README), so the exact tickers change with --random-seed.
 export class CoarseTopDollarVolume extends QCAlgorithm {
   private readonly count = 3;

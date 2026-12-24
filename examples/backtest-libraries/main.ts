@@ -1,4 +1,4 @@
-// Strategies import npm packages installed in the project (qc-lean library add PROJECT NAME) and local library folders
+// Strategies import npm packages installed in the project (quantlean library add PROJECT NAME) and local library folders
 // added as file: dependencies, like any Node module.
 import ms from 'ms';
 import { pctChange, Streak } from 'trading-utils';

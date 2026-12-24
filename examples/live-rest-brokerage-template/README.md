@@ -16,7 +16,7 @@ create API keys there, and run on the testnet first.
 
 ```bash
 npm install
-npx qc-lean init --language typescript
+npx quantlean init --language typescript
 ```
 
 Type-check the adapter against the `quantlean/types/live` contract:
@@ -31,18 +31,18 @@ candles. Not run by the test suite (it needs an exchange account):
 
 <!-- test: skip -->
 ```bash
-npx qc-lean live deploy . --brokerage "REST Exchange" --rest-api-key "$REST_API_KEY" --rest-api-secret "$REST_API_SECRET" --rest-poll-ms 1000 --rest-recv-window 5000 --testnet --data-provider-live binance --output ./live/rest --detach --verbose
-npx qc-lean logs --live --project . --follow
+npx quantlean live deploy . --brokerage "REST Exchange" --rest-api-key "$REST_API_KEY" --rest-api-secret "$REST_API_SECRET" --rest-poll-ms 1000 --rest-recv-window 5000 --testnet --data-provider-live binance --output ./live/rest --detach --verbose
+npx quantlean logs --live --project . --follow
 ```
 
 Without keys the deployment fails fast with the message of `connect()`:
 
 <!-- test: expect /rest-api-key and --rest-api-secret are required|REST Exchange/ -->
 ```bash
-QC_LEAN_NO_PROMPT=1 npx qc-lean live deploy . --brokerage "REST Exchange" --rest-api-key "" --rest-api-secret "" --testnet --data-provider-live binance --output ./live/rest-fail || true
+QUANTLEAN_NO_PROMPT=1 npx quantlean live deploy . --brokerage "REST Exchange" --rest-api-key "" --rest-api-secret "" --testnet --data-provider-live binance --output ./live/rest-fail || true
 ```
 
 ## CLI reference used
 
-- `qc-lean live deploy PROJECT --brokerage NAME --<option> VALUE ... --testnet --data-provider-live MODULE [--output DIRECTORY] [-d] [--verbose]`
-- `qc-lean logs --live --project PROJECT --follow`
+- `quantlean live deploy PROJECT --brokerage NAME --<option> VALUE ... --testnet --data-provider-live MODULE [--output DIRECTORY] [-d] [--verbose]`
+- `quantlean logs --live --project PROJECT --follow`

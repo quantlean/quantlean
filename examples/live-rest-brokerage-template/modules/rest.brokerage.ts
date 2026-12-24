@@ -3,7 +3,7 @@
 // reconciliation) is what every LeanBrokerage needs. The request signing follows the common "HMAC-SHA256 of the query
 // string with the secret, key in a header" scheme (Binance-style); change `sign()` for another scheme.
 //
-// Run: qc-lean live deploy . --brokerage "REST Exchange" --rest-api-key KEY --rest-api-secret SECRET --testnet --data-provider-live <module>
+// Run: quantlean live deploy . --brokerage "REST Exchange" --rest-api-key KEY --rest-api-secret SECRET --testnet --data-provider-live <module>
 // Settings also come from env (REST_API_KEY, REST_API_SECRET) or lean.json ("rest-exchange-rest-api-key", ...).
 import { createHmac } from 'node:crypto';
 import { LeanBrokerage } from 'quantlean/live';

@@ -5,8 +5,8 @@
   "description": "A JavaScript brokerage (LeanBrokerage) with static options as CLI flags, testnet mode and reconnection, trading a simulated exchange",
   "type": "module",
   "scripts": {
-    "setup": "qc-lean init --language typescript",
-    "live": "qc-lean live deploy . --brokerage \"Sim Exchange\" --sim-api-key demo --testnet"
+    "setup": "quantlean init --language typescript",
+    "live": "quantlean live deploy . --brokerage \"Sim Exchange\" --sim-api-key demo --testnet"
   },
   "dependencies": {
     "quantlean": "file:../.."

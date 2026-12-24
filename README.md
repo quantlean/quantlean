@@ -1,6 +1,6 @@
-# qc-lean
+# quantlean
 
-[QuantConnect LEAN](https://github.com/QuantConnect/Lean) for Node.js: backtest, optimize and live-trade **TypeScript strategies** with the real LEAN engine, running as WebAssembly inside Node. No Docker, no .NET SDK, no Python: `npm install -g quantlean` is the whole setup (the package ships the prebuilt WebAssembly engine; the command is `qc-lean`).
+[QuantConnect LEAN](https://github.com/QuantConnect/Lean) for Node.js: backtest, optimize and live-trade **TypeScript strategies** with the real LEAN engine, running as WebAssembly inside Node. No Docker, no .NET SDK, no Python: `npm install -g quantlean` is the whole setup (the package ships the prebuilt WebAssembly engine; the command is `quantlean`).
 
 - The full LEAN engine (algorithm framework, securities, indicators, brokerage models, result handlers) compiled to wasm with the .NET `browser-wasm` runtime and loaded in a worker thread.
 - Strategies are TypeScript (or JavaScript) classes extending `QCAlgorithm`, with the complete LEAN API typed in `types/globals.d.ts` (generated from the engine's own metadata and XML docs).
@@ -20,9 +20,9 @@ The engine is a patched LEAN (patches are conditional on running in wasm and kee
 ```bash
 npm install -g quantlean
 mkdir my-quant && cd my-quant
-qc-lean init --language typescript      # lean.json, data/ with sample data, tsconfig for the LEAN typings
-qc-lean create-project "My Project"     # My Project/main.ts, config.json, research.ipynb placeholder
-qc-lean backtest "My Project"           # → My Project/backtests/<timestamp>/ with LEAN result files
+quantlean init --language typescript      # lean.json, data/ with sample data, tsconfig for the LEAN typings
+quantlean create-project "My Project"     # My Project/main.ts, config.json, research.ipynb placeholder
+quantlean backtest "My Project"           # → My Project/backtests/<timestamp>/ with LEAN result files
 ```
 
 The generated `main.ts`:
@@ -47,30 +47,30 @@ export class MyProject extends QCAlgorithm {
 }
 ```
 
-Every LEAN type is a global (`QCAlgorithm`, `Resolution`, `Slice`, `SimpleMovingAverage`, `OrderStatus`, ...), with camelCase members as in LEAN's Python API; `import { ... } from 'qc-lean'` works too. The engine runs each backtest in its own worker thread, so an infinite loop or a crash in a strategy never takes the CLI down.
+Every LEAN type is a global (`QCAlgorithm`, `Resolution`, `Slice`, `SimpleMovingAverage`, `OrderStatus`, ...), with camelCase members as in LEAN's Python API; `import { ... } from 'quantlean'` works too. The engine runs each backtest in its own worker thread, so an infinite loop or a crash in a strategy never takes the CLI down.
 
 ## Commands
 
 | Command | Description |
 |---|---|
-| `qc-lean init [--language typescript\|javascript]` | Create a workspace: `lean.json`, `data/` (sample SPY data, market hours, symbol properties), TypeScript configuration. |
-| `qc-lean create-project NAME` | Create a project with a sample strategy and `config.json`. |
-| `qc-lean backtest PROJECT [--output DIR] [--parameter NAME VALUE]... [--debug local-platform] [-d]` | Run a backtest; results in `PROJECT/backtests/<timestamp>/`. |
-| `qc-lean optimize PROJECT [--strategy "Grid Search"\|"Euler Search"] [--target "Sharpe Ratio"] [--target-direction max\|min] [--parameter NAME MIN MAX STEP]... [--constraint "Drawdown < 0.25"]... [--estimate] [--max-concurrent-backtests N]` | Parameter optimization with LEAN's Grid and Euler search strategies, backtests running in parallel workers; results in `PROJECT/optimizations/<timestamp>/`. |
-| `qc-lean live deploy PROJECT --brokerage NAME --data-provider-live NAME [--testnet] [--verbose] [-d]` | Live trading with a JavaScript brokerage and data feed module (`Paper Trading` and `replay` are built in); `--testnet` targets the sandbox of a brokerage that declares one, `--verbose` prints a step line every second. |
-| `qc-lean live stop\|liquidate\|submit-order\|cancel-order\|update-order PROJECT ...` | Control a running deployment through command files, like lean-cli. |
-| `qc-lean data generate --start yyyyMMdd --symbol-count N [--resolution Minute] [--security-type Equity] ...` | Random market data with LEAN's RandomDataGenerator. |
-| `qc-lean data download --data-provider-historical MODULE --ticker A,B --resolution Minute --start yyyyMMdd [--end yyyyMMdd]` | Historical data from a JavaScript data provider module written as LEAN zip files into `data/`. |
-| `qc-lean data import --file spy.csv --ticker SPY --resolution Daily [--security-type Equity] [--map "time=Date,close=Adj Close"] [--timezone UTC]` | A CSV, JSON, JSONL, Parquet or Excel dataset (text files may be `.gz`; columns recognized by name: time/date, open, high, low, close, volume, bid/ask sides, price) streamed in batches and written as LEAN zip files into `data/`; `--verbose` shows the progress. |
-| `qc-lean logs [--backtest\|--live\|--optimization] [--project NAME]` | Show the latest log. |
-| `qc-lean config set\|get\|list\|unset` | User settings (`default-language`, `engine-runtime`, ...). |
-| `qc-lean research PROJECT [--script]` | A Node REPL with the LEAN API as globals and `qb`, a QuantBook, on the engine; `--script` runs the project's `research.ts`. |
-| `qc-lean report [--backtest-results FILE] [--report-destination FILE] [--pdf]` | HTML report of a backtest in the LEAN Report Creator layout with SVG charts (PDF with Playwright). |
-| `qc-lean object-store get\|set\|list\|delete\|properties KEY` | The local object store (`storage/`), shared with `this.objectStore` of strategies. |
-| `qc-lean library add\|remove PROJECT NAME` | npm packages (or local folders) as project dependencies, importable from strategies. |
-| `qc-lean build` | Rebuild the wasm engine from a source checkout (needs the .NET 10 SDK; not needed for using the package). |
+| `quantlean init [--language typescript\|javascript]` | Create a workspace: `lean.json`, `data/` (sample SPY data, market hours, symbol properties), TypeScript configuration. |
+| `quantlean create-project NAME` | Create a project with a sample strategy and `config.json`. |
+| `quantlean backtest PROJECT [--output DIR] [--parameter NAME VALUE]... [--debug local-platform] [-d]` | Run a backtest; results in `PROJECT/backtests/<timestamp>/`. |
+| `quantlean optimize PROJECT [--strategy "Grid Search"\|"Euler Search"] [--target "Sharpe Ratio"] [--target-direction max\|min] [--parameter NAME MIN MAX STEP]... [--constraint "Drawdown < 0.25"]... [--estimate] [--max-concurrent-backtests N]` | Parameter optimization with LEAN's Grid and Euler search strategies, backtests running in parallel workers; results in `PROJECT/optimizations/<timestamp>/`. |
+| `quantlean live deploy PROJECT --brokerage NAME --data-provider-live NAME [--testnet] [--verbose] [-d]` | Live trading with a JavaScript brokerage and data feed module (`Paper Trading` and `replay` are built in); `--testnet` targets the sandbox of a brokerage that declares one, `--verbose` prints a step line every second. |
+| `quantlean live stop\|liquidate\|submit-order\|cancel-order\|update-order PROJECT ...` | Control a running deployment through command files, like lean-cli. |
+| `quantlean data generate --start yyyyMMdd --symbol-count N [--resolution Minute] [--security-type Equity] ...` | Random market data with LEAN's RandomDataGenerator. |
+| `quantlean data download --data-provider-historical MODULE --ticker A,B --resolution Minute --start yyyyMMdd [--end yyyyMMdd]` | Historical data from a JavaScript data provider module written as LEAN zip files into `data/`. |
+| `quantlean data import --file spy.csv --ticker SPY --resolution Daily [--security-type Equity] [--map "time=Date,close=Adj Close"] [--timezone UTC]` | A CSV, JSON, JSONL, Parquet or Excel dataset (text files may be `.gz`; columns recognized by name: time/date, open, high, low, close, volume, bid/ask sides, price) streamed in batches and written as LEAN zip files into `data/`; `--verbose` shows the progress. |
+| `quantlean logs [--backtest\|--live\|--optimization] [--project NAME]` | Show the latest log. |
+| `quantlean config set\|get\|list\|unset` | User settings (`default-language`, `engine-runtime`, ...). |
+| `quantlean research PROJECT [--script]` | A Node REPL with the LEAN API as globals and `qb`, a QuantBook, on the engine; `--script` runs the project's `research.ts`. |
+| `quantlean report [--backtest-results FILE] [--report-destination FILE] [--pdf]` | HTML report of a backtest in the LEAN Report Creator layout with SVG charts (PDF with Playwright). |
+| `quantlean object-store get\|set\|list\|delete\|properties KEY` | The local object store (`storage/`), shared with `this.objectStore` of strategies. |
+| `quantlean library add\|remove PROJECT NAME` | npm packages (or local folders) as project dependencies, importable from strategies. |
+| `quantlean build` | Rebuild the wasm engine from a source checkout (needs the .NET 10 SDK; not needed for using the package). |
 
-`qc-lean COMMAND --help` lists every option. Project layout, `config.json` parameters (`this.getParameter('name')`), `lean.json` and the `backtests/`, `live/`, `optimizations/` folders follow lean-cli so projects can move between the two.
+`quantlean COMMAND --help` lists every option. Project layout, `config.json` parameters (`this.getParameter('name')`), `lean.json` and the `backtests/`, `live/`, `optimizations/` folders follow lean-cli so projects can move between the two.
 
 ## Writing brokerages and data feeds
 
@@ -85,7 +85,7 @@ export default class MyData implements LeanDataProvider {
   initialize(engine: LiveEngine) { this.engine = engine; }
   subscribe(sub: LiveSubscription) { /* start a stream, then this.engine.pushTradeBars(sub.symbolId, bars) */ }
   unsubscribe(sub: LiveSubscription) {}
-  // optional: lets `qc-lean data download --data-provider-historical my` use this module
+  // optional: lets `quantlean data download --data-provider-historical my` use this module
   async getHistory(request) { return null; }
 }
 ```
@@ -128,7 +128,7 @@ The design, the patch list, the test strategy and the work log are documented in
 ## Development
 
 ```bash
-git clone https://github.com/qc-lean/leanjs && cd leanjs && npm install
+git clone https://github.com/leanjs-dev/leanjs && cd leanjs && npm install
 node scripts/apply-patches.mjs      # clones LEAN into lean/upstream and applies lean/patches
 npm run build:runtime               # dotnet publish → runtime/ (needs the .NET 10 SDK with the wasm-tools workload)
 npm run gen:api                     # api-manifest.json + types/globals.d.ts from the published assemblies

@@ -11,7 +11,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const problems = [];
 const need = (rel, why) => { if (!fs.existsSync(path.join(root, rel))) problems.push(`${rel} is missing (${why})`); };
 
-need('runtime/_framework/dotnet.js', 'run "npm run build:runtime" (qc-lean build) first');
+need('runtime/_framework/dotnet.js', 'run "npm run build:runtime" (quantlean build) first');
 need('runtime/_framework/dotnet.native.wasm', 'incomplete runtime: run "npm run build:runtime"');
 need('runtime/_framework/dotnet.boot.js', 'incomplete runtime: run "npm run build:runtime"');
 need('api-manifest.json', 'run "npm run gen:api"');
@@ -37,7 +37,7 @@ if (fs.existsSync(path.join(root, 'api-manifest.json')) && fs.existsSync(path.jo
 }
 
 if (problems.length) {
-  console.error('qc-lean check-dist: the package is not ready to pack:\n  - ' + problems.join('\n  - '));
+  console.error('quantlean check-dist: the package is not ready to pack:\n  - ' + problems.join('\n  - '));
   process.exit(1);
 }
-console.error('qc-lean check-dist: ok');
+console.error('quantlean check-dist: ok');

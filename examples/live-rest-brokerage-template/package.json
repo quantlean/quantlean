@@ -5,7 +5,7 @@
   "description": "A template of a real exchange adapter: LeanBrokerage over a REST API with HMAC-signed requests, polling for fills, market data from a separate provider",
   "type": "module",
   "scripts": {
-    "setup": "qc-lean init --language typescript",
+    "setup": "quantlean init --language typescript",
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {

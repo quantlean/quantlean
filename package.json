@@ -12,13 +12,13 @@
     "url": "http://paypal.me/tripolskypetr"
   },
   "license": "MIT",
-  "homepage": "https://github.com/qc-lean/leanjs#readme",
+  "homepage": "https://github.com/leanjs-dev/leanjs#readme",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/qc-lean/leanjs.git"
+    "url": "git+https://github.com/leanjs-dev/leanjs.git"
   },
   "bugs": {
-    "url": "https://github.com/qc-lean/leanjs/issues"
+    "url": "https://github.com/leanjs-dev/leanjs/issues"
   },
   "keywords": [
     "quantconnect",
@@ -86,7 +86,7 @@
     "test:cli": "vitest run tests/cli",
     "sample-data": "node scripts/build-sample-data.mjs",
     "test:live": "vitest run tests/live",
-    "build:runtime": "node bin/qc-lean.mjs build",
+    "build:runtime": "node bin/quantlean.mjs build",
     "check:dist": "node scripts/check-dist.mjs",
     "prepack": "node scripts/check-dist.mjs",
     "test:dist": "vitest run tests/dist",
@@ -112,6 +112,7 @@
     "hyparquet-compressors": "^1.1.5"
   },
   "bin": {
-    "qc-lean": "./bin/qc-lean.mjs"
+    "quantlean": "./bin/quantlean.mjs",
+    "qc-lean": "./bin/quantlean.mjs"
   }
 }

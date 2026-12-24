@@ -8,14 +8,14 @@ the exchange hours of the symbol (data/market-hours/market-hours-database.json).
 
 ```bash
 npm install
-npx qc-lean init --language typescript
+npx quantlean init --language typescript
 ```
 
 <!-- test: expect /scheduled events fired: 10/ -->
 ```bash
-npx qc-lean backtest .
+npx quantlean backtest .
 ```
 
 ## CLI reference used
 
-- `qc-lean backtest PROJECT`
+- `quantlean backtest PROJECT`

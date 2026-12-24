@@ -1,6 +1,6 @@
 # Live-контур (фаза 7): шаговый цикл движка на PaperBrokerage
 
-Цель фазы (PLAN.md §7): тот же `AlgorithmManager`, что и в бэктесте, работает в live-режиме без потоков — хост (Node) двигает его шагами, данные приходят из JavaScript, исполнение — `PaperBrokerage` LEAN. Критерий приёмки: replay исторических данных через live-контур даёт те же сделки и портфель, что бэктест того же периода; scheduled-события срабатывают по `ManualTimeProvider`; `qc-lean live stop` завершает алгоритм через `onEndOfAlgorithm`. Проверяется `tests/live/replay.test.mjs` (`npm run test:live`).
+Цель фазы (PLAN.md §7): тот же `AlgorithmManager`, что и в бэктесте, работает в live-режиме без потоков — хост (Node) двигает его шагами, данные приходят из JavaScript, исполнение — `PaperBrokerage` LEAN. Критерий приёмки: replay исторических данных через live-контур даёт те же сделки и портфель, что бэктест того же периода; scheduled-события срабатывают по `ManualTimeProvider`; `quantlean live stop` завершает алгоритм через `onEndOfAlgorithm`. Проверяется `tests/live/replay.test.mjs` (`npm run test:live`).
 
 ## Как устроен цикл
 
@@ -10,7 +10,7 @@
 2. **Шаг.** `[JSExport] LiveStep()` (`Live/LiveRuntime.cs`): (1) отпустить гейт — цикл обрабатывает накопленные срезы и снова паркуется; (2) команды хоста, пришедшие пока цикл стоял (`NodeCommandHandler`), и `Transactions.ProcessSynchronousEvents()`; статус `Stopped` → гейт отпускается ещё раз, цикл выходит; (3) `NodeLiveRealTimeHandler.Tick(now)` — scheduled-события, попавшие между срезами, и после них снова `ProcessSynchronousEvents`, чтобы ордера исполнялись на том же баре, что в бэктесте; (4) `NodeLiveDataFeed.PumpCustomData()` — один проход по `BaseDataExchange` кастомных данных и юниверсов (патч `PumpOnce()`); (5) `NodeBrokerageMessageHandler.CheckDeadlines(now)`; (6) `NodeLiveResultHandler.Pump()` — пакеты и периодический `Update()` (патч: `private → protected`). В TypeScript-стратегии между шагами ничего не исполняется — тот же однопоточный контракт, что в бэктесте.
 3. **Scheduled-события.** `LiveTradingRealTimeHandler.SetTime` в браузере вызывает `BacktestingRealTimeHandler.SetTime` (патч): события, наступившие к времени среза, срабатывают в той же точке цикла, что и в бэктесте (после `SetDateTime`, до `OnData`). `Tick(now)` на шаге добирает события между срезами (в реальном времени срезы идут не реже раза в секунду, так что это редкий случай).
 4. **Часы.** Все live-компоненты читают время через `LiveClock` (`Live/LiveClock.cs`): реальное время или ручное (`[JSExport] LiveSetTime(ms)` → `ManualTimeProvider`). От `LiveClock` зависят синхронизатор (frontier после warmup), `NodeAggregationManager` (эмиссия баров по `Scan`), `NodeLiveRealTimeHandler`, `NodeLiveSetupHandler.GetUtcNow()` (патч `BrokerageSetupHandler`: `algorithm.SetDateTime(GetUtcNow())` — подписки начинаются с времени replay, а не с 2026 года) и `NodeBrokerageMessageHandler`.
-5. **Остановка.** `LiveStop()` → `AlgorithmManager.SetStatus(Stopped)` + гейт → цикл выходит → `OnEndOfAlgorithm`, `Exit` всех хендлеров, финальный `LiveResultPacket`, `<id>.json`. Тот же путь у `QuitCommand` (`qc-lean live stop`) — его исполняет `LocalLeanManager.Update()` в цикле или п.2 шага.
+5. **Остановка.** `LiveStop()` → `AlgorithmManager.SetStatus(Stopped)` + гейт → цикл выходит → `OnEndOfAlgorithm`, `Exit` всех хендлеров, финальный `LiveResultPacket`, `<id>.json`. Тот же путь у `QuitCommand` (`quantlean live stop`) — его исполняет `LocalLeanManager.Update()` в цикле или п.2 шага.
 
 ### Данные: JS-провайдер → `IDataQueueHandler`
 
@@ -20,7 +20,7 @@
 
 ### Команды
 
-`qc-lean live stop|liquidate|submit-order|cancel-order|update-order|add-security|command` пишут `command-<uuid>.json` в папку запущенного деплоя (`PROJECT/live/<ts>/`, запущенность — живой `pid`) в формате файлов команд LEAN (`{"$type": "QuantConnect.Commands.LiquidateCommand, QuantConnect.Common", "Id": ...}`) и ждут `result-<uuid>.json` (до 60 с). Драйвер (`lib/live/driver.mjs`) опрашивает папку, удаляет файл и зовёт `[JSExport] LiveCommand(json)` → очередь `NodeCommandHandler : BaseCommandHandler` (вместо `FileCommandHandler`, читающего cwd) → `NodeLeanManager.SetCommandHandler()`/`Update()` → `CommandResultPacket` → `Host.OnPacket("CommandResult", {id, command, success, result})` → драйвер пишет `result-<id>.json`. `onCommand` стратегии получает payload без `$type` через `CallbackCommand` — как в LEAN; LEAN передаёт его как динамический `Command` (DynamicObject), который `Marshal.Encode` сериализует в JSON и отдаёт JS обычным объектом (`{action: 'status', Id: '...'}`), — прокси по handle не видел бы динамических членов. Примеры адаптеров данных по HTTP (Yahoo Finance, Binance Vision) и paper-деплоя со всеми live-командами — `examples/paper-*`.
+`quantlean live stop|liquidate|submit-order|cancel-order|update-order|add-security|command` пишут `command-<uuid>.json` в папку запущенного деплоя (`PROJECT/live/<ts>/`, запущенность — живой `pid`) в формате файлов команд LEAN (`{"$type": "QuantConnect.Commands.LiquidateCommand, QuantConnect.Common", "Id": ...}`) и ждут `result-<uuid>.json` (до 60 с). Драйвер (`lib/live/driver.mjs`) опрашивает папку, удаляет файл и зовёт `[JSExport] LiveCommand(json)` → очередь `NodeCommandHandler : BaseCommandHandler` (вместо `FileCommandHandler`, читающего cwd) → `NodeLeanManager.SetCommandHandler()`/`Update()` → `CommandResultPacket` → `Host.OnPacket("CommandResult", {id, command, success, result})` → драйвер пишет `result-<id>.json`. `onCommand` стратегии получает payload без `$type` через `CallbackCommand` — как в LEAN; LEAN передаёт его как динамический `Command` (DynamicObject), который `Marshal.Encode` сериализует в JSON и отдаёт JS обычным объектом (`{action: 'status', Id: '...'}`), — прокси по handle не видел бы динамических членов. Примеры адаптеров данных по HTTP (Yahoo Finance, Binance Vision) и paper-деплоя со всеми live-командами — `examples/paper-*`.
 
 ## JS-сторона
 
@@ -46,16 +46,16 @@ Replay 2013-10-07…11 на `ReplayParity` (SPY minute, `setHoldings 0.5` на �
 ## CLI
 
 ```
-qc-lean live deploy PROJECT --brokerage "Paper Trading" --data-provider-live replay [-d] [--environment live-paper] [--output DIR]
+quantlean live deploy PROJECT --brokerage "Paper Trading" --data-provider-live replay [-d] [--environment live-paper] [--output DIR]
                             [--live-cash-balance USD:100000] [--live-holdings SPY:10:300] [--parameter NAME VALUE]
-qc-lean live stop PROJECT
-qc-lean live liquidate PROJECT [--ticker SPY --security-type Equity --market usa]
-qc-lean live submit-order PROJECT --ticker SPY --quantity 5 [--order-type Market|Limit|StopMarket|StopLimit|MarketOnOpen|MarketOnClose --limit-price --stop-price --tag]
-qc-lean live cancel-order PROJECT --order-id N
-qc-lean live update-order PROJECT --order-id N [--quantity --limit-price --stop-price --tag]
-qc-lean live add-security PROJECT --ticker AAPL [--security-type Equity --resolution Minute --market usa --extended-market-hours]
-qc-lean live command PROJECT --data '{"$type": "...", ...}'
-qc-lean logs --live [--project PROJECT] [-f]
+quantlean live stop PROJECT
+quantlean live liquidate PROJECT [--ticker SPY --security-type Equity --market usa]
+quantlean live submit-order PROJECT --ticker SPY --quantity 5 [--order-type Market|Limit|StopMarket|StopLimit|MarketOnOpen|MarketOnClose --limit-price --stop-price --tag]
+quantlean live cancel-order PROJECT --order-id N
+quantlean live update-order PROJECT --order-id N [--quantity --limit-price --stop-price --tag]
+quantlean live add-security PROJECT --ticker AAPL [--security-type Equity --resolution Minute --market usa --extended-market-hours]
+quantlean live command PROJECT --data '{"$type": "...", ...}'
+quantlean logs --live [--project PROJECT] [-f]
 ```
 
 Папка запуска `PROJECT/live/<timestamp>/`: `config`, `log.txt`, `pid` (удаляется по завершении), `detached.log` (при `-d`), файлы `LiveTradingResultHandler` (`<id>.json`, `<id>-log.txt`, `<id>-<date>_minute.json`, …), `command-*.json` → `result-*.json`. Названия рынков в командах — строчные, как в LEAN (`usa`); `--market USA` приводится к нижнему регистру.

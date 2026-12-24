@@ -5,8 +5,8 @@
   "description": "Forex on generated minute quote bars: quote bars, bid/ask, leverage and lot sizes",
   "type": "module",
   "scripts": {
-    "setup": "qc-lean init --language typescript",
-    "backtest": "qc-lean backtest ."
+    "setup": "quantlean init --language typescript",
+    "backtest": "quantlean backtest ."
   },
   "dependencies": {
     "quantlean": "file:../.."

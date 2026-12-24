@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { bootRuntime } from '../lib/engine/boot.mjs';
 
-const [algo = "BasicTemplateAlgorithm", out = path.join(process.env.TMPDIR ?? "/tmp", "qc-lean-dev"), leanRoot = path.resolve("lean/upstream")] = process.argv.slice(2);
+const [algo = "BasicTemplateAlgorithm", out = path.join(process.env.TMPDIR ?? "/tmp", "quantlean-dev"), leanRoot = path.resolve("lean/upstream")] = process.argv.slice(2);
 fs.mkdirSync(out, { recursive: true });
 const config = {
   'environment': 'backtesting',

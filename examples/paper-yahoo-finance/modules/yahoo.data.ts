@@ -4,7 +4,7 @@
 // are new since the last poll; the first poll pushes the latest bar of the session (YAHOO_BACKFILL=1 pushes the whole
 // session, but the live feed of LEAN drops bars older than a few periods, so the strategy still sees the last ones only).
 // Quotes carry no bid/ask, so only trade bars are pushed; the paper brokerage fills at the last trade price.
-// History (`qc-lean data download --data-provider-historical yahoo`): the same endpoint with period1/period2. Yahoo keeps
+// History (`quantlean data download --data-provider-historical yahoo`): the same endpoint with period1/period2. Yahoo keeps
 // 1m bars for ~30 days (7 days per request), 1h for ~2 years, 1d for the whole listing.
 // Symbols: equities and ETFs by ticker (SPY), crypto as BTC-USD (LEAN BTCUSD), forex as EURUSD=X.
 import { LeanDataProvider, tzOffsetMs } from 'quantlean/live';
@@ -94,7 +94,7 @@ export default class YahooFinanceDataProvider extends LeanDataProvider {
     }
   }
 
-  /** history for `qc-lean data download` and for warm-up/history requests of a paper strategy */
+  /** history for `quantlean data download` and for warm-up/history requests of a paper strategy */
   async getHistory(request: HistoryRequestSnapshot): Promise<HistoryAnswer> {
     const interval = INTERVALS[request.resolution];
     if (!interval || request.tickType !== 'Trade') return null;

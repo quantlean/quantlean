@@ -3,7 +3,7 @@
  *   1. Parity: the fixture strategy run as a backtest and as a live replay (modules/replay.data.ts pushing the minute bars
  *      of the data folder on a manual clock) produces the same fills (ids, times, quantities, prices, fees), fires its
  *      scheduled events at the same manual clock times and ends with the same cash/fees/holdings/equity.
- *   2. CLI: `qc-lean live deploy --brokerage "Paper Trading" --data-provider-live replay -d`, then `live submit-order` and
+ *   2. CLI: `quantlean live deploy --brokerage "Paper Trading" --data-provider-live replay -d`, then `live submit-order` and
  *      `live stop` through command files; the algorithm ends with onEndOfAlgorithm.
  */
 import fs from 'node:fs';
@@ -20,7 +20,7 @@ const repoRoot = path.resolve(testsRoot, '..', '..');
 const fixture = path.join(testsRoot, 'fixtures', 'replay-project');
 const dataFolder = process.env.QC_DATA_FOLDER ?? path.join(repoRoot, 'lean', 'upstream', 'Data');
 const runsRoot = path.join(repoRoot, 'tests', '.runs', 'live');
-const bin = path.join(repoRoot, 'bin', 'qc-lean.mjs');
+const bin = path.join(repoRoot, 'bin', 'quantlean.mjs');
 
 const PARITY_LINE = /^(Fill|Scheduled|End|Purchased) /;
 
@@ -94,10 +94,10 @@ describe('live replay on the PaperBrokerage', () => {
   });
 });
 
-describe('qc-lean live deploy / stop (CLI)', () => {
+describe('quantlean live deploy / stop (CLI)', () => {
   let workspace;
   let home;
-  const env = (extra = {}) => ({ ...process.env, QC_LEAN_HOME: home, QC_REPLAY_HOLD: '1', ...extra });
+  const env = (extra = {}) => ({ ...process.env, QUANTLEAN_HOME: home, QC_REPLAY_HOLD: '1', ...extra });
   const qc = (args, opts = {}) => {
     const r = spawnSync(process.execPath, [bin, ...args], { cwd: workspace, env: env(opts.env), encoding: 'utf8', timeout: 5 * 60 * 1000 });
     return { code: r.status, stdout: r.stdout, stderr: r.stderr, out: r.stdout + r.stderr };
@@ -118,8 +118,8 @@ describe('qc-lean live deploy / stop (CLI)', () => {
   const logText = () => { try { return fs.readFileSync(path.join(liveDir(), 'log.txt'), 'utf8'); } catch { return ''; } };
 
   beforeAll(() => {
-    workspace = fs.mkdtempSync(path.join(os.tmpdir(), 'qc-lean-live-'));
-    home = fs.mkdtempSync(path.join(os.tmpdir(), 'qc-lean-live-home-'));
+    workspace = fs.mkdtempSync(path.join(os.tmpdir(), 'quantlean-live-'));
+    home = fs.mkdtempSync(path.join(os.tmpdir(), 'quantlean-live-home-'));
     const init = qc(['init']);
     if (init.code !== 0) throw new Error(init.out);
     fs.cpSync(fixture, path.join(workspace, 'ReplayParity'), { recursive: true });

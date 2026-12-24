@@ -13,7 +13,7 @@ export default class ReplayDataProvider extends LeanDataProvider {
   clock = 'manual' as const;
   start_ = Date.UTC(2013, 9, 7); // local calendar days (exchange time) of the replay
   end_ = Date.UTC(2013, 9, 11);
-  hold = process.env.QC_REPLAY_HOLD === '1'; // keep the engine waiting after the last bar (tests `qc-lean live stop`)
+  hold = process.env.QC_REPLAY_HOLD === '1'; // keep the engine waiting after the last bar (tests `quantlean live stop`)
   days = 0;
   bars = 0;
 
@@ -52,7 +52,7 @@ export default class ReplayDataProvider extends LeanDataProvider {
   }
 
   /**
-   * Historical data for `qc-lean data download --data-provider-historical replay`: minute trade/quote bars of an equity read
+   * Historical data for `quantlean data download --data-provider-historical replay`: minute trade/quote bars of an equity read
    * from another LEAN data folder (QC_REPLAY_SOURCE, defaults to the workspace data folder). Times are the exchange wall clock.
    */
   async getHistory(request: HistoryRequestSnapshot): Promise<HistoryAnswer> {

@@ -1,4 +1,4 @@
-// Another script: `qc-lean research . --script --file scratch.ts`
+// Another script: `quantlean research . --script --file scratch.ts`
 export default function (qb: QuantBook) {
   const spy = qb.addEquity('SPY', Resolution.Daily).symbol;
   const bars = [...qb.history(spy, new Date(Date.UTC(2013, 9, 7)), new Date(Date.UTC(2013, 9, 12)), Resolution.Daily)];

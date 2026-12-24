@@ -8,15 +8,15 @@ replay data before the start date (indicators and `RollingWindow`s are ready whe
 
 ```bash
 npm install
-npx qc-lean init --language typescript
+npx quantlean init --language typescript
 ```
 
 <!-- test: expect /daily history 2013-10-0\d close=/ -->
 <!-- test: expect /warm-up finished at .* SMA ready=true/ -->
 ```bash
-npx qc-lean backtest .
+npx quantlean backtest .
 ```
 
 ## CLI reference used
 
-- `qc-lean backtest PROJECT`
+- `quantlean backtest PROJECT`

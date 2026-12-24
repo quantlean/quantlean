@@ -1648,7 +1648,7 @@ index 5aef727..599ce84 100644
          {
 +            if (OperatingSystem.IsBrowser())
 +            {
-+                // qc-lean: no Python runtime in wasm, the notebook is a Node REPL/script (JavaScript caller)
++                // quantlean: no Python runtime in wasm, the notebook is a Node REPL/script (JavaScript caller)
 +                _isPythonNotebook = false;
 +                Logging.Log.Trace("QuantBook started; wasm runtime, JavaScript caller");
 +                return;
@@ -1677,7 +1677,7 @@ index 5aef727..599ce84 100644
  
 -                // Sets PandasConverter
 -                SetPandasConverter();
-+                // Sets PandasConverter (qc-lean: not in wasm, its static constructor imports pandas)
++                // Sets PandasConverter (quantlean: not in wasm, its static constructor imports pandas)
 +                if (!OperatingSystem.IsBrowser())
 +                {
 +                    SetPandasConverter();

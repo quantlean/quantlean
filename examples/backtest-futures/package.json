@@ -5,8 +5,8 @@
   "description": "Futures on generated CME data: contract chains, filters, the front contract, open interest and expiry",
   "type": "module",
   "scripts": {
-    "setup": "qc-lean init --language typescript",
-    "backtest": "qc-lean backtest ."
+    "setup": "quantlean init --language typescript",
+    "backtest": "quantlean backtest ."
   },
   "dependencies": {
     "quantlean": "file:../.."

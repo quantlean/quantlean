@@ -1,4 +1,4 @@
-// getParameter reads the "parameters" map of config.json; `qc-lean backtest --parameter NAME VALUE` overrides single entries.
+// getParameter reads the "parameters" map of config.json; `quantlean backtest --parameter NAME VALUE` overrides single entries.
 // Parameters are strings in LEAN: parse them (or use the typed overloads with a default value).
 export class ParameterizedSma extends QCAlgorithm {
   private spy!: QCSymbol;

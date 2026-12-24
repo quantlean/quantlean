@@ -1,5 +1,5 @@
 // The object store (storage/ of the workspace) persists data across runs: cache a slow computation, keep model weights, read
-// settings prepared outside the strategy. The CLI reads and writes the same keys (qc-lean object-store ...).
+// settings prepared outside the strategy. The CLI reads and writes the same keys (quantlean object-store ...).
 export class ObjectStoreUsage extends QCAlgorithm {
   private spy!: QCSymbol;
   private threshold = 0;
@@ -11,7 +11,7 @@ export class ObjectStoreUsage extends QCAlgorithm {
     this.setCash(100000);
     this.spy = this.addEquity('SPY', Resolution.Minute).symbol;
 
-    // a setting written with `qc-lean object-store set settings/threshold.json threshold.json`
+    // a setting written with `quantlean object-store set settings/threshold.json threshold.json`
     if (this.objectStore.containsKey('settings/threshold.json')) {
       const settings = JSON.parse(this.objectStore.read('settings/threshold.json'));
       this.threshold = Number(settings.threshold);

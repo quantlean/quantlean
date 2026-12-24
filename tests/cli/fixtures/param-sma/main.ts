@@ -1,4 +1,4 @@
-// SMA trend strategy with the lookback as a project parameter: `qc-lean optimize` sweeps `period` over the SPY sample data.
+// SMA trend strategy with the lookback as a project parameter: `quantlean optimize` sweeps `period` over the SPY sample data.
 export class ParamSma extends QCAlgorithm {
   private spy!: QCSymbol;
   private sma!: SimpleMovingAverage;

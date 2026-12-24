@@ -1,4 +1,4 @@
-// The strategy of backtest-parameters with two parameters; `qc-lean optimize` runs it over a grid of values in parallel
+// The strategy of backtest-parameters with two parameters; `quantlean optimize` runs it over a grid of values in parallel
 // engine workers and picks the best run by a statistic (the target).
 export class OptimizedSma extends QCAlgorithm {
   private spy!: QCSymbol;

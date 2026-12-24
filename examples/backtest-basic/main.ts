@@ -4,7 +4,7 @@ export class BasicBuyAndHold extends QCAlgorithm {
   private spy!: QCSymbol;
 
   initialize(): void {
-    this.setStartDate(2013, 10, 7); // the sample data shipped by `qc-lean init` covers 2013-10-07 .. 2013-10-11
+    this.setStartDate(2013, 10, 7); // the sample data shipped by `quantlean init` covers 2013-10-07 .. 2013-10-11
     this.setEndDate(2013, 10, 11);
     this.setCash(100000);
     this.spy = this.addEquity('SPY', Resolution.Minute).symbol;

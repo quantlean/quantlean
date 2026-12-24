@@ -15,7 +15,7 @@ export default class SimBrokerage extends LeanBrokerage {
     { name: 'sim-api-key', env: 'SIM_API_KEY', secret: true, default: 'demo', help: 'API key of the simulated exchange' },
   ];
   static reconcileOnReconnect = true;
-  // `qc-lean live deploy --testnet` (or SIM_EXCHANGE_TESTNET=true, "sim-exchange-testnet" in lean.json) → this.isTestnet / this.endpoint
+  // `quantlean live deploy --testnet` (or SIM_EXCHANGE_TESTNET=true, "sim-exchange-testnet" in lean.json) → this.isTestnet / this.endpoint
   static testnet = true;
   static endpoints = {
     live: { rest: 'https://api.sim.exchange', ws: 'wss://stream.sim.exchange' },

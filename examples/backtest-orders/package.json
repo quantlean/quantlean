@@ -5,9 +5,9 @@
   "description": "Every order type, order tickets (update, cancel), order events and the debugger",
   "type": "module",
   "scripts": {
-    "setup": "qc-lean init --language typescript",
-    "backtest": "qc-lean backtest .",
-    "debug": "qc-lean backtest . --debug inspector"
+    "setup": "quantlean init --language typescript",
+    "backtest": "quantlean backtest .",
+    "debug": "quantlean backtest . --debug inspector"
   },
   "dependencies": {
     "quantlean": "file:../.."

@@ -9,14 +9,14 @@ consolidator written from scratch in TypeScript by extending `JsConsolidator` (t
 
 ```bash
 npm install
-npx qc-lean init --language typescript
+npx quantlean init --language typescript
 ```
 
 <!-- test: expect /consolidated bars: 15m=\d+ hourly=\d+ volume=\d+/ -->
 ```bash
-npx qc-lean backtest .
+npx quantlean backtest .
 ```
 
 ## CLI reference used
 
-- `qc-lean backtest PROJECT`
+- `quantlean backtest PROJECT`

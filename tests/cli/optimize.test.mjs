@@ -1,5 +1,5 @@
 /**
- * `qc-lean optimize` end to end: a grid over the `period` parameter of the ParamSma fixture on the sample data, the
+ * `quantlean optimize` end to end: a grid over the `period` parameter of the ParamSma fixture on the sample data, the
  * lean-cli output layout (optimizations/<ts>/optimizer-config.json, log.txt, <backtestId>/<backtestId>.json), the
  * estimate and the argument validation.
  */
@@ -11,19 +11,19 @@ import { fileURLToPath } from 'node:url';
 import { describe, test, expect, beforeAll, afterAll } from 'vitest';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
-const bin = path.join(repoRoot, 'bin', 'qc-lean.mjs');
+const bin = path.join(repoRoot, 'bin', 'quantlean.mjs');
 const fixture = path.join(repoRoot, 'tests', 'cli', 'fixtures', 'param-sma');
 
 let workspace;
 let home;
 const qc = (args, opts = {}) => {
-  const r = spawnSync(process.execPath, [bin, ...args], { cwd: opts.cwd ?? workspace, env: { ...process.env, QC_LEAN_HOME: home }, encoding: 'utf8', timeout: 15 * 60 * 1000 });
+  const r = spawnSync(process.execPath, [bin, ...args], { cwd: opts.cwd ?? workspace, env: { ...process.env, QUANTLEAN_HOME: home }, encoding: 'utf8', timeout: 15 * 60 * 1000 });
   return { code: r.status, stdout: r.stdout, stderr: r.stderr, out: r.stdout + r.stderr };
 };
 
 beforeAll(() => {
-  workspace = fs.mkdtempSync(path.join(os.tmpdir(), 'qc-lean-opt-'));
-  home = fs.mkdtempSync(path.join(os.tmpdir(), 'qc-lean-home-'));
+  workspace = fs.mkdtempSync(path.join(os.tmpdir(), 'quantlean-opt-'));
+  home = fs.mkdtempSync(path.join(os.tmpdir(), 'quantlean-home-'));
   expect(qc(['init', '--language', 'typescript']).code).toBe(0);
   fs.cpSync(fixture, path.join(workspace, 'ParamSma'), { recursive: true });
 });
@@ -32,7 +32,7 @@ afterAll(() => {
   fs.rmSync(home, { recursive: true, force: true });
 });
 
-describe('qc-lean optimize', () => {
+describe('quantlean optimize', () => {
   test('argument validation: --strategy needs --target/--target-direction/--parameter; non interactive without a config', () => {
     const r = qc(['optimize', 'ParamSma', '--strategy', 'Grid Search', '--target', 'Sharpe Ratio']);
     expect(r.code).toBe(1);

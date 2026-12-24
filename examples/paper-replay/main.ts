@@ -1,6 +1,6 @@
 // Runs unchanged as a backtest and as a paper deployment. In paper mode the data comes from modules/replay.data.ts (LEAN minute
 // bars replayed on a manual clock) and the orders go to LEAN's PaperBrokerage. The strategy places no orders itself: the
-// README drives it with `qc-lean live ...` commands and the strategy reports what happens.
+// README drives it with `quantlean live ...` commands and the strategy reports what happens.
 export class PaperDriven extends QCAlgorithm {
   private spy!: QCSymbol;
   private bars = 0;
@@ -27,7 +27,7 @@ export class PaperDriven extends QCAlgorithm {
     this.debug(`SecuritiesChanged +${[...changes.addedSecurities].map((s) => s.symbol.value).join(',')} -${[...changes.removedSecurities].map((s) => s.symbol.value).join(',')}`);
   }
 
-  /** payloads of `qc-lean live command PROJECT --data JSON` that are not LEAN commands */
+  /** payloads of `quantlean live command PROJECT --data JSON` that are not LEAN commands */
   onCommand(data: any): boolean | null {
     if (data?.action === 'status') {
       this.debug(`Command status: equity=${this.portfolio.totalPortfolioValue.toFixed(2)} SPY=${this.portfolio.get(this.spy).quantity} open orders=${[...this.transactions.getOpenOrders()].length}`);

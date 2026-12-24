@@ -7,7 +7,7 @@ namespace QuantConnect.Node.Providers
 {
     /// <summary>
     /// <see cref="BacktestingResultHandler"/> with a step log: when the config has <c>step-log: true</c>
-    /// (<c>qc-lean backtest --verbose</c>) a trace line with the algorithm time, the progress, the equity and the order
+    /// (<c>quantlean backtest --verbose</c>) a trace line with the algorithm time, the progress, the equity and the order
     /// count is written at most every <c>step-log-interval</c> ms (default 1000) from the algorithm loop, so a long or
     /// stuck backtest shows where it is. The single threaded wasm runtime has no result thread to report from.
     /// </summary>

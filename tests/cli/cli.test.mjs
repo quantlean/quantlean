@@ -1,5 +1,5 @@
 /**
- * End to end: the phase 5 acceptance scenario `qc-lean init && qc-lean create-project T && qc-lean backtest T` in an empty
+ * End to end: the phase 5 acceptance scenario `quantlean init && quantlean create-project T && quantlean backtest T` in an empty
  * directory, plus logs/config/delete-project and the inspector debug mode. Runs the real engine (needs the wasm runtime).
  */
 import fs from 'node:fs';
@@ -10,31 +10,31 @@ import { fileURLToPath } from 'node:url';
 import { describe, test, expect, beforeAll, afterAll } from 'vitest';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
-const bin = path.join(repoRoot, 'bin', 'qc-lean.mjs');
+const bin = path.join(repoRoot, 'bin', 'quantlean.mjs');
 const tsc = path.join(repoRoot, 'node_modules', '.bin', 'tsc');
 
 let workspace;
 let home;
-const env = () => ({ ...process.env, QC_LEAN_HOME: home });
+const env = () => ({ ...process.env, QUANTLEAN_HOME: home });
 const qc = (args, opts = {}) => {
   const r = spawnSync(process.execPath, [bin, ...args], { cwd: opts.cwd ?? workspace, env: env(), encoding: 'utf8', timeout: 10 * 60 * 1000 });
   return { code: r.status, stdout: r.stdout, stderr: r.stderr, out: r.stdout + r.stderr };
 };
 
 beforeAll(() => {
-  workspace = fs.mkdtempSync(path.join(os.tmpdir(), 'qc-lean-ws-'));
-  home = fs.mkdtempSync(path.join(os.tmpdir(), 'qc-lean-home-'));
+  workspace = fs.mkdtempSync(path.join(os.tmpdir(), 'quantlean-ws-'));
+  home = fs.mkdtempSync(path.join(os.tmpdir(), 'quantlean-home-'));
 });
 afterAll(() => {
   fs.rmSync(workspace, { recursive: true, force: true });
   fs.rmSync(home, { recursive: true, force: true });
 });
 
-describe('qc-lean CLI', () => {
+describe('quantlean CLI', () => {
   test('commands need a workspace: a clear error without lean.json', () => {
     const r = qc(['create-project', 'X']);
     expect(r.code).toBe(1);
-    expect(r.stderr).toMatch(/requires a Lean configuration file.*qc-lean init/);
+    expect(r.stderr).toMatch(/requires a Lean configuration file.*quantlean init/);
   });
 
   test('init scaffolds lean.json, data/ with the sample data and the typings link', () => {
@@ -135,7 +135,7 @@ describe('qc-lean CLI', () => {
     expect(qc(['logs', '--live']).stderr).toMatch(/Could not find a recent live/);
   });
 
-  test('config get/set/unset/list use ~/.qc-lean/config (QC_LEAN_HOME)', () => {
+  test('config get/set/unset/list use ~/.quantlean/config (QUANTLEAN_HOME)', () => {
     expect(qc(['config', 'get', 'default-language']).stdout).toBe('typescript\n');
     expect(qc(['config', 'set', 'default-output-folder', '/tmp/x']).code).toBe(0);
     expect(fs.existsSync(path.join(home, 'config'))).toBe(true);
@@ -154,12 +154,12 @@ describe('qc-lean CLI', () => {
 
   test('--help output follows the lean-cli (click) layout', () => {
     const r = qc(['--help']);
-    expect(r.stdout).toMatch(/^Usage: qc-lean \[OPTIONS\] COMMAND \[ARGS\]\.\.\.\n\n  /);
+    expect(r.stdout).toMatch(/^Usage: quantlean \[OPTIONS\] COMMAND \[ARGS\]\.\.\.\n\n  /);
     expect(r.stdout).toMatch(/\nCommands:\n  backtest\s+Backtest a project locally/);
     const b = qc(['backtest', '--help']);
-    expect(b.stdout).toMatch(/^Usage: qc-lean backtest \[OPTIONS\] PROJECT\n/);
+    expect(b.stdout).toMatch(/^Usage: quantlean backtest \[OPTIONS\] PROJECT\n/);
     expect(b.stdout).toMatch(/--parameter NAME VALUE/);
-    expect(qc(['backtest']).stderr).toMatch(/^Usage: qc-lean backtest \[OPTIONS\] PROJECT\nTry 'qc-lean backtest --help' for help\.\n\nError: Missing argument 'PROJECT'\./);
+    expect(qc(['backtest']).stderr).toMatch(/^Usage: quantlean backtest \[OPTIONS\] PROJECT\nTry 'quantlean backtest --help' for help\.\n\nError: Missing argument 'PROJECT'\./);
   });
 
   test('--debug inspector starts the engine worker with the Node inspector waiting on port 9229', async () => {

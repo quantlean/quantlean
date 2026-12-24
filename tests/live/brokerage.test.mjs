@@ -22,7 +22,7 @@ const fixture = path.join(testsRoot, 'fixtures', 'sim-project');
 const brokerageFile = path.join(fixture, 'modules', 'sim.brokerage.ts');
 const dataFolder = process.env.QC_DATA_FOLDER ?? path.join(repoRoot, 'lean', 'upstream', 'Data');
 const runsRoot = path.join(repoRoot, 'tests', '.runs', 'live');
-const bin = path.join(repoRoot, 'bin', 'qc-lean.mjs');
+const bin = path.join(repoRoot, 'bin', 'quantlean.mjs');
 
 const STEP_MS = 100;
 
@@ -116,10 +116,10 @@ describe('JavaScript brokerage (simulated exchange)', () => {
   }, 120_000);
 });
 
-describe('qc-lean live deploy with a JavaScript brokerage (CLI)', () => {
-  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'qc-lean-home-'));
-  const wsRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'qc-lean-ws-'));
-  const env = { ...process.env, QC_LEAN_HOME: home, QC_DATA_FOLDER: dataFolder, SIM_LATENCY_MS: '25' };
+describe('quantlean live deploy with a JavaScript brokerage (CLI)', () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'quantlean-home-'));
+  const wsRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'quantlean-ws-'));
+  const env = { ...process.env, QUANTLEAN_HOME: home, QC_DATA_FOLDER: dataFolder, SIM_LATENCY_MS: '25' };
   const run = (args, extra = {}) => {
     const r = spawnSync(process.execPath, [bin, ...args], { cwd: wsRoot, env: { ...env, ...extra }, encoding: 'utf8' });
     return { code: r.status, stdout: r.stdout, stderr: r.stderr, out: r.stdout + r.stderr };

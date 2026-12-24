@@ -14,7 +14,7 @@ import { buildEngineConfig } from '../../lib/engine/config.mjs';
 
 export const testsRoot = path.dirname(fileURLToPath(import.meta.url));
 export const repoRoot = path.resolve(testsRoot, '..', '..');
-export const leanRoot = process.env.QC_LEAN_ROOT ?? path.join(repoRoot, 'lean', 'upstream');
+export const leanRoot = process.env.QUANTLEAN_ROOT ?? path.join(repoRoot, 'lean', 'upstream');
 export const dataFolder = process.env.QC_DATA_FOLDER ?? path.join(leanRoot, 'Data');
 export const runsRoot = process.env.QC_RUNS_ROOT ?? path.join(repoRoot, 'tests', '.runs');
 /** Shared download cache (remote custom data), stable across runs and independent of the working directory */

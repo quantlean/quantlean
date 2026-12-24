@@ -1,4 +1,4 @@
-import { QCAlgorithm as Q } from 'qc-lean';
+import { QCAlgorithm as Q } from 'quantlean';
 import * as Lean from 'AlgorithmImports';
 import { sharedName, twice } from 'shared';
 import { shout } from 'shared/util/strings';

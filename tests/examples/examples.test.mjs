@@ -15,7 +15,7 @@ import { describe, test, expect } from 'vitest';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const examplesDir = path.join(repoRoot, 'examples');
-const bin = path.join(repoRoot, 'bin', 'qc-lean.mjs');
+const bin = path.join(repoRoot, 'bin', 'quantlean.mjs');
 const names = fs.readdirSync(examplesDir).filter((n) => fs.existsSync(path.join(examplesDir, n, 'README.md')) && fs.existsSync(path.join(examplesDir, n, 'package.json'))).sort();
 const only = process.env.QC_EXAMPLES ? new Set(process.env.QC_EXAMPLES.split(',')) : null;
 const network = process.env.QC_EXAMPLES_NETWORK === '1';
@@ -54,7 +54,7 @@ describe('examples: the README instructions run', () => {
   for (const name of names) {
     if (only && !only.has(name)) continue;
     test(name, () => {
-      const scratch = fs.mkdtempSync(path.join(os.tmpdir(), `qc-lean-example-${name}-`));
+      const scratch = fs.mkdtempSync(path.join(os.tmpdir(), `quantlean-example-${name}-`));
       const dir = path.join(scratch, name);
       const generated = new Set(['node_modules', 'backtests', 'live', 'optimizations', 'storage', 'lean.json', 'data', 'package-lock.json']);
       fs.cpSync(path.join(examplesDir, name), dir, { recursive: true, filter: (src) => !generated.has(path.relative(path.join(examplesDir, name), src).split(path.sep)[0]) });
@@ -66,7 +66,7 @@ describe('examples: the README instructions run', () => {
       fs.writeFileSync(pkgFile, JSON.stringify(pkg, null, 2));
       const env = {
         ...process.env,
-        QC_LEAN_HOME: path.join(scratch, 'home'),
+        QUANTLEAN_HOME: path.join(scratch, 'home'),
         PATH: `${path.join(dir, 'node_modules', '.bin')}${path.delimiter}${process.env.PATH}`,
         npm_config_update_notifier: 'false',
         QC_EXAMPLE_SCRATCH: scratch,
@@ -96,7 +96,7 @@ describe('examples: the README instructions run', () => {
 function cliSurface() {
   const commands = [];
   const visit = (pathParts) => {
-    const r = run(process.execPath, [bin, ...pathParts, '--help'], { cwd: repoRoot, env: { ...process.env, QC_LEAN_HOME: fs.mkdtempSync(path.join(os.tmpdir(), 'qc-lean-home-')) } });
+    const r = run(process.execPath, [bin, ...pathParts, '--help'], { cwd: repoRoot, env: { ...process.env, QUANTLEAN_HOME: fs.mkdtempSync(path.join(os.tmpdir(), 'quantlean-home-')) } });
     expect(r.code, r.out).toBe(0);
     const help = r.stdout;
     const options = [...help.matchAll(/^\s+((?:-\w, )?--[a-z][\w-]*)/gm)].map((m) => m[1].split(', ').pop()).filter((f) => f !== '--help');
@@ -118,8 +118,8 @@ describe('examples: complete reference of the command line', () => {
   test('every command and every option appears in a README', () => {
     const missing = [];
     for (const c of cliSurface()) {
-      if (c.path && !all.includes(`qc-lean ${c.path}`)) missing.push(`command: qc-lean ${c.path}`);
-      for (const o of c.options) if (!all.includes(o)) missing.push(`${c.path || 'qc-lean'} ${o}`);
+      if (c.path && !all.includes(`quantlean ${c.path}`)) missing.push(`command: quantlean ${c.path}`);
+      for (const o of c.options) if (!all.includes(o)) missing.push(`${c.path || 'quantlean'} ${o}`);
     }
     expect(missing, `not shown by any example README:\n${missing.join('\n')}`).toEqual([]);
   });

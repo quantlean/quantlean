@@ -5,8 +5,8 @@
   "description": "Buy and hold SPY on the sample data: the smallest complete project and the everyday CLI commands",
   "type": "module",
   "scripts": {
-    "setup": "qc-lean init --language typescript",
-    "backtest": "qc-lean backtest ."
+    "setup": "quantlean init --language typescript",
+    "backtest": "quantlean backtest ."
   },
   "dependencies": {
     "quantlean": "file:../.."

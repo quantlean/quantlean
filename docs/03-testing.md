@@ -13,7 +13,7 @@
 
 ## Что перенесено
 
-| LEAN (`Tests/`) | qc-lean |
+| LEAN (`Tests/`) | quantlean |
 |---|---|
 | `GetRegressionTestParameters` (рефлексия по `Algorithm.CSharp`) | `[JSExport] RegressionCatalog()` (`Lean.Node/Testing/RegressionCatalog.cs`) → `scripts/gen-regression-catalog.mjs` → **`tests/regression/catalog.json`** (788 записей; генерируется из сборок, обрабатывает наследование определений). Перед инстанцированием инициализируются map/factor-провайдеры, как в `TestGlobals.Initialize()`: конструкторы алгоритмов создают `Symbol`. |
 | `AlgorithmRunner.RunLocalBacktest` | `tests/regression/helpers.mjs: runRegressionCase()` — конфиг как в раннере: `setup-handler` → `NodeSetupHandler`, `result-handler` → `Testing.RegressionResultHandler` (`RunResultsAnalysis=false`, фиксирует runtime error), `data-monitor` → `NullDataMonitor`, `fundamental-data-provider` → `TestFundamentalDataProvider`, плюс `CustomConfigurations` алгоритма. Запуск — `lib/engine/backtest.mjs` в отдельном `worker_thread`, один wasm на прогон. |
@@ -50,7 +50,7 @@ QC_INCLUDE_KNOWN=1 ...                            # запускать и алг
 
 ## Стабильный рантайм для длинных прогонов
 
-`dotnet publish` переписывает `AppBundle` на месте; воркеры, стартующие в этот момент, падают на загрузке `dotnet.js` (первый полный прогон дал 488 ложных `Crashed`). Для длинных прогонов рантайм копируется (`cp -r lean/Lean.Node/bin/Release/net10.0/browser-wasm/AppBundle tests/.runs/runtime-snapshot`) и указывается через `QC_LEAN_RUNTIME=…/runtime-snapshot`; сборка продолжается независимо.
+`dotnet publish` переписывает `AppBundle` на месте; воркеры, стартующие в этот момент, падают на загрузке `dotnet.js` (первый полный прогон дал 488 ложных `Crashed`). Для длинных прогонов рантайм копируется (`cp -r lean/Lean.Node/bin/Release/net10.0/browser-wasm/AppBundle tests/.runs/runtime-snapshot`) и указывается через `QUANTLEAN_RUNTIME=…/runtime-snapshot`; сборка продолжается независимо.
 
 ## Конфигурация прогона
 
@@ -74,14 +74,14 @@ QC_INCLUDE_KNOWN=1 ...                            # запускать и алг
 
 - `args.test.mjs` — парсер команд без побочных эффектов (мс).
 - `client-loader.test.mjs` — ClientLoader на fixtures `tests/cli/fixtures/workspace` с библиотекой-заглушкой вместо wasm: `.env`, `config/*.config.ts`, алиасы папок, циклы, TSX, выбор класса стратегии, варианты разрешения имени файла (`.js`→`.ts`, barrel-index, `.mjs/.cjs`) и Node-хук `require` для `.ts` (мс).
-- `cli.test.mjs` — реальный движок во временной папке (`fs.mkdtemp`), `QC_LEAN_HOME` указывает на временный каталог, чтобы не трогать `~/.qc-lean`; сценарий приёмки фазы 5 целиком, ~30 с. Тесты файла зависят друг от друга по порядку (init → create-project → backtest → logs), поэтому запускать файл целиком, а не `-t`.
+- `cli.test.mjs` — реальный движок во временной папке (`fs.mkdtemp`), `QUANTLEAN_HOME` указывает на временный каталог, чтобы не трогать `~/.quantlean`; сценарий приёмки фазы 5 целиком, ~30 с. Тесты файла зависят друг от друга по порядку (init → create-project → backtest → logs), поэтому запускать файл целиком, а не `-t`.
 - Если `--debug inspector`-тест падает с текстом статистики вместо `Debugger listening` — порт 9229 занят зависшим `process-host.mjs` от предыдущего прерванного запуска: `pkill -f process-host.mjs`.
 
 ## Тесты live-контура (`npm run test:live`, `tests/live/`)
 
 - `replay.test.mjs`, фикстура `tests/live/fixtures/replay-project` (`main.ts` — `ReplayParity`, `modules/replay.data.ts` — провайдер replay на ручных часах). Две части:
   1. Паритет через API движка (`runEngineJob`): бэктест 2013-10-07…11 и live-replay того же периода параллельно в двух воркерах. Сравниваются строки `Debug` стратегии: `Fill <id> <utc> <qty> @ <price> fee=<fee>` (11 штук), `Scheduled <time> price=<price>` (5), `End <time> equity= cash= fees= qty=`. Плюс `Total Orders` из status-файла `<id>.json`, пакеты `OrderEvent`/`LiveResult`, `<id>-log.txt`.
-  2. CLI во временном workspace (`qc-lean init`, копия фикстуры): `live stop` без деплоя — ошибка; `live deploy --brokerage "Paper Trading" --data-provider-live replay -d` с `QC_REPLAY_HOLD=1` и `QC_REPLAY_END=2013-10-08` (замороженные часы после последнего бара), затем `live submit-order`, `live liquidate`, `live command` (AddSecurityCommand) и `live stop` через файлы команд; проверяется `result-*.json`, `End 2013-10-08T16:00:00` в логе (`onEndOfAlgorithm` по ручным часам), исчезновение `pid`, статистика в `detached.log`; `logs --live`.
+  2. CLI во временном workspace (`quantlean init`, копия фикстуры): `live stop` без деплоя — ошибка; `live deploy --brokerage "Paper Trading" --data-provider-live replay -d` с `QC_REPLAY_HOLD=1` и `QC_REPLAY_END=2013-10-08` (замороженные часы после последнего бара), затем `live submit-order`, `live liquidate`, `live command` (AddSecurityCommand) и `live stop` через файлы команд; проверяется `result-*.json`, `End 2013-10-08T16:00:00` в логе (`onEndOfAlgorithm` по ручным часам), исчезновение `pid`, статистика в `detached.log`; `logs --live`.
 - Время: ~50 с на 4 CPU (replay 5 дней SPY minute — 4583 слота баров, 4619 шагов, ~15 с). Переменные провайдера: `QC_REPLAY_START`, `QC_REPLAY_END` (UTC-полночь календарного дня биржи), `QC_REPLAY_HOLD`.
 - `afterAll` убивает отвязанный процесс движка, если `pid` остался, — иначе он держал бы workspace.
 - `brokerage.test.mjs` (фаза 8), фикстура `tests/live/fixtures/sim-project` (`main.ts` — `SimLive` на тиках BTCUSD, `modules/sim.brokerage.ts` — симулятор биржи в transport-воркере). API: сценарий `disconnect:3500:1000` за 7 с — Submitted/Filled market-ордера, Submitted/UpdateSubmitted/Canceled limit-ордера, `BrokerageDisconnect`/`BrokerageReconnect`, латентность тиков (медиана ≤ шаг + 50 мс, максимум ≤ 2.5 с), `Total Orders` = 2; `disconnect:1500:never` с дедлайном 2 с → runtime error; `connect()` с ошибкой → деплой не стартует. CLI: `--help` с флагами брокера, `deploy --brokerage "Sim Exchange" -d`, `submit-order` Crypto/coinbase, `cancel-order`, `stop`. ~35 с.
@@ -90,18 +90,18 @@ QC_INCLUDE_KNOWN=1 ...                            # запускать и алг
 ## Фаза 9: optimize, data, build
 
 - `tests/optimizer/strategies.test.mjs` — порт оптимизатора без движка: сетки/порядок/валидация, `Target`/`Constraint`, Grid и Euler (сходимость к оптимуму за несколько раундов), оркестрация с фейковым раннером (пул, падение бэктеста, ранний конец по `target-value`, формат журнала), round-trip `optimizer-config.json`.
-- `tests/cli/optimize.test.mjs` — `qc-lean optimize` на фикстуре `tests/cli/fixtures/param-sma` (SMA-тренд с параметрами `period`/`exit` на SPY sample-data): валидация, `--estimate`, Grid из трёх бэктестов по два параллельно (разные Sharpe, оптимум = максимум, `logs --optimization`), `--optimizer-config` с Euler и невыполнимым ограничением.
+- `tests/cli/optimize.test.mjs` — `quantlean optimize` на фикстуре `tests/cli/fixtures/param-sma` (SMA-тренд с параметрами `period`/`exit` на SPY sample-data): валидация, `--estimate`, Grid из трёх бэктестов по два параллельно (разные Sharpe, оптимум = максимум, `logs --optimization`), `--optimizer-config` с Euler и невыполнимым ограничением.
 - `tests/cli/data.test.mjs` — `data generate` (валидация до движка; Daily Equity ×2 c seed → zip + map/factor + coarse; бэктест читает сгенерированный тикер) и `data download` (replay-провайдер с `getHistory` из `lean/upstream/Data` → zip в workspace побайтно равны источнику; бэктест стартового проекта на них; ошибки).
-- `tests/cli/build.test.mjs` — `qc-lean build`: `--help`, проверки исходников/SDK; полная сборка только с `QC_BUILD_TEST=1`.
+- `tests/cli/build.test.mjs` — `quantlean build`: `--help`, проверки исходников/SDK; полная сборка только с `QC_BUILD_TEST=1`.
 
 ## Фаза 10: дистрибутив
 
-- `tests/dist/pack.test.mjs` (`npm run test:dist`, `QC_DIST_TEST=0` — пропуск): `npm pack --json` → `npm install -g --prefix <tmp>` → установленный `qc-lean` с `PATH` без dotnet и без checkout: `--version`, `init`, `create-project`, `backtest`, `tsc --noEmit` проекта по типам установленного пакета, `live deploy` (Paper Trading + replay) до первого `Filled`, `live stop`. Проверяет также состав тарбола (есть `runtime/_framework/dotnet.js`, нет `runtime/docs/`, `lean/`, `scripts/`, `tests/`, `docs/`). Требует доступ к реестру npm (Babel). ~40 с.
+- `tests/dist/pack.test.mjs` (`npm run test:dist`, `QC_DIST_TEST=0` — пропуск): `npm pack --json` → `npm install -g --prefix <tmp>` → установленный `quantlean` с `PATH` без dotnet и без checkout: `--version`, `init`, `create-project`, `backtest`, `tsc --noEmit` проекта по типам установленного пакета, `live deploy` (Paper Trading + replay) до первого `Filled`, `live stop`. Проверяет также состав тарбола (есть `runtime/_framework/dotnet.js`, нет `runtime/docs/`, `lean/`, `scripts/`, `tests/`, `docs/`). Требует доступ к реестру npm (Babel). ~40 с.
 - `scripts/check-dist.mjs` — prepack-проверка готовности пакета (запускается `npm pack`/`npm publish`, вручную — `npm run check:dist`).
 
 ## Примеры как тесты (`npm run test:examples`, `tests/examples/`)
 
-`examples.test.mjs` ([ADR-24](02-architecture-decisions.md)): для каждого `examples/<name>` — копия во временную папку (без сгенерированных `backtests/`, `live/`, `data/`, `lean.json`), `"quantlean": "file:../.."` переписывается на абсолютный путь checkout, `QC_LEAN_HOME` — отдельная папка; затем по порядку исполняются ```bash-блоки `README.md` (`bash -e`), и каждый блок с директивой `<!-- test: expect /regex/ -->` над ним должен выдать совпадение. `<!-- test: network -->` — блок исполняется только при `QC_EXAMPLES_NETWORK=1` (Yahoo, Binance), `<!-- test: skip -->` — никогда (отладчик, реальный ключ биржи). `QC_EXAMPLES=a,b` ограничивает набор. Второй `describe` собирает `qc-lean --help` всех команд и подкоманд и требует, чтобы каждая команда и каждый флаг встречались хотя бы в одном README (включая индекс), что индекс ссылается на каждый пример и что имена начинаются с `backtest-|paper-|live-`. Время полного прогона без сети — около 5 минут (данные для crypto/forex/futures/universe генерируются `data generate`).
+`examples.test.mjs` ([ADR-24](02-architecture-decisions.md)): для каждого `examples/<name>` — копия во временную папку (без сгенерированных `backtests/`, `live/`, `data/`, `lean.json`), `"quantlean": "file:../.."` переписывается на абсолютный путь checkout, `QUANTLEAN_HOME` — отдельная папка; затем по порядку исполняются ```bash-блоки `README.md` (`bash -e`), и каждый блок с директивой `<!-- test: expect /regex/ -->` над ним должен выдать совпадение. `<!-- test: network -->` — блок исполняется только при `QC_EXAMPLES_NETWORK=1` (Yahoo, Binance), `<!-- test: skip -->` — никогда (отладчик, реальный ключ биржи). `QC_EXAMPLES=a,b` ограничивает набор. Второй `describe` собирает `quantlean --help` всех команд и подкоманд и требует, чтобы каждая команда и каждый флаг встречались хотя бы в одном README (включая индекс), что индекс ссылается на каждый пример и что имена начинаются с `backtest-|paper-|live-`. Время полного прогона без сети — около 5 минут (данные для crypto/forex/futures/universe генерируются `data generate`).
 
 ## Остаток фазы 5: research, report, object-store, library
 

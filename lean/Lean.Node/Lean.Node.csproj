@@ -38,11 +38,11 @@
     <ProjectReference Include="$(LeanRoot)Queues/QuantConnect.Queues.csproj" />
   </ItemGroup>
   <ItemGroup>
-    <!-- ToolBox sources compiled in for `qc-lean data generate` (the console Program is replaced by Data/DataTools.cs) -->
+    <!-- ToolBox sources compiled in for `quantlean data generate` (the console Program is replaced by Data/DataTools.cs) -->
     <Compile Include="$(LeanRoot)ToolBox/RandomDataGenerator/*.cs" Exclude="$(LeanRoot)ToolBox/RandomDataGenerator/RandomDataGeneratorProgram.cs" />
     <Compile Include="$(LeanRoot)ToolBox/CoarseUniverseGenerator/*.cs" />
     <Compile Include="$(LeanRoot)ToolBox/TickAggregator.cs" />
-    <!-- QuantBook for `qc-lean research` (the Research project itself pulls Plotly.NET/F#, the sources alone do not) -->
+    <!-- QuantBook for `quantlean research` (the Research project itself pulls Plotly.NET/F#, the sources alone do not) -->
     <Compile Include="$(LeanRoot)Research/*.cs" />
   </ItemGroup>
 </Project>

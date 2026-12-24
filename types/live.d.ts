@@ -1,5 +1,5 @@
 /**
- * Live trading surface of qc-lean: data providers (phase 7) feed the engine with ticks/bars; JavaScript brokerages
+ * Live trading surface of quantlean: data providers (phase 7) feed the engine with ticks/bars; JavaScript brokerages
  * (LeanBrokerage, phase 8) execute orders and report account/order events. `import { LeanDataProvider, LeanBrokerage } from
  * 'quantlean/live'` inside a strategy workspace resolves to this module (the ClientLoader aliases it, the package exports it as `./live`).
  */
@@ -131,7 +131,7 @@ export class LeanDataProvider {
   pushQuoteBars(symbolId: string, bars: QuoteBarInput[], options?: PushOptions): number;
   pushTicks(symbolId: string, ticks: TickInput[], options?: Pick<PushOptions, 'exchangeTime'>): number;
   /**
-   * Historical data (optional): answers `qc-lean data download --data-provider-historical <module>` requests (one per
+   * Historical data (optional): answers `quantlean data download --data-provider-historical <module>` requests (one per
    * symbol, data type and month for intraday resolutions) with bars/ticks; null when the provider has none.
    */
   getHistory?(request: HistoryRequestSnapshot): Promise<HistoryAnswer> | HistoryAnswer;
@@ -237,7 +237,7 @@ export interface LookupRequest {
   securityCurrency: string | null;
 }
 
-/** A setting of a brokerage: `qc-lean live deploy --<name> VALUE`, else env, else lean.json key, else default, else a prompt */
+/** A setting of a brokerage: `quantlean live deploy --<name> VALUE`, else env, else lean.json key, else default, else a prompt */
 export interface BrokerageOption {
   name: string;
   /** 'string' (default) or 'boolean' (a bare flag; env/lean.json true|false|1|0|yes|no|on|off; settings hold 'true'|'false') */
@@ -284,7 +284,7 @@ export class LeanBrokerage extends LeanDataProvider {
   /** engine thread lost: 'cancel-orders' (default) | 'liquidate' | 'none' */
   static killSwitch: 'cancel-orders' | 'liquidate' | 'none';
   /**
-   * the venue has a testnet (sandbox): `qc-lean live deploy --testnet` (env <SLUG>_TESTNET, lean.json "<slug>-testnet") adds the
+   * the venue has a testnet (sandbox): `quantlean live deploy --testnet` (env <SLUG>_TESTNET, lean.json "<slug>-testnet") adds the
    * implicit boolean setting `testnet`; read it as `this.isTestnet`, pick connection details with `this.endpoint`
    */
   static testnet: boolean;

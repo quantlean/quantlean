@@ -69,7 +69,7 @@ export default class BinanceVisionDataProvider extends LeanDataProvider {
     }
   }
 
-  /** `qc-lean data download --data-provider-historical binance`: monthly archives, daily archives for the months Vision has not packed yet */
+  /** `quantlean data download --data-provider-historical binance`: monthly archives, daily archives for the months Vision has not packed yet */
   async getHistory(request: HistoryRequestSnapshot): Promise<HistoryAnswer> {
     const interval = INTERVALS[request.resolution];
     if (request.symbol.securityType !== 'Crypto' || !interval || request.tickType !== 'Trade') return null;

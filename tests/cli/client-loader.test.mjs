@@ -43,7 +43,7 @@ describe('ClientLoader', () => {
     expect(exportsOfMain.probe.hello).toBe('from alias');
   });
 
-  test("'qc-lean' / 'AlgorithmImports' resolve to the single library instance", () => {
+  test("'quantlean' / 'AlgorithmImports' resolve to the single library instance", () => {
     expect(exportsOfMain.default.prototype instanceof FakeQCAlgorithm).toBe(true);
     expect(exportsOfMain.probe.sameLibrary).toBe(true);
   });
@@ -143,10 +143,10 @@ describe('ClientLoader', () => {
     expect(findConfigFile('missing', { projectDir, workspaceDir })).toBe(null);
   });
 
-  test('overrideModule: require("qc-lean") from plain CommonJS returns the library', () => {
-    overrideModule('qc-lean', library);
+  test('overrideModule: require("quantlean") from plain CommonJS returns the library', () => {
+    overrideModule('quantlean', library);
     const req = createRequire(import.meta.url);
-    expect(req('qc-lean')).toBe(library);
+    expect(req('quantlean')).toBe(library);
   });
 
   test('transpile keeps the file name and inline source map for stack traces', () => {

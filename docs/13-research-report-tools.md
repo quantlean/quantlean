@@ -2,7 +2,7 @@
 
 Четыре команды lean-cli, отложенные при закрытии фазы 5 (см. 07-cli.md), сделаны после фаз 7–10, когда появились нужные им части: QuantBook в wasm-сборке, формат результатов движка, `storage/` как `object-store-root`, `ClientLoader` с `require` из проекта.
 
-## `qc-lean research PROJECT` — Node REPL с QuantBook
+## `quantlean research PROJECT` — Node REPL с QuantBook
 
 lean-cli поднимает Jupyter Lab в Docker; здесь ноутбук — терминал. Команда (`lib/cli/commands/research.mjs`):
 
@@ -17,7 +17,7 @@ QuantBook в wasm: исходники `Research/*.cs` (QuantBook, FutureHistory,
 
 Время выполнения: `research --script` на sample-данных — около 4 с (старт wasm + QuantBook ≈ 2,5 с).
 
-## `qc-lean report` — отчёт на JS
+## `quantlean report` — отчёт на JS
 
 PLAN.md: «HTML строится на JS из результата LEAN (`QuantConnect.Report` завязан на Python-графики и не портируется)». Реализация (`lib/report/`):
 
@@ -48,11 +48,11 @@ PLAN.md: «HTML строится на JS из результата LEAN (`QuantC
 
 CLI (`lib/cli/commands/report.mjs`): флаги lean-cli (`--backtest-results`, `--live-results`, `--report-destination` (по умолчанию `./report.html`), `--strategy-name/-version/-description`, `--css`, `--html`, `--overwrite`, `--pdf`; `-d`, `--image`, `--update` принимаются и игнорируются). Без `--backtest-results` — последний бэктест среди проектов workspace, файл `<id>.json` с `charts`. Имя и описание по умолчанию — из папки проекта (`config.json`), как в lean-cli. `--pdf` — печать HTML через Playwright (`playwright` ищется из cwd, затем пакета), иначе понятная ошибка.
 
-## `qc-lean object-store get|set|list|ls|delete|properties`
+## `quantlean object-store get|set|list|ls|delete|properties`
 
 Локальный store lean-cli — это `storage/` workspace; его команды lean-cli лишь открывают папку в проводнике. Здесь команды работают с файлами напрямую в раскладке `LocalObjectStore` (ключ = относительный путь, `NormalizePath`: ведущие точки/разделители срезаются, `\` → `/`, компонент `..` запрещён, как `HasParentComponent`). `set KEY PATH|-`, `get KEY [--destination-folder DIR]` (по умолчанию — в stdout), `list [PREFIX]`/`ls`, `delete` (пустые папки удаляются), `properties` (размер, дата, путь, превью). Движок использует ту же папку (`object-store-root` = `<workspace>/storage` в `engine-config.mjs`), поэтому `this.objectStore.read('key')` в стратегии видит то, что положил CLI, а `save` из стратегии виден `get` после бэктеста (LocalObjectStore сбрасывает на диск при Dispose).
 
-## `qc-lean library add|remove PROJECT NAME [--version] [--no-local]`
+## `quantlean library add|remove PROJECT NAME [--version] [--no-local]`
 
 lean-cli добавляет NuGet/PyPI-пакеты; здесь библиотека — npm-пакет: `package.json` проекта (создаётся при первом `add`: `private`, `type: module`), `dependencies[NAME] = ^latest` (версия через `npm view NAME version`) или `--version`, затем `npm install` в папке проекта (кроме `--no-local`). Локальная библиотека (папка с `package.json`/`index.ts`/`main.ts`, например `Library/Utils`) добавляется как `file:` зависимость; у папки без `package.json` он создаётся. `ClientLoader` резолвит `require` от `package.json` проекта, поэтому `import ms from 'ms'` в стратегии работает после `add`. `remove` убирает зависимость и переустанавливает (чистит `node_modules/NAME`).
 

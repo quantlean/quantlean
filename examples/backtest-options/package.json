@@ -5,9 +5,9 @@
   "description": "Equity options on generated data: option chains, filters, contract selection, Greeks and exercise",
   "type": "module",
   "scripts": {
-    "setup": "qc-lean init --language typescript",
+    "setup": "quantlean init --language typescript",
     "data": "node scripts/make-option-data.mjs",
-    "backtest": "qc-lean backtest ."
+    "backtest": "quantlean backtest ."
   },
   "dependencies": {
     "quantlean": "file:../.."

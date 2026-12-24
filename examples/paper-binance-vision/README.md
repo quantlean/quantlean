@@ -5,15 +5,15 @@ history comes from the Binance Vision archives (zip files of klines, no API key)
 public klines endpoint of `data-api.binance.vision` (no websocket). The zip entries are read with `readZipEntries` from
 `quantlean/live`.
 
-- `qc-lean data download --data-provider-historical binance` writes LEAN crypto files (`data/crypto/binance/hour/btcusdt_trade.zip`, ...)
+- `quantlean data download --data-provider-historical binance` writes LEAN crypto files (`data/crypto/binance/hour/btcusdt_trade.zip`, ...)
   from monthly archives, falling back to the daily archives of the current month;
-- `qc-lean live deploy --data-provider-live binance` pushes every closed minute candle to the paper brokerage.
+- `quantlean live deploy --data-provider-live binance` pushes every closed minute candle to the paper brokerage.
 
 ## Run
 
 ```bash
 npm install
-npx qc-lean init --language typescript
+npx quantlean init --language typescript
 ```
 
 Download January 2024 hourly klines of two pairs and backtest on them (network):
@@ -21,8 +21,8 @@ Download January 2024 hourly klines of two pairs and backtest on them (network):
 <!-- test: network -->
 <!-- test: expect /Successfully ran/ -->
 ```bash
-npx qc-lean data download --data-provider-historical binance --ticker BTCUSDT,ETHUSDT --resolution Hour --security-type Crypto --market binance --start 20240101 --end 20240201 --overwrite -y
-npx qc-lean backtest .
+npx quantlean data download --data-provider-historical binance --ticker BTCUSDT,ETHUSDT --resolution Hour --security-type Crypto --market binance --start 20240101 --end 20240201 --overwrite -y
+npx quantlean backtest .
 ```
 
 Paper trade on live minute candles for about a minute (network):
@@ -30,9 +30,9 @@ Paper trade on live minute candles for about a minute (network):
 <!-- test: network -->
 <!-- test: expect /binance: polling/ -->
 ```bash
-npx qc-lean live deploy . --brokerage "Paper Trading" --data-provider-live binance --live-cash-balance USDT:20000 --output ./live/binance --detach --verbose
+npx quantlean live deploy . --brokerage "Paper Trading" --data-provider-live binance --live-cash-balance USDT:20000 --output ./live/binance --detach --verbose
 sleep 75
-npx qc-lean live stop .
+npx quantlean live stop .
 for i in $(seq 1 60); do [ -f live/binance/pid ] || break; sleep 1; done
 grep -E "binance:|BTCUSDT C=|fill|End " live/binance/log.txt
 ```
@@ -42,5 +42,5 @@ market data only, so order execution needs a brokerage module (see `../live-rest
 
 ## CLI reference used
 
-- `qc-lean data download --data-provider-historical MODULE --ticker A,B --resolution Hour --security-type Crypto --market binance --start yyyyMMdd --end yyyyMMdd --overwrite -y`
-- `qc-lean live deploy PROJECT --brokerage "Paper Trading" --data-provider-live MODULE --live-cash-balance USDT:N --output DIRECTORY --detach --verbose`
+- `quantlean data download --data-provider-historical MODULE --ticker A,B --resolution Hour --security-type Crypto --market binance --start yyyyMMdd --end yyyyMMdd --overwrite -y`
+- `quantlean live deploy PROJECT --brokerage "Paper Trading" --data-provider-live MODULE --live-cash-balance USDT:N --output DIRECTORY --detach --verbose`

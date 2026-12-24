@@ -14,13 +14,13 @@ What the CLI derives from the class:
 | `static testnet = true`, `static endpoints = { live, testnet }` | `--testnet` / `--no-testnet` (env `SIM_EXCHANGE_TESTNET`, `lean.json` `"sim-exchange-testnet"`); `this.isTestnet`, `this.endpoint` |
 | `static reconcileOnReconnect = true` | open orders are reconciled after `emitReconnected` |
 
-`qc-lean live deploy --help` lists the flags of every brokerage module found in `modules/`.
+`quantlean live deploy --help` lists the flags of every brokerage module found in `modules/`.
 
 ## Run
 
 ```bash
 npm install
-npx qc-lean init --language typescript
+npx quantlean init --language typescript
 ```
 
 A foreground deployment on the testnet that stops itself after 8 seconds (`QC_SIM_DURATION_MS` is read by the simulator):
@@ -29,7 +29,7 @@ A foreground deployment on the testnet that stops itself after 8 seconds (`QC_SI
 <!-- test: expect /OrderEvent #1 Filled/ -->
 <!-- test: expect /End ticks=\d+/ -->
 ```bash
-QC_SIM_DURATION_MS=8000 npx qc-lean live deploy . --brokerage "Sim Exchange" --sim-api-key demo --sim-latency-ms 20 --testnet --verbose
+QC_SIM_DURATION_MS=8000 npx quantlean live deploy . --brokerage "Sim Exchange" --sim-api-key demo --sim-latency-ms 20 --testnet --verbose
 ```
 
 The same on the live venue, the settings from environment variables, with a scripted disconnect and reconnect:
@@ -37,16 +37,16 @@ The same on the live venue, the settings from environment variables, with a scri
 <!-- test: expect /BrokerageDisconnect/ -->
 <!-- test: expect /BrokerageReconnect/ -->
 ```bash
-SIM_API_KEY=demo SIM_LATENCY_MS=10 SIM_EXCHANGE_TESTNET=true QC_SIM_SCENARIO=disconnect:2000:1500 QC_SIM_DURATION_MS=8000 npx qc-lean live deploy . --brokerage "Sim Exchange" --no-testnet
+SIM_API_KEY=demo SIM_LATENCY_MS=10 SIM_EXCHANGE_TESTNET=true QC_SIM_SCENARIO=disconnect:2000:1500 QC_SIM_DURATION_MS=8000 npx quantlean live deploy . --brokerage "Sim Exchange" --no-testnet
 ```
 
 Detached, then stopped from the command line:
 
 <!-- test: expect /Successfully executed QuitCommand/ -->
 ```bash
-npx qc-lean live deploy . --brokerage "Sim Exchange" --sim-api-key demo --output ./live/sim --detach
+npx quantlean live deploy . --brokerage "Sim Exchange" --sim-api-key demo --output ./live/sim --detach
 sleep 5
-npx qc-lean live stop .
+npx quantlean live stop .
 for i in $(seq 1 60); do [ -f live/sim/pid ] || break; sleep 1; done
 grep -E "connected to|OrderEvent|End " live/sim/log.txt
 ```
@@ -55,11 +55,11 @@ The brokerage flags in the help (they are added once the project and `--brokerag
 
 <!-- test: expect /--sim-api-key/ -->
 ```bash
-npx qc-lean live deploy . --brokerage "Sim Exchange" --help
+npx quantlean live deploy . --brokerage "Sim Exchange" --help
 ```
 
 ## CLI reference used
 
-- `qc-lean live deploy PROJECT --brokerage NAME [--<option> VALUE ...] [--testnet|--no-testnet] [--output DIRECTORY] [-d|--detach] [--verbose]`
-- `qc-lean live stop PROJECT`
-- `qc-lean live deploy --help`
+- `quantlean live deploy PROJECT --brokerage NAME [--<option> VALUE ...] [--testnet|--no-testnet] [--output DIRECTORY] [-d|--detach] [--verbose]`
+- `quantlean live stop PROJECT`
+- `quantlean live deploy --help`

@@ -1,5 +1,5 @@
 /**
- * `qc-lean data generate` (LEAN's RandomDataGenerator in wasm) and `qc-lean data download` (a JS data provider's getHistory
+ * `quantlean data generate` (LEAN's RandomDataGenerator in wasm) and `quantlean data download` (a JS data provider's getHistory
  * → LeanDataWriter in wasm) end to end, including a backtest on the generated data.
  */
 import fs from 'node:fs';
@@ -11,20 +11,20 @@ import { describe, test, expect, beforeAll, afterAll } from 'vitest';
 import { readLeanCsv } from '../../lib/live/zip.mjs';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
-const bin = path.join(repoRoot, 'bin', 'qc-lean.mjs');
+const bin = path.join(repoRoot, 'bin', 'quantlean.mjs');
 const upstreamData = path.join(repoRoot, 'lean', 'upstream', 'Data');
 const replayModule = path.join(repoRoot, 'tests', 'live', 'fixtures', 'replay-project', 'modules', 'replay.data.ts');
 
 let workspace;
 let home;
 const qc = (args, opts = {}) => {
-  const r = spawnSync(process.execPath, [bin, ...args], { cwd: opts.cwd ?? workspace, env: { ...process.env, QC_LEAN_HOME: home, ...(opts.env ?? {}) }, encoding: 'utf8', timeout: 15 * 60 * 1000 });
+  const r = spawnSync(process.execPath, [bin, ...args], { cwd: opts.cwd ?? workspace, env: { ...process.env, QUANTLEAN_HOME: home, ...(opts.env ?? {}) }, encoding: 'utf8', timeout: 15 * 60 * 1000 });
   return { code: r.status, stdout: r.stdout, stderr: r.stderr, out: r.stdout + r.stderr };
 };
 
 beforeAll(() => {
-  workspace = fs.mkdtempSync(path.join(os.tmpdir(), 'qc-lean-data-'));
-  home = fs.mkdtempSync(path.join(os.tmpdir(), 'qc-lean-home-'));
+  workspace = fs.mkdtempSync(path.join(os.tmpdir(), 'quantlean-data-'));
+  home = fs.mkdtempSync(path.join(os.tmpdir(), 'quantlean-home-'));
   expect(qc(['init', '--language', 'typescript']).code).toBe(0);
 });
 afterAll(() => {
@@ -32,7 +32,7 @@ afterAll(() => {
   fs.rmSync(home, { recursive: true, force: true });
 });
 
-describe('qc-lean data generate', () => {
+describe('quantlean data generate', () => {
   test('option validation happens before the engine starts', () => {
     expect(qc(['data', 'generate', '--start', '2024-01-01', '--symbol-count', '1']).stderr).toMatch(/yyyyMMdd/);
     expect(qc(['data', 'generate', '--start', '20240101']).stderr).toMatch(/--symbol-count/);
@@ -83,7 +83,7 @@ describe('qc-lean data generate', () => {
   });
 });
 
-describe('qc-lean data download', () => {
+describe('quantlean data download', () => {
   test('a JS provider with getHistory writes LEAN zip files identical to the source data', () => {
     fs.mkdirSync(path.join(workspace, 'modules'), { recursive: true });
     fs.copyFileSync(replayModule, path.join(workspace, 'modules', 'replay.data.ts'));

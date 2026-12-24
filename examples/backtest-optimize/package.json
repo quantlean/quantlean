@@ -5,8 +5,8 @@
   "description": "Parameter optimization: grid search, Euler search from a config file, constraints, estimates",
   "type": "module",
   "scripts": {
-    "setup": "qc-lean init --language typescript",
-    "optimize": "qc-lean optimize . --strategy \"Grid Search\" --target \"Sharpe Ratio\" --target-direction max --parameter period 10 50 20"
+    "setup": "quantlean init --language typescript",
+    "optimize": "quantlean optimize . --strategy \"Grid Search\" --target \"Sharpe Ratio\" --target-direction max --parameter period 10 50 20"
   },
   "dependencies": {
     "quantlean": "file:../.."

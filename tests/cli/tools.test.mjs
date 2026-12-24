@@ -10,20 +10,20 @@ import { fileURLToPath } from 'node:url';
 import { describe, test, expect, beforeAll, afterAll } from 'vitest';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
-const bin = path.join(repoRoot, 'bin', 'qc-lean.mjs');
+const bin = path.join(repoRoot, 'bin', 'quantlean.mjs');
 
 let workspace;
 let home;
 const qc = (args, opts = {}) => {
   const started = Date.now();
-  const r = spawnSync(process.execPath, [bin, ...args], { cwd: opts.cwd ?? workspace, env: { ...process.env, QC_LEAN_HOME: home, ...(opts.env ?? {}) }, encoding: 'utf8', input: opts.input, timeout: Number(process.env.QC_TEST_SPAWN_TIMEOUT ?? 10 * 60 * 1000) });
-  if (process.env.QC_TEST_TRACE) fs.appendFileSync(process.env.QC_TEST_TRACE, `${Date.now() - started} ms  status=${r.status} signal=${r.signal}  qc-lean ${args.join(' ')}\n`);
+  const r = spawnSync(process.execPath, [bin, ...args], { cwd: opts.cwd ?? workspace, env: { ...process.env, QUANTLEAN_HOME: home, ...(opts.env ?? {}) }, encoding: 'utf8', input: opts.input, timeout: Number(process.env.QC_TEST_SPAWN_TIMEOUT ?? 10 * 60 * 1000) });
+  if (process.env.QC_TEST_TRACE) fs.appendFileSync(process.env.QC_TEST_TRACE, `${Date.now() - started} ms  status=${r.status} signal=${r.signal}  quantlean ${args.join(' ')}\n`);
   return { code: r.status, stdout: r.stdout, stderr: r.stderr, out: r.stdout + r.stderr };
 };
 
 beforeAll(() => {
-  workspace = fs.mkdtempSync(path.join(os.tmpdir(), 'qc-lean-tools-'));
-  home = fs.mkdtempSync(path.join(os.tmpdir(), 'qc-lean-home-'));
+  workspace = fs.mkdtempSync(path.join(os.tmpdir(), 'quantlean-tools-'));
+  home = fs.mkdtempSync(path.join(os.tmpdir(), 'quantlean-home-'));
   expect(qc(['init', '--language', 'typescript']).code).toBe(0);
 });
 afterAll(() => {
@@ -31,7 +31,7 @@ afterAll(() => {
   fs.rmSync(home, { recursive: true, force: true });
 });
 
-describe('qc-lean object-store', () => {
+describe('quantlean object-store', () => {
   test('set/get/list/properties/delete on storage/ and a strategy reading and writing the same store', () => {
     fs.writeFileSync(path.join(workspace, 'greeting.txt'), 'hello from cli\n');
     expect(qc(['object-store', 'set', 'greeting', 'greeting.txt']).code).toBe(0);
@@ -70,7 +70,7 @@ describe('qc-lean object-store', () => {
   });
 });
 
-describe('qc-lean library', () => {
+describe('quantlean library', () => {
   test('add installs an npm package the strategy can import; remove uninstalls it; local folders become file: dependencies', () => {
     expect(qc(['create-project', 'Lib']).code).toBe(0);
     const add = qc(['library', 'add', 'Lib', 'ms', '--version', '2.1.3']);
@@ -107,7 +107,7 @@ export class Lib extends QCAlgorithm {
   });
 });
 
-describe('qc-lean report', () => {
+describe('quantlean report', () => {
   let hasPlaywright = false;
   try { createRequire(import.meta.url)('playwright'); hasPlaywright = true; } catch { try { createRequire(path.join(os.homedir(), 'package.json'))('playwright'); hasPlaywright = true; } catch {} }
 
@@ -167,7 +167,7 @@ describe('qc-lean report', () => {
   });
 });
 
-describe('qc-lean research', () => {
+describe('quantlean research', () => {
   test('--script runs research.ts with a QuantBook; the REPL evaluates TypeScript against the LEAN globals', () => {
     expect(qc(['create-project', 'Rs']).code).toBe(0);
     const script = qc(['research', 'Rs', '--script']);

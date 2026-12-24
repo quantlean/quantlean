@@ -8,14 +8,14 @@ overrides `update` and `onSecuritiesChanged` like a C#/Python model would.
 
 ```bash
 npm install
-npx qc-lean init --language typescript
+npx quantlean init --language typescript
 ```
 
 <!-- test: expect /insights generated: \d+, orders: \d+/ -->
 ```bash
-npx qc-lean backtest .
+npx quantlean backtest .
 ```
 
 ## CLI reference used
 
-- `qc-lean backtest PROJECT`
+- `quantlean backtest PROJECT`

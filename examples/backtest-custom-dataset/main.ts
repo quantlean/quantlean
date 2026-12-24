@@ -1,4 +1,4 @@
-// After `qc-lean data import` the imported ticker is ordinary LEAN data: ACME daily trade bars from a CSV, hourly bars from
+// After `quantlean data import` the imported ticker is ordinary LEAN data: ACME daily trade bars from a CSV, hourly bars from
 // a JSON array and minute quote bars from a semicolon CSV with Unix seconds (see README and scripts/make-datasets.mjs).
 export class ImportedData extends QCAlgorithm {
   private acme!: QCSymbol;

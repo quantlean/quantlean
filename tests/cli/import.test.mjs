@@ -1,5 +1,5 @@
 /**
- * `qc-lean data import`: CSV / JSON / Parquet datasets → LEAN zip files through LeanDataWriter in wasm. The round trip
+ * `quantlean data import`: CSV / JSON / Parquet datasets → LEAN zip files through LeanDataWriter in wasm. The round trip
  * (LEAN zip → common format → import) must give the original rows byte for byte; a backtest reads an imported ticker
  * that has no map/factor files. The parsers are also tested on their own (no engine).
  */
@@ -17,7 +17,7 @@ import { readXlsxRows, isDateFormat, columnIndex, WallClock } from '../../lib/da
 import { writeXlsx } from './helpers/xlsx-writer.mjs';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
-const bin = path.join(repoRoot, 'bin', 'qc-lean.mjs');
+const bin = path.join(repoRoot, 'bin', 'quantlean.mjs');
 const upstreamData = path.join(repoRoot, 'lean', 'upstream', 'Data');
 const spyMinute = path.join(upstreamData, 'equity', 'usa', 'minute', 'spy');
 
@@ -116,7 +116,7 @@ describe('data import: tables', () => {
   });
   test('duplicates, file listing, formats and compression', () => {
     expect(dedupeByTime([{ time: 1, v: 'a' }, { time: 1, v: 'b' }, { time: 2, v: 'c' }])).toEqual([{ time: 1, v: 'b' }, { time: 2, v: 'c' }]);
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'qc-lean-import-'));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'quantlean-import-'));
     for (const n of ['b.csv', 'a.parquet', 'c.csv.gz', 'd.jsonl', 'e.xlsx', 'readme.md', 'f.parquet.gz']) fs.writeFileSync(path.join(dir, n), 'x');
     expect(listImportFiles(dir).map((f) => path.basename(f))).toEqual(['a.parquet', 'b.csv', 'c.csv.gz', 'd.jsonl', 'e.xlsx']);
     expect(() => listImportFiles(path.join(dir, 'missing.csv'))).toThrow(/Cannot find/);
@@ -134,7 +134,7 @@ describe('data import: tables', () => {
 
 describe('data import: streaming readers', () => {
   let dir;
-  beforeAll(() => { dir = fs.mkdtempSync(path.join(os.tmpdir(), 'qc-lean-import-stream-')); });
+  beforeAll(() => { dir = fs.mkdtempSync(path.join(os.tmpdir(), 'quantlean-import-stream-')); });
   afterAll(() => fs.rmSync(dir, { recursive: true, force: true }));
   const collect = async (file, options) => { const out = []; for await (const b of readBatches(file, options)) out.push(b); return out; };
 
@@ -214,16 +214,16 @@ let workspace;
 let home;
 let datasets;
 const qc = (args, opts = {}) => {
-  const r = spawnSync(process.execPath, [bin, ...args], { cwd: opts.cwd ?? workspace, env: { ...process.env, QC_LEAN_HOME: home, ...(opts.env ?? {}) }, encoding: 'utf8', timeout: 10 * 60 * 1000 });
+  const r = spawnSync(process.execPath, [bin, ...args], { cwd: opts.cwd ?? workspace, env: { ...process.env, QUANTLEAN_HOME: home, ...(opts.env ?? {}) }, encoding: 'utf8', timeout: 10 * 60 * 1000 });
   return { code: r.status, stdout: r.stdout, stderr: r.stderr, out: r.stdout + r.stderr };
 };
 const leanRows = (zip) => readLeanCsv(zip).map((l) => l.split(','));
 const dataFile = (...p) => path.join(workspace, 'data', ...p);
 
 beforeAll(() => {
-  workspace = fs.mkdtempSync(path.join(os.tmpdir(), 'qc-lean-import-ws-'));
-  home = fs.mkdtempSync(path.join(os.tmpdir(), 'qc-lean-import-home-'));
-  datasets = fs.mkdtempSync(path.join(os.tmpdir(), 'qc-lean-import-ds-'));
+  workspace = fs.mkdtempSync(path.join(os.tmpdir(), 'quantlean-import-ws-'));
+  home = fs.mkdtempSync(path.join(os.tmpdir(), 'quantlean-import-home-'));
+  datasets = fs.mkdtempSync(path.join(os.tmpdir(), 'quantlean-import-ds-'));
   expect(qc(['init', '--language', 'typescript']).code).toBe(0);
   // the import targets of the sample data are removed so the comparison is against what the import wrote
   for (const f of ['20131008_trade.zip', '20131009_quote.zip', '20131010_trade.zip']) fs.rmSync(dataFile('equity', 'usa', 'minute', 'spy', f), { force: true });
@@ -263,7 +263,7 @@ afterAll(() => {
   for (const d of [workspace, home, datasets]) fs.rmSync(d, { recursive: true, force: true });
 });
 
-describe('qc-lean data import', () => {
+describe('quantlean data import', () => {
   test('CSV (wall clock), JSON (wrapper object) and Parquet (UTC timestamps) give the original LEAN minute file', () => {
     const target = dataFile('equity', 'usa', 'minute', 'spy', '20131008_trade.zip');
     const expected = readLeanCsv(path.join(spyMinute, '20131008_trade.zip'));
