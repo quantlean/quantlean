@@ -59,7 +59,9 @@ C# → JS (`Marshal.Encode`): числа всех типов и `decimal` → `d
 
 ## Время жизни объектов
 
-Бэктест — один синхронный вызов `RunBacktest()`, event loop не крутится, поэтому `FinalizationRegistry` не сработал бы. Вместо этого: `Map<handle, WeakRef<proxy>>`; каждые 20 000 новых handle'ов JS включает `--expose-gc` на лету (`v8.setFlagsFromString` + `vm.runInNewContext('gc')`), вызывает `gc()` и освобождает handle'ы, чьи `WeakRef` опустели (`Interop.Release`). Один и тот же managed-объект (по ссылке) всегда получает один handle и один прокси, пока прокси жив.
+JS держит `Map<handle, WeakRef<proxy>>`; `bridge.collect()` включает `--expose-gc` на лету (`v8.setFlagsFromString` + `vm.runInNewContext('gc')`), вызывает `gc()` и освобождает handle'ы, чьи `WeakRef` опустели (`Interop.Release`), когда с прошлого прохода создано ≥ 5000 прокси (`collectEvery`). Один и тот же managed-объект (по ссылке) всегда получает один handle и один прокси, пока прокси жив.
+
+**Почему движок идёт шагами ([ADR-25](02-architecture-decisions.md)).** V8 держит цель каждого `WeakRef`, созданного или разыменованного в текущей job, до конца этой job (KeepDuringJob/ClearKeptObjects) — внутри одной синхронной job `gc()` не освобождает ни одного прокси, а `FinalizationRegistry` тоже срабатывает только между job. Поэтому бэктест, как и live, выполняется шагами: `BacktestStart()` запускает движок до первой паузы, `BacktestStep()` — следующую порцию; паузу даёт `NodeBacktestSynchronizer` (`Providers/`), который каждые `backtest-step-slices` срезов (по умолчанию 2000, ключ `lean.json`) отдаёт `null`-срез, и цикл `AlgorithmManager` паркуется на `WaitForDataAsync` — тот же механизм, что у live-гейта. Хост (`lib/engine/job.mjs`) между шагами делает `setImmediate` (граница job) и `bridge.collect()`; `LiveDriver.step` зовёт `collect()` после каждого `LiveStep`. Удержанные стратегией прокси (символы, индикаторы, сохранённый бар) живы, пока на них есть ссылка; до этого все прокси бэктеста жили до его конца, и тиковый `RegressionAlgorithm` (2,7 млн срезов) исчерпывал память.
 
 ## Имена в TS
 
