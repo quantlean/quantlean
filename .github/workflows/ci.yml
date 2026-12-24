@@ -62,6 +62,7 @@ jobs:
         id: pack
         run: |
           npm run check:dist
+          mkdir -p dist   # npm pack does not create the destination folder
           npm pack --pack-destination dist --json > pack.json
           echo "tarball=$(node -e "console.log(require('./pack.json')[0].filename)")" >> "$GITHUB_OUTPUT"
 
