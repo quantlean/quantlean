@@ -38,8 +38,12 @@ describe('quantlean CLI', () => {
   });
 
   test('init scaffolds lean.json, data/ with the sample data and the typings link', () => {
-    const r = qc(['init']);
+    const r = qc(['init', '--verbose']);
     expect(r.code, r.out).toBe(0);
+    // --verbose: one Debug line per step (lean.json written, sample data copied, storage created, typings link)
+    expect(r.stdout).toMatch(/^Debug: Wrote .*lean\.json from the template/m);
+    expect(r.stdout).toMatch(/^Debug: Copied \d+ sample data file\(s\)/m);
+    expect(r.stdout).toMatch(/^Debug: Typings link node_modules\/quantlean .*: linked$/m);
     expect(fs.existsSync(path.join(workspace, 'lean.json'))).toBe(true);
     expect(fs.existsSync(path.join(workspace, 'data', 'market-hours', 'market-hours.json'))).toBe(true);
     expect(fs.existsSync(path.join(workspace, 'data', 'equity', 'usa', 'minute', 'spy', '20131007_trade.zip'))).toBe(true);
@@ -62,6 +66,18 @@ describe('quantlean CLI', () => {
     expect(qc(['create-project', 'My Project']).stderr).toMatch(/already exists/);
     const t = spawnSync(tsc, ['-p', 'tsconfig.json'], { cwd: dir, encoding: 'utf8' });
     expect(t.status, t.stdout + t.stderr).toBe(0);
+  });
+
+  test('create-project --verbose lists the files written and the class name; nothing extra without the flag', () => {
+    const v = qc(['create-project', 'Verbose Demo', '--verbose']);
+    expect(v.code, v.out).toBe(0);
+    expect(v.stdout).toMatch(/^Debug: Using the Lean configuration file .*lean\.json/m);
+    expect(v.stdout).toMatch(/^Debug: Wrote .*Verbose Demo\/main\.ts \(\d+ bytes\)/m);
+    expect(v.stdout).toMatch(/^Debug: Class name derived from 'Verbose Demo': VerboseDemo$/m);
+    expect(v.stdout).toMatch(/^Debug: Typings link node_modules\/quantlean in the workspace: exists$/m);
+    const q = qc(['delete-project', 'Verbose Demo', '--verbose']);
+    expect(q.stdout).toMatch(/^Debug: Deleting .*Verbose Demo \(\d+ file\(s\), config\.json found\)/m);
+    expect(qc(['create-project', 'Quiet Demo']).stdout).not.toMatch(/Debug:/);
   });
 
   test('project-create alias and nested paths', () => {
@@ -98,6 +114,10 @@ describe('quantlean CLI', () => {
     expect(steps.length, r.stdout).toBeGreaterThanOrEqual(2);
     expect(steps[0]).toMatch(/Backtest step: algorithm time 2013-10-\d{2} \d{2}:\d{2}:\d{2}, \d+% of 2013-10-07\.\.2013-10-11, equity [\d.]+, orders \d+, securities 1, loop iterations \d+, elapsed [\d.]+ s/);
     expect(steps[steps.length - 1]).toMatch(/Backtest step \(final\): algorithm time 2013-10-1\d \d{2}:\d{2}:\d{2}, 100% of/);
+    // the bridge side: engine steps, gc runs and released handles, with a final line (docs/09-live.md, ADR-25)
+    const sweeps = r.stdout.split('\n').filter((l) => /bridge sweep/.test(l));
+    expect(sweeps.length, r.stdout).toBeGreaterThanOrEqual(1);
+    expect(sweeps[sweeps.length - 1]).toMatch(/bridge sweep \(final\): \d+ engine step\(s\), \d+ gc run\(s\) released \d+ handle\(s\) in \d+ ms; proxies created \d+, live \d+; slices \d+, elapsed [\d.]+ s/);
     expect(r.stdout).toMatch(/STATISTICS:: Total Orders\s+1\n/);
   });
 
@@ -132,6 +152,14 @@ describe('quantlean CLI', () => {
     expect(r.stdout).toMatch(/Error: .*main\.ts/);
     const p = qc(['logs', '--backtest', '--project', 'My Project']);
     expect(p.stdout).toMatch(/Launching analysis for MyProject/);
+    expect(p.stdout).not.toMatch(/^Debug:/m);
+    // --verbose: which projects were scanned, which run was chosen and the log file read
+    const v = qc(['logs', '--verbose']);
+    expect(v.stdout).toMatch(/^Debug: .*My Project: latest backtest [\d_-]+$/m);
+    expect(v.stdout).toMatch(/^Debug: \d+ project\(s\) scanned, \d+ with runs; newest by timestamp: .*Syntax\/backtests/m);
+    expect(v.stdout).toMatch(/^Debug: Reading .*log\.txt \(\d+ bytes\)$/m);
+    const pv = qc(['logs', '--project', 'My Project', '--verbose']);
+    expect(pv.stdout).toMatch(/^Debug: Project 'My Project' resolved to .*: latest run .*backtests/m);
     expect(qc(['logs', '--live']).stderr).toMatch(/Could not find a recent live/);
   });
 
@@ -144,6 +172,16 @@ describe('quantlean CLI', () => {
     expect(qc(['config', 'unset', 'default-output-folder']).code).toBe(0);
     expect(qc(['config', 'get', 'default-output-folder']).stderr).toMatch(/doesn't have a value set/);
     expect(qc(['config', 'get', 'bogus']).stderr).toMatch(/doesn't exist an option/);
+    // --verbose: the file read or missing, the change made, the file written
+    const set = qc(['config', 'set', 'default-output-folder', '/tmp/y', '--verbose']);
+    expect(set.stdout).toMatch(/^Debug: Read .*config: \d+ option\(s\) set$/m);
+    expect(set.stdout).toMatch(/^Debug: Setting 'default-output-folder' for the first time$/m);
+    expect(set.stdout).toMatch(/^Debug: Wrote .*config$/m);
+    const get = qc(['config', 'get', 'default-language', '--verbose']);
+    expect(get.stdout).toMatch(/^Debug: 'default-language' is not set in the file, default 'typescript'$/m);
+    expect(get.stdout.trim().split('\n').pop()).toBe('typescript');
+    expect(qc(['config', 'unset', 'default-output-folder', '--verbose']).stdout).toMatch(/^Debug: Removing 'default-output-folder' \(was '\/tmp\/y'\)$/m);
+    expect(qc(['config', 'list', '--verbose']).stdout).toMatch(/^Debug: Read .*config/m);
   });
 
   test('delete-project removes a project and refuses non projects', () => {

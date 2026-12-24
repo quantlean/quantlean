@@ -66,35 +66,14 @@ namespace QuantConnect.Node.Bridge
         /// </summary>
         public static string RunBacktest()
         {
-            NodeMessagingHandler.HasRuntimeError = false;
-            var systemHandlers = new LeanEngineSystemHandlers(new NodeJobQueue(), new NodeApi(), new NodeMessagingHandler(), new NodeLeanManager());
-            systemHandlers.Initialize();
-
-            var job = systemHandlers.JobQueue.NextJob(out var assemblyPath);
-            var algorithmHandlers = LeanEngineAlgorithmHandlers.FromConfiguration(Composer.Instance);
-            AlgorithmManager algorithmManager = null;
-            try
+            // the same step based run as the host's BacktestStart/BacktestStep loop, driven to completion in one call: handles of
+            // JS proxies cannot be released inside one JavaScript job, so hosts with a JS algorithm should step instead
+            var state = BacktestRuntime.Start();
+            while (BacktestRuntime.IsRunning)
             {
-                algorithmManager = new AlgorithmManager(Globals.LiveMode, job);
-                systemHandlers.LeanManager.Initialize(systemHandlers, algorithmHandlers, job, algorithmManager);
-                var engine = new Engine(systemHandlers, algorithmHandlers, Globals.LiveMode);
-                engine.Run(job, algorithmManager, assemblyPath, null);
-                return new Newtonsoft.Json.Linq.JObject
-                {
-                    ["status"] = algorithmManager.State.ToString(),
-                    ["algorithmId"] = job.AlgorithmId,
-                    ["dataPoints"] = algorithmManager.DataPoints,
-                    ["algorithmHistoryDataPoints"] = algorithmManager.AlgorithmHistoryDataPoints,
-                    ["hasRuntimeError"] = NodeMessagingHandler.HasRuntimeError,
-                    ["resultsFolder"] = Globals.ResultsDestinationFolder,
-                }.ToString(Newtonsoft.Json.Formatting.None);
+                state = BacktestRuntime.Step();
             }
-            finally
-            {
-                systemHandlers.JobQueue.AcknowledgeJob(job);
-                systemHandlers.DisposeSafely();
-                algorithmHandlers.DisposeSafely();
-            }
+            return state;
         }
     }
 }

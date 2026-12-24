@@ -31,6 +31,18 @@ namespace QuantConnect.Node.Bridge
         [JSExport]
         public static string RunBacktest() => Runtime.RunBacktest();
 
+        /// <summary>Backtest: starts the job and runs it until the first pause of the step synchronizer (or to completion), returns the state JSON</summary>
+        [JSExport]
+        public static string BacktestStart() => Providers.BacktestRuntime.Start();
+
+        /// <summary>Backtest: runs the next batch of time slices, returns the state JSON (finished: true carries the summary)</summary>
+        [JSExport]
+        public static string BacktestStep() => Providers.BacktestRuntime.Step();
+
+        /// <summary>Backtest: the state JSON</summary>
+        [JSExport]
+        public static string BacktestState() => Providers.BacktestRuntime.State();
+
         /// <summary>Live mode: starts the job (runs until the loop first waits for data), returns the state JSON</summary>
         [JSExport]
         public static string LiveStart() => Live.LiveRuntime.Start();

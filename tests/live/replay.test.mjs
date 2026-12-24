@@ -174,7 +174,7 @@ describe('quantlean live deploy / stop (CLI)', () => {
     expect(fs.readdirSync(dir).filter((n) => n.startsWith('command-')).length).toBe(0);
     // --verbose (paper flow): step lines with the manual clock engine time and the pushed data, and a final one
     expect(log).toMatch(/live step #\d+: .*engine time 2013-10-0[78] \d{2}:\d{2}:\d{2} \(manual clock\), status Running, data points \d+ \(\+\d+\), pushed \d+ in \d+ call\(s\)/);
-    expect(log).toMatch(/live step #\d+ \(final\): command \d+/); // the QuitCommand finishes the algorithm inside the command step
+    expect(log).toMatch(/live step #\d+ \(final\): (\w+ \d+, )*command \d+/); // the QuitCommand finishes the algorithm inside the command step; a timer step may share the final interval
   }, 6 * 60 * 1000);
 
   test('logs --live shows the deployment log', () => {

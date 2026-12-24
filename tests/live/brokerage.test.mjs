@@ -196,7 +196,7 @@ describe('quantlean live deploy with a JavaScript brokerage (CLI)', () => {
     expect(flag.stdout).toMatch(/Sim Exchange runs in TESTNET mode: orders go to the sandbox of the venue, not to live trading/);
     expect(flag.stdout).toMatch(/connected to https:\/\/testnet\.sim\.exchange \(testnet\)/);
     expect(flag.stdout).toMatch(/brokerage transport: Sim Exchange loaded from sim\.brokerage\.ts \[TESTNET\] \(endpoint \{"rest":"https:\/\/testnet\.sim\.exchange"/);
-    expect(flag.stdout).toMatch(/live step #\d+: .*engine time \d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}, status Running, data points \d+ \(\+\d+\), pushed \d+ in \d+ call\(s\), subscriptions \d+, pending commands \d+, elapsed [\d.]+ s/);
+    expect(flag.stdout).toMatch(/live step #\d+: .*engine time \d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}, status Running, data points \d+ \(\+\d+\), pushed \d+ in \d+ call\(s\), subscriptions \d+, pending commands \d+, bridge \d+ gc run\(s\) released \d+ handle\(s\) in \d+ ms \(live proxies \d+\), elapsed [\d.]+ s/);
     expect(flag.stdout).toMatch(/live step #\d+ \(final\)/);
     expect(configOf(flag.stdout)?.['brokerage-testnet']).toBe(true);
     expect(configOf(flag.stdout)?.['step-log']).toBe(true);

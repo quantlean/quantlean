@@ -27,6 +27,18 @@ async function run(name, overrides = {}) {
 }
 
 describe('bridge', () => {
+  test('handles of proxies dropped by the strategy are released between engine steps; retained proxies stay valid', async () => {
+    // 5 days of SPY minute bars ≈ 1950 slices, a step every 250 of them → a collect() opportunity between steps
+    const { summary, log, packets } = await run('HandleLifetimeAlgorithm', { 'backtest-step-slices': 250 });
+    expect(summary.status).toBe('Completed');
+    expect(summary.steps).toBeGreaterThan(5);
+    expect(summary.createdProxies).toBeGreaterThan(1500);
+    // without the release the registry would hold one handle per proxy ever created
+    expect(summary.liveHandles).toBeLessThan(summary.createdProxies / 4);
+    const end = [...log, ...packets.map((p) => JSON.stringify(p.packet))].find((l) => l.includes('slices='));
+    expect(end, `steps ${summary.steps}, proxies ${summary.createdProxies}, live handles ${summary.liveHandles}`).toMatch(/slices=1\d{3} first=2013-10-07T09:31:00.000Z close=\d+/);
+  });
+
   test('a JS exception in onData ends the backtest with a runtime error carrying the JS message', async () => {
     const { summary, packets } = await run('ThrowingAlgorithm');
     expect(summary.status).toBe('RuntimeError');
