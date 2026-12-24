@@ -211,3 +211,12 @@
 - TS: оба пропуска ожидаемые — `BasicTemplateIndexOptionsAlgorithm` (`CanRunLocally == false` в C#-определении) и `RegressionAlgorithm` (known-failure по памяти на тиковой подписке). Поддержка `ref` в `MemberResolver` и изменения `ApiManifest`/`emit-dts` ни один из 343 портов не сломали.
 - Время меньше прошлых прогонов (85 и 29 мин) — машина не была занята параллельными сборками и прогонами TS; состав и порядок тестов те же.
 
+## Дополнение: `qc-lean data import` (CSV, JSON, Parquet)
+
+Запрос: флаг CLI для импорта датасетов в общепринятом формате. Решение — [ADR-19](02-architecture-decisions.md); описание — [11-optimize-data-build.md](11-optimize-data-build.md), таблица команд — [07-cli.md](07-cli.md).
+
+1. **Конвейер**: `lib/data/import.mjs` (чтение CSV/JSON/Parquet, роли колонок, разбор времени, конверсия в записи баров/тиков) + задание `import` движка → существующий `WriteData`/`LeanDataWriter`. Зависимости: `hyparquet`, `hyparquet-compressors` (runtime), `hyparquet-writer` (dev, для фикстур).
+2. **Проверка round-trip**: zip LEAN → CSV (часы NY) / JSON / Parquet (UTC `Date`, `BigInt`) → импорт → строки zip равны исходнику для минутных trade (`20131008`), quote (`20131009`, `;`-CSV с Unix-секундами), klines без заголовка (`20131010`, `--columns`, `--bar-time end`), дневного файла нового тикера (5849 строк) и многосимвольного CSV. Бэктест на импортированном `ZZZ` без map/factor-файлов: 252 бара, 1 ордер, цена первой покупки 146.15.
+3. **Найдено по ходу**: `LeanDataWriter` в режиме `Merge` не схлопывает повторы времени внутри одной пачки (две записи одного дня дали две строки) — дедупликация по времени сделана на JS до записи (последняя строка побеждает; тики не трогаются). `hyparquet-writer` экспортирует `parquetWriteFile` только из node-входа пакета (`exports.default`), браузерный вход его не содержит.
+4. **Тесты**: `tests/cli/import.test.mjs` — 13 тестов (8 без движка, 5 через CLI), ~29 с.
+

@@ -4,7 +4,7 @@
 
 - The full LEAN engine (algorithm framework, securities, indicators, brokerage models, result handlers) compiled to wasm with the .NET `browser-wasm` runtime and loaded in a worker thread.
 - Strategies are TypeScript (or JavaScript) classes extending `QCAlgorithm`, with the complete LEAN API typed in `types/globals.d.ts` (generated from the engine's own metadata and XML docs).
-- A command line compatible with [lean-cli](https://github.com/QuantConnect/lean-cli): `init`, `create-project`, `backtest`, `optimize`, `research`, `report`, `live deploy|stop|submit-order|cancel-order|liquidate`, `data generate|download`, `object-store`, `library`, `logs`, `config`.
+- A command line compatible with [lean-cli](https://github.com/QuantConnect/lean-cli): `init`, `create-project`, `backtest`, `optimize`, `research`, `report`, `live deploy|stop|submit-order|cancel-order|liquidate`, `data generate|download|import`, `object-store`, `library`, `logs`, `config`.
 - Brokerages and live data feeds are JavaScript modules (`modules/<name>.brokerage.ts`, `modules/<name>.data.ts`) with a small contract; a paper brokerage and a replay data feed are included.
 - Results are LEAN results: the same JSON files, statistics and log format lean-cli produces, so existing tooling keeps working.
 
@@ -61,6 +61,7 @@ Every LEAN type is a global (`QCAlgorithm`, `Resolution`, `Slice`, `SimpleMoving
 | `qc-lean live stop\|liquidate\|submit-order\|cancel-order\|update-order PROJECT ...` | Control a running deployment through command files, like lean-cli. |
 | `qc-lean data generate --start yyyyMMdd --symbol-count N [--resolution Minute] [--security-type Equity] ...` | Random market data with LEAN's RandomDataGenerator. |
 | `qc-lean data download --data-provider-historical MODULE --ticker A,B --resolution Minute --start yyyyMMdd [--end yyyyMMdd]` | Historical data from a JavaScript data provider module written as LEAN zip files into `data/`. |
+| `qc-lean data import --file spy.csv --ticker SPY --resolution Daily [--security-type Equity] [--map "time=Date,close=Adj Close"] [--timezone UTC]` | A CSV, JSON or Parquet dataset (columns recognized by name: time/date, open, high, low, close, volume, bid/ask sides, price) written as LEAN zip files into `data/`. |
 | `qc-lean logs [--backtest\|--live\|--optimization] [--project NAME]` | Show the latest log. |
 | `qc-lean config set\|get\|list\|unset` | User settings (`default-language`, `engine-runtime`, ...). |
 | `qc-lean research PROJECT [--script]` | A Node REPL with the LEAN API as globals and `qb`, a QuantBook, on the engine; `--script` runs the project's `research.ts`. |
