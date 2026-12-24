@@ -10,10 +10,10 @@
 
 Цель: прикладной Python-код QuantConnect (стратегии, фреймворк-модели, кастомные индикаторы, кастомные данные) переносится на Node.js + TypeScript почти механически: `self` → `this`, `snake_case` → `camelCase`, остальное — тот же API LEAN. Работают оба режима: бэктест и live; брокеры и фиды в live пишутся на обычном JS (websocket, REST, любые npm-пакеты) и сами дёргают C#-движок при приходе данных и событий ордеров. Рабочий процесс и аргументы командной строки повторяют `lean-cli` (`lean backtest "My Project"`, `lean live deploy ...`, `lean create-project`, `lean init`, `lean config set`).
 
-Конечный результат — npm-пакет `qc-lean` (бинарь `qc-lean`), который ставится `npm install -g` (из реестра или из тарбола) и работает на Linux/macOS/Windows без .NET SDK и без Docker. Состав пакета:
+Конечный результат — npm-пакет `quantlean` (бинарь `quantlean`), который ставится `npm install -g` (из реестра или из тарбола) и работает на Linux/macOS/Windows без .NET SDK и без Docker. Состав пакета:
 
 ```
-qc-lean/
+quantlean/
   runtime/                 # результат dotnet publish -r browser-wasm
     dotnet.js              # загрузчик рантайма (работает в Node ≥ 20)
     dotnet.native.wasm     # Mono-рантайм, собранный Emscripten
@@ -30,8 +30,8 @@ qc-lean/
   types/
     globals.d.ts           # declare global { class QCAlgorithm ... } — camelCase, с JSDoc
     live.d.ts              # LeanBrokerage, DTO (OrderSnapshot, TickSnapshot, ...)
-  sample-data/             # минимальный набор данных для qc-lean init (SPY minute за несколько дней и т.п.)
-  bin/qc-lean.mjs
+  sample-data/             # минимальный набор данных для quantlean init (SPY minute за несколько дней и т.п.)
+  bin/quantlean.mjs
 ```
 
 Проект пользователя (структура та же, что создаёт `lean create-project` в lean-cli, только язык — TypeScript):
@@ -41,7 +41,7 @@ My Project/
   main.ts                  # класс стратегии; импортов LEAN нет — всё в globalThis
   config.json              # {"algorithm-language": "TypeScript", "parameters": {...}, "description": "", "local-id": 1}
   research.ts              # аналог research.ipynb: скрипт с QuantBook
-  tsconfig.json            # "types": ["qc-lean/types/globals"]
+  tsconfig.json            # "types": ["quantlean/types/globals"]
   modules/                 # (опционально) my-exchange.brokerage.ts, my-feed.data.ts
   backtests/2026-12-23_14-55-00/   # результаты: <name>.json, <name>-order-events.json, log.txt, config
   live/2026-12-23_15-10-00/        # результаты live, command-*.json / result-*.json, pid
@@ -105,14 +105,14 @@ export default class MyExchange extends LeanBrokerage {
 Запуск:
 
 ```bash
-qc-lean init                                   # lean.json + data/ в текущей папке
-qc-lean create-project "My Project"            # main.ts, config.json, research.ts, tsconfig.json
-qc-lean backtest "My Project"                  # результаты в "My Project/backtests/<timestamp>/"
-qc-lean live deploy "My Project" --brokerage MyExchange --my-exchange-api-key ... --data-provider-live MyExchange
-qc-lean live stop "My Project"
-qc-lean research "My Project"                  # REPL с QuantBook и глобалами
-qc-lean optimize "My Project" --strategy "Grid Search" --target "Sharpe Ratio" --target-direction max --parameter period 10 50 5
-qc-lean report --backtest-results "My Project/backtests/2026-12-23_14-55-00/BasicTemplate.json"
+quantlean init                                   # lean.json + data/ в текущей папке
+quantlean create-project "My Project"            # main.ts, config.json, research.ts, tsconfig.json
+quantlean backtest "My Project"                  # результаты в "My Project/backtests/<timestamp>/"
+quantlean live deploy "My Project" --brokerage MyExchange --my-exchange-api-key ... --data-provider-live MyExchange
+quantlean live stop "My Project"
+quantlean research "My Project"                  # REPL с QuantBook и глобалами
+quantlean optimize "My Project" --strategy "Grid Search" --target "Sharpe Ratio" --target-direction max --parameter period 10 50 5
+quantlean report --backtest-results "My Project/backtests/2026-12-23_14-55-00/BasicTemplate.json"
 ```
 
 Live-процесс живёт на этой же машине: `--detach` оставляет фоновый процесс с pid-файлом в `live/<ts>/`, `live stop` его гасит; systemd/pm2/Docker поверх — по желанию пользователя, CLI их не требует.
@@ -228,13 +228,13 @@ Live-процесс живёт на этой же машине: `--detach` ос�
 
 - Все классы, интерфейсы-маркеры и enum'ы из `api-manifest.json`: `QCAlgorithm`, `QuantBook`, `Slice`, `TradeBar`, `QuoteBar`, `Tick`, `Symbol`, `Resolution`, `Market`, `SecurityType`, `OrderType`, `OrderStatus`, `TickType`, `Field`, `TimeSpan`, индикаторы (`SimpleMovingAverage`, ...), фреймворк (`AlphaModel`, `PortfolioConstructionModel`, ...), `JsIndicator`, `JsData`, `LeanBrokerage` и т.д. — ровно то, что в Python даёт `from AlgorithmImports import *`.
 - Неймспейс-объект `globalThis.Lean` с теми же именами — для кода, который не хочет полагаться на голые глобалы.
-- `overrideModule('qc-lean', Lean)` — если прикладной код или его зависимость из `node_modules` всё же делает `require('qc-lean')`, он получает тот же единственный экземпляр, а не второй рантайм.
-- Проверка в конструкторе `QCAlgorithm`: если глобалы не инициализированы (код запущен не через CLI) — понятная ошибка «run it with qc-lean».
+- `overrideModule('quantlean', Lean)` — если прикладной код или его зависимость из `node_modules` всё же делает `require('quantlean')`, он получает тот же единственный экземпляр, а не второй рантайм.
+- Проверка в конструкторе `QCAlgorithm`: если глобалы не инициализированы (код запущен не через CLI) — понятная ошибка «run it with quantlean».
 
 ### 5.2. ClientLoader
 
 - Вход: абсолютный путь точки входа и базовая папка. Читает файл, транспилирует Babel (`preset-env` + `preset-typescript`, `tsx` → `+ react`), модули → CommonJS, исполняет `eval` в функции с `require`, `module`, `exports`, `__filename`, `__dirname`.
-- `require`-прокси по порядку: таблица алиасов из `config/alias.config` → `'qc-lean'`/`'lean'`/`'AlgorithmImports'` → глобалы → `./`/`../` → дочерний загрузчик (кэш по абсолютному пути, детект циклов) → имя папки верхнего уровня проекта или рабочей области (кроме `backtests`, `live`, `optimizations`, `modules`, `config`, `node_modules`, `data`, `storage`) → алиас папки, `index.ts|tsx|mjs|cjs|js|json` → остальное → `createRequire(<папка проекта>)`.
+- `require`-прокси по порядку: таблица алиасов из `config/alias.config` → `'quantlean'`/`'lean'`/`'AlgorithmImports'` → глобалы → `./`/`../` → дочерний загрузчик (кэш по абсолютному пути, детект циклов) → имя папки верхнего уровня проекта или рабочей области (кроме `backtests`, `live`, `optimizations`, `modules`, `config`, `node_modules`, `data`, `storage`) → алиас папки, `index.ts|tsx|mjs|cjs|js|json` → остальное → `createRequire(<папка проекта>)`.
 - Форматы точки входа: `.ts`, `.tsx`, `.mjs`, `.cjs`, `.js`, `.json`. Babel-путь — основной, единый для всех форматов, с source map для стеков ошибок.
 - Определение класса стратегии (аналог `algorithm-type-name` в lean-cli, где для Python берётся имя файла, для C# — регексп `class X : QCAlgorithm`): из `module.exports` берётся `default`, иначе единственный экспорт, наследующий `globalThis.QCAlgorithm`; если экспортов несколько — ключ `algorithm-type-name` в `lean.json` или `config.json` проекта; если экспортов нет — регексп `class\s+(\w+)\s+extends\s+QCAlgorithm` по исходнику и ошибка с подсказкой «export the class».
 - Модули проекта (аналог `modules/<mode>.module` в `@backtest-kit/cli`): `modules/<name>.brokerage.ts` — брокер, `modules/<name>.data.ts` — провайдер данных (live-фид и/или историческая загрузка); грузятся тем же `ClientLoader`, на главном потоке, с «лёгкими» глобалами (enum'ы и DTO-хелперы без wasm).
@@ -246,43 +246,43 @@ Live-процесс живёт на этой же машине: `--detach` ос�
 
 - **Бэктест**: CLI-процесс спавнит `worker_threads`-воркер; воркер поднимает wasm, ставит глобалы, грузит точку входа через `ClientLoader`, запускает `runBacktest`, пишет результаты, отдаёт прогресс в главный поток. Несколько бэктестов (`optimize`) — пул воркеров, один wasm-экземпляр на воркер.
 - **Live**: engine-воркер (wasm + стратегия + адаптер брокера), главный поток — брокер из `modules/<name>.brokerage.ts` (или `Paper Trading` на C# с JS-фидом), файловые команды, kill-switch. Всё в одном процессе `node` на этой машине; `--detach` — тот же процесс, отсоединённый от терминала.
-- **Research**: главный поток, Node REPL с теми же глобалами и `QuantBook`; `research.ts` проекта исполняется `ClientLoader`-ом как скрипт (`qc-lean research "My Project" --script`).
+- **Research**: главный поток, Node REPL с теми же глобалами и `QuantBook`; `research.ts` проекта исполняется `ClientLoader`-ом как скрипт (`quantlean research "My Project" --script`).
 - `--debug inspector`: воркер стартует с `--inspect-brk`; стратегия отлаживается штатным Node inspector (VS Code `launch.json` создаёт `create-project`).
 
 ### 5.4. Типы в проекте
 
-`tsconfig.json` из `create-project`: `"types": ["qc-lean/types/globals", "qc-lean/types/live"]`, `"moduleResolution": "bundler"`, `paths` для алиасов папок (как в README `@backtest-kit/cli`). Проверка типов — обычный `tsc --noEmit` проекта.
+`tsconfig.json` из `create-project`: `"types": ["quantlean/types/globals", "quantlean/types/live"]`, `"moduleResolution": "bundler"`, `paths` для алиасов папок (как в README `@backtest-kit/cli`). Проверка типов — обычный `tsc --noEmit` проекта.
 
 ---
 
-## 6. CLI `qc-lean`: команды и аргументы по lean-cli
+## 6. CLI `quantlean`: команды и аргументы по lean-cli
 
-Грамматика, имена команд и опций повторяют lean-cli (click): позиционный `PROJECT` — папка (исполняется `main.ts`) или файл; общие опции у каждой команды — `--lean-config FILE` (ближайший `lean.json` вверх по дереву), `--verbose`, `--help`. Выходные папки: `PROJECT/backtests/<yyyy-MM-dd_HH-mm-ss>/`, `PROJECT/live/<...>/`, `PROJECT/optimizations/<...>/` (формат имени — `OUTPUT_DIRECTORY_NAME_FORMAT` lean-cli). Рабочая область: `lean.json` (тот же формат, что `Launcher/config.json` LEAN; читается C#-`Config` как есть), `data/` (`data-folder`), `storage/` (object store). Пользовательские настройки CLI — `~/.qc-lean/config` (аналог `~/.lean/config`). Опции Docker-образа (`--image`, `--update`, `--no-update`, `--extra-docker-config`, `--python-venv`, `--release`) в qc-lean не существуют — образа нет, движок внутри пакета.
+Грамматика, имена команд и опций повторяют lean-cli (click): позиционный `PROJECT` — папка (исполняется `main.ts`) или файл; общие опции у каждой команды — `--lean-config FILE` (ближайший `lean.json` вверх по дереву), `--verbose`, `--help`. Выходные папки: `PROJECT/backtests/<yyyy-MM-dd_HH-mm-ss>/`, `PROJECT/live/<...>/`, `PROJECT/optimizations/<...>/` (формат имени — `OUTPUT_DIRECTORY_NAME_FORMAT` lean-cli). Рабочая область: `lean.json` (тот же формат, что `Launcher/config.json` LEAN; читается C#-`Config` как есть), `data/` (`data-folder`), `storage/` (object store). Пользовательские настройки CLI — `~/.quantlean/config` (аналог `~/.lean/config`). Опции Docker-образа (`--image`, `--update`, `--no-update`, `--extra-docker-config`, `--python-venv`, `--release`) в quantlean не существуют — образа нет, движок внутри пакета.
 
 | Команда | Опции |
 |---|---|
-| `qc-lean init` | `-l/--language [typescript]`; создаёт `lean.json` и `data/` с образцами из `sample-data/` пакета |
-| `qc-lean create-project NAME` (= `project-create`) | `-l/--language [typescript]`; создаёт `main.ts`, `config.json`, `research.ts`, `tsconfig.json`, `.vscode/launch.json` |
-| `qc-lean delete-project PROJECT` (= `project-delete`) | — |
-| `qc-lean backtest PROJECT` | `--output DIR`, `-d/--detach` (фоновый процесс, pid в выходной папке), `--debug [inspector\|local-platform]`, `--parameter K V` (многократно), `--backtest-name TEXT`, `--data-provider-historical NAME` (`Local` по умолчанию = `data/`; иначе имя `modules/<name>.data.ts`) |
-| `qc-lean live deploy PROJECT` | `--environment TEXT` (из `environments` в `lean.json`), `--brokerage NAME` (`Paper Trading` или `brokerageName` JS-брокера), `--data-provider-live NAME`, `--data-provider-historical NAME`, `--output DIR`, `-d/--detach`, `--live-cash-balance CUR:AMT,...`, `--live-holdings sym:id:qty:avg,...`, `--show-secrets`; опции конкретного брокера (`--my-exchange-api-key` …) объявляет сам модуль брокера через `static options` — CLI регистрирует их динамически с теми же правилами, что lean-cli: флаг → переменная окружения → `lean.json` → интерактивный запрос (в неинтерактивном режиме — ошибка) |
-| `qc-lean live stop PROJECT` | — ; `command-<id>.json` с `QuitCommand` в последнюю `PROJECT/live/<ts>/`, ожидание `result-<id>.json` до 30 с |
-| `qc-lean live liquidate PROJECT` | `--ticker`, `--market`, `--security-type` |
-| `qc-lean live submit-order PROJECT` | `--ticker`, `--market`, `--security-type`, `--order-type`, `--quantity`, `--limit-price`, `--stop-price`, `--tag` |
-| `qc-lean live cancel-order PROJECT` | `--order-id` |
-| `qc-lean live update-order PROJECT` | `--order-id`, `--quantity`, `--limit-price`, `--stop-price`, `--tag` |
-| `qc-lean live add-security PROJECT` | `--ticker`, `--market`, `--security-type`, `--resolution`, `--fill-data-forward`, `--leverage`, `--extended-market-hours` |
-| `qc-lean live command PROJECT` | `--data JSON` (`$type` + поля, как в lean-cli) |
-| `qc-lean research PROJECT` | Node REPL с глобалами и `QuantBook`; `--script` исполняет `research.ts`; `--port`, `--no-open` принимаются и игнорируются с предупреждением (Jupyter-ядро на tslab — возможное расширение, не в объёме) |
-| `qc-lean optimize PROJECT` | `--optimizer-config FILE` (формат `Optimizer.Launcher/config.json`), `--strategy [Grid Search\|Euler Search]`, `--target TEXT`, `--target-direction [min\|max]`, `--parameter NAME MIN MAX STEP` (многократно), `--constraint "stat op value"` (многократно), `--estimate`, `--max-concurrent-backtests N`, `--output DIR`, `-d/--detach`; оркестрация — пул воркеров на JS, стратегии перебора — порт `QuantConnect.Optimizer` (Grid/Euler) на TS |
-| `qc-lean report` | `--backtest-results FILE`, `--live-results FILE`, `--report-destination FILE`, `--strategy-name`, `--strategy-version`, `--strategy-description`, `--css FILE`, `--html FILE`, `--overwrite`, `--pdf`; HTML строится на JS из результата LEAN (`QuantConnect.Report` завязан на Python-графики и не портируется) |
-| `qc-lean logs` | `--backtest` / `--live` / `--optimization`, `--project DIR` → печать `log.txt` последнего запуска |
-| `qc-lean config get KEY` / `set KEY VALUE` / `unset KEY` / `list` | ключи: `default-language` (`typescript`), `engine-runtime` (путь к своему `runtime/`), `file-permissions`, `default-output-folder` |
-| `qc-lean object-store get/set/list/ls/delete/properties` | работает с `storage/` рабочей области (формат `LocalObjectStore`) |
-| `qc-lean library add PROJECT NAME` / `remove PROJECT NAME` | `--version`, `--no-local`; npm-пакет в `package.json` проекта + `npm install` |
-| `qc-lean data generate` | `--start yyyyMMdd`, `--end`, `--symbol-count`, `--tickers`, `--security-type`, `--resolution`, `--data-density`, `--include-coarse`, `--market`, `--quote-trade-ratio`, `--random-seed`, `--ipo-percentage`, `--rename-percentage`, `--splits-percentage`, `--dividends-percentage`, `--dividend-every-quarter-percentage`, `--option-price-engine`, `--volatility-model-resolution`, `--chain-symbol-count`; исполняет `RandomDataGenerator` LEAN в wasm |
-| `qc-lean data download` | `--data-provider-historical NAME` (`modules/<name>.data.ts` с `getHistory`), `--dataset`, `--data-type`, `--ticker`, `--resolution`, `--security-type`, `--start`, `--end`, `--overwrite`, `-y/--yes`; пишет zip в формате LEAN в `data/` |
-| `qc-lean build` | собирает `runtime/` из форка локальным .NET SDK (`dotnet publish` + `ApiGen`); результат подставляется через `config set engine-runtime` |
+| `quantlean init` | `-l/--language [typescript]`; создаёт `lean.json` и `data/` с образцами из `sample-data/` пакета |
+| `quantlean create-project NAME` (= `project-create`) | `-l/--language [typescript]`; создаёт `main.ts`, `config.json`, `research.ts`, `tsconfig.json`, `.vscode/launch.json` |
+| `quantlean delete-project PROJECT` (= `project-delete`) | — |
+| `quantlean backtest PROJECT` | `--output DIR`, `-d/--detach` (фоновый процесс, pid в выходной папке), `--debug [inspector\|local-platform]`, `--parameter K V` (многократно), `--backtest-name TEXT`, `--data-provider-historical NAME` (`Local` по умолчанию = `data/`; иначе имя `modules/<name>.data.ts`) |
+| `quantlean live deploy PROJECT` | `--environment TEXT` (из `environments` в `lean.json`), `--brokerage NAME` (`Paper Trading` или `brokerageName` JS-брокера), `--data-provider-live NAME`, `--data-provider-historical NAME`, `--output DIR`, `-d/--detach`, `--live-cash-balance CUR:AMT,...`, `--live-holdings sym:id:qty:avg,...`, `--show-secrets`; опции конкретного брокера (`--my-exchange-api-key` …) объявляет сам модуль брокера через `static options` — CLI регистрирует их динамически с теми же правилами, что lean-cli: флаг → переменная окружения → `lean.json` → интерактивный запрос (в неинтерактивном режиме — ошибка) |
+| `quantlean live stop PROJECT` | — ; `command-<id>.json` с `QuitCommand` в последнюю `PROJECT/live/<ts>/`, ожидание `result-<id>.json` до 30 с |
+| `quantlean live liquidate PROJECT` | `--ticker`, `--market`, `--security-type` |
+| `quantlean live submit-order PROJECT` | `--ticker`, `--market`, `--security-type`, `--order-type`, `--quantity`, `--limit-price`, `--stop-price`, `--tag` |
+| `quantlean live cancel-order PROJECT` | `--order-id` |
+| `quantlean live update-order PROJECT` | `--order-id`, `--quantity`, `--limit-price`, `--stop-price`, `--tag` |
+| `quantlean live add-security PROJECT` | `--ticker`, `--market`, `--security-type`, `--resolution`, `--fill-data-forward`, `--leverage`, `--extended-market-hours` |
+| `quantlean live command PROJECT` | `--data JSON` (`$type` + поля, как в lean-cli) |
+| `quantlean research PROJECT` | Node REPL с глобалами и `QuantBook`; `--script` исполняет `research.ts`; `--port`, `--no-open` принимаются и игнорируются с предупреждением (Jupyter-ядро на tslab — возможное расширение, не в объёме) |
+| `quantlean optimize PROJECT` | `--optimizer-config FILE` (формат `Optimizer.Launcher/config.json`), `--strategy [Grid Search\|Euler Search]`, `--target TEXT`, `--target-direction [min\|max]`, `--parameter NAME MIN MAX STEP` (многократно), `--constraint "stat op value"` (многократно), `--estimate`, `--max-concurrent-backtests N`, `--output DIR`, `-d/--detach`; оркестрация — пул воркеров на JS, стратегии перебора — порт `QuantConnect.Optimizer` (Grid/Euler) на TS |
+| `quantlean report` | `--backtest-results FILE`, `--live-results FILE`, `--report-destination FILE`, `--strategy-name`, `--strategy-version`, `--strategy-description`, `--css FILE`, `--html FILE`, `--overwrite`, `--pdf`; HTML строится на JS из результата LEAN (`QuantConnect.Report` завязан на Python-графики и не портируется) |
+| `quantlean logs` | `--backtest` / `--live` / `--optimization`, `--project DIR` → печать `log.txt` последнего запуска |
+| `quantlean config get KEY` / `set KEY VALUE` / `unset KEY` / `list` | ключи: `default-language` (`typescript`), `engine-runtime` (путь к своему `runtime/`), `file-permissions`, `default-output-folder` |
+| `quantlean object-store get/set/list/ls/delete/properties` | работает с `storage/` рабочей области (формат `LocalObjectStore`) |
+| `quantlean library add PROJECT NAME` / `remove PROJECT NAME` | `--version`, `--no-local`; npm-пакет в `package.json` проекта + `npm install` |
+| `quantlean data generate` | `--start yyyyMMdd`, `--end`, `--symbol-count`, `--tickers`, `--security-type`, `--resolution`, `--data-density`, `--include-coarse`, `--market`, `--quote-trade-ratio`, `--random-seed`, `--ipo-percentage`, `--rename-percentage`, `--splits-percentage`, `--dividends-percentage`, `--dividend-every-quarter-percentage`, `--option-price-engine`, `--volatility-model-resolution`, `--chain-symbol-count`; исполняет `RandomDataGenerator` LEAN в wasm |
+| `quantlean data download` | `--data-provider-historical NAME` (`modules/<name>.data.ts` с `getHistory`), `--dataset`, `--data-type`, `--ticker`, `--resolution`, `--security-type`, `--start`, `--end`, `--overwrite`, `-y/--yes`; пишет zip в формате LEAN в `data/` |
+| `quantlean build` | собирает `runtime/` из форка локальным .NET SDK (`dotnet publish` + `ApiGen`); результат подставляется через `config set engine-runtime` |
 
 Поведение, которое сохраняется ради совместимости рабочего процесса: `--lean-config` и поиск ближайшего `lean.json`; `config.json` проекта с `parameters` (попадают в `Config["parameters"]`, доступны как `this.getParameter('period')`), `description`, `local-id`; `algorithm-type-name`/`algorithm-location`/`algorithm-language: "TypeScript"` выставляются CLI в конфиг движка перед `init`; `environments` в `lean.json` с ключами `live-mode`, `brokerage`, `data-queue-handler`, `history-provider` — та же семантика, значения — имена JS-модулей или `PaperBrokerage`.
 
@@ -379,13 +379,13 @@ DTO — плоские JSON-объекты (handle'ы C# не пересекаю
 5. `results.PumpOnce()`.
 6. Возврат в event loop. Пока шаг идёт, события копятся в `MessagePort`; тики не теряются, а задерживаются.
 
-Остановка: `qc-lean live stop` → `command-<id>.json` с `QuitCommand` → `liveStop()` → `algorithmManager.SetStatus(Stopped)` → `End()` (`onEndOfAlgorithm`, финальный `PumpOnce`) → `brokerDisconnect()`; SIGINT в неотсоединённом режиме делает то же.
+Остановка: `quantlean live stop` → `command-<id>.json` с `QuitCommand` → `liveStop()` → `algorithmManager.SetStatus(Stopped)` → `End()` (`onEndOfAlgorithm`, финальный `PumpOnce`) → `brokerDisconnect()`; SIGINT в неотсоединённом режиме делает то же.
 
 ---
 
 ## 8. Правила переноса прикладного Python-кода на TypeScript
 
-| Python (LEAN PEP8 API) | TypeScript (qc-lean) |
+| Python (LEAN PEP8 API) | TypeScript (quantlean) |
 |---|---|
 | `from AlgorithmImports import *` | ничего: глобалы ставит CLI |
 | `class MyAlgo(QCAlgorithm):` | `export class MyAlgo extends QCAlgorithm {` |
@@ -412,7 +412,7 @@ DTO — плоские JSON-объекты (handle'ы C# не пересекаю
 | `def on_brokerage_disconnect(self)` | `onBrokerageDisconnect() {` |
 | `qb = QuantBook()` в research.ipynb | `const qb = new QuantBook()` в REPL / `research.ts` |
 | `pandas`/`numpy` в стратегии | не поддерживается; typed arrays / любая npm-библиотека |
-| `lean live deploy --brokerage Binance --binance-api-key ...` | `qc-lean live deploy --brokerage MyExchange --my-exchange-api-key ...` с брокером из `modules/` |
+| `lean live deploy --brokerage Binance --binance-api-key ...` | `quantlean live deploy --brokerage MyExchange --my-exchange-api-key ...` с брокером из `modules/` |
 
 ---
 
@@ -455,37 +455,37 @@ DTO — плоские JSON-объекты (handle'ы C# не пересекаю
 - `ClientLoader` (Babel, `require`-прокси, алиасы папок, `.env`, `config/*.config`, `overrideModule`), определение класса стратегии, воркер бэктеста с прогрессом.
 - Команды: `init`, `create-project`/`project-create`, `delete-project`, `backtest` (с `--output`, `--detach`, `--debug inspector`, `--parameter`, `--backtest-name`, `--lean-config`, `--verbose`), `logs`, `config get/set/list/unset`, `object-store *`, `library add/remove`, `report`, `research` (REPL + `--script`).
 - Разбор аргументов: таблица команд/опций генерируется из одного описания, `--help` совпадает по форме с click-выводом lean-cli.
-- Критерий: `qc-lean init && qc-lean create-project T && qc-lean backtest T` на чистой машине даёт результаты в `T/backtests/<ts>/` в формате LEAN; `qc-lean report` строит HTML; стратегия без импортов LEAN компилируется `tsc` и отлаживается в inspector.
+- Критерий: `quantlean init && quantlean create-project T && quantlean backtest T` на чистой машине даёт результаты в `T/backtests/<ts>/` в формате LEAN; `quantlean report` строит HTML; стратегия без импортов LEAN компилируется `tsc` и отлаживается в inspector.
 
 ### Фаза 6 — корпус паритета Python → TS (бэктест)
-- Порты из `Algorithm.Python/` (приоритет — с C#-двойником и `ExpectedStatistics`): 30 базовых, затем по надобности. Каждый — проект в `tests/parity/<name>/` (структура lean-cli-проекта) + ожидаемая статистика; раннер гоняет `qc-lean backtest` в воркерах.
+- Порты из `Algorithm.Python/` (приоритет — с C#-двойником и `ExpectedStatistics`): 30 базовых, затем по надобности. Каждый — проект в `tests/parity/<name>/` (структура lean-cli-проекта) + ожидаемая статистика; раннер гоняет `quantlean backtest` в воркерах.
 - Критерий: статистика совпадает с оригиналом; расхождения документированы.
 
 ### Фаза 7 — шаговый live-контур на C# (без внешнего брокера)
 - Правки LEAN: `LiveSynchronizer.cs`, `LiveTradingRealTimeHandler.cs`, `BaseDataExchange.cs`, `DefaultBrokerageMessageHandler.cs`.
 - `NodeLiveDataFeed`, `NodeLiveSynchronizer`, `NodeLiveRealTimeHandler`, `NodeLiveResultHandler`, `NodeLiveSetupHandler`, `NodeApi`, `NodeBrokerageMessageHandler`, `[JSExport] liveStart/liveStep/liveStop/liveSetTime/emitCommand`, JS-фабрика кастомных live-данных.
-- `BrokerageJsWrapper` в части данных (`AggregationManager` + `pushTicks`), `PaperBrokerage` как исполнение, `qc-lean live deploy --brokerage "Paper Trading" --data-provider-live <module>`.
+- `BrokerageJsWrapper` в части данных (`AggregationManager` + `pushTicks`), `PaperBrokerage` как исполнение, `quantlean live deploy --brokerage "Paper Trading" --data-provider-live <module>`.
 - Тест replay: `modules/replay.data.ts` читает минутные данные из `data/` и пушит их с `ManualTimeProvider`; `BasicTemplate` в live-контуре с `PaperBrokerage`.
-- Критерий: сделки и статистика replay совпадают с бэктестом того же периода; scheduled events срабатывают по времени `ManualTimeProvider`; `qc-lean live stop` завершает алгоритм с `onEndOfAlgorithm`.
+- Критерий: сделки и статистика replay совпадают с бэктестом того же периода; scheduled events срабатывают по времени `ManualTimeProvider`; `quantlean live stop` завершает алгоритм с `onEndOfAlgorithm`.
 
 ### Фаза 8 — брокер на JS и live-команды
 - База `LeanBrokerage`/`LeanDataProvider`: `MessagePort`, батчинг тиков, `SyncBridge`, DTO, `static options` → динамические флаги CLI (флаг → env → `lean.json` → интерактивный запрос), `--environment` из `lean.json`.
 - `BrokerAdapter` в воркере; `BrokerageJsWrapper` в части ордеров и аккаунта; `NodeLiveSetupHandler` через `SyncBridge`; сверка ордеров после `emitReconnected`; `--live-cash-balance`/`--live-holdings`.
 - Команды `live stop/liquidate/submit-order/cancel-order/update-order/add-security/command` через `command-<id>.json`/`result-<id>.json`; `--detach` с pid-файлом; kill-switch на transport.
 - Эталонный брокер для тестов: paper-брокер на JS поверх реального публичного websocket-стрима котировок (любая биржа с открытым стримом) с имитацией REST-задержек, отказов и обрыва.
-- Критерий: тики доходят до `onData` с задержкой ≤ `live-step-interval`; `marketOrder` → `Submitted` → `Filled` через `emitOrderEvent`; обрыв → `onBrokerageDisconnect`, восстановление → `onBrokerageReconnect` и сверка; таймаут переподключения останавливает алгоритм с runtime error; `qc-lean live submit-order` исполняется и возвращает `result-*.json`; падение воркера → kill-switch.
+- Критерий: тики доходят до `onData` с задержкой ≤ `live-step-interval`; `marketOrder` → `Submitted` → `Filled` через `emitOrderEvent`; обрыв → `onBrokerageDisconnect`, восстановление → `onBrokerageReconnect` и сверка; таймаут переподключения останавливает алгоритм с runtime error; `quantlean live submit-order` исполняется и возвращает `result-*.json`; падение воркера → kill-switch.
 
 ### Фаза 9 — optimize, data generate, data download, build
 - `optimize`: порт Grid/Euler из `QuantConnect.Optimizer` на TS, пул воркеров, `--optimizer-config`, `--constraint`, `--estimate`, результаты в `optimizations/<ts>/` в формате LEAN.
 - `data generate`: `RandomDataGenerator` в wasm через `[JSExport] generateData`.
 - `data download`: `modules/<name>.data.ts` с `getHistory` → `LeanDataWriter` в wasm → zip в `data/`.
 - `build`: `dotnet publish` форка + `ApiGen` → `runtime/`, `config set engine-runtime`.
-- Критерий: `qc-lean optimize` на `BasicTemplate` с одним параметром даёт таблицу результатов; сгенерированные данные читаются бэктестом; `data download` с replay-провайдером воспроизводит `data/`.
+- Критерий: `quantlean optimize` на `BasicTemplate` с одним параметром даёт таблицу результатов; сгенерированные данные читаются бэктестом; `data download` с replay-провайдером воспроизводит `data/`.
 
 ### Фаза 10 — дистрибутив
-- `npm pack` → тарбол; `npm install -g` даёт `qc-lean`. `runtime/` собирается `qc-lean build` на машине разработчика пакета; бандл платформонезависим — собранный на Linux работает на macOS/Windows.
+- `npm pack` → тарбол; `npm install -g` даёт `quantlean`. `runtime/` собирается `quantlean build` на машине разработчика пакета; бандл платформонезависим — собранный на Linux работает на macOS/Windows.
 - AOT-сборка как default, интерпретатор — `--debug local-platform`.
-- Критерий: `npm install -g` + `qc-lean init/create-project/backtest/live deploy` работают на чистых Linux/macOS/Windows без .NET SDK.
+- Критерий: `npm install -g` + `quantlean init/create-project/backtest/live deploy` работают на чистых Linux/macOS/Windows без .NET SDK.
 
 ---
 
@@ -522,9 +522,9 @@ Lean/                       # форк, тег node-base = b07eecfc
     Tools/DataGeneratorExports.cs
     Lean.Node.csproj        # browser-wasm, WasmFilesToIncludeInFileSystem=Data/**
   tools/ApiGen/             # генератор types/globals.d.ts + api-manifest.json
-  qc-lean/                  # npm-пакет qc-lean
+  quantlean/                  # npm-пакет quantlean
     package.json
-    bin/qc-lean.mjs
+    bin/quantlean.mjs
     lib/cli/<command>.mjs   # init create-project delete-project backtest live/* research optimize report logs config object-store library data/* build
     lib/loader/client-loader.mjs resolve.mjs alias.mjs babel.mjs globals.mjs
     lib/engine/boot.mjs proxies.mjs marshal.mjs worker.mjs step.mjs
