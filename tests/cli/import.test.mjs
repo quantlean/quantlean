@@ -9,9 +9,12 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { describe, test, expect, beforeAll, afterAll } from 'vitest';
+import zlib from 'node:zlib';
 import { parquetWriteFile } from 'hyparquet-writer';
 import { readLeanCsv } from '../../lib/live/zip.mjs';
-import { parseTime, parseWithFormat, readCsv, readJson, resolveRoles, inferKind, convertRows, parseColumnMap, parseColumnList, monthChunks, listImportFiles, detectFormat } from '../../lib/data/import.mjs';
+import { parseTime, parseWithFormat, readCsv, readJson, readTable, readBatches, resolveRoles, inferKind, convertRows, parseColumnMap, parseColumnList, dedupeByTime, listImportFiles, detectFormat, detectCompression } from '../../lib/data/import.mjs';
+import { readXlsxRows, isDateFormat, columnIndex, WallClock } from '../../lib/data/xlsx.mjs';
+import { writeXlsx } from './helpers/xlsx-writer.mjs';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const bin = path.join(repoRoot, 'bin', 'qc-lean.mjs');
@@ -111,21 +114,97 @@ describe('data import: tables', () => {
     const quote = convertRows({ columns: ['time', 'bid', 'ask'], rows: [['2013-10-08 09:31', '1', '2']] }, { roles: resolveRoles(['time', 'bid', 'ask']), kind: 'quoteBars', resolution: 'Minute', toUtc: (ms) => ms, ticker: 'EURUSD' });
     expect(quote.groups.get('EURUSD')[0]).toMatchObject({ bid: { open: 1, high: 1, low: 1, close: 1 }, ask: { open: 2, high: 2, low: 2, close: 2 } });
   });
-  test('month chunks and file listing', () => {
-    const many = Array.from({ length: 60_001 }, (_, i) => ({ time: Date.UTC(2013, 9, 1) + i * 60_000 }));
-    const chunks = monthChunks(many, 'Minute');
-    expect(chunks.length).toBe(2);
-    expect(chunks[0].length + chunks[1].length).toBe(60_001);
-    expect(monthChunks(many, 'Daily').length).toBe(1);
+  test('duplicates, file listing, formats and compression', () => {
+    expect(dedupeByTime([{ time: 1, v: 'a' }, { time: 1, v: 'b' }, { time: 2, v: 'c' }])).toEqual([{ time: 1, v: 'b' }, { time: 2, v: 'c' }]);
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'qc-lean-import-'));
-    fs.writeFileSync(path.join(dir, 'b.csv'), 'x');
-    fs.writeFileSync(path.join(dir, 'a.parquet'), 'x');
-    fs.writeFileSync(path.join(dir, 'readme.md'), 'x');
-    expect(listImportFiles(dir).map((f) => path.basename(f))).toEqual(['a.parquet', 'b.csv']);
+    for (const n of ['b.csv', 'a.parquet', 'c.csv.gz', 'd.jsonl', 'e.xlsx', 'readme.md', 'f.parquet.gz']) fs.writeFileSync(path.join(dir, n), 'x');
+    expect(listImportFiles(dir).map((f) => path.basename(f))).toEqual(['a.parquet', 'b.csv', 'c.csv.gz', 'd.jsonl', 'e.xlsx']);
     expect(() => listImportFiles(path.join(dir, 'missing.csv'))).toThrow(/Cannot find/);
-    expect(detectFormat('x.jsonl')).toBe('json');
-    expect(() => detectFormat('x.xlsx')).toThrow(/--format/);
+    expect(detectFormat('x.jsonl')).toBe('jsonl');
+    expect(detectFormat('x.ndjson.gz')).toBe('jsonl');
+    expect(detectFormat('x.csv.gz')).toBe('csv');
+    expect(detectFormat('x.xlsm')).toBe('xlsx');
+    expect(detectCompression('x.csv.gz')).toBe('gzip');
+    expect(detectCompression('x.csv')).toBe(null);
+    expect(() => detectFormat('x.xlsx.gz')).toThrow(/gzip is supported for text files/);
+    expect(() => detectFormat('x.xls')).toThrow(/--format/);
     fs.rmSync(dir, { recursive: true, force: true });
+  });
+});
+
+describe('data import: streaming readers', () => {
+  let dir;
+  beforeAll(() => { dir = fs.mkdtempSync(path.join(os.tmpdir(), 'qc-lean-import-stream-')); });
+  afterAll(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const collect = async (file, options) => { const out = []; for await (const b of readBatches(file, options)) out.push(b); return out; };
+
+  test('gzipped CSV and JSONL stream line by line in batches; quoted newlines survive chunk boundaries', async () => {
+    const lines = ['time,close,note'];
+    for (let i = 0; i < 2500; i++) lines.push(`${1381238400 + i * 60},${i},"line\nbreak ${i}"`);
+    fs.writeFileSync(path.join(dir, 'a.csv.gz'), zlib.gzipSync(lines.join('\n') + '\n'));
+    const batches = await collect(path.join(dir, 'a.csv.gz'), { batchRows: 1000 });
+    expect(batches.map((b) => b.rows.length)).toEqual([1000, 1000, 500]);
+    expect(batches[0].columns).toEqual(['time', 'close', 'note']);
+    expect(batches[2].rows[499]).toEqual(['1381388340', '2499', 'line\nbreak 2499']);
+    fs.writeFileSync(path.join(dir, 'a.jsonl.gz'), zlib.gzipSync('{"time":1,"close":2}\n\n{"time":3,"close":4,"volume":5}\n'));
+    const t = await readTable(path.join(dir, 'a.jsonl.gz'));
+    expect(t).toEqual({ format: 'jsonl', columns: ['time', 'close', 'volume'], rows: [[1, 2, undefined], [3, 4, 5]] });
+    fs.writeFileSync(path.join(dir, 'bad.jsonl'), '{"time":1}\n{oops\n');
+    await expect(readTable(path.join(dir, 'bad.jsonl'))).rejects.toThrow(/Invalid JSON on line 2/);
+  });
+
+  test('a JSON array streams element by element (pretty printed, brackets inside strings); NDJSON and wrapper objects under .json', async () => {
+    const arr = Array.from({ length: 2505 }, (_, i) => ({ time: i, close: i / 10, note: 'a]b}c"\\' }));
+    fs.writeFileSync(path.join(dir, 'arr.json'), JSON.stringify(arr, null, 2));
+    const batches = await collect(path.join(dir, 'arr.json'), { batchRows: 1000 });
+    expect(batches.map((b) => b.rows.length)).toEqual([1000, 1000, 505]);
+    expect(batches[0].rows[0]).toEqual([0, 0, 'a]b}c"\\']);
+    expect(batches[2].rows[504][0]).toBe(2504);
+    fs.writeFileSync(path.join(dir, 'arrays.json'), '[[1,2],\n[3,4]]');
+    expect((await readTable(path.join(dir, 'arrays.json'), { columns: ['time', 'close'] })).rows).toEqual([[1, 2], [3, 4]]);
+    await expect(readTable(path.join(dir, 'arrays.json'))).rejects.toThrow(/--columns/);
+    fs.writeFileSync(path.join(dir, 'nd.json'), '{"time":1,"close":2}\n{"time":3,"close":4}\n');
+    expect((await readTable(path.join(dir, 'nd.json'))).rows).toEqual([[1, 2], [3, 4]]);
+    fs.writeFileSync(path.join(dir, 'wrap.json'), '{\n  "status": "ok",\n  "result": [{"time":1,"close":2}]\n}');
+    expect((await readTable(path.join(dir, 'wrap.json'))).rows).toEqual([[1, 2]]);
+    fs.writeFileSync(path.join(dir, 'prim.json'), '[1,2,3]');
+    await expect(readTable(path.join(dir, 'prim.json'))).rejects.toThrow(/primitives/);
+    fs.writeFileSync(path.join(dir, 'open.json'), '[{"time":1}');
+    await expect(readTable(path.join(dir, 'open.json'))).rejects.toThrow(/not closed/);
+  });
+
+  test('Excel: sheets, shared/inline strings, date styles (built-in and custom), ISO date cells, gaps, --sheet', async () => {
+    const file = path.join(dir, 't.xlsx');
+    writeXlsx(file, [
+      { name: 'Hidden', rows: [['x']], hidden: true },
+      { name: 'Prices', rows: [['Date', 'Close', 'Note', 'Flag'], [new Date(Date.UTC(2013, 9, 8, 9, 31)), 167.5, 'a & b <c>', true], null, [{ iso: '2013-10-08T09:32:00' }, 168, { inline: 'inl' }, false], [{ customDate: new Date(Date.UTC(2013, 9, 8, 9, 33)) }, 169, null, null], [null, null, null, null]] },
+      { name: 'Other', rows: [['a', 'b'], [1, 2]] },
+    ]);
+    const rows = [];
+    for await (const r of readXlsxRows(file)) rows.push(r);
+    expect(rows.length).toBe(6); // header, data, gap, data, data, empty
+    expect(rows[0]).toEqual(['Date', 'Close', 'Note', 'Flag']);
+    expect(rows[1][0]).toBeInstanceOf(WallClock);
+    expect(rows[1][0].localMs).toBe(Date.UTC(2013, 9, 8, 9, 31));
+    expect(rows[1].slice(1)).toEqual([167.5, 'a & b <c>', true]);
+    expect(rows[2]).toEqual([]);
+    expect(rows[3][0].localMs).toBe(Date.UTC(2013, 9, 8, 9, 32));
+    expect(rows[3].slice(1)).toEqual([168, 'inl', false]);
+    expect(rows[4][0].localMs).toBe(Date.UTC(2013, 9, 8, 9, 33));
+    const table = await readTable(file);
+    expect(table.columns).toEqual(['Date', 'Close', 'Note', 'Flag']);
+    expect(table.rows.length).toBe(3); // empty rows are skipped
+    expect((await readTable(file, { sheet: 'other' })).rows).toEqual([[1, 2]]);
+    expect((await readTable(file, { sheet: '3' })).columns).toEqual(['a', 'b']);
+    await expect(readTable(file, { sheet: 'Nope' })).rejects.toThrow(/no sheet 'Nope' \(sheets: Hidden, Prices, Other\)/);
+    expect(parseTime(rows[1][0], { toUtc: (ms) => ms + 4 * 3600_000 })).toBe(Date.UTC(2013, 9, 8, 13, 31));
+    expect(isDateFormat('yyyy-mm-dd hh:mm:ss')).toBe(true);
+    expect(isDateFormat('[$-409]d-mmm-yy;@')).toBe(true);
+    expect(isDateFormat('0.00')).toBe(false);
+    expect(isDateFormat('"Date:" 0')).toBe(false);
+    expect(isDateFormat('General')).toBe(false);
+    expect(columnIndex('A1')).toBe(0);
+    expect(columnIndex('AB12')).toBe(27);
   });
 });
 
@@ -266,10 +345,55 @@ export class Zzz extends QCAlgorithm {
     expect(readLeanCsv(dataFile('equity', 'usa', 'daily', 'ccc.zip')).length).toBe(3);
   });
 
-  test('errors: missing file, unknown format, bad --map, time zone, price scale, resolution', () => {
+  test('gzipped CSV, JSONL and Excel give the same minute file; small --batch-rows writes in several merges; --verbose shows progress', () => {
+    const target = dataFile('equity', 'usa', 'minute', 'spy', '20131008_trade.zip');
+    const expected = readLeanCsv(path.join(spyMinute, '20131008_trade.zip'));
+    const csv = fs.readFileSync(path.join(datasets, 'spy_minute.csv'), 'utf8');
+    fs.writeFileSync(path.join(datasets, 'spy_minute.csv.gz'), zlib.gzipSync(csv));
+    const gz = qc(['data', 'import', '--file', path.join(datasets, 'spy_minute.csv.gz'), '--ticker', 'SPY', '--resolution', 'Minute', '--overwrite', '--batch-rows', '100', '--verbose']);
+    expect(gz.code, gz.out).toBe(0);
+    expect(readLeanCsv(target)).toEqual(expected);
+    expect(gz.stdout).toMatch(/data import: spy_minute\.csv\.gz: reading \([\d.]+ KB, gzip, csv\)/);
+    expect(gz.stdout).toMatch(/data import: spy_minute\.csv\.gz: columns Date Time, Open, High, Low, Close, Volume; trade bars \(time=Date Time/);
+    expect(gz.stdout).toMatch(/data import: spy_minute\.csv\.gz: done — 828 rows, 828 data points in 9 write\(s\)/);
+    expect((gz.stdout.match(/→ equity\/usa\/minute\/spy\/20131008_trade\.zip/g) ?? []).length).toBe(9);
+    // without --verbose only the summary line is printed
+    const quiet = qc(['data', 'import', '--file', path.join(datasets, 'spy_minute.csv.gz'), '--ticker', 'SPY', '--resolution', 'Minute']);
+    expect(quiet.code, quiet.out).toBe(0);
+    expect(quiet.stdout).not.toMatch(/data import:/);
+    expect(quiet.stdout).toMatch(/Successfully imported 828 data points of SPY from 828 row\(s\) of 1 file\(s\) into .* in [\d.]+ s/);
+    expect(readLeanCsv(target)).toEqual(expected);
+
+    const recs = JSON.parse(fs.readFileSync(path.join(datasets, 'spy_minute.json'), 'utf8')).candles;
+    fs.writeFileSync(path.join(datasets, 'spy_minute.jsonl.gz'), zlib.gzipSync(recs.map((r) => JSON.stringify(r)).join('\n') + '\n'));
+    const jsonl = qc(['data', 'import', '--file', path.join(datasets, 'spy_minute.jsonl.gz'), '--ticker', 'SPY', '--resolution', 'Minute', '--overwrite']);
+    expect(jsonl.code, jsonl.out).toBe(0);
+    expect(readLeanCsv(target)).toEqual(expected);
+
+    // Excel: dates as date-styled serials (New York wall clock), a hidden first sheet, a second data sheet with other rows
+    writeXlsx(path.join(datasets, 'spy_minute.xlsx'), [
+      { name: 'Readme', rows: [['generated for the test']], hidden: true },
+      { name: 'SPY', rows: [['Date', 'Open', 'High', 'Low', 'Close', 'Volume'], ...recs.map((r) => [new Date(r.time.replace(' ', 'T') + 'Z'), r.open, r.high, r.low, r.close, r.volume])] },
+      { name: 'Other', rows: [['Date', 'Close'], [new Date(Date.UTC(2013, 9, 8, 9, 31)), 1]] },
+    ]);
+    const xlsx = qc(['data', 'import', '--file', path.join(datasets, 'spy_minute.xlsx'), '--ticker', 'SPY', '--resolution', 'Minute', '--overwrite']);
+    expect(xlsx.code, xlsx.out).toBe(0);
+    expect(xlsx.stdout).toMatch(/Successfully imported 828 data points/);
+    expect(readLeanCsv(target)).toEqual(expected);
+    const other = qc(['data', 'import', '--file', path.join(datasets, 'spy_minute.xlsx'), '--ticker', 'SPY', '--resolution', 'Minute', '--sheet', 'Other', '--overwrite']);
+    expect(other.code, other.out).toBe(0);
+    expect(other.stdout).toMatch(/Successfully imported 1 data points/);
+    expect(readLeanCsv(target).length).toBe(1);
+    // restore the full file for later tests
+    expect(qc(['data', 'import', '--file', path.join(datasets, 'spy_minute.csv'), '--ticker', 'SPY', '--resolution', 'Minute', '--overwrite']).code).toBe(0);
+  });
+
+  test('errors: missing file, unknown format, bad --map, time zone, price scale, resolution, batch rows, sheet', () => {
+    expect(qc(['data', 'import', '--file', path.join(datasets, 'multi.csv'), '--resolution', 'Daily', '--batch-rows', '0']).stderr).toMatch(/--batch-rows/);
+    expect(qc(['data', 'import', '--file', path.join(datasets, 'spy_minute.xlsx'), '--ticker', 'SPY', '--resolution', 'Minute', '--sheet', 'Nope']).stderr).toMatch(/no sheet 'Nope'/);
     expect(qc(['data', 'import', '--file', 'missing.csv', '--resolution', 'Daily']).stderr).toMatch(/Cannot find the file/);
-    fs.writeFileSync(path.join(datasets, 'x.xlsx'), 'x');
-    expect(qc(['data', 'import', '--file', path.join(datasets, 'x.xlsx'), '--resolution', 'Daily']).stderr).toMatch(/--format/);
+    fs.writeFileSync(path.join(datasets, 'x.xls'), 'x');
+    expect(qc(['data', 'import', '--file', path.join(datasets, 'x.xls'), '--resolution', 'Daily']).stderr).toMatch(/--format/);
     expect(qc(['data', 'import', '--file', path.join(datasets, 'multi.csv'), '--resolution', 'Daily', '--map', 'close=Nope']).stderr).toMatch(/no column 'Nope'/);
     expect(qc(['data', 'import', '--file', path.join(datasets, 'multi.csv'), '--resolution', 'Daily', '--timezone', 'Mars/Olympus']).stderr).toMatch(/not an IANA time zone/);
     expect(qc(['data', 'import', '--file', path.join(datasets, 'multi.csv'), '--resolution', 'Daily', '--price-scale', '-1']).stderr).toMatch(/--price-scale/);

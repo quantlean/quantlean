@@ -61,7 +61,7 @@ Every LEAN type is a global (`QCAlgorithm`, `Resolution`, `Slice`, `SimpleMoving
 | `qc-lean live stop\|liquidate\|submit-order\|cancel-order\|update-order PROJECT ...` | Control a running deployment through command files, like lean-cli. |
 | `qc-lean data generate --start yyyyMMdd --symbol-count N [--resolution Minute] [--security-type Equity] ...` | Random market data with LEAN's RandomDataGenerator. |
 | `qc-lean data download --data-provider-historical MODULE --ticker A,B --resolution Minute --start yyyyMMdd [--end yyyyMMdd]` | Historical data from a JavaScript data provider module written as LEAN zip files into `data/`. |
-| `qc-lean data import --file spy.csv --ticker SPY --resolution Daily [--security-type Equity] [--map "time=Date,close=Adj Close"] [--timezone UTC]` | A CSV, JSON or Parquet dataset (columns recognized by name: time/date, open, high, low, close, volume, bid/ask sides, price) written as LEAN zip files into `data/`. |
+| `qc-lean data import --file spy.csv --ticker SPY --resolution Daily [--security-type Equity] [--map "time=Date,close=Adj Close"] [--timezone UTC]` | A CSV, JSON, JSONL, Parquet or Excel dataset (text files may be `.gz`; columns recognized by name: time/date, open, high, low, close, volume, bid/ask sides, price) streamed in batches and written as LEAN zip files into `data/`; `--verbose` shows the progress. |
 | `qc-lean logs [--backtest\|--live\|--optimization] [--project NAME]` | Show the latest log. |
 | `qc-lean config set\|get\|list\|unset` | User settings (`default-language`, `engine-runtime`, ...). |
 | `qc-lean research PROJECT [--script]` | A Node REPL with the LEAN API as globals and `qb`, a QuantBook, on the engine; `--script` runs the project's `research.ts`. |
