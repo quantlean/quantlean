@@ -180,5 +180,56 @@ describe('qc-lean live deploy with a JavaScript brokerage (CLI)', () => {
     const log = logText();
     expect(log).toMatch(/End qty=0\.5/);
     expect(log).toMatch(/brokerage transport: Sim Exchange loaded/);
+    expect(log).toMatch(/connected to https:\/\/api\.sim\.exchange \(live\)/); // no --testnet: the live endpoint
+    expect(log).not.toMatch(/TESTNET/);
   }, 180_000);
+
+  test('--testnet (flag, env, lean.json, --no-testnet) selects the sandbox endpoint; --verbose prints live step lines', async () => {
+    projectDir ??= path.join(wsRoot, 'SimLive');
+    if (!fs.existsSync(projectDir)) { expect(run(['init', '--language', 'typescript']).code).toBe(0); fs.cpSync(fixture, projectDir, { recursive: true }); }
+    const configOf = (out) => { const dir = /output is stored in '([^']+)'/.exec(out)?.[1]; return dir ? JSON.parse(fs.readFileSync(path.join(dir, 'config'), 'utf8')) : null; };
+
+    // the flag: banner, [TESTNET] in the run line, the brokerage connects to its testnet endpoint, the config records it; --verbose adds step lines
+    const flag = run(['live', 'deploy', 'SimLive', '--brokerage', 'Sim Exchange', '--sim-api-key', 'demo', '--testnet', '--verbose'], { QC_SIM_DURATION_MS: '2500' });
+    expect(flag.code, flag.out).toBe(0);
+    expect(flag.stdout).toMatch(/brokerage: Sim Exchange \[TESTNET\]/);
+    expect(flag.stdout).toMatch(/Sim Exchange runs in TESTNET mode: orders go to the sandbox of the venue, not to live trading/);
+    expect(flag.stdout).toMatch(/connected to https:\/\/testnet\.sim\.exchange \(testnet\)/);
+    expect(flag.stdout).toMatch(/brokerage transport: Sim Exchange loaded from sim\.brokerage\.ts \[TESTNET\] \(endpoint \{"rest":"https:\/\/testnet\.sim\.exchange"/);
+    expect(flag.stdout).toMatch(/live step #\d+: .*engine time \d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}, status Running, data points \d+ \(\+\d+\), pushed \d+ in \d+ call\(s\), subscriptions \d+, pending commands \d+, elapsed [\d.]+ s/);
+    expect(flag.stdout).toMatch(/live step #\d+ \(final\)/);
+    expect(configOf(flag.stdout)?.['brokerage-testnet']).toBe(true);
+    expect(configOf(flag.stdout)?.['step-log']).toBe(true);
+
+    // the environment variable alone
+    const viaEnv = run(['live', 'deploy', 'SimLive', '--brokerage', 'Sim Exchange', '--sim-api-key', 'demo'], { QC_SIM_DURATION_MS: '1500', SIM_EXCHANGE_TESTNET: 'true' });
+    expect(viaEnv.code, viaEnv.out).toBe(0);
+    expect(viaEnv.stdout).toMatch(/connected to https:\/\/testnet\.sim\.exchange \(testnet\)/);
+    expect(viaEnv.stdout).not.toMatch(/live step #/); // no --verbose: no step lines
+    expect(configOf(viaEnv.stdout)?.['step-log']).toBe(false);
+
+    // lean.json key, overridden by --no-testnet
+    const leanJson = path.join(wsRoot, 'lean.json');
+    const original = fs.readFileSync(leanJson, 'utf8');
+    fs.writeFileSync(leanJson, original.replace(/^\{/, '{\n  "sim-exchange-testnet": true,'));
+    try {
+      const viaConfig = run(['live', 'deploy', 'SimLive', '--brokerage', 'Sim Exchange', '--sim-api-key', 'demo'], { QC_SIM_DURATION_MS: '1500' });
+      expect(viaConfig.code, viaConfig.out).toBe(0);
+      expect(viaConfig.stdout).toMatch(/connected to https:\/\/testnet\.sim\.exchange \(testnet\)/);
+      const overridden = run(['live', 'deploy', 'SimLive', '--brokerage', 'Sim Exchange', '--sim-api-key', 'demo', '--no-testnet'], { QC_SIM_DURATION_MS: '1500', SIM_EXCHANGE_TESTNET: 'true' });
+      expect(overridden.code, overridden.out).toBe(0);
+      expect(overridden.stdout).toMatch(/connected to https:\/\/api\.sim\.exchange \(live\)/);
+      expect(configOf(overridden.stdout)?.['brokerage-testnet']).toBe(false);
+    } finally {
+      fs.writeFileSync(leanJson, original);
+    }
+
+    // brokerages without a testnet
+    const paper = run(['live', 'deploy', 'SimLive', '--brokerage', 'Paper Trading', '--data-provider-live', 'replay', '--testnet']);
+    expect(paper.code).not.toBe(0);
+    expect(paper.stderr).toMatch(/the paper brokerage has no testnet/);
+    const bad = run(['live', 'deploy', 'SimLive', '--brokerage', 'Sim Exchange', '--sim-api-key', 'demo'], { QC_SIM_DURATION_MS: '1500', SIM_EXCHANGE_TESTNET: 'maybe' });
+    expect(bad.code).not.toBe(0);
+    expect(bad.stderr).toMatch(/Setting 'testnet' of Sim Exchange must be true or false, got 'maybe'/);
+  }, 240_000);
 });

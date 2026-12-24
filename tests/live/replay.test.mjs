@@ -139,7 +139,7 @@ describe('qc-lean live deploy / stop (CLI)', () => {
   });
 
   test('deploy -d runs the replay in the background, submit-order and stop go through command files', async () => {
-    const deploy = qc(['live', 'deploy', 'ReplayParity', '--brokerage', 'Paper Trading', '--data-provider-live', 'replay', '-d'], { env: { QC_REPLAY_END: '2013-10-08T00:00:00Z' } });
+    const deploy = qc(['live', 'deploy', 'ReplayParity', '--brokerage', 'Paper Trading', '--data-provider-live', 'replay', '-d', '--verbose'], { env: { QC_REPLAY_END: '2013-10-08T00:00:00Z' } });
     expect(deploy.code, deploy.out).toBe(0);
     expect(deploy.stdout).toMatch(/Successfully started live trading for 'ReplayParity'/);
     const dir = liveDir();
@@ -172,6 +172,9 @@ describe('qc-lean live deploy / stop (CLI)', () => {
     expect(detached).toMatch(/Live trading of 'ReplayParity' ended \((Stopped|Completed)\)/);
     expect(detached).toMatch(/STATISTICS:: Total Orders/);
     expect(fs.readdirSync(dir).filter((n) => n.startsWith('command-')).length).toBe(0);
+    // --verbose (paper flow): step lines with the manual clock engine time and the pushed data, and a final one
+    expect(log).toMatch(/live step #\d+: .*engine time 2013-10-0[78] \d{2}:\d{2}:\d{2} \(manual clock\), status Running, data points \d+ \(\+\d+\), pushed \d+ in \d+ call\(s\)/);
+    expect(log).toMatch(/live step #\d+ \(final\): command \d+/); // the QuitCommand finishes the algorithm inside the command step
   }, 6 * 60 * 1000);
 
   test('logs --live shows the deployment log', () => {

@@ -64,6 +64,15 @@ qc-lean logs --live [--project PROJECT] [-f]
 
 С фазы 8 исполнение может идти не через `PaperBrokerage`, а через брокера на TS/JS (`--brokerage <имя|модуль>`): `JsBrokerage : Brokerage` в C#, транспорт-воркер с экземпляром брокера, SyncBridge для блокирующих вызовов LEAN, асинхронные ордера с событиями. Шаг цикла тот же; `transaction-handler` меняется на `NodeBrokerageTransactionHandler`. Подробно — [10-brokerage.md](10-brokerage.md).
 
+## Строка шага под `--verbose` (бэктест, paper, live)
+
+Многопоточность LEAN заменена шаговым циклом на одном потоке, поэтому зависание выглядит как тишина. `--verbose` у `backtest` и `live deploy` включает в конфиге `step-log: true` (интервал — `step-log-interval`, по умолчанию 1000 мс), и каждый контур раз в секунду пишет строку о своём шаге:
+
+- **Бэктест** — из C#: `NodeBacktestingResultHandler : BacktestingResultHandler` (`lean/Lean.Node/Providers`, теперь `result-handler` по умолчанию; без `step-log` поведение идентично базовому) в `ProcessSynchronousEvents` — вызове из цикла `AlgorithmManager` на каждой порции данных — печатает `Backtest step: algorithm time 2013-10-11 10:26:00, 89% of 2013-10-07..2013-10-11, equity 101162.49, orders 1, securities 1, loop iterations 1617, elapsed 1.0 s`; первая строка — на первом шаге, последняя — `Backtest step (final)` из `Exit()` (ровно одна: `Exit` форсирует обработку дважды). Прогресс — доля `[StartDate, EndDate]` по времени алгоритма. Поток wasm занят циклом, JS в это время не выполняется — поэтому строка идёт из C# через `Log.Trace` → `NodeLogHandler` → хост.
+- **Paper и live** — из JS: `LiveDriver.logStep` после каждого `LiveStep()` копит причины шагов (`timer`, `data`, `command`, `provider`) и раз в интервал пишет `live step #412: timer 4, data 9; engine time 2026-12-24 10:12:03, status Running, data points 5851 (+118), pushed 118 in 9 call(s), subscriptions 2, pending commands 0, elapsed 12.0 s`; финальный шаг (`finished`) печатается сразу с пометкой `(final)`. Данные берутся из `State()` рантайма (`steps`, `utcTime`, `dataPoints`, `subscriptions`, `pendingCommands`) и счётчиков пушей драйвера. `-d` пишет те же строки в `detached.log`/`log.txt`.
+
+Без `--verbose` строк шага нет; уровень `Trace` печатается всегда, поэтому отбор идёт конфигом, а не фильтром вывода.
+
 ## Что не вошло / дальше
 
 - Реальные часы покрыты тестом фазы 8 (симулятор биржи на настенных часах, `tests/live/brokerage.test.mjs`).

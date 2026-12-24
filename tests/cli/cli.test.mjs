@@ -91,6 +91,16 @@ describe('qc-lean CLI', () => {
     expect(fs.readFileSync(path.join(runDir, 'log.txt'), 'utf8')).toMatch(/Launching analysis for MyProject/);
   });
 
+  test('backtest --verbose prints step lines (algorithm time, progress, equity, orders) and a final one', () => {
+    const r = qc(['backtest', 'My Project', '--verbose']);
+    expect(r.code, r.out).toBe(0);
+    const steps = r.stdout.split('\n').filter((l) => /Backtest step/.test(l));
+    expect(steps.length, r.stdout).toBeGreaterThanOrEqual(2);
+    expect(steps[0]).toMatch(/Backtest step: algorithm time 2013-10-\d{2} \d{2}:\d{2}:\d{2}, \d+% of 2013-10-07\.\.2013-10-11, equity [\d.]+, orders \d+, securities 1, loop iterations \d+, elapsed [\d.]+ s/);
+    expect(steps[steps.length - 1]).toMatch(/Backtest step \(final\): algorithm time 2013-10-1\d \d{2}:\d{2}:\d{2}, 100% of/);
+    expect(r.stdout).toMatch(/STATISTICS:: Total Orders\s+1\n/);
+  });
+
   test('backtest accepts a file path and --output; a strategy error ends with exit code 1 and the message', () => {
     const dir = path.join(workspace, 'Broken');
     qc(['create-project', 'Broken']);

@@ -240,6 +240,8 @@ export interface LookupRequest {
 /** A setting of a brokerage: `qc-lean live deploy --<name> VALUE`, else env, else lean.json key, else default, else a prompt */
 export interface BrokerageOption {
   name: string;
+  /** 'string' (default) or 'boolean' (a bare flag; env/lean.json true|false|1|0|yes|no|on|off; settings hold 'true'|'false') */
+  type?: 'string' | 'boolean';
   /** CLI flag (default --<name>) */
   flag?: string;
   env?: string;
@@ -281,11 +283,22 @@ export class LeanBrokerage extends LeanDataProvider {
   static reconcileOnReconnect: boolean;
   /** engine thread lost: 'cancel-orders' (default) | 'liquidate' | 'none' */
   static killSwitch: 'cancel-orders' | 'liquidate' | 'none';
+  /**
+   * the venue has a testnet (sandbox): `qc-lean live deploy --testnet` (env <SLUG>_TESTNET, lean.json "<slug>-testnet") adds the
+   * implicit boolean setting `testnet`; read it as `this.isTestnet`, pick connection details with `this.endpoint`
+   */
+  static testnet: boolean;
+  /** per-mode connection details (URLs, ...): `endpoint` returns `.testnet` in testnet mode, `.live` otherwise */
+  static endpoints: { live: any; testnet?: any } | null;
 
   constructor(settings?: Record<string, string>);
-  /** the resolved `static options` values */
+  /** the resolved `static options` values (`testnet` is 'true' | 'false' when the class declares `static testnet = true`) */
   readonly settings: Record<string, string>;
   readonly name: string;
+  /** `static testnet` is true and the deployment asked for the testnet */
+  readonly isTestnet: boolean;
+  /** `static endpoints[isTestnet ? 'testnet' : 'live']`, null when the class declares no endpoints */
+  readonly endpoint: any;
   accountBaseCurrency: string;
   accountInstantlyUpdated: boolean;
 

@@ -15,6 +15,12 @@ export default class SimBrokerage extends LeanBrokerage {
     { name: 'sim-api-key', env: 'SIM_API_KEY', secret: true, default: 'demo', help: 'API key of the simulated exchange' },
   ];
   static reconcileOnReconnect = true;
+  // `qc-lean live deploy --testnet` (or SIM_EXCHANGE_TESTNET=true, "sim-exchange-testnet" in lean.json) → this.isTestnet / this.endpoint
+  static testnet = true;
+  static endpoints = {
+    live: { rest: 'https://api.sim.exchange', ws: 'wss://stream.sim.exchange' },
+    testnet: { rest: 'https://testnet.sim.exchange', ws: 'wss://testnet-stream.sim.exchange' },
+  };
 
   accountBaseCurrency = 'USD';
   private connected = false;
@@ -34,7 +40,7 @@ export default class SimBrokerage extends LeanBrokerage {
     if (this.settings['sim-api-key'] === 'bad') throw new Error('invalid API key');
     await delay(this.latency);
     this.connected = true;
-    this.log(`connected with key ${this.settings['sim-api-key']?.length ?? 0} chars, latency ${this.latency} ms`);
+    this.log(`connected to ${this.endpoint.rest}${this.isTestnet ? ' (testnet)' : ' (live)'} with key ${this.settings['sim-api-key']?.length ?? 0} chars, latency ${this.latency} ms`);
   }
 
   async disconnect(): Promise<void> {
