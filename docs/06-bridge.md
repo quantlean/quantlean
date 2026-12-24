@@ -30,9 +30,9 @@ C# → JS (`Marshal.Encode`): числа всех типов и `decimal` → `d
 
 Хуки и колбэки C# → JS: `[JSImport] invokeMember(instance, "onData", args)` / `invokeCallback(id, args)` с уже закодированными аргументами; результат декодируется `Marshal.DecodeJsResult`. Те же формы работают и на обратном пути (результат JS → C#): `Map`/plain-object приходит как `{ $entries: json }`, экземпляр JS-класса — `{ $duck: obj }`, смешанный массив — `{ $tuple: json }`. Duck-объект, вернувшийся из C# в JS (`security.settlementModel`), декодируется в исходный JS-объект, а не в прокси его managed-обёртки (`JsSubclass.TryGetDuckJs`).
 
-### `out`-параметры
+### `out`- и `ref`-параметры
 
-Метод с `out`-параметрами (`CanSubmitOrder(security, order, out BrokerageMessageEvent message)`) ведёт себя как в pythonnet: вызов из JS возвращает массив `[result, out1, …]` (для `void` — только `out`'ы), сам параметр — заглушка (`null`). Переопределение в JS-подклассе получает `null` на месте `out`-параметра и **обязано** вернуть такой же массив (`return [false, message]`, как `return False, message` в Python): эмитированный код раскладывает его по `out`-ссылкам (`JsSubclass.InvokeTuple`). `ref`-параметры по-прежнему не поддерживаются. В манифесте параметр помечен `out: true`, в d.ts тип возврата — кортеж `[boolean, BrokerageMessageEvent | null]`.
+Метод с `out`-параметрами (`CanSubmitOrder(security, order, out BrokerageMessageEvent message)`) ведёт себя как в pythonnet: вызов из JS возвращает массив `[result, out1, …]` (для `void` — только `out`'ы), сам параметр — заглушка (`null`). Переопределение в JS-подклассе получает `null` на месте `out`-параметра и **обязано** вернуть такой же массив (`return [false, message]`, как `return False, message` в Python): эмитированный код раскладывает его по `out`-ссылкам (`JsSubclass.InvokeTuple`). `ref`-параметры по-прежнему не поддерживаются. В манифесте параметр помечен `out: true`, в d.ts тип возврата — кортеж `[boolean, BrokerageMessageEvent | null]`. `ref`-параметры (`QuoteBarConsolidator.AggregateBar(ref QuoteBar workingBar, QuoteBar data)`) — так же, но значение *передаётся*: `[this.pending] = this.aggregateBar(this.pending, data)`; в `.d.ts` метод возвращает `[QuoteBar]`. Переопределять члены с `ref` из JS по-прежнему нельзя (эмиссия их пропускает).
 
 ## Разрешение членов (MemberResolver)
 
@@ -99,10 +99,12 @@ C# → JS (`Marshal.Encode`): числа всех типов и `decimal` → `d
 | `class Bitcoin(PythonData)` + `get_source`, `reader` | `class Bitcoin extends JsData` + `getSource`, `reader` | `EndTime` независим от `Time` (как в PythonData); динамические поля — `declare high: number` |
 | `class CSMA(PythonIndicator)` + `update(input) -> bool`, `self.value`, `self.warm_up_period` | `class CSMA extends JsIndicator` + `update(input: IBaseData): boolean`, `this.value`, `this.warmUpPeriod` | `JsIndicator` запечатывает `Update(IBaseData)` ради учёта `Samples/Current/Updated`; `update` из JS — это хук `ComputeNextValue`; `isReady` — возврат `update` или поле `isReady` |
 | `class Model(AlphaModel)` + `update(algorithm, data)` | `class Model extends AlphaModel` + `update(algorithm, data): Insight[]` | виртуальные методы в `.d.ts` возвращают `Iterable<T>`, чтобы можно было вернуть массив |
+| `class C(PythonConsolidator)` + `update`, `scan`, `self.working_data`, `self.on_data_consolidated(self, bar)` | `class C extends JsConsolidator` + `update(data)`, `scan(time)`, `this.workingData`, `this.onDataConsolidated(bar)` | `inputType`/`outputType` присваиваются типом (`this.inputType = QuoteBar`); `consolidated` ставится после события, окно (`current`, `previous`, `window.count`) — до; ADR-18 |
+| `class D(QuoteBarConsolidator)` + `update`/`scan` + `self.aggregate_bar(bar, data)` | `class D extends QuoteBarConsolidator` + `[this.pending] = this.aggregateBar(this.pending, data)`, `this.onDataConsolidated(bar)` | protected-члены доступны; `ref`-параметр возвращается в кортеже |
 
 Типизация переопределений: в `.d.ts` невиртуальные перегрузки группы, где есть виртуальная, **расширяются** (`update(time: Date | IBaseData, value: number)`), иначе TS не позволил бы объявить в подклассе одну сигнатуру `update(input: IBaseData)` (метод должен подходить под все перегрузки базы). Виртуальность считается по всей иерархии — `JsIndicator` запечатывает `Update`, но хук остаётся.
 
-Пока **не поддержано**: duck-typing plain-объектов как реализаций интерфейсов (`{ update(...) {} }` вместо класса), `QuantBook` (сборка Research не подключена).
+Пока **не поддержано**: duck-typing plain-объектов как реализаций интерфейсов (`{ update(...) {} }` вместо класса); переопределение членов с `ref`-параметрами.
 
 ## Ленивая итерация managed-перечислений
 

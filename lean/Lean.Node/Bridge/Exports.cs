@@ -115,6 +115,46 @@ namespace QuantConnect.Node.Bridge
             return string.Join("\n", results);
         }
 
+        /// <summary>
+        /// Diagnostic: an HTTP request through <see cref="QuantConnect.Util.HttpClientFactory"/> (the Node handler), blocking on the
+        /// task like LEAN does; returns JSON {status, body, contentType, reason} or {error}
+        /// </summary>
+        [JSExport]
+        public static string TestHttp(string method, string url, string headersJson, string body)
+        {
+            try
+            {
+                QuantConnect.Util.HttpClientFactory.HandlerFactory ??= () => new Providers.NodeHttpHandler();
+                using var client = QuantConnect.Util.HttpClientFactory.Create();
+                using var request = new System.Net.Http.HttpRequestMessage(new System.Net.Http.HttpMethod(method), url);
+                foreach (var header in Newtonsoft.Json.Linq.JObject.Parse(string.IsNullOrEmpty(headersJson) ? "{}" : headersJson))
+                {
+                    request.Headers.TryAddWithoutValidation(header.Key, header.Value.ToString());
+                }
+                if (!string.IsNullOrEmpty(body)) request.Content = new System.Net.Http.StringContent(body, System.Text.Encoding.UTF8, "application/json");
+                using var response = client.SendAsync(request).Result;
+                var text = response.Content.ReadAsStringAsync().Result;
+                return new Newtonsoft.Json.Linq.JObject
+                {
+                    ["status"] = (int)response.StatusCode,
+                    ["reason"] = response.ReasonPhrase,
+                    ["contentType"] = response.Content.Headers.ContentType?.ToString(),
+                    ["body"] = text,
+                }.ToString(Newtonsoft.Json.Formatting.None);
+            }
+            catch (Exception e)
+            {
+                return new Newtonsoft.Json.Linq.JObject { ["error"] = (e as AggregateException)?.InnerException?.Message ?? e.Message }.ToString(Newtonsoft.Json.Formatting.None);
+            }
+        }
+
+        /// <summary>Diagnostic: SHA3-256 of the UTF-8 text through the managed implementation, hex</summary>
+        [JSExport]
+        public static string TestSha3(string text)
+        {
+            return Convert.ToHexString(QuantConnect.Util.ManagedSha3.Sha3_256(System.Text.Encoding.UTF8.GetBytes(text))).ToLowerInvariant();
+        }
+
         [JSExport]
         public static string TestDownload(string url)
         {

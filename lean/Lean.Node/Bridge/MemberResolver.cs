@@ -382,12 +382,12 @@ namespace QuantConnect.Node.Bridge
             {
                 var result = method.Invoke(method.IsStatic ? null : target, args);
                 var parameters = method.GetParameters();
-                if (parameters.Any(p => p.IsOut))
+                if (parameters.Any(p => p.ParameterType.IsByRef))
                 {
-                    // like pythonnet: a method with out parameters returns [result, out1, ...] (outs only when void)
+                    // like pythonnet: a method with out/ref parameters returns [result, out1, ...] (outs and refs only when void)
                     var tuple = new List<object>();
                     if (method is MethodInfo info && info.ReturnType != typeof(void)) tuple.Add(result);
-                    for (var i = 0; i < parameters.Length; i++) if (parameters[i].IsOut) tuple.Add(args[i]);
+                    for (var i = 0; i < parameters.Length; i++) if (parameters[i].ParameterType.IsByRef) tuple.Add(args[i]);
                     return tuple.ToArray();
                 }
                 return result;
@@ -456,7 +456,7 @@ namespace QuantConnect.Node.Bridge
                 }
 
                 var parameters = method.GetParameters();
-                if (parameters.Any(p => p.ParameterType.FullName == "Python.Runtime.PyObject" || (p.ParameterType.IsByRef && !p.IsOut))) { Reject(method, "PyObject/ref parameter"); continue; }
+                if (parameters.Any(p => p.ParameterType.FullName == "Python.Runtime.PyObject")) { Reject(method, "PyObject parameter"); continue; }
                 if (method is MethodInfo pyReturn && pyReturn.ReturnType.FullName == "Python.Runtime.PyObject") { Reject(method, "PyObject return type (Python-only overload: DynamicSecurityData.Get(Type))"); continue; }
 
                 var isParams = parameters.Length > 0 && parameters[^1].IsDefined(typeof(ParamArrayAttribute), false);
@@ -477,7 +477,9 @@ namespace QuantConnect.Node.Bridge
                     }
                     if (i < callCount && !(callArgs[i] is Marshal.Missing))
                     {
-                        if (Marshal.TryConvert(callArgs[i], parameters[i].ParameterType, out var value, out var s))
+                        // a ref parameter takes the caller's value and hands the (possibly replaced) value back in the result tuple
+                        var parameterType = parameters[i].ParameterType.IsByRef ? parameters[i].ParameterType.GetElementType() : parameters[i].ParameterType;
+                        if (Marshal.TryConvert(callArgs[i], parameterType, out var value, out var s))
                         {
                             converted[i] = value;
                             score += s;

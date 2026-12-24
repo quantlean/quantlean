@@ -91,6 +91,20 @@ declare global {
     /** The live bridge instance (handles, callbacks, type catalog) */
     const bridge: any;
 
+    class JsConsolidator extends WindowBase<IBaseData> {
+      consolidated: IBaseData;
+      inputType: ManagedType;
+      outputType: ManagedType;
+      workingData: IBaseData;
+      readonly dataConsolidated: ManagedEvent<DataConsolidatedHandler>;
+      dispose(): void;
+      onDataConsolidated(consolidated: IBaseData): void;
+      reset(): void;
+      scan(currentLocalTime: Date): void;
+      update(data: IBaseData): void;
+      constructor();
+    }
+    interface JsConsolidator extends Iterable<IBaseData> { toArray(): IBaseData[]; }
     class JsData extends DynamicData {
       endTime: Date;
       getSource(config: SubscriptionDataConfig, date: Date, isLiveMode: boolean): SubscriptionDataSource;
@@ -9008,6 +9022,20 @@ declare global {
      */
     class BaseDataConsolidator extends TradeBarConsolidatorBase<BaseData> {
       /**
+       * Aggregates the new 'data' into the 'workingBar'. The 'workingBar' will be
+       * null following the event firing
+       * @param workingBar The bar we're building, null if the event was just fired and we're starting a new trade bar
+       * @param data The new data
+       */
+      protected aggregateBar(workingBar: TradeBar, data: BaseData): [TradeBar];
+      /**
+       * Aggregates the new 'data' into the 'workingBar'. The 'workingBar' will be
+       * null following the event firing
+       * @param workingBar The bar we're building, null if the event was just fired and we're starting a new consolidated bar
+       * @param data The new data
+       */
+      protected aggregateBar(workingBar: any, data: any): [any];
+      /**
        * Create a new BaseDataConsolidator for the desired resolution
        * @param resolution The resolution desired
        * @returns A consolidator that produces data on the resolution interval
@@ -9432,6 +9460,20 @@ declare global {
      */
     class DynamicDataConsolidator extends TradeBarConsolidatorBase<DynamicData> {
       /**
+       * Aggregates the new 'data' into the 'workingBar'. The 'workingBar' will be
+       * null following the event firing
+       * @param workingBar The bar we're building, null if the event was just fired and we're starting a new trade bar
+       * @param data The new data
+       */
+      protected aggregateBar(workingBar: TradeBar, data: DynamicData): [TradeBar];
+      /**
+       * Aggregates the new 'data' into the 'workingBar'. The 'workingBar' will be
+       * null following the event firing
+       * @param workingBar The bar we're building, null if the event was just fired and we're starting a new consolidated bar
+       * @param data The new data
+       */
+      protected aggregateBar(workingBar: any, data: any): [any];
+      /**
        * Creates a consolidator to produce a new 'TradeBar' representing the period.
        * @param period The minimum span of time before emitting a consolidated bar
        */
@@ -9683,6 +9725,20 @@ declare global {
      */
     class OpenInterestConsolidator extends PeriodCountConsolidatorBase<Tick, OpenInterest> {
       /**
+       * Aggregates the new 'data' into the 'workingBar'. The 'workingBar' will be
+       * null following the event firing
+       * @param workingBar The bar we're building, null if the event was just fired and we're starting a new OI bar
+       * @param data The new data
+       */
+      protected aggregateBar(workingBar: OpenInterest, data: Tick): [OpenInterest];
+      /**
+       * Aggregates the new 'data' into the 'workingBar'. The 'workingBar' will be
+       * null following the event firing
+       * @param workingBar The bar we're building, null if the event was just fired and we're starting a new consolidated bar
+       * @param data The new data
+       */
+      protected aggregateBar(workingBar: any, data: any): [any];
+      /**
        * Create a new OpenInterestConsolidator for the desired resolution
        * @param resolution The resolution desired
        * @returns A consolidator that produces data on the resolution interval
@@ -9773,6 +9829,13 @@ declare global {
        */
       readonly dataConsolidated: ManagedEvent<(sender: any, e: TConsolidated) => void>;
       /**
+       * Aggregates the new 'data' into the 'workingBar'. The 'workingBar' will be
+       * null following the event firing
+       * @param workingBar The bar we're building, null if the event was just fired and we're starting a new consolidated bar
+       * @param data The new data
+       */
+      protected aggregateBar(workingBar: Arg<TConsolidated>, data: Arg<T>): [TConsolidated];
+      /**
        * Gets a rounded-down bar time. Called by AggregateBar in derived classes.
        * @param time The bar time to be rounded down
        * @returns The rounded bar time
@@ -9839,6 +9902,20 @@ declare global {
      * Consolidates QuoteBars into larger QuoteBars
      */
     class QuoteBarConsolidator extends PeriodCountConsolidatorBase<QuoteBar, QuoteBar> {
+      /**
+       * Aggregates the new 'data' into the 'workingBar'. The 'workingBar' will be
+       * null following the event firing
+       * @param workingBar The bar we're building, null if the event was just fired and we're starting a new consolidated bar
+       * @param data The new data
+       */
+      protected aggregateBar(workingBar: QuoteBar, data: QuoteBar): [QuoteBar];
+      /**
+       * Aggregates the new 'data' into the 'workingBar'. The 'workingBar' will be
+       * null following the event firing
+       * @param workingBar The bar we're building, null if the event was just fired and we're starting a new consolidated bar
+       * @param data The new data
+       */
+      protected aggregateBar(workingBar: any, data: any): [any];
       /**
        * Create a new QuoteBarConsolidator for the desired resolution
        * @param resolution The resolution desired
@@ -10099,6 +10176,19 @@ declare global {
      */
     class SessionConsolidator extends PeriodCountConsolidatorBase<BaseData, SessionBar> {
       /**
+       * Aggregates the new 'data' into the 'workingBar'
+       * @param workingBar The bar we're building, null if the event was just fired and we're starting a new trade bar
+       * @param data The new data
+       */
+      protected aggregateBar(workingBar: SessionBar, data: BaseData): [SessionBar];
+      /**
+       * Aggregates the new 'data' into the 'workingBar'. The 'workingBar' will be
+       * null following the event firing
+       * @param workingBar The bar we're building, null if the event was just fired and we're starting a new consolidated bar
+       * @param data The new data
+       */
+      protected aggregateBar(workingBar: any, data: any): [any];
+      /**
        * Event handler that fires when a new piece of data is produced
        */
       protected onDataConsolidated(e: SessionBar): void;
@@ -10140,6 +10230,20 @@ declare global {
      */
     class TickConsolidator extends TradeBarConsolidatorBase<Tick> {
       /**
+       * Aggregates the new 'data' into the 'workingBar'. The 'workingBar' will be
+       * null following the event firing
+       * @param workingBar The bar we're building
+       * @param data The new data
+       */
+      protected aggregateBar(workingBar: TradeBar, data: Tick): [TradeBar];
+      /**
+       * Aggregates the new 'data' into the 'workingBar'. The 'workingBar' will be
+       * null following the event firing
+       * @param workingBar The bar we're building, null if the event was just fired and we're starting a new consolidated bar
+       * @param data The new data
+       */
+      protected aggregateBar(workingBar: any, data: any): [any];
+      /**
        * Determines whether or not the specified data should be processed
        * @param data The data to check
        * @returns True if the consolidator should process this data, false otherwise
@@ -10178,6 +10282,20 @@ declare global {
      * Consolidates ticks into quote bars. This consolidator ignores trade ticks
      */
     class TickQuoteBarConsolidator extends PeriodCountConsolidatorBase<Tick, QuoteBar> {
+      /**
+       * Aggregates the new 'data' into the 'workingBar'. The 'workingBar' will be
+       * null following the event firing
+       * @param workingBar The bar we're building, null if the event was just fired and we're starting a new consolidated bar
+       * @param data The new data
+       */
+      protected aggregateBar(workingBar: QuoteBar, data: Tick): [QuoteBar];
+      /**
+       * Aggregates the new 'data' into the 'workingBar'. The 'workingBar' will be
+       * null following the event firing
+       * @param workingBar The bar we're building, null if the event was just fired and we're starting a new consolidated bar
+       * @param data The new data
+       */
+      protected aggregateBar(workingBar: any, data: any): [any];
       /**
        * Determines whether or not the specified data should be processed
        * @param data The data to check
@@ -10222,6 +10340,20 @@ declare global {
      * for example, if you subscribe to minute data but want to have a 15 minute bar.
      */
     class TradeBarConsolidator extends TradeBarConsolidatorBase<TradeBar> {
+      /**
+       * Aggregates the new 'data' into the 'workingBar'. The 'workingBar' will be
+       * null following the event firing
+       * @param workingBar The bar we're building, null if the event was just fired and we're starting a new trade bar
+       * @param data The new data
+       */
+      protected aggregateBar(workingBar: TradeBar, data: TradeBar): [TradeBar];
+      /**
+       * Aggregates the new 'data' into the 'workingBar'. The 'workingBar' will be
+       * null following the event firing
+       * @param workingBar The bar we're building, null if the event was just fired and we're starting a new consolidated bar
+       * @param data The new data
+       */
+      protected aggregateBar(workingBar: any, data: any): [any];
       /**
        * Create a new TradeBarConsolidator for the desired resolution
        * @param resolution The resolution desired
@@ -72024,7 +72156,7 @@ declare global {
     /**
      * Represents a type that is both a bar and base data
      */
-    interface IBaseDataBar extends IBar, IBaseData {
+    interface IBaseDataBar extends IBaseData, IBar {
 
     }
     /**
@@ -82852,6 +82984,14 @@ declare global {
        */
       static unsupportedCrossZeroOrderUpdate(brokerageModel: IBrokerageModel): string;
       /**
+       * Builds a descriptive error message when a `MarketOnOpen`
+       * order is submitted outside the valid submission window.
+       * @param windowStart The start of the valid submission window (typically evening of the prior day).
+       * @param windowEnd The end of the valid submission window (typically morning of the next day).
+       * @returns A formatted string describing why the order is not valid at the current time, including the allowed submission window and suggested fixes.
+       */
+      static unsupportedMarketOnOpenOrderTime(windowStart: any, windowEnd: any): [string, any, any];
+      /**
        * Returns a string message saying the type of the given order is unsupported by the given brokerage model. It also
        * mentions the supported order types
        */
@@ -92562,7 +92702,23 @@ declare global {
       /**
        * Filters the event times using the predicate
        */
-      where(predicate: (arg0: Date) => boolean): IFluentSchedulingTimeSpecifier;
+      where(predicate: (arg0: Date) => boolean): IFluentSchedulingRunnable;
+      /**
+       * Filters the event times to only include times where the symbol's market is considered open
+       */
+      duringMarketHours(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, extendedMarket?: boolean): IFluentSchedulingRunnable;
+      /**
+       * Register the defined event with the callback
+       */
+      run(callback: () => void): ScheduledEvent;
+      /**
+       * Register the defined event with the callback
+       */
+      run(callback: (arg0: Date) => void): ScheduledEvent;
+      /**
+       * Register the defined event with the callback
+       */
+      run(callback: (arg0: string, arg1: Date) => void): ScheduledEvent;
       /**
        * Creates events only on the specified date
        */
@@ -92623,22 +92779,6 @@ declare global {
        * Creates events that fire a specified number of minutes before market close
        */
       beforeMarketClose(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, minuteBeforeClose?: number, extendedMarketClose?: boolean): IFluentSchedulingRunnable;
-      /**
-       * Filters the event times to only include times where the symbol's market is considered open
-       */
-      duringMarketHours(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, extendedMarket?: boolean): IFluentSchedulingRunnable;
-      /**
-       * Register the defined event with the callback
-       */
-      run(callback: () => void): ScheduledEvent;
-      /**
-       * Register the defined event with the callback
-       */
-      run(callback: (arg0: Date) => void): ScheduledEvent;
-      /**
-       * Register the defined event with the callback
-       */
-      run(callback: (arg0: string, arg1: Date) => void): ScheduledEvent;
       /**
        * Initializes a new instance of the `FluentScheduledEventBuilder` class
        * @param schedule The schedule to send created events to
@@ -110660,6 +110800,22 @@ declare global {
       constructor(writer: (arg0: string) => void);
     }
     /**
+     * Creates the `HttpClient` instances LEAN uses for synchronous HTTP (signal exports, `DownloadData`,
+     * the REST subscription transport, the live option chain provider). A host can install a `HandlerFactory`:
+     * the browser-wasm runtime has no blocking HTTP (its handler is asynchronous only and the runtime is single threaded),
+     * so the Node host provides a handler that answers synchronously. Without a factory this is `new HttpClient()`.
+     */
+    abstract class HttpClientFactory {
+      /**
+       * Creates the message handler of every client made by `Create`; null for the platform default
+       */
+      static handlerFactory: () => any;
+      /**
+       * Creates a new `HttpClient`, with the handler of `HandlerFactory` when one is installed
+       */
+      static create(): any;
+    }
+    /**
      * Represents a read-only reference to any value, T
      */
     interface IReadOnlyRef<T> {
@@ -111227,6 +111383,17 @@ declare global {
        * Computes the MD5 digest of the given bytes
        */
       static hashData(input: Uint8Array): Uint8Array;
+    }
+    /**
+     * Pure managed SHA3-256 (FIPS 202, Keccak-f[1600], rate 1088 bits). The browser-wasm runtime does not provide
+     * `SHA3_256`, so `VBaseSignalExport` falls back to this implementation there
+     * (the hash names a collection; it is not used for security).
+     */
+    abstract class ManagedSha3 {
+      /**
+       * Computes the SHA3-256 hash of `data`
+       */
+      static sha3_256(data: Uint8Array): Uint8Array;
     }
     /**
      * Provides json conversion for the `MarketHoursDatabase` class
@@ -146255,6 +146422,8 @@ declare global {
   type Holding = Lean.Holding;
   const HomingPigeon: typeof Lean.HomingPigeon;
   type HomingPigeon = Lean.HomingPigeon;
+  const HttpClientFactory: typeof Lean.HttpClientFactory;
+  type HttpClientFactory = Lean.HttpClientFactory;
   const HullMovingAverage: typeof Lean.HullMovingAverage;
   type HullMovingAverage = Lean.HullMovingAverage;
   const HurstExponent: typeof Lean.HurstExponent;
@@ -146880,6 +147049,8 @@ declare global {
   const IWebSocket: Lean.ManagedType;
   const JobQueue: typeof Lean.JobQueue;
   type JobQueue = Lean.JobQueue;
+  const JsConsolidator: typeof Lean.JsConsolidator;
+  type JsConsolidator = Lean.JsConsolidator;
   const JsData: typeof Lean.JsData;
   type JsData = Lean.JsData;
   const JsIndicator: typeof Lean.JsIndicator;
@@ -147122,6 +147293,8 @@ declare global {
   type MaintenanceMarginParameters = Lean.MaintenanceMarginParameters;
   const ManagedMd5: typeof Lean.ManagedMd5;
   type ManagedMd5 = Lean.ManagedMd5;
+  const ManagedSha3: typeof Lean.ManagedSha3;
+  type ManagedSha3 = Lean.ManagedSha3;
   const ManualTimeProvider: typeof Lean.ManualTimeProvider;
   type ManualTimeProvider = Lean.ManualTimeProvider;
   const ManualUniverse: typeof Lean.ManualUniverse;

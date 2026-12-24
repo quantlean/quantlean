@@ -1,5 +1,6 @@
 using System;
 using QuantConnect.Data;
+using QuantConnect.Data.Consolidators;
 using QuantConnect.Indicators;
 
 namespace QuantConnect.Node
@@ -72,6 +73,73 @@ namespace QuantConnect.Node
                 return Bridge.JsSubclass.GetProperty<decimal>(this, "value");
             }
             throw new NotImplementedException($"{GetType().Name}: implement update(input) or computeNextValue(input) in the JS class");
+        }
+    }
+
+    /// <summary>
+    /// Base class for consolidators written from scratch in JavaScript (the <c>PythonConsolidator</c> of LEAN): a JS class
+    /// extending it implements <c>update(data)</c> and <c>scan(time)</c>, keeps <c>this.workingData</c>, and raises the
+    /// <c>dataConsolidated</c> event with <c>this.onDataConsolidated(bar)</c>, which also records <c>consolidated</c> and fills the
+    /// rolling window. <c>inputType</c>/<c>outputType</c> default to <see cref="IBaseData"/> and take a type
+    /// (<c>this.inputType = QuoteBar</c>). Consolidators built on an existing LEAN consolidator extend that class directly
+    /// (<c>class X extends QuoteBarConsolidator</c>) and call its protected members (<c>aggregateBar</c>, <c>onDataConsolidated</c>).
+    /// </summary>
+    public class JsConsolidator : WindowBase<IBaseData>, IDataConsolidator
+    {
+        private Type _inputType = typeof(IBaseData);
+        private Type _outputType = typeof(IBaseData);
+
+        /// <summary>Most recently consolidated piece of data (set by <see cref="OnDataConsolidated"/>; assignable)</summary>
+        public IBaseData Consolidated { get; set; }
+
+        /// <summary>Data being currently consolidated (assigned by the JS class)</summary>
+        public IBaseData WorkingData { get; set; }
+
+        /// <summary>The type consumed by this consolidator (default <see cref="IBaseData"/>)</summary>
+        public Type InputType { get => _inputType; set => _inputType = value ?? typeof(IBaseData); }
+
+        /// <summary>The type produced by this consolidator (default <see cref="IBaseData"/>)</summary>
+        public Type OutputType { get => _outputType; set => _outputType = value ?? typeof(IBaseData); }
+
+        /// <summary>Event handler that fires when a new piece of data is produced</summary>
+        public event DataConsolidatedHandler DataConsolidated;
+
+        /// <summary>Updates this consolidator with the specified data: implement <c>update(data)</c> in the JS class</summary>
+        public virtual void Update(IBaseData data)
+        {
+        }
+
+        /// <summary>Scans this consolidator to see if it should emit a bar: implement <c>scan(time)</c> in the JS class</summary>
+        public virtual void Scan(DateTime currentLocalTime)
+        {
+        }
+
+        /// <summary>
+        /// Raises <c>DataConsolidated</c> with this consolidator as the sender; fills the rolling window first (so a handler
+        /// sees the new bar at index 0) and records <see cref="Consolidated"/> after the handlers ran
+        /// </summary>
+        public void OnDataConsolidated(IBaseData consolidated)
+        {
+            if (consolidated != null)
+            {
+                Current = consolidated;
+            }
+            DataConsolidated?.Invoke(this, consolidated);
+            Consolidated = consolidated;
+        }
+
+        /// <summary>Resets the consolidator: the working data, the consolidated bar and the rolling window</summary>
+        public virtual void Reset()
+        {
+            Consolidated = null;
+            WorkingData = null;
+            ResetWindow();
+        }
+
+        /// <summary>Releases the event handlers</summary>
+        public virtual void Dispose()
+        {
+            DataConsolidated = null;
         }
     }
 }

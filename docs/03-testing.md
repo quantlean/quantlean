@@ -46,6 +46,8 @@ QC_INCLUDE_KNOWN=1 ...                            # запускать и алг
 
 `tests/bridge/bridge.test.mjs` — поведение моста, которое статистикой не проверить (исключение из JS → `RuntimeError` с текстом ошибки), на fixtures из `tests/bridge/fixtures/`.
 
+`tests/bridge/http.test.mjs` — HTTP из wasm: синхронный помощник (`requestSync`: GET/POST, статусы ошибок как ответы, сетевые ошибки и таймауты как исключения, выживание воркера), `downloadSync` (basic-auth, пустое тело + строка лога при ошибке), `HttpClient.SendAsync(...).Result` через `NodeHttpHandler` (экспорт `TestHttp`), `TestDownload`, managed SHA3-256 против `node:crypto`, и `this.download(...)` из стратегии в engine-воркере. Эхо-сервер живёт в отдельном потоке (`tests/bridge/helpers/echo-server.mjs`): поток, ждущий ответ, заблокирован `Atomics.wait`. Fixture `CustomConsolidatorAlgorithm.ts` (порт `CustomConsolidatorRegressionAlgorithm.py`, у которого нет C#-эталона) проверяет три способа собрать консолидатор: число баров каждого (6 дневных в 15:10, 3 двухдневных, 41 часовой, 1 пятидневный), SMA на кастомном консолидаторе, окно `JsConsolidator`, ордера.
+
 ## Стабильный рантайм для длинных прогонов
 
 `dotnet publish` переписывает `AppBundle` на месте; воркеры, стартующие в этот момент, падают на загрузке `dotnet.js` (первый полный прогон дал 488 ложных `Crashed`). Для длинных прогонов рантайм копируется (`cp -r lean/Lean.Node/bin/Release/net10.0/browser-wasm/AppBundle tests/.runs/runtime-snapshot`) и указывается через `QC_LEAN_RUNTIME=…/runtime-snapshot`; сборка продолжается независимо.

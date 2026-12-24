@@ -416,10 +416,11 @@ function emitType(t, ctx) {
       emitted.add(mapped);
       const doc = jsdoc(indent + '  ', m.doc, ctx, { params: m.params, deprecated: m.obsolete });
       let ret = ref(m.returns, ctx, m.virtual || isInterface ? 'virtual' : 'return', mtps);
-      const outs = m.params.filter((p) => p.out);
+      const outs = m.params.filter((p) => p.out || p.ref);
       if (outs.length > 0) {
-        // C# out parameters: the call (and an override) returns [result, out1, ...] like a Python tuple; the parameter itself is a placeholder
-        ret = '[' + [...(ret === 'void' ? [] : [ret]), ...outs.map((p) => ref(p.type, ctx, 'return', mtps) + ' | null')].join(', ') + ']';
+        // C# out/ref parameters: the call (and an override) returns [result, out1, ...] like a Python tuple; an out parameter itself is a
+        // placeholder, a ref parameter takes the value (aggregateBar(workingBar, data) returns [workingBar])
+        ret = '[' + [...(ret === 'void' ? [] : [ret]), ...outs.map((p) => ref(p.type, ctx, 'return', mtps) + (p.out ? ' | null' : ''))].join(', ') + ']';
       }
       const stat = (m.protected && !isInterface ? 'protected ' : '') + (m.static && !isInterface ? 'static ' : '');
       if (m.typeParams && m.typeParams.length > 0) {

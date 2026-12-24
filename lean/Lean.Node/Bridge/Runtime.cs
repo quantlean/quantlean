@@ -25,6 +25,8 @@ namespace QuantConnect.Node.Bridge
         public static void Initialize(string configPath)
         {
             Log.LogHandler = new NodeLogHandler();
+            // LEAN's synchronous HTTP (signal exports, DownloadData, REST transport) goes through the host: see NodeHttpHandler
+            QuantConnect.Util.HttpClientFactory.HandlerFactory ??= () => new Providers.NodeHttpHandler();
             Config.SetConfigurationFile(configPath);
             Config.Reset();
             Globals.Reset();

@@ -29,6 +29,13 @@ namespace QuantConnect.Node.Bridge
         public static partial byte[] Download(string url, string headersJson, string userName, string password);
 
         /// <summary>
+        /// Synchronous HTTP request of any method (see <see cref="Providers.NodeHttpHandler"/>): returns a JSON object
+        /// <c>{status, statusText, headers, body (base64)}</c> or <c>{error}</c> when the request could not be made.
+        /// </summary>
+        [JSImport("httpRequest", "lean-host")]
+        public static partial string HttpRequest(string method, string url, string headersJson, byte[] body);
+
+        /// <summary>
         /// Invokes a JS function with already encoded arguments (see <see cref="Marshal.Encode"/>); the result is a raw JS value
         /// </summary>
         [JSImport("invokeCallback", "lean-host")]

@@ -132,7 +132,7 @@ namespace QuantConnect.Node.Bridge
                 if (method.IsSpecialName || IsStubsIgnored(method)) continue;
                 if (method.DeclaringType == typeof(object)) continue;
                 if (!Visible(method)) continue;
-                if (method.GetParameters().Any(p => UsesPython(p.ParameterType) || (p.ParameterType.IsByRef && !p.IsOut) || p.ParameterType.IsPointer) || UsesPython(method.ReturnType)) continue;
+                if (method.GetParameters().Any(p => UsesPython(p.ParameterType) || p.ParameterType.IsPointer) || UsesPython(method.ReturnType)) continue;
                 var m = new JObject
                 {
                     ["name"] = method.Name,
@@ -258,6 +258,7 @@ namespace QuantConnect.Node.Bridge
             {
                 var o = new JObject { ["name"] = p.Name, ["type"] = Ref(p.ParameterType) };
                 if (p.IsOut) o["out"] = true; // the call returns [result, out...]; an override takes a null placeholder and returns the tuple
+                else if (p.ParameterType.IsByRef) o["ref"] = true; // the call takes the value and returns it (possibly replaced) in the tuple
                 if (p.IsOptional || p.HasDefaultValue) o["optional"] = true;
                 if (p.HasDefaultValue && p.DefaultValue != null)
                 {

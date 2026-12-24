@@ -100,7 +100,7 @@ Batch 6 (ручные): `CustomDataMultiFileObjectStoreRegressionAlgorithm` (`hi
 
 Все 344 пары каталога портированы (347 каталогов в `tests/parity/` вместе с базовыми классами в `_lib/`); полный прогон `QC_REGRESSION=all QC_JOBS=4 vitest run tests/regression/typescript.test.mjs` — 342 совпадений статистики и счётчиков данных с C#, 3 пропуска (ниже), 0 падений, ~29 минут на 4 ядрах. Повторный прогон после правок транслятора/прелюдии обязателен для всего корпуса, а не только для текущего batch: новое правило (`py.truthy` для managed-коллекций) ломало 9 ранее зелёных портов, пока не стало проверять `isEnumerable` типа.
 
-Known-failures TS (`tests/regression/known-failures.json`): `VBaseSignalExportDemonstrationAlgorithm` — SHA3-256 недоступен в browser-wasm; `RegressionAlgorithm` — подписка SPY с `Resolution.Tick` и `OnData` на каждый тик: ~15 мин и нехватка памяти wasm-процесса, откладывается до прохода по производительности.
+Known-failures TS (`tests/regression/known-failures.json`): `RegressionAlgorithm` — подписка SPY с `Resolution.Tick` и `OnData` на каждый тик: ~15 мин и нехватка памяти wasm-процесса, откладывается до прохода по производительности. `VBaseSignalExportDemonstrationAlgorithm` (SHA3-256 и блокирующий `HttpClient`) снят с known-failures после закрытия пробелов фазы 4 ([ADR-7](02-architecture-decisions.md)): проходит и в C#, и в TS.
 
 ## Статус
 
