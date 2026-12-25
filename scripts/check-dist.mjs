@@ -36,6 +36,14 @@ if (fs.existsSync(path.join(root, 'api-manifest.json')) && fs.existsSync(path.jo
   if (names.size && !names.has('QCAlgorithm') && ![...names].some((n) => /QCAlgorithm$/.test(n))) problems.push('api-manifest.json does not describe QCAlgorithm: run "npm run gen:api"');
 }
 
+const buildFile = path.join(root, 'runtime', 'build.json');
+if (fs.existsSync(buildFile)) {
+  const build = JSON.parse(fs.readFileSync(buildFile, 'utf8'));
+  if (build.mode !== 'aot') console.error(`quantlean check-dist: warning: runtime/build.json says mode "${build.mode}" — the published package is meant to carry the AOT runtime (quantlean build without --interpreter)`);
+} else if (fs.existsSync(path.join(root, 'runtime', '_framework'))) {
+  problems.push('runtime/build.json is missing: rebuild with "npm run build:runtime" (quantlean build writes it)');
+}
+
 if (problems.length) {
   console.error('quantlean check-dist: the package is not ready to pack:\n  - ' + problems.join('\n  - '));
   process.exit(1);

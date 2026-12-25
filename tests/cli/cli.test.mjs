@@ -119,6 +119,7 @@ describe('quantlean CLI', () => {
     expect(sweeps.length, r.stdout).toBeGreaterThanOrEqual(1);
     expect(sweeps[sweeps.length - 1]).toMatch(/bridge sweep \(final\): \d+ engine step\(s\), \d+ gc run\(s\) released \d+ handle\(s\) in \d+ ms; proxies created \d+, live \d+; slices \d+, elapsed [\d.]+ s/);
     expect(r.stdout).toMatch(/STATISTICS:: Total Orders\s+1\n/);
+    expect(r.stdout).toMatch(/Debug: engine runtime \S+ \((aot|interpreter), built \d{4}-\d{2}-\d{2}T|no build\.json/);
   });
 
   test('backtest accepts a file path and --output; a strategy error ends with exit code 1 and the message', () => {

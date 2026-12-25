@@ -45,6 +45,7 @@ describe.skipIf(process.env.QC_DIST_TEST === '0')('npm pack + install -g', () =>
     tarball = path.join(scratch, info.filename);
     const names = info.files.map((f) => f.path);
     expect(names).toContain('runtime/_framework/dotnet.js');
+    expect(names).toContain('runtime/build.json');
     expect(names.some((n) => n.startsWith('runtime/docs/'))).toBe(false);
     expect(names.some((n) => /^(lean|scripts|tests|docs)\//.test(n))).toBe(false);
     const install = spawnSync('npm', ['install', '-g', '--prefix', prefix, '--no-fund', '--no-audit', tarball], { cwd: scratch, encoding: 'utf8', timeout: 10 * 60 * 1000, env: { ...process.env, npm_config_update_notifier: 'false' } });
@@ -62,6 +63,7 @@ describe.skipIf(process.env.QC_DIST_TEST === '0')('npm pack + install -g', () =>
 
   test('the installed package carries the runtime, the typings and the sample data, and nothing from the checkout', () => {
     expect(fs.existsSync(path.join(pkgDir, 'runtime', '_framework', 'dotnet.native.wasm'))).toBe(true);
+    expect(['aot', 'interpreter']).toContain(JSON.parse(fs.readFileSync(path.join(pkgDir, 'runtime', 'build.json'), 'utf8')).mode);
     expect(fs.existsSync(path.join(pkgDir, 'types', 'globals.d.ts'))).toBe(true);
     expect(fs.existsSync(path.join(pkgDir, 'api-manifest.json'))).toBe(true);
     expect(fs.existsSync(path.join(pkgDir, 'sample-data', 'equity'))).toBe(true);

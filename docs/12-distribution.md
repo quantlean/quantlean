@@ -14,7 +14,7 @@ Phase goal (PLAN.md §9, Phase 10): `npm pack` → tarball; `npm install -g` pro
 | `sample-data/` | SPY minute/hour/daily 2013-10, map/factor files, market-hours, symbol-properties — copied by `init` into `data/` | 2 MB |
 | `README.md`, `LICENSE` | | |
 
-Tarball `quantlean-0.1.0.tgz`: **20.7 MB** compressed, 70 MB unpacked, 310 files. The package does not include `lean/` (the fork and patches), `scripts/`, `tests/`, `docs/`, `runtime/docs/*.xml` (needed only by ApiGen during `quantlean build`).
+Tarball `quantlean-0.1.0.tgz`: **32.4 MB** compressed, 113 MB unpacked, 325 files (with the AOT runtime, [ADR-26](02-architecture-decisions.md); the interpreter runtime gave 20.7 / 70 MB). The package does not include `lean/` (the fork and patches), `scripts/`, `tests/`, `docs/`, `runtime/docs/*.xml` (needed only by ApiGen during `quantlean build`).
 
 Runtime dependencies are only `@babel/*` (transpilation of TS strategies) and `dotenv`; the .NET SDK is not required: the wasm runtime is in the package, `dotnet.js` is executed by Node itself (`NODERAWFS`, see the ADR in 02).
 
@@ -22,7 +22,7 @@ Runtime dependencies are only `@babel/*` (transpilation of TS strategies) and `d
 
 ```bash
 node scripts/apply-patches.mjs   # lean/upstream with patches
-npm run build:runtime            # quantlean build: dotnet publish → runtime/ (+ runtime/docs/*.xml), ApiGen → api-manifest.json, types/globals.d.ts
+npm run build:runtime            # quantlean build: dotnet publish (AOT, ADR-26) → runtime/ (+ runtime/docs/*.xml, build.json), ApiGen → api-manifest.json, types/globals.d.ts
 npm run sample-data              # (when updating LEAN) data/ → sample-data/
 npm test                         # fast suites
 npm run test:dist                # pack → install -g into a temporary prefix → init/create-project/backtest/live deploy without dotnet in PATH
@@ -62,7 +62,8 @@ A user installing the package from npm gets `runtime/` in the tarball; they do n
 
 ## Deviations from the plan and limitations
 
-- **AOT is not enabled** (plan: "AOT build as default, interpreter — `--debug local-platform`"). The runtime is the Mono interpreter (`RunAOTCompilation=false`): AOT of all LEAN assemblies lengthens publishing from ~2 minutes to tens of minutes, requires the Emscripten toolchain on the maintainer's machine and increases `dotnet.native.wasm` many times over (>100 MB before compression — npm has no hard limit, but installation and worker start-up for every backtest get noticeably heavier). The interpreter's figures are documented in 01/05 (start-up 250 ms, the regression corpus passes). Switching is `-p:RunAOTCompilation=true` in `quantlean build` (the flag is not exposed in the CLI until there are measurements of the gain on real strategies); `--debug local-platform` is not needed now — the interpreter is the only mode.
+- **AOT is on for the hot assemblies, not for everything** ([ADR-26](02-architecture-decisions.md)). The plan wanted "AOT by default, the interpreter under `--debug local-platform`"; the shipped runtime AOT-compiles 26 assemblies (LEAN core, bridge, CoreLib, collections, zip, JSON) and interprets the other 188: AOT of all of them produced 294 MB of object code and the link-time `wasm-opt` ran out of memory. Measured gain on backtests 1.5–4× (ADR-26), `dotnet.native.wasm` 49 MB, tarball 32.4 MB (20.7 MB with the interpreter), a clean build 7.3 minutes on 4 cores (2 minutes for the interpreter). `quantlean build --interpreter` is the development build (2 minutes, 3 MB wasm); `--debug local-platform` does not exist — the mode is chosen at build time, not per run, and `build.json` in the runtime folder says which one is installed (`backtest --verbose` prints it).
+- **C# `dynamic` under AOT** ([ADR-26](02-architecture-decisions.md)). A C# algorithm compiled into the bundle (the parity corpus, or a custom build) that applies an operator, method or conversion to a `dynamic` value runs through a runtime-compiled call site; the AOT runtime can create its delegate only if some AOT image holds an entry wrapper for the call site's exact signature. Reference-type-only shapes always have one, `Bridge/AotWrapperSeeds.cs` seeds the common shapes with a `decimal`/`int`/`long`/`bool`/`double`/`float`/`DateTime`/`TimeSpan` operand, and a call site with more than 8 parameters (a dynamic call with 7+ arguments) never has one. An unseeded shape aborts the run with `Program terminated with exit(1)` and `[MONO] Assertion at interp.c:3420` in the engine log. Cast the dynamic operand to a static type, add the shape to the seeds, or use the interpreter build. TypeScript strategies are not affected.
 - Verified on Linux x64 (this container). macOS/Windows: the bundle is platform-independent (wasm + JS), paths in `lib/` are built with `path.join`, the types symlink on Windows is a junction; but `tests/dist` was not run on those OSes.
 - `npm install -g` pulls `@babel/*` from the registry — an offline installation is impossible without a mirror.
 - Publishing to the registry (`npm publish`) was not performed: it needs the maintainer's account.

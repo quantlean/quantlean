@@ -44,16 +44,17 @@ git apply ../patches/*.patch
 ## Building the wasm runtime
 
 ```bash
-cd lean/Lean.Node
-dotnet publish -c Release
-# → bin/Release/net10.0/browser-wasm/AppBundle/  (dotnet.js, dotnet.native.wasm, *.wasm of the assemblies, icu, ~51 MB)
+node bin/quantlean.mjs build                 # AOT (the default): dotnet publish -p:RunAOTCompilation=true → runtime/, ApiGen
+node bin/quantlean.mjs build --interpreter   # pure Mono interpreter: a 2-minute build for development
+cd lean/Lean.Node && dotnet publish -c Release [-p:RunAOTCompilation=true]
+# → bin/Release/net10.0/browser-wasm/AppBundle/  (dotnet.js, dotnet.native.wasm, *.wasm of the assemblies, icu)
 ```
 
-A full build with Emscripten relinking takes about 2 minutes; an incremental one (C# only) 10–20 seconds.
+The interpreter build with Emscripten relinking takes about 2 minutes (an incremental one, C# only, 10–20 seconds); the AOT build compiles 26 hot assemblies with the Mono LLVM AOT compiler and links a 49 MB `dotnet.native.wasm` (the figures are in [12-distribution.md](12-distribution.md), the decision in ADR-26). `quantlean build` writes `build.json` (`mode`, `builtAt`, `publishSeconds`) next to `_framework`; `backtest --verbose` and `live deploy --verbose` print it as `Debug: engine runtime DIR (aot, built …)`.
 
 Key properties of `Lean.Node.csproj`:
 
-- `RuntimeIdentifier=browser-wasm`, `OutputType=Exe`, `PublishTrimmed=false`, `RunAOTCompilation=false` (interpreter; rationale in ADR-16 in 02-architecture-decisions.md).
+- `RuntimeIdentifier=browser-wasm`, `OutputType=Exe`, `RunAOTCompilation=false` by default (a plain `dotnet publish` is the interpreter; `quantlean build` passes `-p:RunAOTCompilation=true`). With AOT on: `PublishTrimmed=true` (the wasm SDK refuses AOT without it) in `TrimMode=partial` with every framework assembly rooted whole (`LeanRootFrameworkAssemblies`), so nothing is trimmed and the bridge's reflection keeps seeing every member; `WasmStripILAfterAOT=false`; `LeanAotAssembly` lists the hot assemblies, the `LeanInterpretColdAssemblies` target hands the rest to the interpreter through the SDK's `_AOT_InternalForceInterpretAssemblies` hook (ADR-26).
 - `WasmBuildNative=true` + `EmccExtraLDFlags=-sNODERAWFS=1` — Emscripten works directly with the Node file system (see 02-architecture-decisions.md).
 - `EmccMaximumHeapSize=4294967296`, `WasmEnableSIMD=true`, ICU enabled (`InvariantGlobalization=false`).
 

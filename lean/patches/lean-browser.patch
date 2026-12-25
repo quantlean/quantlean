@@ -1,3 +1,18 @@
+diff --git a/Algorithm.CSharp/LimitIfTouchedRegressionAlgorithm.cs b/Algorithm.CSharp/LimitIfTouchedRegressionAlgorithm.cs
+index 3ac1da2..49721d2 100644
+--- a/Algorithm.CSharp/LimitIfTouchedRegressionAlgorithm.cs
++++ b/Algorithm.CSharp/LimitIfTouchedRegressionAlgorithm.cs
+@@ -70,7 +70,9 @@ namespace QuantConnect.Algorithm.CSharp
+                 _negative = goLong ? 1 : -1;
+                 var orderRequest = new SubmitOrderRequest(OrderType.LimitIfTouched, SecurityType.Equity, "SPY",
+                     _negative * 10, 0,
+-                    slice["SPY"].Price - (decimal) _negative, slice["SPY"].Price - (decimal) 0.25 * _negative, UtcTime,
++                    // the casts keep the constructor call static: a dynamic call site with this many arguments cannot
++                    // enter the interpreter from AOT-compiled code (Mono LLVM-only AOT, see docs/02 ADR-26 in the port)
++                    (decimal) (slice["SPY"].Price - (decimal) _negative), (decimal) (slice["SPY"].Price - (decimal) 0.25 * _negative), UtcTime,
+                     $"LIT - Quantity: {_negative * 10}", asynchronous: AsynchronousOrders);
+                 _request = Transactions.AddOrder(orderRequest);
+                 return;
 diff --git a/Algorithm/IAlgorithmWrapper.cs b/Algorithm/IAlgorithmWrapper.cs
 new file mode 100644
 index 0000000..05a1666
@@ -1638,6 +1653,20 @@ index de59f2f..7334d42 100644
              }
  
              NewOrderEvent += (s, e) => _signalExport.OnOrderEvent(e);
+diff --git a/Logging/WhoCalledMe.cs b/Logging/WhoCalledMe.cs
+index e811118..0713173 100644
+--- a/Logging/WhoCalledMe.cs
++++ b/Logging/WhoCalledMe.cs
+@@ -33,6 +33,9 @@ namespace QuantConnect.Logging
+         {
+             // we need to increment the frame to account for this method
+             var methodBase = new StackFrame(frame + 1).GetMethod();
++            // AOT-compiled frames (browser-wasm) carry no method info: without this guard Log.Error(exception) itself
++            // throws a NullReferenceException and the original exception is lost
++            if (methodBase == null) return "Unknown";
+             var declaringType = methodBase.DeclaringType;
+             return declaringType != null ? declaringType.Name + "." + methodBase.Name : methodBase.Name;
+         }
 diff --git a/Research/QuantBook.cs b/Research/QuantBook.cs
 index 5aef727..599ce84 100644
 --- a/Research/QuantBook.cs
@@ -1648,7 +1677,7 @@ index 5aef727..599ce84 100644
          {
 +            if (OperatingSystem.IsBrowser())
 +            {
-+                // quantlean: no Python runtime in wasm, the notebook is a Node REPL/script (JavaScript caller)
++                // qc-lean: no Python runtime in wasm, the notebook is a Node REPL/script (JavaScript caller)
 +                _isPythonNotebook = false;
 +                Logging.Log.Trace("QuantBook started; wasm runtime, JavaScript caller");
 +                return;
@@ -1677,7 +1706,7 @@ index 5aef727..599ce84 100644
  
 -                // Sets PandasConverter
 -                SetPandasConverter();
-+                // Sets PandasConverter (quantlean: not in wasm, its static constructor imports pandas)
++                // Sets PandasConverter (qc-lean: not in wasm, its static constructor imports pandas)
 +                if (!OperatingSystem.IsBrowser())
 +                {
 +                    SetPandasConverter();
