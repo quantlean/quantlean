@@ -6,6 +6,8 @@ Phase goal: every LEAN regression algorithm that has a Python version (`Language
 
 Of the catalog `tests/regression/catalog.json` (768 C# algorithms), **344** have both a "`.cs` + `.py`" pair and `CanRunLocally`; all 344 are ported (batch 1–6): 324 without numpy/pandas — by the translator, the rest — by the translator with manual replacement of pandas fragments (history as a list of data points, `loc`/`index`/`shape` → filters and lengths). The first 8 ports (Phases 3–4) were done by hand; after that the corpus is built by the "draft → tsc → run → fix" pipeline.
 
+Batch 7 (after Phase 10) covered the remaining `.cs` + `.py` pairs whose C# file carries expected statistics but lists only `Language.CSharp`: `MeanReversionPortfolioAlgorithm`, `TrainingExampleAlgorithm` (translator drafts, matched at once), `BasicTemplateOptionStrategyAlgorithm` and `CustomBenchmarkRegressionAlgorithm` (the Python files differ from the C# ones — a missing `SetWarmup`, another sort order, a different algorithm altogether — so the ports follow the C# file; the header comment of each explains the divergence). Of the 411 `X.py` + `X.cs` pairs in upstream, 349 are in `tests/parity/`; the 62 others have no `IRegressionAlgorithmDefinition` (no numbers to compare with), plus `CallbackCommandRegressionAlgorithm` (`CanRunLocally == false`: it needs a QuantConnect project id for `BroadcastCommand`) and the three abstract bases that live in `_lib/` and are exercised through their subclasses.
+
 Batches are by size: batch 1 = the 45 shortest algorithms (≤70 lines of Python, ≤120k data points); the list is in [05-worklog.md](05-worklog.md).
 
 ## Pipeline
