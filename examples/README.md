@@ -59,9 +59,11 @@ npx quantlean backtest .
 
 - `quantlean init [-l|--language typescript]` creates the workspace (`lean.json`, `data/` with the sample data, `storage/`,
   `node_modules/quantlean` for the typings); every example starts with it.
-- `quantlean build [--output DIRECTORY] [--source DIRECTORY] [--configuration Release|Debug] [--skip-publish] [--skip-api] [--verbose]`
-  compiles the LEAN fork to WebAssembly with the .NET SDK. Package users never need it: the npm tarball ships the prebuilt
-  runtime (`runtime/`), built by the CI workflow of the repository (`.github/workflows/ci.yml`) before `npm pack`.
+- `quantlean build [--output DIRECTORY] [--source DIRECTORY] [--configuration Release|Debug] [--interpreter] [--skip-publish] [--skip-api] [--verbose]`
+  compiles the LEAN fork to WebAssembly with the .NET SDK: AOT for the hot assemblies by default (7–8 minutes, backtests
+  1.5–4× faster), `--interpreter` for the 2-minute Mono interpreter build used during development. Package users never
+  need it: the npm tarball ships the prebuilt AOT runtime (`runtime/`), built by the CI workflow of the repository
+  (`.github/workflows/ci.yml`) before `npm pack`.
 - Every command accepts `--lean-config FILE` (a configuration file other than the nearest `lean.json`), `--verbose` and `--help`.
 
 ## Writing your own
