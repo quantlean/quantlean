@@ -1,6 +1,6 @@
 {
   "name": "quantlean",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "QuantConnect's LEAN engine as a 20 MB npm package: TypeScript strategies, lean-cli commands, backtest, optimize and live trade on your machine. No Docker, no .NET SDK, no Python, no account.",
   "keywords": [
     "quantconnect",
@@ -34,13 +34,13 @@
     "url": "http://paypal.me/tripolskypetr"
   },
   "license": "MIT",
-  "homepage": "https://github.com/leanjs-dev/leanjs#readme",
+  "homepage": "https://github.com/quantlean/quantlean#readme",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/leanjs-dev/leanjs.git"
+    "url": "git+https://github.com/quantlean/quantlean.git"
   },
   "bugs": {
-    "url": "https://github.com/leanjs-dev/leanjs/issues"
+    "url": "https://github.com/quantlean/quantlean/issues"
   },
   "type": "module",
   "main": "./index.mjs",
