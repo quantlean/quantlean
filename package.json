@@ -1,7 +1,29 @@
 {
   "name": "quantlean",
-  "version": "0.1.0",
-  "description": "QuantConnect LEAN engine for Node.js: backtesting and live trading of TypeScript strategies through a WebAssembly build of LEAN, with a lean-cli compatible command line.",
+  "version": "1.0.0",
+  "description": "QuantConnect's LEAN engine as a 20 MB npm package: TypeScript strategies, lean-cli commands, backtest, optimize and live trade on your machine. No Docker, no .NET SDK, no Python, no account.",
+  "keywords": [
+    "quantconnect",
+    "lean",
+    "algorithmic-trading",
+    "backtesting",
+    "typescript",
+    "nodejs",
+    "webassembly",
+    "wasm",
+    "dotnet",
+    "quantitative-finance",
+    "trading-engine",
+    "trading-bot",
+    "live-trading",
+    "paper-trading",
+    "quant",
+    "trading-strategies",
+    "stock-market",
+    "cryptocurrency",
+    "options-trading",
+    "ai-agents"
+  ],
   "author": {
     "name": "Petr Tripolsky",
     "email": "tripolskypetr@gmail.com",
@@ -12,28 +34,14 @@
     "url": "http://paypal.me/tripolskypetr"
   },
   "license": "MIT",
-  "homepage": "https://github.com/leanjs-dev/leanjs#readme",
+  "homepage": "https://github.com/quantlean/quantlean#readme",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/leanjs-dev/leanjs.git"
+    "url": "git+https://github.com/quantlean/quantlean.git"
   },
   "bugs": {
-    "url": "https://github.com/leanjs-dev/leanjs/issues"
+    "url": "https://github.com/quantlean/quantlean/issues"
   },
-  "keywords": [
-    "quantconnect",
-    "lean",
-    "algorithmic-trading",
-    "backtesting",
-    "live-trading",
-    "quant",
-    "trading",
-    "wasm",
-    "webassembly",
-    "dotnet",
-    "typescript",
-    "nodejs"
-  ],
   "type": "module",
   "main": "./index.mjs",
   "module": "./index.mjs",

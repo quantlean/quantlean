@@ -40,3 +40,6 @@ Thumbs.db
 .idea/
 .vscode/*
 !.vscode/launch.json
+
+# local publish archives (npm pack output + zip for publishing from another machine)
+dist/
