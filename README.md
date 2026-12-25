@@ -1,29 +1,34 @@
-# quantlean
+<p align="center">
+  <img src="./assets/images/logo.png" height="115px" alt="quantlean" />
+</p>
 
-[QuantConnect LEAN](https://github.com/QuantConnect/Lean) for Node.js: backtest, optimize and live-trade **TypeScript strategies** with the real LEAN engine, running as WebAssembly inside Node. No Docker, no .NET SDK, no Python: `npm install -g quantlean` is the whole setup (the package ships the prebuilt WebAssembly engine; the command is `quantlean`).
+<p align="center">
+  <strong>QuantConnect's LEAN engine as an npm package</strong><br>
+  Strategies in TypeScript, a backtest in a minute, live trading from the same file.<br>
+  20 MB, no Docker, no .NET SDK, no Python, no account.
+</p>
 
-- The full LEAN engine (algorithm framework, securities, indicators, brokerage models, result handlers) compiled to wasm with the .NET `browser-wasm` runtime and loaded in a worker thread.
-- Strategies are TypeScript (or JavaScript) classes extending `QCAlgorithm`, with the complete LEAN API typed in `types/globals.d.ts` (generated from the engine's own metadata and XML docs).
-- A command line compatible with [lean-cli](https://github.com/QuantConnect/lean-cli): `init`, `create-project`, `backtest`, `optimize`, `research`, `report`, `live deploy|stop|submit-order|cancel-order|liquidate`, `data generate|download|import`, `object-store`, `library`, `logs`, `config`.
-- Brokerages and live data feeds are JavaScript modules (`modules/<name>.brokerage.ts`, `modules/<name>.data.ts`) with a small contract; a paper brokerage and a replay data feed are included.
-- Results are LEAN results: the same JSON files, statistics and log format lean-cli produces, so existing tooling keeps working.
+## Why
 
-The engine is a patched LEAN (patches are conditional on running in wasm and keep behaviour identical: the regression corpus of LEAN's own algorithms is replayed against their expected statistics in this repository's tests).
+LEAN is the open-source engine behind QuantConnect: a decade of equities, options, futures and forex modelling, an algorithm framework, an optimizer, a report. Running it on your own machine has meant Docker Desktop, the engine image, a .NET SDK for anything you want to change and a Python environment to write the strategy in, and then an account: `lean init` checks you in with QuantConnect's servers and asks which paid organization you belong to before it creates a single file. No account, no workspace. The engine you downloaded sits on your disk and will not start.
 
-## Requirements
+quantlean is that engine, the C# code, compiled once with the .NET `browser-wasm` runtime and published as an ordinary npm package. The tarball already contains the engine. `npm install -g quantlean` is the whole setup, and `quantlean init` creates the workspace without asking anybody.
 
-- Node.js 20 or newer (22 recommended). Linux, macOS and Windows: the engine bundle is platform independent.
-- About 70 MB on disk for the package (the wasm runtime is 60 MB).
+The strategy is a TypeScript class. The whole LEAN API is typed: `types/globals.d.ts` is generated from the engine's own assemblies and XML documentation, 6.7 MB of signatures, overloads and doc comments. A misspelled method is underlined in the editor with the right name next to it, before the engine starts, instead of surfacing as an exception twenty minutes into a backtest. That matters twice as much when an AI agent writes the strategy: the hallucinated method fails to compile, the agent reads the real signature, and the correction takes seconds, not a backtest run. Python strategies port line by line; the names are LEAN's, in camelCase.
 
-## Quick start
+It is not a port. The only patches swap blocking threads for a step loop so the engine runs inside Node, and all of them are in this repository. 768 of LEAN's own regression algorithms replay in the wasm build against the statistics the C# tests expect; 342 of the 344 Python algorithms ported to TypeScript reproduce the C# reference line by line. The command line follows lean-cli: the same commands, the same project layout, the same result files, so a project folder moves between the two unchanged.
+
+## Install
 
 ```bash
 npm install -g quantlean
 mkdir my-quant && cd my-quant
-quantlean init --language typescript      # lean.json, data/ with sample data, tsconfig for the LEAN typings
-quantlean create-project "My Project"     # My Project/main.ts, config.json, research.ipynb placeholder
-quantlean backtest "My Project"           # → My Project/backtests/<timestamp>/ with LEAN result files
+quantlean init --language typescript
+quantlean create-project "My Project"
+quantlean backtest "My Project"
 ```
+
+Node 20 or newer on Linux, macOS or Windows. The engine is one WebAssembly bundle, so nothing compiles on your machine. Results land in `My Project/backtests/<timestamp>/` in the files lean-cli produces.
 
 The generated `main.ts`:
 
@@ -47,101 +52,397 @@ export class MyProject extends QCAlgorithm {
 }
 ```
 
-Every LEAN type is a global (`QCAlgorithm`, `Resolution`, `Slice`, `SimpleMovingAverage`, `OrderStatus`, ...), with camelCase members as in LEAN's Python API; `import { ... } from 'quantlean'` works too. The engine runs each backtest in its own worker thread, so an infinite loop or a crash in a strategy never takes the CLI down.
+Every LEAN type is a global: nothing to import. `import { QCAlgorithm } from 'quantlean'` works when you want explicit imports.
 
 ## Commands
 
+The CLI follows lean-cli. `quantlean --help` lists the commands, `quantlean COMMAND --help` the options of each.
+
+```
+backtest        Backtest a project locally using the quantlean engine.
+build           Build the quantlean engine runtime (wasm) from the LEAN fork with the local .NET SDK.
+config          Configure Lean CLI options.
+create-project  Create a new project containing starter code.
+data            Generate random data, download historical data or import dataset files into the data folder.
+delete-project  Delete a project locally.
+init            Scaffold a Lean configuration file and data directory.
+library         Manage custom libraries (npm packages) of projects.
+live            Live trade projects locally and control running deployments.
+logs            Display the most recent backtest/live/optimization logs.
+object-store    Interact with the local object store of the workspace (storage/).
+optimize        Optimize a project's parameters locally using the quantlean engine.
+report          Generate a report of a backtest.
+research        Run a research environment (Node REPL with the LEAN API and a QuantBook) for a project.
+```
+
+### Options on every command
+
+| Option | Description |
+|---|---|
+| `--lean-config FILE` | The Lean configuration file to use. Defaults to the nearest `lean.json`, so you can run commands from any folder of the workspace or point them at another one. |
+| `--verbose` | Debug logging: a line per step (files read and written, decisions taken). Long-running commands (`backtest`, `optimize`, `live deploy`, `data import`) also print a step line about once a second with the algorithm time, progress, equity and orders, so a long run shows where it is. |
+| `--help` | Show the command's help and exit. |
+| `--version` | On the root command: show the version and exit. |
+
+### `quantlean init`
+
+Scaffolds the workspace: a `lean.json` configuration file in the current directory and a `data/` folder filled with the sample data shipped in the package (SPY minute and daily bars for 2013-10-07 to 2013-10-11, market hours, symbol properties). No login, no organization.
+
+| Option | Description |
+|---|---|
+| `-l, --language [typescript]` | The default language for new projects. |
+
+### `quantlean create-project NAME`
+
+Creates a project with starter code: `main.ts` (the strategy), `config.json` (parameters and description), `research.ts`, `tsconfig.json` wired to the LEAN typings, and a VS Code launch configuration for the inspector. If `NAME` is a path with subdirectories they are created.
+
+| Option | Description |
+|---|---|
+| `-l, --language [typescript]` | The language of the project; defaults to the `default-language` of `quantlean config`. |
+
+### `quantlean delete-project PROJECT`
+
+Deletes a project locally. `PROJECT` is the name or the path of the project.
+
+### `quantlean backtest PROJECT`
+
+Runs a backtest in the quantlean engine. `PROJECT` is the project directory or the file containing the algorithm (`main.ts`, `main.tsx`, `main.mts`, `main.js`, `main.mjs` or `main.cjs`). Data comes from the data folder of `lean.json`. Results (`<algorithm>.json`, `<algorithm>-order-events.json`, `log.txt`, `config`) are written to `PROJECT/backtests/TIMESTAMP` in the format of LEAN. Each backtest runs in its own worker thread with its own engine instance, so a crash in a strategy never takes the CLI down.
+
+| Option | Description |
+|---|---|
+| `--output DIRECTORY` | Directory to store results in. Defaults to `PROJECT/backtests/TIMESTAMP`. |
+| `-d, --detach` | Run the backtest in a detached process and return immediately; follow it with `quantlean logs -f`. |
+| `--debug [inspector]` | Start the Node inspector on port 9229 and wait for a debugger before the strategy starts. Breakpoints in `main.ts` work from VS Code with the launch configuration `create-project` writes. |
+| `--parameter NAME VALUE` | Override a parameter of the project's `config.json` for this run. Repeatable. |
+| `--backtest-name TEXT` | The name of the backtest, shown in the logs and the result files. |
+| `--data-provider-historical [Local]` | Update `lean.json` to read historical data from the given provider. Only `Local` exists: there is no cloud data library. |
+
+### `quantlean optimize PROJECT`
+
+Runs a project over a grid of parameter values in parallel engine workers and selects the best run by a statistic, with LEAN's Grid Search and Euler Search. Without options an interactive wizard asks for the configuration; with `--optimizer-config` or `--strategy` the command is non-interactive and never prompts. Results go to `PROJECT/optimizations/TIMESTAMP` in the format of LEAN's optimizer.
+
+| Option | Description |
+|---|---|
+| `--output DIRECTORY` | Directory to store results in. Defaults to `PROJECT/optimizations/TIMESTAMP`. |
+| `-d, --detach` | Run the optimization in a detached process and return immediately. |
+| `--optimizer-config FILE` | An optimizer configuration file in the layout of LEAN's `Optimizer.Launcher/config.json`, without the `algorithm-*` properties. |
+| `--strategy [Grid Search\|Euler Search]` | The optimization strategy. Makes `--target`, `--target-direction` and `--parameter` required. |
+| `--target TEXT` | The statistic to optimize, e.g. `Sharpe Ratio`. |
+| `--target-direction [min\|max]` | Whether the target is minimized or maximized. |
+| `--parameter NAME MIN MAX STEP` | A parameter to sweep: its name, minimum, maximum and step. Repeatable: `--parameter fast 5 20 1 --parameter slow 20 60 5`. |
+| `--constraint TEXT` | A constraint a run must satisfy, as `"<statistic> <operator> <value>"`: `--constraint "Drawdown < 0.25" --constraint "Sharpe Ratio >= 0.5"`. Repeatable. |
+| `--estimate` | Do not run the optimization: compute the size of the grid and estimate its runtime from the latest backtest of the project. |
+| `--max-concurrent-backtests INTEGER` | How many backtests run at once. Defaults to half of the CPUs. |
+| `--data-provider-historical [Local]` | As in `backtest`. |
+
+### `quantlean research PROJECT`
+
+Boots the engine in the current process and opens a Node REPL where every LEAN type is a global and `qb` is a `QuantBook`. TypeScript is accepted line by line; `require` and `import` resolve from the project as in a strategy. There is no notebook server: lean-cli's `--port` and `--no-open` do not apply.
+
+```
+quantlean> const spy = qb.addEquity('SPY').symbol
+quantlean> for (const bar of qb.history(spy, 10, Resolution.Daily)) console.log(bar.endTime, bar.close)
+```
+
+| Option | Description |
+|---|---|
+| `--script` | Run the project's `research.ts` instead of opening the REPL. A default export that is a function is called, and awaited, with the QuantBook. |
+| `--file FILE` | The script to run with `--script`. Defaults to `research.ts` of the project. |
+
+### `quantlean report`
+
+Renders the LEAN Report Creator's layout (key statistics, monthly, annual, cumulative and daily returns, drawdown, returns per trade, asset allocation, rolling beta and Sharpe, margin and exposure, crisis events, parameters) from the result JSON of a backtest into one HTML file with inline SVG charts. Without `--backtest-results` the most recent local backtest of the workspace is used; when the results sit inside a project folder, the project's name and the description from its `config.json` fill the header.
+
+| Option | Description |
+|---|---|
+| `--backtest-results FILE` | The result JSON of the backtest to report on. |
+| `--live-results FILE` | The result JSON of a live deployment, to report on that instead. |
+| `--report-destination FILE` | Where the HTML is written. Defaults to `./report.html`. |
+| `--css FILE` | A CSS file overriding the report's styles. |
+| `--html FILE` | A custom HTML template for the report. |
+| `--strategy-name TEXT` | The strategy name, shown in the top-right corner of each page. |
+| `--strategy-version TEXT` | The version, shown next to the project name. |
+| `--strategy-description TEXT` | The description, shown under "Strategy Description". |
+| `--overwrite` | Overwrite the destination, and its PDF with `--pdf`, if they exist. |
+| `--pdf` | Also print the HTML to `<destination>.pdf`. Needs Playwright and its Chromium (`npm install playwright`). |
+
+### `quantlean logs`
+
+Shows the most recent backtest, live or optimization log. Without `--project` the most recent run of that kind across all projects of the workspace is shown.
+
+| Option | Description |
+|---|---|
+| `--backtest` | The most recent backtest log. The default. |
+| `--live` | The most recent live log. |
+| `--optimization` | The most recent optimization log. |
+| `--project PROJECT` | The name or path of the project whose most recent run to show. |
+| `-f, --follow` | Keep printing while the run is active, until its pid file disappears or the process exits. The way to watch a detached run. |
+
+### `quantlean config`
+
+User settings stored in `~/.quantlean/config` (`QUANTLEAN_HOME` moves the folder). They apply to every workspace.
+
 | Command | Description |
 |---|---|
-| `quantlean init [--language typescript\|javascript]` | Create a workspace: `lean.json`, `data/` (sample SPY data, market hours, symbol properties), TypeScript configuration. |
-| `quantlean create-project NAME` | Create a project with a sample strategy and `config.json`. |
-| `quantlean backtest PROJECT [--output DIR] [--parameter NAME VALUE]... [--debug local-platform] [-d]` | Run a backtest; results in `PROJECT/backtests/<timestamp>/`. |
-| `quantlean optimize PROJECT [--strategy "Grid Search"\|"Euler Search"] [--target "Sharpe Ratio"] [--target-direction max\|min] [--parameter NAME MIN MAX STEP]... [--constraint "Drawdown < 0.25"]... [--estimate] [--max-concurrent-backtests N]` | Parameter optimization with LEAN's Grid and Euler search strategies, backtests running in parallel workers; results in `PROJECT/optimizations/<timestamp>/`. |
-| `quantlean live deploy PROJECT --brokerage NAME --data-provider-live NAME [--testnet] [--verbose] [-d]` | Live trading with a JavaScript brokerage and data feed module (`Paper Trading` and `replay` are built in); `--testnet` targets the sandbox of a brokerage that declares one, `--verbose` prints a step line every second. |
-| `quantlean live stop\|liquidate\|submit-order\|cancel-order\|update-order PROJECT ...` | Control a running deployment through command files, like lean-cli. |
-| `quantlean data generate --start yyyyMMdd --symbol-count N [--resolution Minute] [--security-type Equity] ...` | Random market data with LEAN's RandomDataGenerator. |
-| `quantlean data download --data-provider-historical MODULE --ticker A,B --resolution Minute --start yyyyMMdd [--end yyyyMMdd]` | Historical data from a JavaScript data provider module written as LEAN zip files into `data/`. |
-| `quantlean data import --file spy.csv --ticker SPY --resolution Daily [--security-type Equity] [--map "time=Date,close=Adj Close"] [--timezone UTC]` | A CSV, JSON, JSONL, Parquet or Excel dataset (text files may be `.gz`; columns recognized by name: time/date, open, high, low, close, volume, bid/ask sides, price) streamed in batches and written as LEAN zip files into `data/`; `--verbose` shows the progress. |
-| `quantlean logs [--backtest\|--live\|--optimization] [--project NAME]` | Show the latest log. |
-| `quantlean config set\|get\|list\|unset` | User settings (`default-language`, `engine-runtime`, ...). |
-| `quantlean research PROJECT [--script]` | A Node REPL with the LEAN API as globals and `qb`, a QuantBook, on the engine; `--script` runs the project's `research.ts`. |
-| `quantlean report [--backtest-results FILE] [--report-destination FILE] [--pdf]` | HTML report of a backtest in the LEAN Report Creator layout with SVG charts (PDF with Playwright). |
-| `quantlean object-store get\|set\|list\|delete\|properties KEY` | The local object store (`storage/`), shared with `this.objectStore` of strategies. |
-| `quantlean library add\|remove PROJECT NAME` | npm packages (or local folders) as project dependencies, importable from strategies. |
-| `quantlean build` | Rebuild the wasm engine from a source checkout (needs the .NET 10 SDK; not needed for using the package). |
+| `config list` | List the configurable options and their current values. |
+| `config get KEY` | Print the value of an option. |
+| `config set KEY VALUE` | Set an option, e.g. `config set default-language typescript` or `config set engine-runtime DIR` for a runtime built with `quantlean build --output`. |
+| `config unset KEY` | Remove an option. |
 
-`quantlean COMMAND --help` lists every option. Project layout, `config.json` parameters (`this.getParameter('name')`), `lean.json` and the `backtests/`, `live/`, `optimizations/` folders follow lean-cli so projects can move between the two.
+### `quantlean library`
 
-## Writing brokerages and data feeds
+Manages the npm packages and local libraries of a project. They are recorded in the project's `package.json` (created when missing) and installed with npm; the strategy imports them like any module.
 
-A live deployment loads two modules from the workspace or the project:
+| Command | Description |
+|---|---|
+| `library add PROJECT NAME` | Add an npm package (optionally scoped) or a local folder with a `package.json`, `main.ts` or `index.ts`, which becomes a `file:` dependency. |
+| `library remove PROJECT NAME` | Remove the package or local library from the project. |
 
-```ts
-// modules/my.data.ts — a live data feed
-import type { LeanDataProvider, LiveEngine, LiveSubscription } from 'quantlean/types/live';
+| Option | Description |
+|---|---|
+| `--version TEXT` | On `add`: the version to install. Defaults to the latest. |
+| `--no-local` | Only edit `package.json`; skip `npm install` or uninstall. |
 
-export default class MyData implements LeanDataProvider {
-  private engine!: LiveEngine;
-  initialize(engine: LiveEngine) { this.engine = engine; }
-  subscribe(sub: LiveSubscription) { /* start a stream, then this.engine.pushTradeBars(sub.symbolId, bars) */ }
-  unsubscribe(sub: LiveSubscription) {}
-  // optional: lets `quantlean data download --data-provider-historical my` use this module
-  async getHistory(request) { return null; }
-}
+### `quantlean object-store`
+
+The object store is the `storage/` folder of the workspace in the layout of LEAN's `LocalObjectStore`: each key is a file and the key is its relative path. Strategies read and write the same objects through `this.objectStore` (`containsKey`, `read`, `save`).
+
+| Command | Description |
+|---|---|
+| `object-store set KEY PATH` | Store the content of a file under a key; `-` reads standard input. Parent folders of the key are created. |
+| `object-store get KEY` | Print the value, or copy the object into a folder with `--destination-folder DIRECTORY`, keeping the key as the relative path. |
+| `object-store list [PATH]` | List the keys, optionally only those starting with `PATH`. |
+| `object-store properties KEY` | Size, modification time, file path and a preview of a key. |
+| `object-store delete KEY` | Delete a key. |
+
+### `quantlean data`
+
+Fills the data folder of `lean.json`: generated data for experiments, downloads through a data provider module, or imports of your own files. Everything is written by LEAN's `LeanDataWriter` running in the quantlean engine, as LEAN zip files (`data/<type>/<market>/<resolution>/<ticker>/...`), so backtests read it like any other data. Purchasing datasets from the QuantConnect Data Library is not available: the CLI has no cloud account.
+
+#### `quantlean data generate`
+
+LEAN's random data generator (a Brownian motion model) for Equity, Forex, CFD, Future, Crypto and Option data at Tick, Second, Minute, Hour or Daily resolution (options: Minute only). Coarse universe files are generated for equities, so universe selection can be tested on synthetic data.
+
+| Option | Description |
+|---|---|
+| `--start yyyyMMdd` | The first day of generated data. |
+| `--end yyyyMMdd` | The last day. Defaults to today. |
+| `--symbol-count INTEGER` | How many symbols to generate. |
+| `--tickers TEXT` | A comma-separated list of tickers to use instead of random ones. |
+| `--security-type [Equity\|Forex\|Cfd\|Future\|Crypto\|Option]` | The security type. Defaults to `Equity`. |
+| `--resolution [Tick\|Second\|Minute\|Hour\|Daily]` | The resolution. Defaults to `Minute`. |
+| `--data-density [Dense\|Sparse\|VerySparse]` | At least one data point per resolution step, per 5 steps, or per 50 steps. Defaults to `Dense`. |
+| `--include-coarse BOOLEAN` | Whether to write coarse universe data for equities. Defaults to `true`. |
+| `--market TEXT` | The market. Defaults to the standard market of the security type. |
+| `--quote-trade-ratio FLOAT` | Quotes per trade for Option, Future and Crypto data; above 1 means more quotes than trades. Defaults to 1. |
+| `--random-seed INTEGER` | Seed of the generator, for reproducible data. |
+| `--ipo-percentage FLOAT` | Probability of an IPO event per equity. Defaults to 5.0. |
+| `--rename-percentage FLOAT` | Probability of a rename event per equity. Defaults to 30.0. |
+| `--splits-percentage FLOAT` | Probability of a stock split per equity. Defaults to 15.0. |
+| `--dividends-percentage FLOAT` | Probability that an equity pays dividends. Defaults to 60.0. |
+| `--dividend-every-quarter-percentage FLOAT` | Probability of a dividend every quarter. Defaults to 30.0. |
+| `--option-price-engine TEXT` | The pricing engine for option data. Defaults to `BaroneAdesiWhaleyApproximationEngine`. |
+| `--volatility-model-resolution [Tick\|Second\|Minute\|Hour\|Daily]` | The period of the volatility model. Defaults to `Daily`. |
+| `--chain-symbol-count INTEGER` | The size of each option chain. Defaults to 10. |
+
+#### `quantlean data download`
+
+Downloads historical data through a JavaScript data provider module, the same `getHistory(request)` contract a `LeanBrokerage` implements. Existing files are merged with the new rows unless `--overwrite` is given.
+
+```bash
+quantlean data download --data-provider-historical replay --ticker SPY,AAPL --resolution Minute --security-type Equity --start 20130101 --end 20131231
 ```
 
-```ts
-// modules/my.brokerage.ts — a brokerage
-import { LeanBrokerage } from 'quantlean/live';
+| Option | Description |
+|---|---|
+| `--data-provider-historical MODULE` | The data provider: a path, or `NAME` for `modules/NAME.data.ts` of the workspace. |
+| `--dataset TEXT` | A dataset of the QuantConnect Data Library. Not supported locally; present for lean-cli compatibility. |
+| `--data-type TEXT` | `Trade`, `Quote`, `OpenInterest` or a comma-separated list. Defaults to `Trade`. |
+| `--resolution [Tick\|Second\|Minute\|Hour\|Daily]` | The resolution to request. |
+| `--security-type [Equity\|Forex\|Cfd\|Future\|Crypto\|CryptoFuture\|Option\|Index\|IndexOption\|FutureOption]` | The security type. Defaults to `Equity`. |
+| `--market TEXT` | The market of the tickers (`USA`, `Coinbase`, ...). Defaults to the standard market of the security type. |
+| `--ticker TEXT` | A comma-separated list of tickers. |
+| `--start yyyyMMdd` | The first day to download. |
+| `--end yyyyMMdd` | The last day. Defaults to today. |
+| `--overwrite` | Replace existing local data instead of merging. |
+| `-y, --yes` | Confirm prompts automatically. |
 
-export default class MyBrokerage extends LeanBrokerage {
-  async connect() { /* ...; */ this.emit('connected'); }
-  async placeOrder(order) { /* send; */ this.orderEvent(order, 'Submitted'); return true; }
-  async cancelOrder(order) { return true; }
-  async updateOrder(order) { return false; }
-  async getCashBalance() { return [{ currency: 'USD', amount: 100000 }]; }
-  async getAccountHoldings() { return []; }
-  async getOpenOrders() { return []; }
-}
+#### `quantlean data import`
+
+Imports your own dataset files: `.csv`/`.tsv`, `.json`, `.jsonl`/`.ndjson`, `.parquet`, `.xlsx`/`.xlsm`, and `.gz` of the text formats. Files are streamed in batches, so memory is bounded by `--batch-rows`, not by the file size. Columns are recognized by name with case and separators ignored (`time`, `open`, `high`, `low`, `close`, `volume`; `bid_open` to `ask_close` and sizes for quote bars; `price`, `quantity`, `bid`, `ask`, `type` for ticks; `symbol`/`ticker`); times may be ISO 8601, `yyyy-MM-dd HH:mm:ss`, `yyyyMMdd`, Unix seconds or milliseconds. `--file` may name a directory: every supported file in it is imported, the ticker taken from the file name unless the file has a symbol column or `--ticker` is given. Prices are raw, unadjusted, in the quote currency, as LEAN stores them.
+
+```bash
+quantlean data import --file spy.csv --ticker SPY --resolution Daily
+quantlean data import --file btcusd.parquet --ticker BTCUSD --security-type Crypto --market Coinbase --resolution Minute --timezone UTC
+quantlean data import --file klines.json --columns time,open,high,low,close,volume --ticker ETHUSDT --security-type Crypto --market Binance --resolution Hour
+quantlean data import --file quotes.csv --ticker EURUSD --security-type Forex --resolution Minute --data-type Quote
 ```
 
-The engine asks the brokerage synchronously from the wasm thread (orders, balances, holdings) through a bridge that keeps the asynchronous JavaScript side free: a brokerage can `await` network calls while LEAN waits for the answer. Market data is pushed and delivered to `onData` on the next engine step (100 ms by default).
+| Option | Description |
+|---|---|
+| `--file PATH` | The dataset file, or a directory of such files. |
+| `--format [auto\|csv\|json\|jsonl\|parquet\|xlsx]` | The file format. Defaults to the extension, the one before `.gz` for compressed files. |
+| `--sheet TEXT` | Excel: the sheet name or 1-based index. Defaults to the first visible sheet. |
+| `--ticker TEXT` | The ticker of every row. Defaults to the symbol column, then the file name. |
+| `--resolution [Tick\|Second\|Minute\|Hour\|Daily]` | The resolution of the data. |
+| `--security-type [Equity\|Forex\|Cfd\|Future\|Crypto\|CryptoFuture\|Option\|Index\|IndexOption\|FutureOption]` | The security type. Defaults to `Equity`. |
+| `--market TEXT` | The market. Defaults to the standard market of the security type. |
+| `--data-type [Trade\|Quote\|OpenInterest]` | What the rows are. Defaults to what the columns describe. |
+| `--columns TEXT` | The roles of the columns of a file without a header, in file order; `_` skips a column. |
+| `--map TEXT` | `ROLE=COLUMN` pairs naming columns the file calls differently: `--map "time=Date,close=Adj Close"`. |
+| `--timezone TEXT` | Time zone of times without an offset: `data` (default, the data time zone of the symbol: New York for US equities, UTC for forex and crypto), `exchange`, `UTC` or any IANA name. |
+| `--time-format TEXT` | A custom time format with the tokens `yyyy MM dd HH mm ss fff`, e.g. `"dd.MM.yyyy HH:mm"`. |
+| `--bar-time [start\|end]` | Whether the time column holds the start (default) or the end of each bar. |
+| `--price-scale FLOAT` | Multiply every price by this factor, e.g. `0.0001` for data already in LEAN deci-cents. |
+| `--delimiter TEXT` | The CSV delimiter. Defaults to detection: comma, semicolon, tab or pipe. |
+| `--batch-rows INTEGER` | Rows read per batch and data points per write. Defaults to 50000. |
+| `--overwrite` | Replace existing local data instead of merging. |
+
+### `quantlean live`
+
+Live trading on your machine, and the commands that control a running deployment. A brokerage is a TypeScript class extending `LeanBrokerage` (`connect`, `placeOrder`, `cancelOrder`, `updateOrder`, `getCashBalance`, `getAccountHoldings`, `getOpenOrders`); its static options become flags of `live deploy`. Market data comes from the brokerage or from a data provider module. The engine asks the brokerage for orders, balances and holdings from the wasm thread and waits on a SharedArrayBuffer bridge while your code awaits the network, so the brokerage is ordinary async JavaScript.
+
+#### `quantlean live deploy PROJECT`
+
+Starts live trading a project. `--brokerage` is `"Paper Trading"` (LEAN's paper brokerage, which needs `--data-provider-live`) or a JavaScript brokerage: its `brokerageName`, or a module (`modules/NAME.brokerage.ts` in the project or the workspace, or a path). The settings a brokerage declares become flags of this command, resolved flag → environment variable → `lean.json` → prompt. Output (`log.txt`, `config`, the LEAN result files, command and result files) goes to `PROJECT/live/TIMESTAMP`.
+
+| Option | Description |
+|---|---|
+| `--environment ENVIRONMENT` | The environment of `lean.json` to use. Defaults to `live-paper`. |
+| `--output DIRECTORY` | Directory to store results in. Defaults to `PROJECT/live/TIMESTAMP`. |
+| `-d, --detach` | Run the deployment in a detached process and return immediately. |
+| `--brokerage BROKERAGE` | `Paper Trading`, or a JavaScript brokerage by name or module. |
+| `--data-provider-live MODULE` | The live data provider: a path, or `NAME` for `modules/NAME.data.ts` of the project or workspace. Optional when the brokerage provides data. |
+| `--data-provider-historical [Local]` | The historical provider for warm-up and `history()` calls. |
+| `--live-cash-balance TEXT` | Initial cash as `currency:amount` pairs, e.g. `USD:100000`. |
+| `--live-holdings TEXT` | Initial holdings as `symbol:quantity:average_price` triples, e.g. `SPY:10:300`. |
+| `--parameter NAME VALUE` | Override a parameter of the project. Repeatable. |
+| `--testnet` / `--no-testnet` | Send orders to the sandbox of a brokerage that declares `static testnet = true`, never to its live venue. Also `<SLUG>_TESTNET=true` in the environment or `"<slug>-testnet": true` in `lean.json`; `--no-testnet` overrides them. |
+| `--<option>` | Every static option of the chosen brokerage (API key, secret, account id, ...) as a flag; `live deploy --help` lists them. |
+
+#### `quantlean live stop PROJECT`
+
+Stops the deployment: the algorithm runs `onEndOfAlgorithm`, stores its final results and the process exits.
+
+#### `quantlean live liquidate PROJECT`
+
+Liquidates the whole portfolio, or one symbol, of the running deployment. The algorithm keeps running.
+
+| Option | Description |
+|---|---|
+| `--ticker TEXT` | The symbol to liquidate. Defaults to the whole portfolio. |
+| `--security-type [...]` | The security type of the symbol. |
+| `--market TEXT` | The market of the symbol. |
+
+#### `quantlean live submit-order PROJECT`
+
+Submits an order to the running deployment.
+
+| Option | Description |
+|---|---|
+| `--ticker TEXT` | The ticker of the symbol. |
+| `--security-type [Equity\|Forex\|Cfd\|Future\|Option\|Crypto\|Index\|IndexOption\|FutureOption\|CryptoFuture]` | The security type of the symbol. |
+| `--market TEXT` | The market of the symbol. LEAN market names are lower case: `usa`, `oanda`, `binance`. |
+| `--order-type [Market\|Limit\|StopMarket\|StopLimit\|MarketOnOpen\|MarketOnClose]` | The order type. |
+| `--quantity FLOAT` | Units to buy (positive) or sell (negative). |
+| `--limit-price FLOAT` | The limit price, for limit and stop-limit orders. |
+| `--stop-price FLOAT` | The stop price, for stop orders. |
+| `--tag TEXT` | A tag attached to the order. |
+
+#### `quantlean live update-order PROJECT`
+
+Updates an open order.
+
+| Option | Description |
+|---|---|
+| `--order-id INTEGER` | The id of the order. |
+| `--quantity FLOAT` | The new quantity. |
+| `--limit-price FLOAT` | The new limit price. |
+| `--stop-price FLOAT` | The new stop price. |
+| `--tag TEXT` | The new tag. |
+
+#### `quantlean live cancel-order PROJECT`
+
+Cancels an open order.
+
+| Option | Description |
+|---|---|
+| `--order-id INTEGER` | The id of the order to cancel. |
+
+#### `quantlean live add-security PROJECT`
+
+Subscribes the running deployment to another security.
+
+| Option | Description |
+|---|---|
+| `--ticker TEXT` | The ticker to add. |
+| `--security-type [...]` | The security type. |
+| `--resolution [Tick\|Second\|Minute\|Hour\|Daily]` | The resolution of the subscription. |
+| `--market TEXT` | The market, in LEAN's lower-case names. |
+| `--fill-data-forward` | Fill data forward. |
+| `--leverage FLOAT` | The leverage; `0` for the brokerage default. |
+| `--extended-market-hours` | Subscribe to extended market hours. |
+
+#### `quantlean live command PROJECT`
+
+Sends a command to the running deployment.
+
+| Option | Description |
+|---|---|
+| `--data JSON` | The payload: a LEAN command with `"$type"` (e.g. `{"$type": "QuantConnect.Commands.LiquidateCommand, QuantConnect.Common"}`) or anything the strategy's `onCommand` handles. |
+
+### `quantlean build`
+
+Builds the engine runtime yourself instead of using the one in the package: runs `dotnet publish -c Release` of `lean/Lean.Node` (the LEAN fork at `lean/upstream` with the quantlean patches applied), copies the published AppBundle (`dotnet.js`, the wasm and the assemblies) and the XML documentation into the runtime folder, and regenerates `api-manifest.json` and `types/globals.d.ts` from the published API. Needs the .NET 10 SDK with the `wasm-tools` workload, found through `QUANTLEAN_DOTNET`, `DOTNET_ROOT`, `PATH` or the usual install folders, and a git checkout of this repository.
+
+| Option | Description |
+|---|---|
+| `--output DIRECTORY` | Where to put the runtime. Defaults to `<package>/runtime`, which the CLI uses automatically; another folder is registered with `quantlean config set engine-runtime DIR`. |
+| `--source DIRECTORY` | The checkout holding `lean/Lean.Node` and `lean/upstream`. Defaults to this installation. |
+| `--configuration [Release\|Debug]` | The build configuration. Defaults to `Release`. |
+| `--skip-publish` | Reuse the existing publish output instead of running `dotnet publish`. |
+| `--skip-api` | Do not regenerate `api-manifest.json` and `types/globals.d.ts`. |
 
 ## Examples
 
-[`examples/`](examples/) holds self-contained projects, one per feature group: `backtest-*` (indicators, orders, consolidators,
-universes, crypto/forex/futures/options data, custom datasets and data types, libraries, multi-file TypeScript, reports,
-research), `paper-*` (replayed bars with every live command, HTTP data adapters for Yahoo Finance and Binance Vision) and
-`live-*` (a simulated exchange brokerage, a REST brokerage template). Each has a `package.json` depending on `quantlean`
-and an English README whose commands double as the test suite (`npm run test:examples`). The index in
-[`examples/README.md`](examples/README.md) maps every CLI command and option to the example that shows it.
+Every folder in [`examples/`](./examples) is a complete project with a README, and the README is its test: the suite copies the folder, runs the commands in order and checks the output. Together they cover every command and option above.
 
-## How it works
+Backtests on historical data:
 
-- `lean/Lean.Node` is a .NET project that references the LEAN engine and publishes it for `browser-wasm`; small, wasm-only patches to LEAN replace threads with a step-based loop (the engine advances on a timer instead of running blocking threads).
-- `lib/engine` boots the runtime in a worker thread, feeds it a lean-cli style configuration and streams logs and result packets back.
-- `lib/bridge` is the JavaScript ↔ C# object bridge: strategies are plain classes; the engine calls `initialize`, `onData`, scheduled events, indicator callbacks and so on through proxies with overload resolution, and every LEAN object is reachable as a typed proxy.
-- `lib/loader` compiles TypeScript strategies and modules (`.ts`/`.tsx`) with Babel at load time (no build step); imports resolve like TypeScript and Node expect them to (`./x`, `./x.ts`, `./x.js` for `x.ts`, folder barrels `index.*`, `.mjs`/`.cjs`/`.json`), with `.env` files and `config/*.config.*` hooks for workspace customization.
+- [backtest-basic](./examples/backtest-basic): buy and hold on the sample data; the everyday commands
+- [backtest-indicators](./examples/backtest-indicators): indicator helpers, warm-up, indicator events, charts
+- [backtest-parameters](./examples/backtest-parameters): `config.json` parameters, `getParameter`, `--parameter` overrides
+- [backtest-optimize](./examples/backtest-optimize): grid and Euler search, constraints, estimates
+- [backtest-scheduled-events](./examples/backtest-scheduled-events): date and time rules, `onEndOfDay`
+- [backtest-orders](./examples/backtest-orders): every order type, tickets, order events, brokerage model
+- [backtest-consolidators](./examples/backtest-consolidators): `consolidate()`, LEAN consolidators, a consolidator in TypeScript
+- [backtest-history-warmup](./examples/backtest-history-warmup): `history()`, `setWarmUp`, rolling windows
+- [backtest-framework](./examples/backtest-framework): Algorithm Framework models, a custom `AlphaModel`
+- [backtest-object-store](./examples/backtest-object-store): the object store from the strategy and from the CLI
+- [backtest-universe-selection](./examples/backtest-universe-selection): coarse universe selection on generated data
+- [backtest-crypto](./examples/backtest-crypto): account currency, cash account, Binance brokerage model
+- [backtest-forex](./examples/backtest-forex): quote bars, leverage, shorts, Oanda model
+- [backtest-futures](./examples/backtest-futures): future chains, filters, the front contract
+- [backtest-options](./examples/backtest-options): option chains, Greeks, a covered call
+- [backtest-custom-dataset](./examples/backtest-custom-dataset): CSV, JSON, JSONL, Parquet and Excel imports
+- [backtest-custom-data](./examples/backtest-custom-data): a custom data type read from a CSV
+- [backtest-libraries](./examples/backtest-libraries): npm packages and local libraries
+- [backtest-multi-file-typescript](./examples/backtest-multi-file-typescript): module resolution, `.env`, config hooks
+- [backtest-javascript](./examples/backtest-javascript): a plain JavaScript strategy
+- [backtest-report](./examples/backtest-report): the HTML report
+- [backtest-research](./examples/backtest-research): QuantBook scripts and the REPL
 
-The design, the patch list, the test strategy and the work log are documented in [`docs/`](docs/) (in English).
+The live code path on LEAN's paper brokerage:
 
-## Development
+- [paper-replay](./examples/paper-replay): paper trading on replayed bars, every live command
+- [paper-yahoo-finance](./examples/paper-yahoo-finance): an HTTP data adapter for Yahoo Finance
+- [paper-binance-vision](./examples/paper-binance-vision): an HTTP data adapter for Binance Vision archives
 
-```bash
-git clone https://github.com/leanjs-dev/leanjs && cd leanjs && npm install
-node scripts/apply-patches.mjs      # clones LEAN into lean/upstream and applies lean/patches
-npm run build:runtime               # dotnet publish with AOT → runtime/ (needs the .NET 10 SDK with the wasm-tools workload; ~7 min on 4 cores)
-node bin/quantlean.mjs build --interpreter   # the 2-minute interpreter build for development (backtests 2-4× slower)
-npm run gen:api                     # api-manifest.json + types/globals.d.ts from the published assemblies
-npm test                            # vitest: bridge, CLI, live, optimizer, regression smoke
-npm run test:examples               # runs the README of every example in examples/
-QC_REGRESSION=all npm run test:regression   # all LEAN regression algorithms against their expected statistics
-```
+Brokerages written in TypeScript:
 
-Continuous integration (`.github/workflows/ci.yml`) builds the WebAssembly runtime on every push to `main`, runs the test
-matrix against it and, on a `v*` tag, publishes the npm package with the prebuilt runtime inside, so installing the package
-never requires the .NET SDK.
+- [live-sim-brokerage](./examples/live-sim-brokerage): a brokerage class with options as flags, testnet, reconnects
+- [live-rest-brokerage-template](./examples/live-rest-brokerage-template): a REST exchange adapter: signed requests, polling for fills
 
 ## License
 
-MIT. LEAN is Apache 2.0, © QuantConnect Corporation; the engine bundle in this package is a build of LEAN with the patches in `lean/patches/`.
+quantlean is MIT. LEAN is Apache 2.0, © QuantConnect Corporation; the engine bundle in the package is a build of LEAN with the patches listed in this repository. quantlean is an independent project and is not affiliated with QuantConnect.
