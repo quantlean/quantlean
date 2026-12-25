@@ -14,7 +14,7 @@ Phase goal (PLAN.md §9, Phase 10): `npm pack` → tarball; `npm install -g` pro
 | `sample-data/` | SPY minute/hour/daily 2013-10, map/factor files, market-hours, symbol-properties, US interest rates — copied by `init` into `data/` | 2 MB |
 | `README.md`, `LICENSE` | | |
 
-Tarball `quantlean-1.0.1.tgz`: **32.4 MB** compressed, 113 MB unpacked, 325 files (with the AOT runtime, [ADR-26](02-architecture-decisions.md); the interpreter runtime gave 20.7 / 70 MB). The package does not include `lean/` (the fork and patches), `scripts/`, `tests/`, `docs/`, `runtime/docs/*.xml` (needed only by ApiGen during `quantlean build`).
+Tarball `quantlean-1.0.2.tgz`: **32.4 MB** compressed, 113 MB unpacked, 325 files (with the AOT runtime, [ADR-26](02-architecture-decisions.md); the interpreter runtime gave 20.7 / 70 MB). The package does not include `lean/` (the fork and patches), `scripts/`, `tests/`, `docs/`, `runtime/docs/*.xml` (needed only by ApiGen during `quantlean build`).
 
 Runtime dependencies are only `@babel/*` (transpilation of TS strategies) and `dotenv`; the .NET SDK is not required: the wasm runtime is in the package, `dotnet.js` is executed by Node itself (`NODERAWFS`, see the ADR in 02).
 
