@@ -42,8 +42,14 @@ namespace QuantConnect.Node.Bridge
         private static IEnumerable<Assembly> LoadedApiAssemblies()
         {
             Runtime.EnsureAssembliesLoaded();
+            // Configuration and Logging are engine plumbing (argument parsers, log handlers): they are excluded by name
+            // so that the API does not depend on whether those assemblies happen to be loaded yet (the AOT build loads
+            // them eagerly, the interpreter lazily) and api-manifest.json matches the runtime in both builds
             return AppDomain.CurrentDomain.GetAssemblies()
-                .Where(a => !a.IsDynamic && (a.GetName().Name.StartsWith("QuantConnect", StringComparison.Ordinal) || a.GetName().Name == "Lean.Node"));
+                .Where(a => !a.IsDynamic && (a.GetName().Name.StartsWith("QuantConnect", StringComparison.Ordinal) || a.GetName().Name == "Lean.Node"))
+                .Where(a => a.GetName().Name != "QuantConnect.Configuration" && a.GetName().Name != "QuantConnect.Logging")
+                // by name, not by load order: ApiGen's manifest and the globals must not change between the AOT and interpreter builds
+                .OrderBy(a => a.GetName().Name, StringComparer.Ordinal);
         }
 
         /// <summary>

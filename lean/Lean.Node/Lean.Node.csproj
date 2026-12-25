@@ -25,6 +25,39 @@
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
     <LeanRoot>$(MSBuildThisFileDirectory)../upstream/</LeanRoot>
   </PropertyGroup>
+  <!-- AOT (the aot flag of quantlean build, i.e. -p:RunAOTCompilation=true). The wasm SDK refuses AOT without PublishTrimmed, but the bridge
+       reaches every public member by reflection (api-manifest.json), so nothing may be trimmed: partial mode leaves the LEAN
+       assemblies alone and every framework assembly is rooted whole below (LeanRootFrameworkAssemblies). -->
+  <PropertyGroup Condition="'$(RunAOTCompilation)' == 'true'">
+    <PublishTrimmed>true</PublishTrimmed>
+    <TrimMode>partial</TrimMode>
+    <TrimmerRemoveSymbols>false</TrimmerRemoveSymbols>
+    <UseSystemResourceKeys>false</UseSystemResourceKeys>
+    <StackTraceSupport>true</StackTraceSupport>
+    <ILLinkTreatWarningsAsErrors>false</ILLinkTreatWarningsAsErrors>
+    <SuppressTrimAnalysisWarnings>true</SuppressTrimAnalysisWarnings>
+    <WasmStripILAfterAOT>false</WasmStripILAfterAOT>
+  </PropertyGroup>
+  <!-- Only the hot path is AOT-compiled: the LEAN core, the bridge, CoreLib, collections, LINQ, zip reading, JSON and NodaTime.
+       Everything else (QLNet, Accord, MathNet, System.Private.Xml, the C# regression algorithms, ...) stays on the interpreter: AOT
+       of all 215 assemblies produced 294 MB of object code and the link-time wasm-opt was killed for lack of memory on 15 GB. -->
+  <ItemGroup Condition="'$(RunAOTCompilation)' == 'true'">
+    <LeanAotAssembly Include="Lean.Node;QuantConnect.Common;QuantConnect.Lean.Engine;QuantConnect.Algorithm;QuantConnect.Algorithm.Framework;QuantConnect.Indicators;QuantConnect.AlgorithmFactory;QuantConnect.Compression;QuantConnect.Configuration;QuantConnect.Logging" />
+    <LeanAotAssembly Include="System.Private.CoreLib;System.Runtime;System.Collections;System.Collections.Concurrent;System.Collections.Immutable;System.Linq;System.Memory;System.Threading;System.Text.RegularExpressions;System.IO.Compression" />
+    <LeanAotAssembly Include="NodaTime;Newtonsoft.Json;DotNetZip;ICSharpCode.SharpZipLib;Fasterflect" />
+  </ItemGroup>
+  <Target Name="LeanInterpretColdAssemblies" BeforeTargets="_WasmAotCompileApp" Condition="'$(RunAOTCompilation)' == 'true'">
+    <ItemGroup>
+      <_LeanColdAssembly Include="@(_WasmAssembliesInternal->'%(Filename)')" Exclude="@(LeanAotAssembly)" />
+      <_AOT_InternalForceInterpretAssemblies Include="@(_LeanColdAssembly->'%(Identity).dll')" />
+    </ItemGroup>
+    <Message Importance="High" Text="AOT: @(LeanAotAssembly->Count()) hot assemblies compiled, @(_LeanColdAssembly->Count()) left to the interpreter" />
+  </Target>
+  <Target Name="LeanRootFrameworkAssemblies" BeforeTargets="PrepareForILLink" Condition="'$(RunAOTCompilation)' == 'true'">
+    <ItemGroup>
+      <TrimmerRootAssembly Include="@(RuntimePackAsset->'%(Filename)')" Condition="'%(RuntimePackAsset.Extension)' == '.dll'" />
+    </ItemGroup>
+  </Target>
   <ItemGroup>
     <ProjectReference Include="$(LeanRoot)Common/QuantConnect.csproj" />
     <ProjectReference Include="$(LeanRoot)Algorithm/QuantConnect.Algorithm.csproj" />

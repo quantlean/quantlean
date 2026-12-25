@@ -130,7 +130,8 @@ The design, the patch list, the test strategy and the work log are documented in
 ```bash
 git clone https://github.com/leanjs-dev/leanjs && cd leanjs && npm install
 node scripts/apply-patches.mjs      # clones LEAN into lean/upstream and applies lean/patches
-npm run build:runtime               # dotnet publish → runtime/ (needs the .NET 10 SDK with the wasm-tools workload)
+npm run build:runtime               # dotnet publish with AOT → runtime/ (needs the .NET 10 SDK with the wasm-tools workload; ~7 min on 4 cores)
+node bin/quantlean.mjs build --interpreter   # the 2-minute interpreter build for development (backtests 2-4× slower)
 npm run gen:api                     # api-manifest.json + types/globals.d.ts from the published assemblies
 npm test                            # vitest: bridge, CLI, live, optimizer, regression smoke
 npm run test:examples               # runs the README of every example in examples/

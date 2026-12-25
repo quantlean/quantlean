@@ -20,6 +20,7 @@ const qc = (args, env = {}) => {
 describe('quantlean build', () => {
   test('--help and the source/SDK checks', () => {
     expect(qc(['build', '--help']).stdout).toMatch(/dotnet publish/);
+    expect(qc(['build', '--help']).stdout).toMatch(/--interpreter/);
     const r = qc(['build', '--source', os.tmpdir()]);
     expect(r.code).toBe(1);
     expect(r.stderr).toMatch(/has no Lean.Node.csproj/);

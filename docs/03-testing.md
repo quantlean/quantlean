@@ -31,6 +31,7 @@ QC_REGRESSION=python npm test                     # only algorithms with a Pytho
 QC_REGRESSION=BasicTemplateAlgorithm,HistoryAlgorithm npm test
 QC_REGRESSION='/Option.*Regression/' npm test
 QC_JOBS=4 ...                                     # parallel engine workers (default min(cpu, 8))
+MONO_LOG_LEVEL=debug MONO_LOG_MASK=aot ...        # Mono runtime logging passed through to the wasm runtime (engine diagnostics, ADR-26)
 QC_INCLUDE_KNOWN=1 ...                            # also run algorithms from known-failures.json
 ```
 
