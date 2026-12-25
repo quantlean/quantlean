@@ -71,6 +71,20 @@ The exchange sandbox is a property of the brokerage, not a separate CLI mode: th
 
 Deployment: the `Running …` line shows `brokerage: X [TESTNET]`, the banner `X runs in TESTNET mode: orders go to the sandbox of the venue, not to live trading` goes to stdout and `log.txt`, the transport writes `… loaded from x.brokerage.ts [TESTNET] (endpoint …)`, the deployment config has `brokerage-testnet: true`. `--testnet` with `Paper Trading` or with a brokerage without `static testnet` is an error before the engine starts: the paper brokerage does not send orders anywhere, and for a brokerage without a sandbox the flag would be silently ignored. The detached process (`-d`) receives `--testnet`/`--no-testnet` explicitly together with the other settings in `QUANTLEAN_BROKERAGE_SETTINGS`.
 
+## The `modules/` folder: lookup by name, not autoloading
+
+The engine loads nothing from `modules/` on its own. The folder serves exactly two flags of `live deploy`, and each of them loads one module, chosen by name:
+
+| Flag | Lookup order | Scans the folder? |
+|---|---|---|
+| `--brokerage NAME` | `modules/NAME.brokerage.<ext>`, then `modules/NAME.<ext>`, in the project and then in the workspace. If no file has that name, every `modules/*.brokerage.*` of both folders is loaded one by one and its `static brokerageName` is compared with NAME (case-insensitive): `--brokerage "Sim Exchange"` finds `modules/sim.brokerage.ts`. | only for this name match and for the `Available: …` list of the error |
+| `--data-provider-live NAME` | `modules/NAME.data.<ext>`, then `modules/NAME.<ext>`, project then workspace. | never |
+| either flag with a path (`./x.ts`, `modules/x.ts`, an absolute path) | resolved against the current folder, the project and the workspace | never |
+
+`<ext>` runs through the loader's variants: `.ts .tsx .mts .cts .js .jsx .mjs .cjs`, so `modules/replay.data.ts` and `modules/binance.data.mjs` are equivalent. There is no `.module.*` suffix, no registry or index file, and a strategy never imports a module: the module runs on the other side of the engine (the brokerage in the transport worker, the data provider in the engine worker).
+
+A brokerage module is loaded twice: once in the CLI main process before argument parsing, so that its `static options` become flags of `live deploy` (`extendLiveDeployOptions` in `lib/cli/main.mjs`; only the static fields are read), and once in the transport worker where it does its work. A data provider is loaded by the live driver in the engine worker. A brokerage with `providesData` needs no provider; Paper Trading without `--data-provider-live` fails before the engine starts. Code: `resolveBrokerage` in `lib/cli/brokerage-modules.mjs`, `resolveProviderModule` in `lib/live/driver.mjs`.
+
 ## CLI
 
 `quantlean live deploy PROJECT --brokerage <"Paper Trading" | brokerageName | modules/x.brokerage.ts | path> [--data-provider-live ...] [--testnet] [-d]`. The module is looked up as a path, as `modules/<spec>.brokerage.<ext>` / `modules/<spec>.<ext>` in the project and the workspace, then by `brokerageName` among `modules/*.brokerage.*`. `extendLiveDeployOptions(argv)` at the entry point (`lib/cli/main.mjs`) loads the module before argument parsing and adds its `static options` as flags of `live deploy` (visible in `--help`). The value of a setting: flag → `env` → `lean.json` (environment block, then top level; key `<brokerage-slug>-<name>` or `configKey`) → `default` → interactive prompt in a TTY (secrets are not echoed) → error. Settings are passed to the detached process (`-d`) through the environment variable `QUANTLEAN_BROKERAGE_SETTINGS`, not through the command line.
