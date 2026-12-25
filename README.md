@@ -33,7 +33,7 @@ quantlean create-project "My Project"
 quantlean backtest "My Project"
 ```
 
-Node 20 or newer on Linux, macOS or Windows. The engine is one WebAssembly bundle, so nothing compiles on your machine. Results land in `My Project/backtests/<timestamp>/` in the files lean-cli produces.
+Node 22.18 or newer on Linux, macOS or Windows. The engine is one WebAssembly bundle, so nothing compiles on your machine. Results land in `My Project/backtests/<timestamp>/` in the files lean-cli produces.
 
 The generated `main.ts`:
 
