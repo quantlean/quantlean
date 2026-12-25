@@ -12,11 +12,16 @@
 
 LEAN is the open-source engine behind QuantConnect: a decade of equities, options, futures and forex modelling, an algorithm framework, an optimizer, a report. Running it on your own machine has meant Docker Desktop, the engine image, a .NET SDK for anything you want to change and a Python environment to write the strategy in, and then an account: `lean init` checks you in with QuantConnect's servers and asks which paid organization you belong to before it creates a single file. No account, no workspace. The engine you downloaded sits on your disk and will not start.
 
+<details>
+<summary>Details</summary>
+
 quantlean is that engine, the C# code, compiled once with the .NET `browser-wasm` runtime and published as an ordinary npm package. The tarball already contains the engine. `npm install -g quantlean` is the whole setup, and `quantlean init` creates the workspace without asking anybody.
 
 The strategy is a TypeScript class. The whole LEAN API is typed: `types/globals.d.ts` is generated from the engine's own assemblies and XML documentation, 6.7 MB of signatures, overloads and doc comments. A misspelled method is underlined in the editor with the right name next to it, before the engine starts, instead of surfacing as an exception twenty minutes into a backtest. That matters twice as much when an AI agent writes the strategy: the hallucinated method fails to compile, the agent reads the real signature, and the correction takes seconds, not a backtest run. Python strategies port line by line; the names are LEAN's, in camelCase.
 
 It is not a port. The only patches swap blocking threads for a step loop so the engine runs inside Node, and all of them are in this repository. 768 of LEAN's own regression algorithms replay in the wasm build against the statistics the C# tests expect; 342 of the 344 Python algorithms ported to TypeScript reproduce the C# reference line by line. The command line follows lean-cli: the same commands, the same project layout, the same result files, so a project folder moves between the two unchanged.
+  
+</details>
 
 ## Install
 
