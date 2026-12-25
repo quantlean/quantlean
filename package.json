@@ -1,6 +1,6 @@
 {
   "name": "quantlean",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "QuantConnect's LEAN engine as a 20 MB npm package: TypeScript strategies, lean-cli commands, backtest, optimize and live trade on your machine. No Docker, no .NET SDK, no Python, no account.",
   "keywords": [
     "quantconnect",
