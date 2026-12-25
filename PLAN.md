@@ -1,54 +1,54 @@
-# LEAN → Node.js: план порта движка QuantConnect на wasm + Mono, TypeScript-стратегии, брокеры на JS, CLI по грамматике lean-cli
+# LEAN → Node.js: plan for porting the QuantConnect engine to wasm + Mono, TypeScript strategies, brokerages in JS, CLI following the lean-cli grammar
 
-Дата: 2026-12-23. Основание: LEAN master, коммит `b07eecfc0dfcb1cf375acface16fa080288327cb` (2026-12-22), `net10.0`, `QuantConnect.pythonnet 2.0.72`; lean-cli master, коммит `fe67a7b` (2026-12-22) — только как спецификация аргументов; `@backtest-kit/cli` 24.2.0 — образец загрузчика.
+Date: 2026-12-23. Basis: LEAN master, commit `b07eecfc0dfcb1cf375acface16fa080288327cb` (2026-12-22), `net10.0`, `QuantConnect.pythonnet 2.0.72`; lean-cli master, commit `fe67a7b` (2026-12-22) — only as the argument specification; `@backtest-kit/cli` 24.2.0 — the model for the loader.
 
-Всё, что описано ниже — бэктест, research, optimize, live — исполняется на той машине, где запущена команда, обычными процессами Node. Внешних сервисов у дистрибутива нет; единственный сетевой контакт — биржа, к которой подключается JS-брокер пользователя по его ключам.
+Everything described below — backtest, research, optimize, live — runs on the machine where the command is launched, as ordinary Node processes. The distribution has no external services; the only network contact is the exchange that the user's JS brokerage connects to with the user's keys.
 
 ---
 
-## 1. Цель и конечный результат
+## 1. Goal and end result
 
-Цель: прикладной Python-код QuantConnect (стратегии, фреймворк-модели, кастомные индикаторы, кастомные данные) переносится на Node.js + TypeScript почти механически: `self` → `this`, `snake_case` → `camelCase`, остальное — тот же API LEAN. Работают оба режима: бэктест и live; брокеры и фиды в live пишутся на обычном JS (websocket, REST, любые npm-пакеты) и сами дёргают C#-движок при приходе данных и событий ордеров. Рабочий процесс и аргументы командной строки повторяют `lean-cli` (`lean backtest "My Project"`, `lean live deploy ...`, `lean create-project`, `lean init`, `lean config set`).
+Goal: QuantConnect application Python code (strategies, framework models, custom indicators, custom data) is ported to Node.js + TypeScript almost mechanically: `self` → `this`, `snake_case` → `camelCase`, everything else is the same LEAN API. Both modes work: backtest and live; in live, brokerages and feeds are written in ordinary JS (websocket, REST, any npm packages) and themselves call the C# engine when data and order events arrive. The workflow and command-line arguments mirror `lean-cli` (`lean backtest "My Project"`, `lean live deploy ...`, `lean create-project`, `lean init`, `lean config set`).
 
-Конечный результат — npm-пакет `quantlean` (бинарь `quantlean`), который ставится `npm install -g` (из реестра или из тарбола) и работает на Linux/macOS/Windows без .NET SDK и без Docker. Состав пакета:
+The end result is an npm package `quantlean` (binary `quantlean`) that is installed with `npm install -g` (from the registry or from a tarball) and works on Linux/macOS/Windows without the .NET SDK and without Docker. Package contents:
 
 ```
 quantlean/
-  runtime/                 # результат dotnet publish -r browser-wasm
-    dotnet.js              # загрузчик рантайма (работает в Node ≥ 20)
-    dotnet.native.wasm     # Mono-рантайм, собранный Emscripten
+  runtime/                 # result of dotnet publish -r browser-wasm
+    dotnet.js              # runtime loader (works in Node ≥ 20)
+    dotnet.native.wasm     # Mono runtime built with Emscripten
     dotnet.native.js
     dotnet.runtime.js
-    *.wasm                 # managed-сборки QuantConnect.* в формате webcil
-    data/                  # market-hours, symbol-properties и прочие метаданные LEAN (виртуальная ФС)
+    *.wasm                 # managed QuantConnect.* assemblies in webcil format
+    data/                  # market-hours, symbol-properties and other LEAN metadata (virtual FS)
   lib/
-    cli/                   # команды: backtest, live, research, optimize, report, create-project, init, config, data, logs, object-store, library, build
-    loader/                # ClientLoader: Babel-транспиляция, eval с кастомным require, алиасы папок, .env, globals
-    engine/                # boot wasm, прокси-классы, маршалинг, step-цикл, worker движка
-    live/                  # LeanBrokerage (база для брокеров на JS), адаптер, SyncBridge, file-команды
-    api-manifest.json      # описание типов/членов/перегрузок, сгенерировано из сборок
+    cli/                   # commands: backtest, live, research, optimize, report, create-project, init, config, data, logs, object-store, library, build
+    loader/                # ClientLoader: Babel transpilation, eval with a custom require, folder aliases, .env, globals
+    engine/                # wasm boot, proxy classes, marshaling, step loop, engine worker
+    live/                  # LeanBrokerage (base for brokerages in JS), adapter, SyncBridge, file commands
+    api-manifest.json      # description of types/members/overloads, generated from the assemblies
   types/
-    globals.d.ts           # declare global { class QCAlgorithm ... } — camelCase, с JSDoc
-    live.d.ts              # LeanBrokerage, DTO (OrderSnapshot, TickSnapshot, ...)
-  sample-data/             # минимальный набор данных для quantlean init (SPY minute за несколько дней и т.п.)
+    globals.d.ts           # declare global { class QCAlgorithm ... } — camelCase, with JSDoc
+    live.d.ts              # LeanBrokerage, DTOs (OrderSnapshot, TickSnapshot, ...)
+  sample-data/             # minimal data set for quantlean init (SPY minute for a few days, etc.)
   bin/quantlean.mjs
 ```
 
-Проект пользователя (структура та же, что создаёт `lean create-project` в lean-cli, только язык — TypeScript):
+The user's project (same structure as `lean create-project` creates in lean-cli, only the language is TypeScript):
 
 ```
 My Project/
-  main.ts                  # класс стратегии; импортов LEAN нет — всё в globalThis
+  main.ts                  # strategy class; no LEAN imports — everything is in globalThis
   config.json              # {"algorithm-language": "TypeScript", "parameters": {...}, "description": "", "local-id": 1}
-  research.ts              # аналог research.ipynb: скрипт с QuantBook
+  research.ts              # analog of research.ipynb: a script with QuantBook
   tsconfig.json            # "types": ["quantlean/types/globals"]
-  modules/                 # (опционально) my-exchange.brokerage.ts, my-feed.data.ts
-  backtests/2026-12-23_14-55-00/   # результаты: <name>.json, <name>-order-events.json, log.txt, config
-  live/2026-12-23_15-10-00/        # результаты live, command-*.json / result-*.json, pid
+  modules/                 # (optional) my-exchange.brokerage.ts, my-feed.data.ts
+  backtests/2026-12-23_14-55-00/   # results: <name>.json, <name>-order-events.json, log.txt, config
+  live/2026-12-23_15-10-00/        # live results, command-*.json / result-*.json, pid
   optimizations/2026-12-23_16-00-00/
 ```
 
-Стратегия — без единого импорта, как в Python QC после `from AlgorithmImports import *`, только глобалы ставит CLI:
+The strategy has no imports at all, as in Python QC after `from AlgorithmImports import *`; only the CLI installs the globals:
 
 ```ts
 export class BasicTemplate extends QCAlgorithm {
@@ -70,7 +70,7 @@ export class BasicTemplate extends QCAlgorithm {
 }
 ```
 
-Брокер пользователя — обычный JS-класс в `modules/my-exchange.brokerage.ts` (или npm-пакет), живёт на главном потоке Node, движок его не блокирует:
+The user's brokerage is an ordinary JS class in `modules/my-exchange.brokerage.ts` (or an npm package); it lives on the Node main thread, and the engine does not block it:
 
 ```ts
 export default class MyExchange extends LeanBrokerage {
@@ -90,240 +90,240 @@ export default class MyExchange extends LeanBrokerage {
       const t = parse(raw);
       this.emitTick({ symbol: t.symbol, time: t.ts, price: t.price, quantity: t.qty, tickType: TickType.Trade });
     });
-    // приватный канал → this.emitOrderEvent({...}), this.emitAccountChanged({...})
+    // private channel → this.emitOrderEvent({...}), this.emitAccountChanged({...})
   }
-  subscribe(symbols, tickTypes) { /* подписка на стрим */ }
+  subscribe(symbols, tickTypes) { /* subscribe to the stream */ }
   async placeOrder(o: OrderSnapshot) { /* REST */ return true; }
   async cancelOrder(o: OrderSnapshot) { return true; }
   async getCashBalance() { return [{ currency: 'USDT', amount: 1234.5 }]; }
   async getAccountHoldings() { return []; }
   async getOpenOrders() { return []; }
-  async getHistory(req: HistoryRequest) { /* REST klines → бары */ return []; }
+  async getHistory(req: HistoryRequest) { /* REST klines → bars */ return []; }
 }
 ```
 
-Запуск:
+Running:
 
 ```bash
-quantlean init                                   # lean.json + data/ в текущей папке
+quantlean init                                   # lean.json + data/ in the current folder
 quantlean create-project "My Project"            # main.ts, config.json, research.ts, tsconfig.json
-quantlean backtest "My Project"                  # результаты в "My Project/backtests/<timestamp>/"
+quantlean backtest "My Project"                  # results in "My Project/backtests/<timestamp>/"
 quantlean live deploy "My Project" --brokerage MyExchange --my-exchange-api-key ... --data-provider-live MyExchange
 quantlean live stop "My Project"
-quantlean research "My Project"                  # REPL с QuantBook и глобалами
+quantlean research "My Project"                  # REPL with QuantBook and globals
 quantlean optimize "My Project" --strategy "Grid Search" --target "Sharpe Ratio" --target-direction max --parameter period 10 50 5
 quantlean report --backtest-results "My Project/backtests/2026-12-23_14-55-00/BasicTemplate.json"
 ```
 
-Live-процесс живёт на этой же машине: `--detach` оставляет фоновый процесс с pid-файлом в `live/<ts>/`, `live stop` его гасит; systemd/pm2/Docker поверх — по желанию пользователя, CLI их не требует.
+The live process lives on this same machine: `--detach` leaves a background process with a pid file in `live/<ts>/`, `live stop` shuts it down; systemd/pm2/Docker on top is up to the user, the CLI does not require them.
 
 ---
 
-## 2. Техническая база: что доступно в .NET 10 и что нет
+## 2. Technical base: what is available in .NET 10 and what is not
 
-- Единственный поддерживаемый wasm-таргет в .NET 10 — `browser-wasm` (Mono-рантайм, скомпилированный Emscripten, workload `wasm-tools`). Несмотря на имя, `dotnet.js` определяет Node как хост и грузит ассеты через `fs`; это штатный сценарий (на нём гоняются тесты самого рантайма).
-- WASI в .NET 10 нет: workload `wasi-experimental` удалён ещё из .NET 9 и в .NET 10 не вернулся. `node:wasi` как путь не рассматривается.
-- JS-интероп: `System.Runtime.InteropServices.JavaScript` — атрибуты `[JSExport]` (JS вызывает C#) и `[JSImport]` (C# вызывает JS), только статические методы. Поддерживаемые типы: примитивы, `string`, `DateTime`, `byte[]`/`int[]`/`double[]`/`string[]`, `JSObject`, `Task`/`Task<T>`, делегаты `Action`/`Func`, `object` через `JSType.Any`, исключения в обе стороны. Вызовы синхронные в обе стороны; `Task<T>` из JS можно только `await`-ить в асинхронном C#, блокирующий `.Result` на единственном потоке — дедлок.
-- Многопоточность: в .NET 10 остаётся экспериментальной (пакеты `Microsoft.NET.WebAssembly.Threading` 10.0.x и `Microsoft.NETCore.App.Runtime.Mono.multithread.browser-wasm`) с открытыми багами (например, `SynchronizationLockException` в `System.Threading.Timer` при `WasmEnableThreads=true`). Проект проектируется строго однопоточным внутри wasm; `new Thread(...).Start()` в однопоточном wasm бросает `PlatformNotSupportedException`. Параллелизм берётся из Node (`worker_threads`): один wasm-экземпляр на воркер.
-- Сеть внутри wasm: `System.Net.Sockets` отсутствует, `HttpClient` работает поверх fetch, `ClientWebSocket` — поверх JS WebSocket. Весь сетевой код проекта — на стороне JS.
-- Память: wasm32, потолок 4 ГБ на экземпляр (`EmccMaximumHeapSize`), memory64 в .NET 10 не поставляется.
-- Режимы исполнения: интерпретатор Mono (по умолчанию) или AOT (`RunAOTCompilation=true`, в .NET 10 по умолчанию включён `WasmStripILAfterAOT`). Reflection.Emit и `Expression.Compile()` работают в интерпретаторе; под AOT динамически сгенерированный код исполняется интерпретатором (mixed mode).
-- Нативного кода в ядре LEAN нет: ни одного `DllImport`/`NativeLibrary` в Common, Algorithm, Algorithm.Framework, Indicators, Engine, AlgorithmFactory, Configuration, Logging, Compression, Queues, Messaging, Brokerages, Api. Все NuGet-зависимости — managed: Accord 3.6, MathNet.Numerics 5, NodaTime 3, Newtonsoft.Json 13, QLNet, protobuf-net 3, fasterflect 3, CloneExtensions, DotNetZip, SharpZipLib, System.ComponentModel.Composition, Microsoft.IO.RecyclableMemoryStream, RestSharp, CsvHelper.
+- The only supported wasm target in .NET 10 is `browser-wasm` (Mono runtime compiled with Emscripten, workload `wasm-tools`). Despite the name, `dotnet.js` detects Node as the host and loads assets via `fs`; this is a supported scenario (the runtime's own tests run on it).
+- There is no WASI in .NET 10: the `wasi-experimental` workload was removed as early as .NET 9 and did not return in .NET 10. `node:wasi` is not considered as a path.
+- JS interop: `System.Runtime.InteropServices.JavaScript` — the attributes `[JSExport]` (JS calls C#) and `[JSImport]` (C# calls JS), static methods only. Supported types: primitives, `string`, `DateTime`, `byte[]`/`int[]`/`double[]`/`string[]`, `JSObject`, `Task`/`Task<T>`, `Action`/`Func` delegates, `object` via `JSType.Any`, exceptions in both directions. Calls are synchronous in both directions; a `Task<T>` from JS can only be `await`-ed in asynchronous C#; a blocking `.Result` on the single thread is a deadlock.
+- Multithreading: remains experimental in .NET 10 (packages `Microsoft.NET.WebAssembly.Threading` 10.0.x and `Microsoft.NETCore.App.Runtime.Mono.multithread.browser-wasm`) with open bugs (for example, `SynchronizationLockException` in `System.Threading.Timer` with `WasmEnableThreads=true`). The project is designed to be strictly single-threaded inside wasm; `new Thread(...).Start()` in single-threaded wasm throws `PlatformNotSupportedException`. Parallelism comes from Node (`worker_threads`): one wasm instance per worker.
+- Networking inside wasm: `System.Net.Sockets` is absent, `HttpClient` works on top of fetch, `ClientWebSocket` on top of the JS WebSocket. All of the project's network code is on the JS side.
+- Memory: wasm32, a 4 GB ceiling per instance (`EmccMaximumHeapSize`); memory64 does not ship in .NET 10.
+- Execution modes: the Mono interpreter (default) or AOT (`RunAOTCompilation=true`; in .NET 10 `WasmStripILAfterAOT` is enabled by default). Reflection.Emit and `Expression.Compile()` work in the interpreter; under AOT, dynamically generated code is executed by the interpreter (mixed mode).
+- There is no native code in the LEAN core: not a single `DllImport`/`NativeLibrary` in Common, Algorithm, Algorithm.Framework, Indicators, Engine, AlgorithmFactory, Configuration, Logging, Compression, Queues, Messaging, Brokerages, Api. All NuGet dependencies are managed: Accord 3.6, MathNet.Numerics 5, NodaTime 3, Newtonsoft.Json 13, QLNet, protobuf-net 3, fasterflect 3, CloneExtensions, DotNetZip, SharpZipLib, System.ComponentModel.Composition, Microsoft.IO.RecyclableMemoryStream, RestSharp, CsvHelper.
 
-Вывод: сборка ядра LEAN в один кроссплатформенный wasm-бандл технически возможна; объём работы — снятие потоков и блокирующих ожиданий, замена дискового IO на хост-функции Node, транспорт брокеров на JS, сам JS-биндинг и CLI.
-
----
-
-## 3. Инвентаризация LEAN: что именно мешает запуску в однопоточном wasm
-
-Цифры по коммиту `b07eecfc` (без Tests, ToolBox). `Engine` ссылается на Brokerages, Api, Algorithm.CSharp, AlgorithmFactory, Algorithm, Compression, Configuration, Indicators, Common, Logging — все попадают в бандл.
-
-**Бэктест-путь — потоки и блокировки:**
-- `Engine/Engine.cs:77` — `Task.Run(StaticInitializations)` + `.Result` на строке 121 (MarketHoursDatabase); в однопоточном рантайме дедлок. Делается синхронным.
-- `Engine/Engine.cs:352-384` — `Isolator.ExecuteWithTimeLimit(...)`: `Task.Factory.StartNew(codeBlock)` + `MonitorTask` с `Thread.Sleep` в цикле (`Common/Isolator.cs:70`). Дедлок. Обходится флагом: `codeBlock()` inline.
-- `Engine/Engine.cs:444` — `Thread.Sleep` в цикле ожидания result handler'а. Убирается вместе с его потоком.
-- `Engine/Results/BaseResultsHandler.cs:519` — `_updateRunner = new Thread(Run)`; `BacktestingResultHandler.Run` крутит `ExitEvent.WaitOne(50)`. Заменяется `PumpOnce()` из основного цикла.
-- `Common/Util/WorkerThread.cs` — поток для `Isolator`; не создаётся.
-- `Engine/DataFeeds/WorkScheduling/WeightedWorkScheduler.cs` — планировщик подкачки подписок в `FileSystemDataFeed`; нужен однопоточный режим.
-- `Common/Data/DataMonitor.cs`, `Common/OS.cs` — фоновые мониторы; отключаются.
-- `Thread.Sleep` всего 11 вхождений в ядре.
-
-**Live-путь — потоки и блокировки (заменяются push-моделью):**
-- `Engine/DataFeeds/LiveSynchronizer.cs:112` — `_newLiveDataEmitted.Wait()` без таймаута внутри `StreamData()`: главный цикл спит, пока producer-поток не положит данные. В wasm это блокирует event loop Node, и producer'а (websocket-колбэка) никогда не будет.
-- `Engine/AlgorithmManager.cs:191` — `foreach (var timeSlice in Stream(...))`: тело цикла (строки 191–660) не вынесено в метод; внутри per-slice `realtime.ScanPastEvents(time)`, `transactions.ProcessSynchronousEvents()`, `results.ProcessSynchronousEvents()`, `realtime.SetTime(...)`. Рефакторинг в `Begin / ProcessTimeSlice / End`.
-- `Engine/RealTime/LiveTradingRealTimeHandler.cs:140` — `_realTimeThread = new Thread(Run)`, цикл `while (!cancelled) { ScanPastEvents; Thread.Sleep }` (строка 177). Заменяется `Tick(utcNow)` из шага.
-- `Engine/DataFeeds/BaseDataExchange.cs:147` — поток `ConsumeEnumerators()` для кастомных данных и universe в live; `LiveTradingDataFeed.GetBaseDataExchange()` — virtual (строка 192). Заменяется шаговой версией `PumpOnce()`.
-- `Engine/DataFeeds/RealTimeScheduleEventService.cs`, `Common/RealTimeSynchronizedTimer.cs` — таймеры на потоках; заменяются JS-таймерами.
-- `Engine/TransactionHandlers/BrokerageTransactionHandler.cs:299` — уже есть `OrderRequestProcessingPool.Synchronous` при `ConcurrencyEnabled=false`; `ticket.OrderSet.WaitOne(timeout)` (строка 421) в этом режиме возвращается сразу. Используется как есть.
-- `Engine/Results/LiveTradingResultHandler.cs` — поток обновлений; заменяется `PumpOnce()`.
-- `Common/Brokerages/DefaultBrokerageMessageHandler.cs:195` — `Task.Run` с задержкой для проверки переподключения; в однопоточном wasm таска не стартует. Заменяется дедлайном, проверяемым на каждом шаге.
-- `Engine/Setup/BrokerageSetupHandler.cs` — при старте синхронно вызывает `brokerage.Connect()` (195), `GetCashBalance()` (379), `GetAccountHoldings()` (424), `GetOpenOrders()` (492) и историю для warm-up. Единственные места, где C# ждёт ответа брокера синхронно.
-- `Brokerages/Brokerage.cs` — абстрактная база с реализацией событий (`OnOrderEvents`, `OnAccountChanged`, `OnMessage`, `OnOrderIdChanged`, `OnOptionPositionAssigned`, ...) — база для JS-обёртки. `IBrokerage` — 23 члена.
-- `Engine/DataFeeds/AggregationManager.cs` — агрегатор тиков в бары по подпискам, чистый C#, используется всеми брокерами LEAN; переиспользуется.
-- `Brokerages/Paper/PaperBrokerage.cs`, `Brokerages/Backtesting/BacktestingBrokerage.cs` — paper-исполнение на C#; компилируются в бандл и используются как `--brokerage "Paper Trading"`.
-- Команды в live: LEAN умеет принимать команды файлами `command*.json` из рабочей папки (`FileCommandHandler`), lean-cli пишет `command-<id>.json` в папку запуска и ждёт `result-<id>.json` до 30 с. Протокол переиспользуется.
-
-**Загрузка плагинов через MEF** — `Common/Util/Composer.cs`: сканирует каталог (`Directory.EnumerateFiles(..., "*.dll")`, `Assembly.LoadFrom`). В wasm сборок на диске нет. Заменяется явным списком `AssemblyCatalog`.
-
-**Загрузка алгоритма** — `AlgorithmFactory/Loader.cs`: ветки `Language.Python` и `Language.CSharp` (`Assembly.LoadFrom`). Обе непригодны; `BacktestingSetupHandler.CreateAlgorithmInstance` — `virtual`, `BrokerageSetupHandler` наследует; переопределяется и возвращает JS-обёртку.
-
-**Дисковый IO** — 32 места `File.*`/`FileStream`/`StreamReader` в Common+Engine (`MarketHoursDatabase`, `SymbolPropertiesDatabase`, `Config`, `LocalObjectStore`, `LeanDataWriter`). Рыночные данные читаются через `IDataProvider.Fetch(string key) → Stream` (`DefaultDataProvider`, поверх него `ZipDataCacheProvider`, `LocalDiskMapFileProvider`, `LocalDiskFactorFileProvider`) — подменяется без правок потребителей.
-
-**pythonnet** — `using Python.Runtime;` в 1077 файлах Common, из них 969 — сгенерированные `Common/Data/Fundamental/Generated/*.cs` с неиспользуемым `using`. Реально используют `PyObject`/`Py.GIL`: ~110 файлов (Common/Python — 29, Common/Securities — 14, Common/Exceptions — 10, Algorithm — 17, Algorithm.Framework — 19, Indicators — 13, Engine — 2, AlgorithmFactory — 3, Common/Data/UniverseSelection — 7). Python не нужен и удаляется целиком.
-
-**Корпус для проверки паритета**: 727 C#-алгоритмов в `Algorithm.CSharp/` с `ExpectedStatistics` и 458 Python-алгоритмов в `Algorithm.Python/`.
+Conclusion: building the LEAN core into a single cross-platform wasm bundle is technically feasible; the scope of work is removing threads and blocking waits, replacing disk IO with Node host functions, brokerage transport in JS, the JS binding itself, and the CLI.
 
 ---
 
-## 4. Архитектура: общий слой C# и биндинг
+## 3. LEAN inventory: what exactly prevents running in single-threaded wasm
 
-### 4.1. Проект `Lean.Node` (`RuntimeIdentifier=browser-wasm`, `OutputType=Exe`)
+Figures are for commit `b07eecfc` (excluding Tests, ToolBox). `Engine` references Brokerages, Api, Algorithm.CSharp, AlgorithmFactory, Algorithm, Compression, Configuration, Indicators, Common, Logging — all of them end up in the bundle.
 
-Ссылается на: Common, Algorithm, Algorithm.Framework, Indicators, Engine (и транзитивно Brokerages, Api, Algorithm.CSharp), AlgorithmFactory, Configuration, Logging, Compression, Messaging, Queues, плюс `RandomDataGenerator` из ToolBox (для `data generate`). Launcher, Research, остальной ToolBox, Optimizer, Report — не включаются.
+**Backtest path — threads and blocking:**
+- `Engine/Engine.cs:77` — `Task.Run(StaticInitializations)` + `.Result` on line 121 (MarketHoursDatabase); a deadlock in a single-threaded runtime. Made synchronous.
+- `Engine/Engine.cs:352-384` — `Isolator.ExecuteWithTimeLimit(...)`: `Task.Factory.StartNew(codeBlock)` + `MonitorTask` with `Thread.Sleep` in a loop (`Common/Isolator.cs:70`). Deadlock. Bypassed with a flag: `codeBlock()` inline.
+- `Engine/Engine.cs:444` — `Thread.Sleep` in the loop waiting for the result handler. Removed together with its thread.
+- `Engine/Results/BaseResultsHandler.cs:519` — `_updateRunner = new Thread(Run)`; `BacktestingResultHandler.Run` spins on `ExitEvent.WaitOne(50)`. Replaced with `PumpOnce()` from the main loop.
+- `Common/Util/WorkerThread.cs` — the thread for `Isolator`; not created.
+- `Engine/DataFeeds/WorkScheduling/WeightedWorkScheduler.cs` — subscription prefetch scheduler in `FileSystemDataFeed`; needs a single-threaded mode.
+- `Common/Data/DataMonitor.cs`, `Common/OS.cs` — background monitors; disabled.
+- `Thread.Sleep` — 11 occurrences in the core in total.
 
-Компоненты:
+**Live path — threads and blocking (replaced with a push model):**
+- `Engine/DataFeeds/LiveSynchronizer.cs:112` — `_newLiveDataEmitted.Wait()` without a timeout inside `StreamData()`: the main loop sleeps until the producer thread puts data in. In wasm this blocks the Node event loop, and the producer (the websocket callback) will never come.
+- `Engine/AlgorithmManager.cs:191` — `foreach (var timeSlice in Stream(...))`: the loop body (lines 191–660) is not extracted into a method; inside, per slice, `realtime.ScanPastEvents(time)`, `transactions.ProcessSynchronousEvents()`, `results.ProcessSynchronousEvents()`, `realtime.SetTime(...)`. Refactored into `Begin / ProcessTimeSlice / End`.
+- `Engine/RealTime/LiveTradingRealTimeHandler.cs:140` — `_realTimeThread = new Thread(Run)`, loop `while (!cancelled) { ScanPastEvents; Thread.Sleep }` (line 177). Replaced with `Tick(utcNow)` from the step.
+- `Engine/DataFeeds/BaseDataExchange.cs:147` — the `ConsumeEnumerators()` thread for custom data and universe in live; `LiveTradingDataFeed.GetBaseDataExchange()` is virtual (line 192). Replaced with a step-based `PumpOnce()` version.
+- `Engine/DataFeeds/RealTimeScheduleEventService.cs`, `Common/RealTimeSynchronizedTimer.cs` — thread-based timers; replaced with JS timers.
+- `Engine/TransactionHandlers/BrokerageTransactionHandler.cs:299` — `OrderRequestProcessingPool.Synchronous` already exists when `ConcurrencyEnabled=false`; `ticket.OrderSet.WaitOne(timeout)` (line 421) returns immediately in this mode. Used as is.
+- `Engine/Results/LiveTradingResultHandler.cs` — the update thread; replaced with `PumpOnce()`.
+- `Common/Brokerages/DefaultBrokerageMessageHandler.cs:195` — `Task.Run` with a delay to check reconnection; in single-threaded wasm the task never starts. Replaced with a deadline checked on every step.
+- `Engine/Setup/BrokerageSetupHandler.cs` — on startup synchronously calls `brokerage.Connect()` (195), `GetCashBalance()` (379), `GetAccountHoldings()` (424), `GetOpenOrders()` (492) and history for warm-up. The only places where C# waits for the brokerage's response synchronously.
+- `Brokerages/Brokerage.cs` — abstract base with the event implementation (`OnOrderEvents`, `OnAccountChanged`, `OnMessage`, `OnOrderIdChanged`, `OnOptionPositionAssigned`, ...) — the base for the JS wrapper. `IBrokerage` — 23 members.
+- `Engine/DataFeeds/AggregationManager.cs` — aggregator of ticks into bars per subscription, pure C#, used by all LEAN brokerages; reused.
+- `Brokerages/Paper/PaperBrokerage.cs`, `Brokerages/Backtesting/BacktestingBrokerage.cs` — paper execution in C#; compiled into the bundle and used as `--brokerage "Paper Trading"`.
+- Commands in live: LEAN can accept commands as `command*.json` files from the working folder (`FileCommandHandler`); lean-cli writes `command-<id>.json` to the run folder and waits for `result-<id>.json` for up to 30 s. The protocol is reused.
 
-- **`ObjectRegistry`** — таблица `int handle → object` со свободным списком и счётчиком ссылок. Любой managed-объект, уходящий в JS, получает handle; JS хранит только число. Handle'ы валидны только в потоке, где живёт wasm-экземпляр.
-- **`Marshal`** — преобразование значений на границе. В JS уходят: `bool/int/long/double/decimal` → `number` (decimal через `double`), `string`, `DateTime` → `number` (мс Unix UTC, JS оборачивает в `Date`), `TimeSpan` → `number` (мс), enum → `number`, `null`, массивы примитивов → typed arrays, всё остальное → `{h: handle, t: typeId}`. Из JS приходят: примитивы, `Date`, `{h}`-ссылки, функции как `JSObject` (оборачиваются в `Action<T>`/`Func<T,R>` с вызовом через `[JSImport] invokeCallback`), классы-типы как `{t: typeId}` (generic-вызовы вроде `history(TradeBar, ...)`).
-- **`MemberResolver`** — по `(typeId, camelCaseName, arity, runtime-типы аргументов)` выбирает перегрузку (аналог `MethodBinder` в pythonnet). Имя приводится `camelCase → PascalCase`; коллизии задаются в манифесте явно. Результат кэшируется.
-- **`[JSExport]` точки входа** (статические): `init(configJson)`, `call(h, member, args)`, `get(h, member)`, `set(h, member, value)`, `construct(typeId, args)`, `release(h)`, `getStatic(typeId, member)`, `enumValues(typeId)`, `createAlgorithm(jsInstance)`, `runBacktest() → resultJson`, `createQuantBook()`; для live — `liveStart()`, `liveStep(utcNowMs)`, `liveStop()`, `liveSetTime(ms)`, `pushTicks(batch)`, `pushBar(...)`, `emitOrderEvent(...)`, `emitOrderIdChanged(...)`, `emitAccountChanged(...)`, `emitMessage(...)`, `emitDisconnected()`, `emitReconnected()`, `emitOptionAssignment(...)`, `emitDelisting(...)`, `emitNewBrokerageOrder(...)`, `emitCommand(json) → resultJson`; для генератора данных — `generateData(configJson)`. Аргументы и результат — `object`/`object[]` с `JSType.Any`; JSON только как запасной вариант.
-- **`[JSImport]` хост-функции** (модуль `lean-host`): `readFile(path) → byte[]`, `exists(path) → bool`, `writeFile(path, bytes)`, `listDir(path) → string[]`, `log(level, message)`, `invokeCallback(fn, args) → any`, `progress(pct, message)`; для брокера — `brokerPlaceOrder(orderJson) → bool`, `brokerUpdateOrder`, `brokerCancelOrder`, `brokerIsConnected`, `brokerSubscribe(symbolId, tickType)`, `brokerUnsubscribe`, `brokerGetCashBalance() → json`, `brokerGetAccountHoldings() → json`, `brokerGetOpenOrders() → json`, `brokerGetHistory(requestJson) → json`, `brokerLookupSymbols(requestJson) → json`, `brokerDisconnect()`.
-- **`AlgorithmJsWrapper : IAlgorithm`** — зеркало `AlgorithmPythonWrapper` (1343 строки). Внутри: managed-экземпляр `QCAlgorithm` и `JSObject` пользовательского экземпляра. При создании проверяется, какие хуки определены в JS-классе; определённые — вызываются через JS, остальные члены `IAlgorithm` (80 членов) делегируются managed-базе. Хуки: `initialize`, `onData`, `onOrderEvent`, `onEndOfDay`, `onEndOfAlgorithm`, `onSecuritiesChanged`, `onMarginCall`, `onMarginCallWarning`, `onWarmupFinished`, `onSplits`, `onDividends`, `onDelistings`, `onSymbolChangedEvents`, `onBrokerageMessage`, `onBrokerageDisconnect`, `onBrokerageReconnect`, `onFrameworkData`, `onFrameworkSecuritiesChanged`, `onAssignmentOrderEvent`, `onCommand`.
-- **Обёртки для duck-typing** — по образцу `BasePythonWrapper<T>`: `AlphaModelJsWrapper`, `PortfolioConstructionModelJsWrapper`, `RiskManagementModelJsWrapper`, `ExecutionModelJsWrapper`, `UniverseSelectionModelJsWrapper`, `FeeModelJsWrapper`, `SlippageModelJsWrapper`, `FillModelJsWrapper`, `BuyingPowerModelJsWrapper`, `SecurityInitializerJsWrapper`, `JsIndicator`, `JsData` (`getSource`/`reader` вызываются из C#), `JsConsolidator`. База `BaseJsWrapper<TInterface>`: валидация членов, кэш, исключения.
-- **`NodeDataProvider : IDataProvider`** — `Fetch(key)` → `readFile` → `MemoryStream`; `ZipDataCacheProvider`, map/factor-провайдеры работают поверх без изменений. **`NodeObjectStore : IObjectStore`** — через `readFile`/`writeFile`/`listDir` в `storage/` рабочей области.
-- **`NodeResultHandler : BacktestingResultHandler`**, **`NodeLiveResultHandler : LiveTradingResultHandler`** — без фонового потока: `PumpOnce()` из главного цикла/шага; результат пишется в выходную папку в формате LEAN (`<name>.json`, `<name>-order-events.json`, `log.txt`), в live — статистика в JS событием `status`.
-- **`NodeSetupHandler : BacktestingSetupHandler`**, **`NodeLiveSetupHandler : BrokerageSetupHandler`** — `CreateAlgorithmInstance` → `AlgorithmJsWrapper`; live-вариант создаёт `BrokerageJsWrapper` или `PaperBrokerage`; `IApi` → `NodeApi` (заглушка интерфейса, все методы — no-op).
-- **`NodeLogHandler : ILogHandler`** — в `log` хоста. **`Program.Main`** — пустой; инициализация через `init(configJson)`: `Config.Reset()` + `MergeCommandLineArgumentsWithConfiguration` (ключи `lean.json` LEAN как есть), `Composer`, `Globals`, `Log.LogHandler`, `BacktestNodePacket`/`LiveNodePacket` без `JobQueue`.
+**Plugin loading via MEF** — `Common/Util/Composer.cs`: scans a directory (`Directory.EnumerateFiles(..., "*.dll")`, `Assembly.LoadFrom`). In wasm there are no assemblies on disk. Replaced with an explicit `AssemblyCatalog` list.
 
-Правки самого LEAN (минимальные, в форке, под `#if BROWSER` или `OperatingSystem.IsBrowser()`):
-1. `Engine.cs`: синхронная загрузка MHDB; обход `Isolator`; ожидание результатов без `Thread.Sleep`.
+**Algorithm loading** — `AlgorithmFactory/Loader.cs`: the `Language.Python` and `Language.CSharp` branches (`Assembly.LoadFrom`). Both are unusable; `BacktestingSetupHandler.CreateAlgorithmInstance` is `virtual`, `BrokerageSetupHandler` inherits it; it is overridden and returns the JS wrapper.
+
+**Disk IO** — 32 places with `File.*`/`FileStream`/`StreamReader` in Common+Engine (`MarketHoursDatabase`, `SymbolPropertiesDatabase`, `Config`, `LocalObjectStore`, `LeanDataWriter`). Market data is read through `IDataProvider.Fetch(string key) → Stream` (`DefaultDataProvider`, with `ZipDataCacheProvider`, `LocalDiskMapFileProvider`, `LocalDiskFactorFileProvider` on top of it) — swapped out without changes to the consumers.
+
+**pythonnet** — `using Python.Runtime;` in 1077 files of Common, of which 969 are generated `Common/Data/Fundamental/Generated/*.cs` with an unused `using`. Actually using `PyObject`/`Py.GIL`: ~110 files (Common/Python — 29, Common/Securities — 14, Common/Exceptions — 10, Algorithm — 17, Algorithm.Framework — 19, Indicators — 13, Engine — 2, AlgorithmFactory — 3, Common/Data/UniverseSelection — 7). Python is not needed and is removed entirely.
+
+**Corpus for parity verification**: 727 C# algorithms in `Algorithm.CSharp/` with `ExpectedStatistics` and 458 Python algorithms in `Algorithm.Python/`.
+
+---
+
+## 4. Architecture: the shared C# layer and the binding
+
+### 4.1. The `Lean.Node` project (`RuntimeIdentifier=browser-wasm`, `OutputType=Exe`)
+
+References: Common, Algorithm, Algorithm.Framework, Indicators, Engine (and transitively Brokerages, Api, Algorithm.CSharp), AlgorithmFactory, Configuration, Logging, Compression, Messaging, Queues, plus `RandomDataGenerator` from ToolBox (for `data generate`). Launcher, Research, the rest of ToolBox, Optimizer, Report are not included.
+
+Components:
+
+- **`ObjectRegistry`** — a table `int handle → object` with a free list and a reference counter. Any managed object that goes to JS gets a handle; JS stores only the number. Handles are valid only in the thread where the wasm instance lives.
+- **`Marshal`** — value conversion at the boundary. Going to JS: `bool/int/long/double/decimal` → `number` (decimal via `double`), `string`, `DateTime` → `number` (Unix UTC ms, JS wraps it in a `Date`), `TimeSpan` → `number` (ms), enum → `number`, `null`, arrays of primitives → typed arrays, everything else → `{h: handle, t: typeId}`. Coming from JS: primitives, `Date`, `{h}` references, functions as `JSObject` (wrapped in `Action<T>`/`Func<T,R>` invoked via `[JSImport] invokeCallback`), type classes as `{t: typeId}` (generic calls like `history(TradeBar, ...)`).
+- **`MemberResolver`** — selects an overload by `(typeId, camelCaseName, arity, runtime argument types)` (analog of `MethodBinder` in pythonnet). The name is converted `camelCase → PascalCase`; collisions are specified explicitly in the manifest. The result is cached.
+- **`[JSExport]` entry points** (static): `init(configJson)`, `call(h, member, args)`, `get(h, member)`, `set(h, member, value)`, `construct(typeId, args)`, `release(h)`, `getStatic(typeId, member)`, `enumValues(typeId)`, `createAlgorithm(jsInstance)`, `runBacktest() → resultJson`, `createQuantBook()`; for live — `liveStart()`, `liveStep(utcNowMs)`, `liveStop()`, `liveSetTime(ms)`, `pushTicks(batch)`, `pushBar(...)`, `emitOrderEvent(...)`, `emitOrderIdChanged(...)`, `emitAccountChanged(...)`, `emitMessage(...)`, `emitDisconnected()`, `emitReconnected()`, `emitOptionAssignment(...)`, `emitDelisting(...)`, `emitNewBrokerageOrder(...)`, `emitCommand(json) → resultJson`; for the data generator — `generateData(configJson)`. Arguments and results are `object`/`object[]` with `JSType.Any`; JSON only as a fallback.
+- **`[JSImport]` host functions** (module `lean-host`): `readFile(path) → byte[]`, `exists(path) → bool`, `writeFile(path, bytes)`, `listDir(path) → string[]`, `log(level, message)`, `invokeCallback(fn, args) → any`, `progress(pct, message)`; for the brokerage — `brokerPlaceOrder(orderJson) → bool`, `brokerUpdateOrder`, `brokerCancelOrder`, `brokerIsConnected`, `brokerSubscribe(symbolId, tickType)`, `brokerUnsubscribe`, `brokerGetCashBalance() → json`, `brokerGetAccountHoldings() → json`, `brokerGetOpenOrders() → json`, `brokerGetHistory(requestJson) → json`, `brokerLookupSymbols(requestJson) → json`, `brokerDisconnect()`.
+- **`AlgorithmJsWrapper : IAlgorithm`** — a mirror of `AlgorithmPythonWrapper` (1343 lines). Inside: a managed `QCAlgorithm` instance and the `JSObject` of the user's instance. On creation it checks which hooks are defined in the JS class; the defined ones are called through JS, the remaining `IAlgorithm` members (80 members) are delegated to the managed base. Hooks: `initialize`, `onData`, `onOrderEvent`, `onEndOfDay`, `onEndOfAlgorithm`, `onSecuritiesChanged`, `onMarginCall`, `onMarginCallWarning`, `onWarmupFinished`, `onSplits`, `onDividends`, `onDelistings`, `onSymbolChangedEvents`, `onBrokerageMessage`, `onBrokerageDisconnect`, `onBrokerageReconnect`, `onFrameworkData`, `onFrameworkSecuritiesChanged`, `onAssignmentOrderEvent`, `onCommand`.
+- **Duck-typing wrappers** — modeled on `BasePythonWrapper<T>`: `AlphaModelJsWrapper`, `PortfolioConstructionModelJsWrapper`, `RiskManagementModelJsWrapper`, `ExecutionModelJsWrapper`, `UniverseSelectionModelJsWrapper`, `FeeModelJsWrapper`, `SlippageModelJsWrapper`, `FillModelJsWrapper`, `BuyingPowerModelJsWrapper`, `SecurityInitializerJsWrapper`, `JsIndicator`, `JsData` (`getSource`/`reader` are called from C#), `JsConsolidator`. Base `BaseJsWrapper<TInterface>`: member validation, cache, exceptions.
+- **`NodeDataProvider : IDataProvider`** — `Fetch(key)` → `readFile` → `MemoryStream`; `ZipDataCacheProvider` and the map/factor providers work on top of it without changes. **`NodeObjectStore : IObjectStore`** — via `readFile`/`writeFile`/`listDir` in the workspace's `storage/`.
+- **`NodeResultHandler : BacktestingResultHandler`**, **`NodeLiveResultHandler : LiveTradingResultHandler`** — without a background thread: `PumpOnce()` from the main loop/step; the result is written to the output folder in LEAN format (`<name>.json`, `<name>-order-events.json`, `log.txt`); in live, statistics go to JS as a `status` event.
+- **`NodeSetupHandler : BacktestingSetupHandler`**, **`NodeLiveSetupHandler : BrokerageSetupHandler`** — `CreateAlgorithmInstance` → `AlgorithmJsWrapper`; the live variant creates `BrokerageJsWrapper` or `PaperBrokerage`; `IApi` → `NodeApi` (an interface stub, all methods are no-ops).
+- **`NodeLogHandler : ILogHandler`** — to the host's `log`. **`Program.Main`** — empty; initialization through `init(configJson)`: `Config.Reset()` + `MergeCommandLineArgumentsWithConfiguration` (LEAN `lean.json` keys as is), `Composer`, `Globals`, `Log.LogHandler`, `BacktestNodePacket`/`LiveNodePacket` without `JobQueue`.
+
+Changes to LEAN itself (minimal, in the fork, under `#if BROWSER` or `OperatingSystem.IsBrowser()`):
+1. `Engine.cs`: synchronous MHDB loading; bypass `Isolator`; wait for results without `Thread.Sleep`.
 2. `AlgorithmManager.cs`: `Run` → `Begin(...)`, `ProcessTimeSlice(TimeSlice)`, `End()`; `Run` = `Begin; foreach Process; End`.
-3. `BaseResultsHandler.cs`: не стартовать `_updateRunner`, публичный `PumpOnce()`.
-4. `LiveSynchronizer.cs`: `TryGetTimeSlice(utcNow, out TimeSlice)` без `Wait()`.
-5. `LiveTradingRealTimeHandler.cs`: без `_realTimeThread`; публичный `Tick(utcNow)`.
-6. `BaseDataExchange.cs`: `ConsumeEnumerators()` → `protected`; наследник `StepDataExchange` с `PumpOnce()`.
-7. `DefaultBrokerageMessageHandler.cs`: дедлайн вместо `Task.Run`, `CheckDeadlines(utcNow)`.
-8. `Composer.cs`: конструктор с явным списком сборок.
-9. `DataMonitor.cs`, `OS.cs`: не стартовать потоки.
-10. `WeightedWorkScheduler.cs`: однопоточный режим.
-11. `File.*` в MHDB/SPDB и т.п.: метаданные кладутся в виртуальную ФС через `WasmFilesToIncludeInFileSystem`, `Globals.DataFolder` указывает в VFS; рыночные данные — через `NodeDataProvider` с хост-путями из `lean.json` (`data-folder`).
+3. `BaseResultsHandler.cs`: do not start `_updateRunner`, public `PumpOnce()`.
+4. `LiveSynchronizer.cs`: `TryGetTimeSlice(utcNow, out TimeSlice)` without `Wait()`.
+5. `LiveTradingRealTimeHandler.cs`: without `_realTimeThread`; public `Tick(utcNow)`.
+6. `BaseDataExchange.cs`: `ConsumeEnumerators()` → `protected`; a `StepDataExchange` descendant with `PumpOnce()`.
+7. `DefaultBrokerageMessageHandler.cs`: a deadline instead of `Task.Run`, `CheckDeadlines(utcNow)`.
+8. `Composer.cs`: a constructor with an explicit list of assemblies.
+9. `DataMonitor.cs`, `OS.cs`: do not start threads.
+10. `WeightedWorkScheduler.cs`: single-threaded mode.
+11. `File.*` in MHDB/SPDB etc.: metadata is placed into the virtual FS via `WasmFilesToIncludeInFileSystem`, `Globals.DataFolder` points into the VFS; market data goes through `NodeDataProvider` with host paths from `lean.json` (`data-folder`).
 
-### 4.2. Генератор `types/globals.d.ts` и манифеста (`tools/ApiGen`, .NET-консольное приложение на этапе сборки)
+### 4.2. Generator of `types/globals.d.ts` and the manifest (`tools/ApiGen`, a .NET console application at build time)
 
-Аналог `quantconnect-stubs-generator`. Рефлексия по `QuantConnect.*.dll` + XML-документация:
-- Типы: публичные классы, интерфейсы, enum'ы, структуры из `QuantConnect.*`, плюс типы BCL в сигнатурах (`DateTime` → `Date`, `TimeSpan` → обёртка, `IEnumerable<T>` → `Iterable<T>`, `Dictionary<K,V>` → обёртка с `get/has/keys`, числовые → `number`, `Func/Action` → функциональные типы).
-- Члены → `camelCase` (методы, свойства, поля, события). Имена типов и enum-членов — `PascalCase` (`Resolution.Minute`, `OrderType.MarketOnOpen`); переключается опцией генератора.
-- Перегрузки → TS overload signatures; generic-методы (`History<T>`) → первый параметр `type: Constructor<T>`.
-- Исключаются `[Obsolete]` (опционально с `@deprecated`) и `[JsHidden]`.
+An analog of `quantconnect-stubs-generator`. Reflection over `QuantConnect.*.dll` + XML documentation:
+- Types: public classes, interfaces, enums, structs from `QuantConnect.*`, plus BCL types in signatures (`DateTime` → `Date`, `TimeSpan` → wrapper, `IEnumerable<T>` → `Iterable<T>`, `Dictionary<K,V>` → wrapper with `get/has/keys`, numeric → `number`, `Func/Action` → function types).
+- Members → `camelCase` (methods, properties, fields, events). Type names and enum members are `PascalCase` (`Resolution.Minute`, `OrderType.MarketOnOpen`); switchable by a generator option.
+- Overloads → TS overload signatures; generic methods (`History<T>`) → first parameter `type: Constructor<T>`.
+- `[Obsolete]` (optionally with `@deprecated`) and `[JsHidden]` are excluded.
 - XML `<summary>`/`<param>` → JSDoc.
-- Выход: `types/globals.d.ts` (всё внутри `declare global { ... }`, плюс неймспейс-объект `Lean` с теми же именами) и `api-manifest.json` (typeId, имя, члены, перегрузки с типами параметров, флаги static/property/enum, список имён для `globalThis`). Контракт брокера (`LeanBrokerage`, DTO) описывается вручную в `types/live.d.ts`.
+- Output: `types/globals.d.ts` (everything inside `declare global { ... }`, plus a `Lean` namespace object with the same names) and `api-manifest.json` (typeId, name, members, overloads with parameter types, static/property/enum flags, the list of names for `globalThis`). The brokerage contract (`LeanBrokerage`, DTOs) is described by hand in `types/live.d.ts`.
 
 ---
 
-## 5. Загрузчик точки входа и глобалы (по образцу `@backtest-kit/cli`)
+## 5. Entry-point loader and globals (modeled on `@backtest-kit/cli`)
 
-Принцип тот же, что в `@backtest-kit/cli` 24.2.0: CLI — единственный владелец рантайма; прикладной код ничего не импортирует из библиотеки, а получает её через `globalThis`, которую CLI заполняет до исполнения точки входа. В `@backtest-kit/cli` это реализовано так: `globalThis.BacktestKit = ...` + `overrideModule('backtest-kit', BacktestKit)` (подмена в `Module._cache` и хук `Module._resolveFilename`), а точка входа читается с диска, транспилируется Babel (`preset-env` + `preset-typescript`, плагин `transform-modules-umd` с картой `globals`) и исполняется через `eval` в функции с собственным `require`-прокси (`CREATE_BASE_REQUIRE_FN`): известные пакеты → глобалы, `./`/`../` → рекурсивная загрузка дочерним `ClientLoader`, bare-имя, совпадающее с папкой верхнего уровня проекта → алиас папки, остальное → `createRequire` из `node_modules`. Перед загрузкой `ResolveService` делает `process.chdir` в папку точки входа и грузит `.env` (корень, затем папка стратегии, с override). Это переносится один в один, с заменой предметной области.
+The principle is the same as in `@backtest-kit/cli` 24.2.0: the CLI is the sole owner of the runtime; application code imports nothing from the library and receives it through `globalThis`, which the CLI fills before the entry point executes. In `@backtest-kit/cli` this is implemented as: `globalThis.BacktestKit = ...` + `overrideModule('backtest-kit', BacktestKit)` (substitution in `Module._cache` and a `Module._resolveFilename` hook), and the entry point is read from disk, transpiled with Babel (`preset-env` + `preset-typescript`, the `transform-modules-umd` plugin with a `globals` map) and executed via `eval` inside a function with its own `require` proxy (`CREATE_BASE_REQUIRE_FN`): known packages → globals, `./`/`../` → recursive loading by a child `ClientLoader`, a bare name matching a top-level project folder → folder alias, everything else → `createRequire` from `node_modules`. Before loading, `ResolveService` does `process.chdir` into the entry point's folder and loads `.env` (root, then the strategy folder, with override). This is carried over one to one, with the domain replaced.
 
-### 5.1. Что ставится в `globalThis` до исполнения кода пользователя
+### 5.1. What is installed into `globalThis` before the user's code executes
 
-- Все классы, интерфейсы-маркеры и enum'ы из `api-manifest.json`: `QCAlgorithm`, `QuantBook`, `Slice`, `TradeBar`, `QuoteBar`, `Tick`, `Symbol`, `Resolution`, `Market`, `SecurityType`, `OrderType`, `OrderStatus`, `TickType`, `Field`, `TimeSpan`, индикаторы (`SimpleMovingAverage`, ...), фреймворк (`AlphaModel`, `PortfolioConstructionModel`, ...), `JsIndicator`, `JsData`, `LeanBrokerage` и т.д. — ровно то, что в Python даёт `from AlgorithmImports import *`.
-- Неймспейс-объект `globalThis.Lean` с теми же именами — для кода, который не хочет полагаться на голые глобалы.
-- `overrideModule('quantlean', Lean)` — если прикладной код или его зависимость из `node_modules` всё же делает `require('quantlean')`, он получает тот же единственный экземпляр, а не второй рантайм.
-- Проверка в конструкторе `QCAlgorithm`: если глобалы не инициализированы (код запущен не через CLI) — понятная ошибка «run it with quantlean».
+- All classes, marker interfaces and enums from `api-manifest.json`: `QCAlgorithm`, `QuantBook`, `Slice`, `TradeBar`, `QuoteBar`, `Tick`, `Symbol`, `Resolution`, `Market`, `SecurityType`, `OrderType`, `OrderStatus`, `TickType`, `Field`, `TimeSpan`, indicators (`SimpleMovingAverage`, ...), the framework (`AlphaModel`, `PortfolioConstructionModel`, ...), `JsIndicator`, `JsData`, `LeanBrokerage`, etc. — exactly what `from AlgorithmImports import *` gives in Python.
+- A `globalThis.Lean` namespace object with the same names — for code that does not want to rely on bare globals.
+- `overrideModule('quantlean', Lean)` — if application code or one of its dependencies from `node_modules` nevertheless does `require('quantlean')`, it gets the same single instance, not a second runtime.
+- A check in the `QCAlgorithm` constructor: if the globals are not initialized (the code was not launched through the CLI) — a clear error "run it with quantlean".
 
 ### 5.2. ClientLoader
 
-- Вход: абсолютный путь точки входа и базовая папка. Читает файл, транспилирует Babel (`preset-env` + `preset-typescript`, `tsx` → `+ react`), модули → CommonJS, исполняет `eval` в функции с `require`, `module`, `exports`, `__filename`, `__dirname`.
-- `require`-прокси по порядку: таблица алиасов из `config/alias.config` → `'quantlean'`/`'lean'`/`'AlgorithmImports'` → глобалы → `./`/`../` → дочерний загрузчик (кэш по абсолютному пути, детект циклов) → имя папки верхнего уровня проекта или рабочей области (кроме `backtests`, `live`, `optimizations`, `modules`, `config`, `node_modules`, `data`, `storage`) → алиас папки, `index.ts|tsx|mjs|cjs|js|json` → остальное → `createRequire(<папка проекта>)`.
-- Форматы точки входа: `.ts`, `.tsx`, `.mjs`, `.cjs`, `.js`, `.json`. Babel-путь — основной, единый для всех форматов, с source map для стеков ошибок.
-- Определение класса стратегии (аналог `algorithm-type-name` в lean-cli, где для Python берётся имя файла, для C# — регексп `class X : QCAlgorithm`): из `module.exports` берётся `default`, иначе единственный экспорт, наследующий `globalThis.QCAlgorithm`; если экспортов несколько — ключ `algorithm-type-name` в `lean.json` или `config.json` проекта; если экспортов нет — регексп `class\s+(\w+)\s+extends\s+QCAlgorithm` по исходнику и ошибка с подсказкой «export the class».
-- Модули проекта (аналог `modules/<mode>.module` в `@backtest-kit/cli`): `modules/<name>.brokerage.ts` — брокер, `modules/<name>.data.ts` — провайдер данных (live-фид и/или историческая загрузка); грузятся тем же `ClientLoader`, на главном потоке, с «лёгкими» глобалами (enum'ы и DTO-хелперы без wasm).
-- Конфиги рабочей области (аналог `config/*.config` в `@backtest-kit/cli`, порядок тот же): `config/setup.config.ts` (side-effect, одноразовая инициализация), `config/loader.config.ts` (экспортирует async-функцию, CLI её `await`-ит до стратегии — ожидание БД, прогрев), `config/alias.config.ts` (подмена модулей по имени; `default` — объект или async-фабрика). Все опциональны; ищутся в папке проекта, затем в рабочей области (где `lean.json`).
-- `.env`: рабочая область (`lean.json` рядом), затем папка проекта с override — как `ResolveService.attachJavascript`.
-- `process.chdir(<папка проекта>)` перед исполнением; относительные пути в стратегии резолвятся от проекта.
+- Input: the absolute path of the entry point and the base folder. Reads the file, transpiles with Babel (`preset-env` + `preset-typescript`, `tsx` → `+ react`), modules → CommonJS, executes `eval` inside a function with `require`, `module`, `exports`, `__filename`, `__dirname`.
+- The `require` proxy, in order: the alias table from `config/alias.config` → `'quantlean'`/`'lean'`/`'AlgorithmImports'` → globals → `./`/`../` → child loader (cache by absolute path, cycle detection) → the name of a top-level folder of the project or workspace (except `backtests`, `live`, `optimizations`, `modules`, `config`, `node_modules`, `data`, `storage`) → folder alias, `index.ts|tsx|mjs|cjs|js|json` → everything else → `createRequire(<project folder>)`.
+- Entry-point formats: `.ts`, `.tsx`, `.mjs`, `.cjs`, `.js`, `.json`. The Babel path is the main one, shared by all formats, with source maps for error stacks.
+- Strategy class detection (analog of `algorithm-type-name` in lean-cli, where for Python the file name is taken and for C# the regex `class X : QCAlgorithm`): `default` is taken from `module.exports`, otherwise the single export that extends `globalThis.QCAlgorithm`; if there are several exports — the `algorithm-type-name` key in `lean.json` or the project's `config.json`; if there are no exports — the regex `class\s+(\w+)\s+extends\s+QCAlgorithm` over the source and an error with the hint "export the class".
+- Project modules (analog of `modules/<mode>.module` in `@backtest-kit/cli`): `modules/<name>.brokerage.ts` — a brokerage, `modules/<name>.data.ts` — a data provider (live feed and/or historical download); loaded by the same `ClientLoader`, on the main thread, with "light" globals (enums and DTO helpers without wasm).
+- Workspace configs (analog of `config/*.config` in `@backtest-kit/cli`, same order): `config/setup.config.ts` (side effect, one-time initialization), `config/loader.config.ts` (exports an async function that the CLI `await`s before the strategy — waiting for a DB, warming up), `config/alias.config.ts` (module substitution by name; `default` is an object or an async factory). All are optional; looked up in the project folder, then in the workspace (where `lean.json` is).
+- `.env`: the workspace (next to `lean.json`), then the project folder with override — as in `ResolveService.attachJavascript`.
+- `process.chdir(<project folder>)` before execution; relative paths in the strategy are resolved from the project.
 
-### 5.3. Где исполняется код
+### 5.3. Where the code executes
 
-- **Бэктест**: CLI-процесс спавнит `worker_threads`-воркер; воркер поднимает wasm, ставит глобалы, грузит точку входа через `ClientLoader`, запускает `runBacktest`, пишет результаты, отдаёт прогресс в главный поток. Несколько бэктестов (`optimize`) — пул воркеров, один wasm-экземпляр на воркер.
-- **Live**: engine-воркер (wasm + стратегия + адаптер брокера), главный поток — брокер из `modules/<name>.brokerage.ts` (или `Paper Trading` на C# с JS-фидом), файловые команды, kill-switch. Всё в одном процессе `node` на этой машине; `--detach` — тот же процесс, отсоединённый от терминала.
-- **Research**: главный поток, Node REPL с теми же глобалами и `QuantBook`; `research.ts` проекта исполняется `ClientLoader`-ом как скрипт (`quantlean research "My Project" --script`).
-- `--debug inspector`: воркер стартует с `--inspect-brk`; стратегия отлаживается штатным Node inspector (VS Code `launch.json` создаёт `create-project`).
+- **Backtest**: the CLI process spawns a `worker_threads` worker; the worker boots wasm, installs the globals, loads the entry point through `ClientLoader`, runs `runBacktest`, writes the results, and reports progress to the main thread. Several backtests (`optimize`) — a worker pool, one wasm instance per worker.
+- **Live**: the engine worker (wasm + strategy + brokerage adapter); the main thread — the brokerage from `modules/<name>.brokerage.ts` (or `Paper Trading` in C# with a JS feed), file commands, kill-switch. All in a single `node` process on this machine; `--detach` is the same process, detached from the terminal.
+- **Research**: the main thread, a Node REPL with the same globals and `QuantBook`; the project's `research.ts` is executed by the `ClientLoader` as a script (`quantlean research "My Project" --script`).
+- `--debug inspector`: the worker starts with `--inspect-brk`; the strategy is debugged with the standard Node inspector (`create-project` creates the VS Code `launch.json`).
 
-### 5.4. Типы в проекте
+### 5.4. Types in the project
 
-`tsconfig.json` из `create-project`: `"types": ["quantlean/types/globals", "quantlean/types/live"]`, `"moduleResolution": "bundler"`, `paths` для алиасов папок (как в README `@backtest-kit/cli`). Проверка типов — обычный `tsc --noEmit` проекта.
+`tsconfig.json` from `create-project`: `"types": ["quantlean/types/globals", "quantlean/types/live"]`, `"moduleResolution": "bundler"`, `paths` for folder aliases (as in the `@backtest-kit/cli` README). Type checking is the project's ordinary `tsc --noEmit`.
 
 ---
 
-## 6. CLI `quantlean`: команды и аргументы по lean-cli
+## 6. The `quantlean` CLI: commands and arguments following lean-cli
 
-Грамматика, имена команд и опций повторяют lean-cli (click): позиционный `PROJECT` — папка (исполняется `main.ts`) или файл; общие опции у каждой команды — `--lean-config FILE` (ближайший `lean.json` вверх по дереву), `--verbose`, `--help`. Выходные папки: `PROJECT/backtests/<yyyy-MM-dd_HH-mm-ss>/`, `PROJECT/live/<...>/`, `PROJECT/optimizations/<...>/` (формат имени — `OUTPUT_DIRECTORY_NAME_FORMAT` lean-cli). Рабочая область: `lean.json` (тот же формат, что `Launcher/config.json` LEAN; читается C#-`Config` как есть), `data/` (`data-folder`), `storage/` (object store). Пользовательские настройки CLI — `~/.quantlean/config` (аналог `~/.lean/config`). Опции Docker-образа (`--image`, `--update`, `--no-update`, `--extra-docker-config`, `--python-venv`, `--release`) в quantlean не существуют — образа нет, движок внутри пакета.
+The grammar, command names and option names mirror lean-cli (click): the positional `PROJECT` is a folder (`main.ts` is executed) or a file; every command has the common options `--lean-config FILE` (the nearest `lean.json` up the tree), `--verbose`, `--help`. Output folders: `PROJECT/backtests/<yyyy-MM-dd_HH-mm-ss>/`, `PROJECT/live/<...>/`, `PROJECT/optimizations/<...>/` (the name format is lean-cli's `OUTPUT_DIRECTORY_NAME_FORMAT`). Workspace: `lean.json` (the same format as LEAN's `Launcher/config.json`; read by the C# `Config` as is), `data/` (`data-folder`), `storage/` (object store). User CLI settings — `~/.quantlean/config` (analog of `~/.lean/config`). The Docker image options (`--image`, `--update`, `--no-update`, `--extra-docker-config`, `--python-venv`, `--release`) do not exist in quantlean — there is no image, the engine is inside the package.
 
-| Команда | Опции |
+| Command | Options |
 |---|---|
-| `quantlean init` | `-l/--language [typescript]`; создаёт `lean.json` и `data/` с образцами из `sample-data/` пакета |
-| `quantlean create-project NAME` (= `project-create`) | `-l/--language [typescript]`; создаёт `main.ts`, `config.json`, `research.ts`, `tsconfig.json`, `.vscode/launch.json` |
+| `quantlean init` | `-l/--language [typescript]`; creates `lean.json` and `data/` with samples from the package's `sample-data/` |
+| `quantlean create-project NAME` (= `project-create`) | `-l/--language [typescript]`; creates `main.ts`, `config.json`, `research.ts`, `tsconfig.json`, `.vscode/launch.json` |
 | `quantlean delete-project PROJECT` (= `project-delete`) | — |
-| `quantlean backtest PROJECT` | `--output DIR`, `-d/--detach` (фоновый процесс, pid в выходной папке), `--debug [inspector\|local-platform]`, `--parameter K V` (многократно), `--backtest-name TEXT`, `--data-provider-historical NAME` (`Local` по умолчанию = `data/`; иначе имя `modules/<name>.data.ts`) |
-| `quantlean live deploy PROJECT` | `--environment TEXT` (из `environments` в `lean.json`), `--brokerage NAME` (`Paper Trading` или `brokerageName` JS-брокера), `--data-provider-live NAME`, `--data-provider-historical NAME`, `--output DIR`, `-d/--detach`, `--live-cash-balance CUR:AMT,...`, `--live-holdings sym:id:qty:avg,...`, `--show-secrets`; опции конкретного брокера (`--my-exchange-api-key` …) объявляет сам модуль брокера через `static options` — CLI регистрирует их динамически с теми же правилами, что lean-cli: флаг → переменная окружения → `lean.json` → интерактивный запрос (в неинтерактивном режиме — ошибка) |
-| `quantlean live stop PROJECT` | — ; `command-<id>.json` с `QuitCommand` в последнюю `PROJECT/live/<ts>/`, ожидание `result-<id>.json` до 30 с |
+| `quantlean backtest PROJECT` | `--output DIR`, `-d/--detach` (background process, pid in the output folder), `--debug [inspector\|local-platform]`, `--parameter K V` (repeatable), `--backtest-name TEXT`, `--data-provider-historical NAME` (`Local` by default = `data/`; otherwise the name of `modules/<name>.data.ts`) |
+| `quantlean live deploy PROJECT` | `--environment TEXT` (from `environments` in `lean.json`), `--brokerage NAME` (`Paper Trading` or the `brokerageName` of a JS brokerage), `--data-provider-live NAME`, `--data-provider-historical NAME`, `--output DIR`, `-d/--detach`, `--live-cash-balance CUR:AMT,...`, `--live-holdings sym:id:qty:avg,...`, `--show-secrets`; the options of a specific brokerage (`--my-exchange-api-key` …) are declared by the brokerage module itself via `static options` — the CLI registers them dynamically with the same rules as lean-cli: flag → environment variable → `lean.json` → interactive prompt (an error in non-interactive mode) |
+| `quantlean live stop PROJECT` | — ; `command-<id>.json` with `QuitCommand` into the latest `PROJECT/live/<ts>/`, waits for `result-<id>.json` for up to 30 s |
 | `quantlean live liquidate PROJECT` | `--ticker`, `--market`, `--security-type` |
 | `quantlean live submit-order PROJECT` | `--ticker`, `--market`, `--security-type`, `--order-type`, `--quantity`, `--limit-price`, `--stop-price`, `--tag` |
 | `quantlean live cancel-order PROJECT` | `--order-id` |
 | `quantlean live update-order PROJECT` | `--order-id`, `--quantity`, `--limit-price`, `--stop-price`, `--tag` |
 | `quantlean live add-security PROJECT` | `--ticker`, `--market`, `--security-type`, `--resolution`, `--fill-data-forward`, `--leverage`, `--extended-market-hours` |
-| `quantlean live command PROJECT` | `--data JSON` (`$type` + поля, как в lean-cli) |
-| `quantlean research PROJECT` | Node REPL с глобалами и `QuantBook`; `--script` исполняет `research.ts`; `--port`, `--no-open` принимаются и игнорируются с предупреждением (Jupyter-ядро на tslab — возможное расширение, не в объёме) |
-| `quantlean optimize PROJECT` | `--optimizer-config FILE` (формат `Optimizer.Launcher/config.json`), `--strategy [Grid Search\|Euler Search]`, `--target TEXT`, `--target-direction [min\|max]`, `--parameter NAME MIN MAX STEP` (многократно), `--constraint "stat op value"` (многократно), `--estimate`, `--max-concurrent-backtests N`, `--output DIR`, `-d/--detach`; оркестрация — пул воркеров на JS, стратегии перебора — порт `QuantConnect.Optimizer` (Grid/Euler) на TS |
-| `quantlean report` | `--backtest-results FILE`, `--live-results FILE`, `--report-destination FILE`, `--strategy-name`, `--strategy-version`, `--strategy-description`, `--css FILE`, `--html FILE`, `--overwrite`, `--pdf`; HTML строится на JS из результата LEAN (`QuantConnect.Report` завязан на Python-графики и не портируется) |
-| `quantlean logs` | `--backtest` / `--live` / `--optimization`, `--project DIR` → печать `log.txt` последнего запуска |
-| `quantlean config get KEY` / `set KEY VALUE` / `unset KEY` / `list` | ключи: `default-language` (`typescript`), `engine-runtime` (путь к своему `runtime/`), `file-permissions`, `default-output-folder` |
-| `quantlean object-store get/set/list/ls/delete/properties` | работает с `storage/` рабочей области (формат `LocalObjectStore`) |
-| `quantlean library add PROJECT NAME` / `remove PROJECT NAME` | `--version`, `--no-local`; npm-пакет в `package.json` проекта + `npm install` |
-| `quantlean data generate` | `--start yyyyMMdd`, `--end`, `--symbol-count`, `--tickers`, `--security-type`, `--resolution`, `--data-density`, `--include-coarse`, `--market`, `--quote-trade-ratio`, `--random-seed`, `--ipo-percentage`, `--rename-percentage`, `--splits-percentage`, `--dividends-percentage`, `--dividend-every-quarter-percentage`, `--option-price-engine`, `--volatility-model-resolution`, `--chain-symbol-count`; исполняет `RandomDataGenerator` LEAN в wasm |
-| `quantlean data download` | `--data-provider-historical NAME` (`modules/<name>.data.ts` с `getHistory`), `--dataset`, `--data-type`, `--ticker`, `--resolution`, `--security-type`, `--start`, `--end`, `--overwrite`, `-y/--yes`; пишет zip в формате LEAN в `data/` |
-| `quantlean build` | собирает `runtime/` из форка локальным .NET SDK (`dotnet publish` + `ApiGen`); результат подставляется через `config set engine-runtime` |
+| `quantlean live command PROJECT` | `--data JSON` (`$type` + fields, as in lean-cli) |
+| `quantlean research PROJECT` | Node REPL with the globals and `QuantBook`; `--script` executes `research.ts`; `--port`, `--no-open` are accepted and ignored with a warning (a Jupyter kernel on tslab is a possible extension, out of scope) |
+| `quantlean optimize PROJECT` | `--optimizer-config FILE` (the `Optimizer.Launcher/config.json` format), `--strategy [Grid Search\|Euler Search]`, `--target TEXT`, `--target-direction [min\|max]`, `--parameter NAME MIN MAX STEP` (repeatable), `--constraint "stat op value"` (repeatable), `--estimate`, `--max-concurrent-backtests N`, `--output DIR`, `-d/--detach`; orchestration — a worker pool in JS, the search strategies — a port of `QuantConnect.Optimizer` (Grid/Euler) to TS |
+| `quantlean report` | `--backtest-results FILE`, `--live-results FILE`, `--report-destination FILE`, `--strategy-name`, `--strategy-version`, `--strategy-description`, `--css FILE`, `--html FILE`, `--overwrite`, `--pdf`; the HTML is built in JS from the LEAN result (`QuantConnect.Report` is tied to Python charts and is not ported) |
+| `quantlean logs` | `--backtest` / `--live` / `--optimization`, `--project DIR` → prints the `log.txt` of the latest run |
+| `quantlean config get KEY` / `set KEY VALUE` / `unset KEY` / `list` | keys: `default-language` (`typescript`), `engine-runtime` (path to a custom `runtime/`), `file-permissions`, `default-output-folder` |
+| `quantlean object-store get/set/list/ls/delete/properties` | works with the workspace's `storage/` (the `LocalObjectStore` format) |
+| `quantlean library add PROJECT NAME` / `remove PROJECT NAME` | `--version`, `--no-local`; an npm package in the project's `package.json` + `npm install` |
+| `quantlean data generate` | `--start yyyyMMdd`, `--end`, `--symbol-count`, `--tickers`, `--security-type`, `--resolution`, `--data-density`, `--include-coarse`, `--market`, `--quote-trade-ratio`, `--random-seed`, `--ipo-percentage`, `--rename-percentage`, `--splits-percentage`, `--dividends-percentage`, `--dividend-every-quarter-percentage`, `--option-price-engine`, `--volatility-model-resolution`, `--chain-symbol-count`; runs LEAN's `RandomDataGenerator` in wasm |
+| `quantlean data download` | `--data-provider-historical NAME` (`modules/<name>.data.ts` with `getHistory`), `--dataset`, `--data-type`, `--ticker`, `--resolution`, `--security-type`, `--start`, `--end`, `--overwrite`, `-y/--yes`; writes zips in LEAN format into `data/` |
+| `quantlean build` | builds `runtime/` from the fork with a local .NET SDK (`dotnet publish` + `ApiGen`); the result is plugged in via `config set engine-runtime` |
 
-Поведение, которое сохраняется ради совместимости рабочего процесса: `--lean-config` и поиск ближайшего `lean.json`; `config.json` проекта с `parameters` (попадают в `Config["parameters"]`, доступны как `this.getParameter('period')`), `description`, `local-id`; `algorithm-type-name`/`algorithm-location`/`algorithm-language: "TypeScript"` выставляются CLI в конфиг движка перед `init`; `environments` в `lean.json` с ключами `live-mode`, `brokerage`, `data-queue-handler`, `history-provider` — та же семантика, значения — имена JS-модулей или `PaperBrokerage`.
+Behavior preserved for workflow compatibility: `--lean-config` and the search for the nearest `lean.json`; the project's `config.json` with `parameters` (they go into `Config["parameters"]`, available as `this.getParameter('period')`), `description`, `local-id`; `algorithm-type-name`/`algorithm-location`/`algorithm-language: "TypeScript"` are set by the CLI in the engine config before `init`; `environments` in `lean.json` with the keys `live-mode`, `brokerage`, `data-queue-handler`, `history-provider` — the same semantics, the values are JS module names or `PaperBrokerage`.
 
 ---
 
-## 7. Архитектура live: брокер на JS, движок на C# по шагам
+## 7. Live architecture: brokerage in JS, engine in C# step by step
 
-### 7.1. Модель потоков в Node
+### 7.1. Thread model in Node
 
 ```
-главный поток (transport)                       engine worker (worker_threads)
+main thread (transport)                         engine worker (worker_threads)
 ┌──────────────────────────────┐                ┌──────────────────────────────────────┐
 │ modules/my-exchange.         │  MessagePort   │ dotnet.js + Lean.Node.wasm           │
-│   brokerage.ts (LeanBrokerage)│ ──events────▶  │ BrokerAdapter (JS-половина обёртки)  │
-│  websocket / REST / reconnect│ ◀──commands──  │ main.ts стратегии (через ClientLoader)│
-│  state mirror: cash,         │                │ step-цикл: setInterval + onData      │
+│   brokerage.ts (LeanBrokerage)│ ──events────▶  │ BrokerAdapter (JS half of the wrapper)│
+│  websocket / REST / reconnect│ ◀──commands──  │ the strategy's main.ts (via ClientLoader)│
+│  state mirror: cash,         │                │ step loop: setInterval + onData      │
 │  holdings, open orders       │  SyncBridge    │                                      │
-│  command-*.json watcher      │ ◀─SAB/Atomics─▶│ C#: BrokerageJsWrapper, движок       │
-│  kill-switch при падении     │                │                                      │
+│  command-*.json watcher      │ ◀─SAB/Atomics─▶│ C#: BrokerageJsWrapper, the engine   │
+│  kill-switch on crash        │                │                                      │
 └──────────────────────────────┘                └──────────────────────────────────────┘
 ```
 
-Оба потока — один процесс `node` на этой машине.
+Both threads are one `node` process on this machine.
 
-- **Transport (главный поток)**: экземпляр брокера пользователя. Держит соединения, переподключается, ведёт зеркало состояния (баланс, позиции, открытые ордера), чтобы отвечать движку без сети. Следит за `command-*.json` в папке запуска и пересылает команды в движок, пишет `result-*.json`. Если engine-воркер упал — transport жив и выполняет kill-switch (отмена открытых ордеров / уведомление), настраивается.
-- **Engine worker**: wasm-рантайм, глобалы, стратегия, `BrokerAdapter` — JS-прослойка: события из `MessagePort` → `[JSExport]` C#; `[JSImport]`-вызовы C# → команды transport'у.
-- **События transport → engine**: `tick`, `bar`, `orderEvent`, `orderIdChanged`, `accountChanged`, `message`, `disconnected`, `reconnected`, `optionAssignment`, `delisting`, `newBrokerageOrder`, `command`. Тики батчатся: один `postMessage` на пачку, payload — `Float64Array` (`timeMs, symbolIdx, price, qty, bid, bidSize, ask, askSize, flags`) + таблица символов сессии.
-- **Команды engine → transport**: `placeOrder`, `updateOrder`, `cancelOrder`, `subscribe`, `unsubscribe`, `disconnect`. Fire-and-forget: C# `PlaceOrder` возвращает `true` («принят к отправке»), результат приходит событием `orderEvent` (`Submitted`/`Invalid`/`Filled`) — так ведут себя асинхронные брокеры в самом LEAN.
-- **SyncBridge**: `SharedArrayBuffer` + `Atomics.wait`/`Atomics.notify` + `receiveMessageOnPort` (паттерн `synckit`). Только для вызовов, где C# по контракту LEAN ждёт синхронно: `getCashBalance`, `getAccountHoldings`, `getOpenOrders` (старт и сверка после переподключения), `getHistory` (warm-up и `this.history()` из стратегии), `lookupSymbols`, `isConnected`. Transport отвечает из зеркала или через REST; engine в это время стоит.
-- **Однопоточный режим** (ключ `lean.json` `node-single-thread: true`): брокер и движок в одном потоке, без SAB — когда все синхронные ответы есть без сети (зеркало заполнено до `liveStart`, история из `data/`). Для отладки и paper.
+- **Transport (main thread)**: the instance of the user's brokerage. Holds the connections, reconnects, maintains a state mirror (balance, positions, open orders) in order to answer the engine without the network. Watches `command-*.json` in the run folder and forwards the commands to the engine, writes `result-*.json`. If the engine worker crashes, the transport stays alive and executes the kill-switch (cancel open orders / notify); configurable.
+- **Engine worker**: the wasm runtime, globals, the strategy, `BrokerAdapter` — a JS layer: events from the `MessagePort` → `[JSExport]` C#; `[JSImport]` calls from C# → commands to the transport.
+- **Events transport → engine**: `tick`, `bar`, `orderEvent`, `orderIdChanged`, `accountChanged`, `message`, `disconnected`, `reconnected`, `optionAssignment`, `delisting`, `newBrokerageOrder`, `command`. Ticks are batched: one `postMessage` per batch, the payload is a `Float64Array` (`timeMs, symbolIdx, price, qty, bid, bidSize, ask, askSize, flags`) + the session's symbol table.
+- **Commands engine → transport**: `placeOrder`, `updateOrder`, `cancelOrder`, `subscribe`, `unsubscribe`, `disconnect`. Fire-and-forget: the C# `PlaceOrder` returns `true` ("accepted for sending"), the result arrives as an `orderEvent` event (`Submitted`/`Invalid`/`Filled`) — this is how asynchronous brokerages behave in LEAN itself.
+- **SyncBridge**: `SharedArrayBuffer` + `Atomics.wait`/`Atomics.notify` + `receiveMessageOnPort` (the `synckit` pattern). Only for calls where C# waits synchronously by the LEAN contract: `getCashBalance`, `getAccountHoldings`, `getOpenOrders` (startup and reconciliation after reconnection), `getHistory` (warm-up and `this.history()` from the strategy), `lookupSymbols`, `isConnected`. The transport answers from the mirror or via REST; the engine is stalled meanwhile.
+- **Single-threaded mode** (`lean.json` key `node-single-thread: true`): the brokerage and the engine in one thread, without SAB — when all synchronous answers are available without the network (the mirror is filled before `liveStart`, history from `data/`). For debugging and paper.
 
-### 7.2. Контракт брокера на TS (`LeanBrokerage`)
+### 7.2. The brokerage contract in TS (`LeanBrokerage`)
 
 ```ts
 abstract class LeanBrokerage {
-  static brokerageName: string;                       // значение для --brokerage
-  static options?: BrokerageOption[];                 // → флаги CLI, env, ключи lean.json
-  constructor(settings: Record<string, string>) {}    // значения options
+  static brokerageName: string;                       // value for --brokerage
+  static options?: BrokerageOption[];                 // → CLI flags, env, lean.json keys
+  constructor(settings: Record<string, string>) {}    // values of options
   abstract readonly name: string;
   abstract readonly accountBaseCurrency: string;
-  abstract connect(): Promise<void>;                  // до старта движка
+  abstract connect(): Promise<void>;                  // before the engine starts
   abstract disconnect(): Promise<void>;
   abstract isConnected(): boolean;
   abstract subscribe(symbols: SymbolSnapshot[], tickTypes: TickType[]): void;
@@ -337,7 +337,7 @@ abstract class LeanBrokerage {
   getHistory(req: HistoryRequest): Promise<BarSnapshot[] | TickSnapshot[]> { return Promise.resolve([]); }
   lookupSymbols(req: LookupRequest): Promise<SymbolSnapshot[]> { return Promise.resolve([]); }
 
-  // push в движок (реализованы в базе)
+  // push into the engine (implemented in the base)
   protected emitTick(t: TickSnapshot): void;
   protected emitBar(b: BarSnapshot): void;
   protected emitOrderEvent(e: OrderEventSnapshot): void;   // orderId, brokerIds, status, fillPrice, fillQuantity, fee, feeCurrency, message, time
@@ -352,42 +352,42 @@ abstract class LeanBrokerage {
 }
 ```
 
-Провайдер данных (`modules/<name>.data.ts`, `--data-provider-live`/`--data-provider-historical`/`data download`) — тот же базовый класс без методов ордеров: `LeanDataProvider` с `subscribe/unsubscribe/emitTick/emitBar/getHistory/lookupSymbols`. Один модуль может экспортировать класс, реализующий и то и другое (как брокеры LEAN, реализующие `IDataQueueHandler` + `IHistoryProvider`).
+The data provider (`modules/<name>.data.ts`, `--data-provider-live`/`--data-provider-historical`/`data download`) is the same base class without the order methods: `LeanDataProvider` with `subscribe/unsubscribe/emitTick/emitBar/getHistory/lookupSymbols`. One module may export a class that implements both (like LEAN brokerages that implement `IDataQueueHandler` + `IHistoryProvider`).
 
-DTO — плоские JSON-объекты (handle'ы C# не пересекают границу потоков): `SymbolSnapshot { value, id, market, securityType }` (`id` — `Symbol.ID.ToString()`, восстановление на C# через `SymbolCache`/`Symbol.Create`), `OrderSnapshot` — сериализация `Order` штатным `OrderJsonConverter` LEAN, `TickSnapshot`, `BarSnapshot`, `CashAmount`, `HoldingSnapshot`, `HistoryRequest`. База `LeanBrokerage` отвечает за транспорт в воркер (`MessagePort`, батчинг тиков, обработка `SyncBridge`-запросов).
+DTOs are flat JSON objects (C# handles do not cross the thread boundary): `SymbolSnapshot { value, id, market, securityType }` (`id` is `Symbol.ID.ToString()`, restored on the C# side via `SymbolCache`/`Symbol.Create`), `OrderSnapshot` — serialization of `Order` with LEAN's standard `OrderJsonConverter`, `TickSnapshot`, `BarSnapshot`, `CashAmount`, `HoldingSnapshot`, `HistoryRequest`. The `LeanBrokerage` base is responsible for the transport to the worker (`MessagePort`, tick batching, handling `SyncBridge` requests).
 
-### 7.3. C#-сторона live
+### 7.3. The C# side of live
 
-- **`BrokerageJsWrapper : Brokerage, IDataQueueHandler, IDataQueueUniverseProvider`** — абстрактные методы `Brokerage` → `[JSImport] broker*`; `IDataQueueHandler.Subscribe(config, handler)` → `AggregationManager.Add(config, handler)` + `brokerSubscribe`; `[JSExport] pushTicks(batch)` → `new Tick(...)` → `AggregationManager.Update(tick)` → флаг «есть новые данные»; `[JSExport] emitOrderEvent(...)` → `Order` по id из `algorithm.Transactions` → `OrderEvent` → `OnOrderEvents` базы → `BrokerageTransactionHandler.HandleOrderEvents` → применяется в `ProcessSynchronousEvents` на ближайшем шаге; остальные `emit*` → `On*` базы `Brokerage`.
+- **`BrokerageJsWrapper : Brokerage, IDataQueueHandler, IDataQueueUniverseProvider`** — the abstract methods of `Brokerage` → `[JSImport] broker*`; `IDataQueueHandler.Subscribe(config, handler)` → `AggregationManager.Add(config, handler)` + `brokerSubscribe`; `[JSExport] pushTicks(batch)` → `new Tick(...)` → `AggregationManager.Update(tick)` → the "new data available" flag; `[JSExport] emitOrderEvent(...)` → `Order` by id from `algorithm.Transactions` → `OrderEvent` → the base's `OnOrderEvents` → `BrokerageTransactionHandler.HandleOrderEvents` → applied in `ProcessSynchronousEvents` on the next step; the remaining `emit*` → the `Brokerage` base's `On*`.
 - **`NodeLiveDataFeed : LiveTradingDataFeed`** — `GetDataQueueHandler()` → `BrokerageJsWrapper`/`DataProviderJsWrapper`; `GetBaseDataExchange()` → `StepDataExchange`.
-- **`NodeLiveSynchronizer`** — `TryGetTimeSlice(utcNow, out slice)` без блокировок: слайс собирается, если пришли данные или истёк `live-step-interval`.
-- **`NodeLiveRealTimeHandler : LiveTradingRealTimeHandler`** — без потока, `Tick(utcNow)`.
-- **`NodeLiveResultHandler : LiveTradingResultHandler`** — без потока, `PumpOnce()`, статистика в JS событием `status`.
-- **`NodeLiveSetupHandler : BrokerageSetupHandler`** — `BrokerageJsWrapper` или `PaperBrokerage` (`--brokerage "Paper Trading"`); `Connect()` считается выполненным (JS подключился до `liveStart`); баланс/позиции/ордера/warm-up — через `SyncBridge`; `--live-cash-balance`/`--live-holdings` → как в lean-cli, в конфиг `live-cash-balance`/`live-holdings`.
-- **`BrokerageTransactionHandler`** — `ConcurrencyEnabled=false` → `OrderRequestProcessingPool.Synchronous`; без правок.
-- **`NodeBrokerageMessageHandler : DefaultBrokerageMessageHandler`** — дедлайн переподключения, проверка на шаге.
-- **Команды** — `[JSExport] emitCommand(json)` → `BaseCommandHandler` LEAN (те же `$type`: `LiquidateCommand`, `OrderCommand`, `AddSecurityCommand`, `CancelOrderCommand`, `UpdateOrderCommand`, `QuitCommand`, пользовательские `onCommand`) → результат в `result-<id>.json`.
-- **`TimeProvider`** — `RealTimeProvider` (`DateTime.UtcNow` из JS-часов); для replay — `ManualTimeProvider`, время задаёт JS (`liveSetTime(ms)`): прогон live-контура на исторических данных и сверка с бэктестом.
+- **`NodeLiveSynchronizer`** — `TryGetTimeSlice(utcNow, out slice)` without blocking: a slice is assembled if data has arrived or `live-step-interval` has elapsed.
+- **`NodeLiveRealTimeHandler : LiveTradingRealTimeHandler`** — without a thread, `Tick(utcNow)`.
+- **`NodeLiveResultHandler : LiveTradingResultHandler`** — without a thread, `PumpOnce()`, statistics go to JS as a `status` event.
+- **`NodeLiveSetupHandler : BrokerageSetupHandler`** — `BrokerageJsWrapper` or `PaperBrokerage` (`--brokerage "Paper Trading"`); `Connect()` is considered done (JS connected before `liveStart`); balance/positions/orders/warm-up — via `SyncBridge`; `--live-cash-balance`/`--live-holdings` → as in lean-cli, into the `live-cash-balance`/`live-holdings` config.
+- **`BrokerageTransactionHandler`** — `ConcurrencyEnabled=false` → `OrderRequestProcessingPool.Synchronous`; no changes.
+- **`NodeBrokerageMessageHandler : DefaultBrokerageMessageHandler`** — a reconnection deadline, checked on the step.
+- **Commands** — `[JSExport] emitCommand(json)` → LEAN's `BaseCommandHandler` (the same `$type`s: `LiquidateCommand`, `OrderCommand`, `AddSecurityCommand`, `CancelOrderCommand`, `UpdateOrderCommand`, `QuitCommand`, user-defined `onCommand`) → the result into `result-<id>.json`.
+- **`TimeProvider`** — `RealTimeProvider` (`DateTime.UtcNow` from the JS clock); for replay — `ManualTimeProvider`, time is set by JS (`liveSetTime(ms)`): a run of the live loop on historical data and reconciliation against the backtest.
 
-### 7.4. Шаг движка (`[JSExport] liveStep(utcNowMs)`)
+### 7.4. The engine step (`[JSExport] liveStep(utcNowMs)`)
 
-Вызывается из engine-воркера по `setInterval` с `live-step-interval` (по умолчанию 250 мс) и, при `step-on-data=true`, сразу после `pushTicks`. Внутри одного шага:
-1. `realtime.Tick(utcNow)` — scheduled events, смена торгового дня, market hours.
-2. `customExchange.PumpOnce()` — кастомные данные и universe.
+Called from the engine worker by `setInterval` with `live-step-interval` (250 ms by default) and, with `step-on-data=true`, immediately after `pushTicks`. Within one step:
+1. `realtime.Tick(utcNow)` — scheduled events, trading day change, market hours.
+2. `customExchange.PumpOnce()` — custom data and universe.
 3. `brokerageMessageHandler.CheckDeadlines(utcNow)`.
-4. `if (synchronizer.TryGetTimeSlice(utcNow, out slice)) algorithmManager.ProcessTimeSlice(slice)` — внутри штатно `onData`, `ProcessSynchronousEvents` транзакций, `results.ProcessSynchronousEvents`, `realtime.SetTime`.
+4. `if (synchronizer.TryGetTimeSlice(utcNow, out slice)) algorithmManager.ProcessTimeSlice(slice)` — inside, as standard: `onData`, the transactions' `ProcessSynchronousEvents`, `results.ProcessSynchronousEvents`, `realtime.SetTime`.
 5. `results.PumpOnce()`.
-6. Возврат в event loop. Пока шаг идёт, события копятся в `MessagePort`; тики не теряются, а задерживаются.
+6. Return to the event loop. While the step is running, events accumulate in the `MessagePort`; ticks are not lost, only delayed.
 
-Остановка: `quantlean live stop` → `command-<id>.json` с `QuitCommand` → `liveStop()` → `algorithmManager.SetStatus(Stopped)` → `End()` (`onEndOfAlgorithm`, финальный `PumpOnce`) → `brokerDisconnect()`; SIGINT в неотсоединённом режиме делает то же.
+Stopping: `quantlean live stop` → `command-<id>.json` with `QuitCommand` → `liveStop()` → `algorithmManager.SetStatus(Stopped)` → `End()` (`onEndOfAlgorithm`, final `PumpOnce`) → `brokerDisconnect()`; SIGINT in non-detached mode does the same.
 
 ---
 
-## 8. Правила переноса прикладного Python-кода на TypeScript
+## 8. Rules for porting application Python code to TypeScript
 
 | Python (LEAN PEP8 API) | TypeScript (quantlean) |
 |---|---|
-| `from AlgorithmImports import *` | ничего: глобалы ставит CLI |
+| `from AlgorithmImports import *` | nothing: the CLI installs the globals |
 | `class MyAlgo(QCAlgorithm):` | `export class MyAlgo extends QCAlgorithm {` |
 | `self.add_equity("SPY", Resolution.MINUTE)` | `this.addEquity('SPY', Resolution.Minute)` |
 | `def on_data(self, data: Slice):` | `onData(data: Slice) {` |
@@ -395,9 +395,9 @@ DTO — плоские JSON-объекты (handle'ы C# не пересекаю
 | `data.contains_key(symbol)` | `data.has(symbol)` |
 | `self.portfolio.invested` | `this.portfolio.invested` |
 | `self.schedule.on(self.date_rules.every_day(), self.time_rules.at(9, 30), self.rebalance)` | `this.schedule.on(this.dateRules.everyDay(), this.timeRules.at(9, 30), () => this.rebalance())` |
-| `self.history(symbol, 10, Resolution.DAILY)` → `DataFrame` | `this.history(symbol, 10, Resolution.Daily)` → `TradeBar[]` (DataFrame не портируется; `toColumns()` → `{time: Float64Array, close: Float64Array, ...}`) |
+| `self.history(symbol, 10, Resolution.DAILY)` → `DataFrame` | `this.history(symbol, 10, Resolution.Daily)` → `TradeBar[]` (DataFrame is not ported; `toColumns()` → `{time: Float64Array, close: Float64Array, ...}`) |
 | `self.history[TradeBar](symbol, 10)` | `this.history(TradeBar, symbol, 10)` |
-| `self.get_parameter("period")` | `this.getParameter('period')` (из `config.json` / `--parameter`) |
+| `self.get_parameter("period")` | `this.getParameter('period')` (from `config.json` / `--parameter`) |
 | `timedelta(minutes=5)` | `TimeSpan.fromMinutes(5)` |
 | `datetime(2020, 1, 1)` / `self.time` | `new Date(Date.UTC(2020, 0, 1))` / `this.time` (JS `Date`) |
 | `Decimal`, `float` | `number` (float64) |
@@ -410,110 +410,110 @@ DTO — плоские JSON-объекты (handle'ы C# не пересекаю
 | `None`, `True`, `is None` | `null`, `true`, `=== null` |
 | `self.live_mode` | `this.liveMode` |
 | `def on_brokerage_disconnect(self)` | `onBrokerageDisconnect() {` |
-| `qb = QuantBook()` в research.ipynb | `const qb = new QuantBook()` в REPL / `research.ts` |
-| `pandas`/`numpy` в стратегии | не поддерживается; typed arrays / любая npm-библиотека |
-| `lean live deploy --brokerage Binance --binance-api-key ...` | `quantlean live deploy --brokerage MyExchange --my-exchange-api-key ...` с брокером из `modules/` |
+| `qb = QuantBook()` in research.ipynb | `const qb = new QuantBook()` in the REPL / `research.ts` |
+| `pandas`/`numpy` in a strategy | not supported; typed arrays / any npm library |
+| `lean live deploy --brokerage Binance --binance-api-key ...` | `quantlean live deploy --brokerage MyExchange --my-exchange-api-key ...` with a brokerage from `modules/` |
 
 ---
 
-## 9. Порядок работ
+## 9. Order of work
 
-### Фаза 0 — фиксация и каркас
-- Форк `QuantConnect/Lean`, тег `node-base` на коммите `b07eecfc0dfcb1cf375acface16fa080288327cb`. Все изменения — в ветке `node`, upstream не подтягивается. lean-cli — только спецификация аргументов (коммит `fe67a7b`), код не форкается.
+### Phase 0 — baseline and skeleton
+- Fork `QuantConnect/Lean`, tag `node-base` at commit `b07eecfc0dfcb1cf375acface16fa080288327cb`. All changes go to the `node` branch; upstream is not pulled in. lean-cli is only the argument specification (commit `fe67a7b`); its code is not forked.
 - `dotnet workload install wasm-tools` (.NET 10 SDK), Node ≥ 20.
-- Пустой проект `Lean.Node` (`browser-wasm`, `[JSExport] string Ping()`), `dotnet publish -c Release`, запуск `node boot.mjs` → `pong`. Проверка `dotnet.js` под Node в текущем SDK, `setModuleImports`, `byte[]` и `Date` в обе стороны, исключения, запуск того же бандла в `worker_threads`.
-- Критерий: интероп в обе стороны работает под Node на Linux, macOS, Windows из одного `runtime/`, в главном потоке и в воркере.
+- An empty `Lean.Node` project (`browser-wasm`, `[JSExport] string Ping()`), `dotnet publish -c Release`, run `node boot.mjs` → `pong`. Verify `dotnet.js` under Node with the current SDK, `setModuleImports`, `byte[]` and `Date` in both directions, exceptions, running the same bundle in `worker_threads`.
+- Criterion: interop works in both directions under Node on Linux, macOS, Windows from a single `runtime/`, on the main thread and in a worker.
 
-### Фаза 1 — ядро LEAN компилируется и линкуется в wasm
-- `Lean.Node` ссылается на Common, Algorithm, Algorithm.Framework, Indicators, Engine (+ Brokerages, Api, Algorithm.CSharp), AlgorithmFactory, Configuration, Logging, Compression, Messaging, Queues, `RandomDataGenerator`.
-- Python убирается полностью: удаляются `Common/Python/`, `AlgorithmFactory/Python/`, `Algorithm.Python/`, `Research/`, `Common/Data/UniverseSelection/UniversePythonWrapper.cs`, Python-часть `Engine/Results/Analysis`, `LiveCustomDataSubscriptionEnumeratorFactory.cs`; из ~110 файлов удаляются перегрузки с `PyObject`, `Py.GIL()`, `PythonUtil`, `PythonActivator`; из 969 generated-файлов снимается пустой `using` (sed); `PackageReference QuantConnect.pythonnet` удаляется из Common и Engine.
+### Phase 1 — the LEAN core compiles and links into wasm
+- `Lean.Node` references Common, Algorithm, Algorithm.Framework, Indicators, Engine (+ Brokerages, Api, Algorithm.CSharp), AlgorithmFactory, Configuration, Logging, Compression, Messaging, Queues, `RandomDataGenerator`.
+- Python is removed entirely: `Common/Python/`, `AlgorithmFactory/Python/`, `Algorithm.Python/`, `Research/`, `Common/Data/UniverseSelection/UniversePythonWrapper.cs`, the Python part of `Engine/Results/Analysis`, `LiveCustomDataSubscriptionEnumeratorFactory.cs` are deleted; from ~110 files the overloads with `PyObject`, `Py.GIL()`, `PythonUtil`, `PythonActivator` are removed; from 969 generated files the empty `using` is stripped (sed); the `PackageReference QuantConnect.pythonnet` is removed from Common and Engine.
 - `PublishTrimmed=false`.
-- Критерий: `dotnet publish -r browser-wasm` без ошибок; рантайм в Node стартует; `typeof(QCAlgorithm)`, `typeof(Engine)`, `typeof(Brokerage)` резолвятся.
+- Criterion: `dotnet publish -r browser-wasm` without errors; the runtime starts in Node; `typeof(QCAlgorithm)`, `typeof(Engine)`, `typeof(Brokerage)` resolve.
 
-### Фаза 2 — бэктест C#-алгоритма под Node без потоков
-- Правки LEAN: `Engine.cs`, `AlgorithmManager.cs` (`Begin / ProcessTimeSlice / End`), `BaseResultsHandler.cs`, `Composer.cs`, `DataMonitor.cs`, `OS.cs`, `WeightedWorkScheduler.cs`.
-- `NodeDataProvider`, `NodeObjectStore`, `NodeLogHandler`, `NodeResultHandler`, `NodeSetupHandler`, `[JSExport] init/runBacktest`; `lean.json` передаётся в `Config` как есть.
-- Метаданные `Data/` — в бандл через `WasmFilesToIncludeInFileSystem`; рыночные данные — с хоста (`data-folder`).
-- Тест: `BasicTemplateAlgorithm` (C#) на `Data/` из репозитория; результат в формате LEAN; статистика = `ExpectedStatistics`.
-- Первый замер скорости и памяти: интерпретатор vs AOT, `EmccMaximumHeapSize=4GB`, `WasmEnableSIMD`.
-- Критерий: 10 регрессионных C#-алгоритмов дают ожидаемые `ExpectedStatistics`.
+### Phase 2 — backtest of a C# algorithm under Node without threads
+- LEAN changes: `Engine.cs`, `AlgorithmManager.cs` (`Begin / ProcessTimeSlice / End`), `BaseResultsHandler.cs`, `Composer.cs`, `DataMonitor.cs`, `OS.cs`, `WeightedWorkScheduler.cs`.
+- `NodeDataProvider`, `NodeObjectStore`, `NodeLogHandler`, `NodeResultHandler`, `NodeSetupHandler`, `[JSExport] init/runBacktest`; `lean.json` is passed to `Config` as is.
+- `Data/` metadata goes into the bundle via `WasmFilesToIncludeInFileSystem`; market data comes from the host (`data-folder`).
+- Test: `BasicTemplateAlgorithm` (C#) on the repository's `Data/`; the result in LEAN format; statistics = `ExpectedStatistics`.
+- First measurement of speed and memory: interpreter vs AOT, `EmccMaximumHeapSize=4GB`, `WasmEnableSIMD`.
+- Criterion: 10 regression C# algorithms produce the expected `ExpectedStatistics`.
 
-### Фаза 3 — мост JS ↔ C#
+### Phase 3 — the JS ↔ C# bridge
 - `ObjectRegistry`, `Marshal`, `MemberResolver`, `[JSExport] call/get/set/construct/release`, `[JSImport] invokeCallback`.
-- `AlgorithmJsWrapper`, `NodeSetupHandler.CreateAlgorithmInstance` → обёртка.
-- Минимальный ручной набор прокси (QCAlgorithm, Slice, TradeBar, Symbol, Resolution, Portfolio, Securities) — до генератора.
-- Тест: `BasicTemplate` на TS → та же статистика, что у C#/Python-оригинала.
-- Критерий: хуки вызываются, колбэки (`schedule.on`, `consolidate`) работают, исключение в `onData` завершает бэктест с runtime error.
+- `AlgorithmJsWrapper`, `NodeSetupHandler.CreateAlgorithmInstance` → the wrapper.
+- A minimal hand-written set of proxies (QCAlgorithm, Slice, TradeBar, Symbol, Resolution, Portfolio, Securities) — until the generator exists.
+- Test: `BasicTemplate` in TS → the same statistics as the C#/Python original.
+- Criterion: hooks are called, callbacks (`schedule.on`, `consolidate`) work, an exception in `onData` ends the backtest with a runtime error.
 
-### Фаза 4 — генератор API, глобалы, camelCase
-- `tools/ApiGen` → `api-manifest.json` + `types/globals.d.ts` (JSDoc из XML-доков).
-- Прокси-классы из манифеста; установка в `globalThis` + `Lean`; ручной набор удаляется.
-- Обёртки duck-typing: `BaseJsWrapper<T>`, модели фреймворка, `JsIndicator`, `JsData`, `JsConsolidator`.
-- Критерий: любой публичный член `QCAlgorithm` доступен из TS с типами; `tsc --noEmit` ловит опечатки; 20 портированных стратегий компилируются и дают ожидаемую статистику.
+### Phase 4 — API generator, globals, camelCase
+- `tools/ApiGen` → `api-manifest.json` + `types/globals.d.ts` (JSDoc from the XML docs).
+- Proxy classes from the manifest; installation into `globalThis` + `Lean`; the hand-written set is removed.
+- Duck-typing wrappers: `BaseJsWrapper<T>`, framework models, `JsIndicator`, `JsData`, `JsConsolidator`.
+- Criterion: any public member of `QCAlgorithm` is accessible from TS with types; `tsc --noEmit` catches typos; 20 ported strategies compile and produce the expected statistics.
 
-### Фаза 5 — CLI и загрузчик
-- `ClientLoader` (Babel, `require`-прокси, алиасы папок, `.env`, `config/*.config`, `overrideModule`), определение класса стратегии, воркер бэктеста с прогрессом.
-- Команды: `init`, `create-project`/`project-create`, `delete-project`, `backtest` (с `--output`, `--detach`, `--debug inspector`, `--parameter`, `--backtest-name`, `--lean-config`, `--verbose`), `logs`, `config get/set/list/unset`, `object-store *`, `library add/remove`, `report`, `research` (REPL + `--script`).
-- Разбор аргументов: таблица команд/опций генерируется из одного описания, `--help` совпадает по форме с click-выводом lean-cli.
-- Критерий: `quantlean init && quantlean create-project T && quantlean backtest T` на чистой машине даёт результаты в `T/backtests/<ts>/` в формате LEAN; `quantlean report` строит HTML; стратегия без импортов LEAN компилируется `tsc` и отлаживается в inspector.
+### Phase 5 — CLI and loader
+- `ClientLoader` (Babel, `require` proxy, folder aliases, `.env`, `config/*.config`, `overrideModule`), strategy class detection, backtest worker with progress.
+- Commands: `init`, `create-project`/`project-create`, `delete-project`, `backtest` (with `--output`, `--detach`, `--debug inspector`, `--parameter`, `--backtest-name`, `--lean-config`, `--verbose`), `logs`, `config get/set/list/unset`, `object-store *`, `library add/remove`, `report`, `research` (REPL + `--script`).
+- Argument parsing: the command/option table is generated from a single description; `--help` matches the form of lean-cli's click output.
+- Criterion: `quantlean init && quantlean create-project T && quantlean backtest T` on a clean machine produces results in `T/backtests/<ts>/` in LEAN format; `quantlean report` builds HTML; a strategy without LEAN imports compiles with `tsc` and is debuggable in the inspector.
 
-### Фаза 6 — корпус паритета Python → TS (бэктест)
-- Порты из `Algorithm.Python/` (приоритет — с C#-двойником и `ExpectedStatistics`): 30 базовых, затем по надобности. Каждый — проект в `tests/parity/<name>/` (структура lean-cli-проекта) + ожидаемая статистика; раннер гоняет `quantlean backtest` в воркерах.
-- Критерий: статистика совпадает с оригиналом; расхождения документированы.
+### Phase 6 — Python → TS parity corpus (backtest)
+- Ports from `Algorithm.Python/` (priority: those with a C# twin and `ExpectedStatistics`): 30 basic ones, then as needed. Each is a project in `tests/parity/<name>/` (lean-cli project structure) + expected statistics; the runner runs `quantlean backtest` in workers.
+- Criterion: the statistics match the original; divergences are documented.
 
-### Фаза 7 — шаговый live-контур на C# (без внешнего брокера)
-- Правки LEAN: `LiveSynchronizer.cs`, `LiveTradingRealTimeHandler.cs`, `BaseDataExchange.cs`, `DefaultBrokerageMessageHandler.cs`.
-- `NodeLiveDataFeed`, `NodeLiveSynchronizer`, `NodeLiveRealTimeHandler`, `NodeLiveResultHandler`, `NodeLiveSetupHandler`, `NodeApi`, `NodeBrokerageMessageHandler`, `[JSExport] liveStart/liveStep/liveStop/liveSetTime/emitCommand`, JS-фабрика кастомных live-данных.
-- `BrokerageJsWrapper` в части данных (`AggregationManager` + `pushTicks`), `PaperBrokerage` как исполнение, `quantlean live deploy --brokerage "Paper Trading" --data-provider-live <module>`.
-- Тест replay: `modules/replay.data.ts` читает минутные данные из `data/` и пушит их с `ManualTimeProvider`; `BasicTemplate` в live-контуре с `PaperBrokerage`.
-- Критерий: сделки и статистика replay совпадают с бэктестом того же периода; scheduled events срабатывают по времени `ManualTimeProvider`; `quantlean live stop` завершает алгоритм с `onEndOfAlgorithm`.
+### Phase 7 — step-based live loop in C# (without an external brokerage)
+- LEAN changes: `LiveSynchronizer.cs`, `LiveTradingRealTimeHandler.cs`, `BaseDataExchange.cs`, `DefaultBrokerageMessageHandler.cs`.
+- `NodeLiveDataFeed`, `NodeLiveSynchronizer`, `NodeLiveRealTimeHandler`, `NodeLiveResultHandler`, `NodeLiveSetupHandler`, `NodeApi`, `NodeBrokerageMessageHandler`, `[JSExport] liveStart/liveStep/liveStop/liveSetTime/emitCommand`, a JS factory for custom live data.
+- `BrokerageJsWrapper` for the data part (`AggregationManager` + `pushTicks`), `PaperBrokerage` as execution, `quantlean live deploy --brokerage "Paper Trading" --data-provider-live <module>`.
+- Replay test: `modules/replay.data.ts` reads minute data from `data/` and pushes it with `ManualTimeProvider`; `BasicTemplate` in the live loop with `PaperBrokerage`.
+- Criterion: the replay's trades and statistics match the backtest for the same period; scheduled events fire according to `ManualTimeProvider` time; `quantlean live stop` ends the algorithm with `onEndOfAlgorithm`.
 
-### Фаза 8 — брокер на JS и live-команды
-- База `LeanBrokerage`/`LeanDataProvider`: `MessagePort`, батчинг тиков, `SyncBridge`, DTO, `static options` → динамические флаги CLI (флаг → env → `lean.json` → интерактивный запрос), `--environment` из `lean.json`.
-- `BrokerAdapter` в воркере; `BrokerageJsWrapper` в части ордеров и аккаунта; `NodeLiveSetupHandler` через `SyncBridge`; сверка ордеров после `emitReconnected`; `--live-cash-balance`/`--live-holdings`.
-- Команды `live stop/liquidate/submit-order/cancel-order/update-order/add-security/command` через `command-<id>.json`/`result-<id>.json`; `--detach` с pid-файлом; kill-switch на transport.
-- Эталонный брокер для тестов: paper-брокер на JS поверх реального публичного websocket-стрима котировок (любая биржа с открытым стримом) с имитацией REST-задержек, отказов и обрыва.
-- Критерий: тики доходят до `onData` с задержкой ≤ `live-step-interval`; `marketOrder` → `Submitted` → `Filled` через `emitOrderEvent`; обрыв → `onBrokerageDisconnect`, восстановление → `onBrokerageReconnect` и сверка; таймаут переподключения останавливает алгоритм с runtime error; `quantlean live submit-order` исполняется и возвращает `result-*.json`; падение воркера → kill-switch.
+### Phase 8 — brokerage in JS and live commands
+- The `LeanBrokerage`/`LeanDataProvider` base: `MessagePort`, tick batching, `SyncBridge`, DTOs, `static options` → dynamic CLI flags (flag → env → `lean.json` → interactive prompt), `--environment` from `lean.json`.
+- `BrokerAdapter` in the worker; `BrokerageJsWrapper` for the order and account part; `NodeLiveSetupHandler` via `SyncBridge`; order reconciliation after `emitReconnected`; `--live-cash-balance`/`--live-holdings`.
+- The `live stop/liquidate/submit-order/cancel-order/update-order/add-security/command` commands via `command-<id>.json`/`result-<id>.json`; `--detach` with a pid file; kill-switch on the transport.
+- Reference brokerage for tests: a paper brokerage in JS on top of a real public websocket quote stream (any exchange with an open stream) with simulated REST delays, failures and disconnects.
+- Criterion: ticks reach `onData` with a delay ≤ `live-step-interval`; `marketOrder` → `Submitted` → `Filled` via `emitOrderEvent`; a disconnect → `onBrokerageDisconnect`, recovery → `onBrokerageReconnect` and reconciliation; a reconnection timeout stops the algorithm with a runtime error; `quantlean live submit-order` executes and returns `result-*.json`; a worker crash → kill-switch.
 
-### Фаза 9 — optimize, data generate, data download, build
-- `optimize`: порт Grid/Euler из `QuantConnect.Optimizer` на TS, пул воркеров, `--optimizer-config`, `--constraint`, `--estimate`, результаты в `optimizations/<ts>/` в формате LEAN.
-- `data generate`: `RandomDataGenerator` в wasm через `[JSExport] generateData`.
-- `data download`: `modules/<name>.data.ts` с `getHistory` → `LeanDataWriter` в wasm → zip в `data/`.
-- `build`: `dotnet publish` форка + `ApiGen` → `runtime/`, `config set engine-runtime`.
-- Критерий: `quantlean optimize` на `BasicTemplate` с одним параметром даёт таблицу результатов; сгенерированные данные читаются бэктестом; `data download` с replay-провайдером воспроизводит `data/`.
+### Phase 9 — optimize, data generate, data download, build
+- `optimize`: a port of Grid/Euler from `QuantConnect.Optimizer` to TS, a worker pool, `--optimizer-config`, `--constraint`, `--estimate`, results in `optimizations/<ts>/` in LEAN format.
+- `data generate`: `RandomDataGenerator` in wasm via `[JSExport] generateData`.
+- `data download`: `modules/<name>.data.ts` with `getHistory` → `LeanDataWriter` in wasm → zips into `data/`.
+- `build`: `dotnet publish` of the fork + `ApiGen` → `runtime/`, `config set engine-runtime`.
+- Criterion: `quantlean optimize` on `BasicTemplate` with one parameter produces a results table; generated data is read by a backtest; `data download` with the replay provider reproduces `data/`.
 
-### Фаза 10 — дистрибутив
-- `npm pack` → тарбол; `npm install -g` даёт `quantlean`. `runtime/` собирается `quantlean build` на машине разработчика пакета; бандл платформонезависим — собранный на Linux работает на macOS/Windows.
-- AOT-сборка как default, интерпретатор — `--debug local-platform`.
-- Критерий: `npm install -g` + `quantlean init/create-project/backtest/live deploy` работают на чистых Linux/macOS/Windows без .NET SDK.
-
----
-
-## 10. Риски и ограничения
-
-- **Скорость.** Интерпретатор Mono на порядок медленнее JIT; AOT сокращает разрыв до кратного. Каждый `this.xxx(...)` из TS — маршалинг на границе; горячие пути держать в C#-индикаторах/консолидаторах. Замер — в фазе 2.
-- **Память.** 4 ГБ на wasm-экземпляр. Большие universe на минутках — несколько воркеров.
-- **Однопоточность wasm.** Бэктест — один синхронный вызов в воркере. В live шаг и `onData` исполняются целиком; входящие события копятся в `MessagePort` — не теряются, но задерживаются; `this.history()` через `SyncBridge` блокирует воркер. Паузы GC Mono — stop-the-world, миллисекунды. HFT — нет; секундные/минутные стратегии — да.
-- **Экспериментальные потоки .NET 10** не используются как основа.
-- **Синхронные запросы к брокеру** (`getCashBalance`/`getAccountHoldings`/`getOpenOrders`/`getHistory`/`lookupSymbols`) блокируют engine-воркер; transport обязан отвечать из зеркала, где возможно.
-- **Переподключения и состояние.** Зеркало состояния — ответственность брокера; движок сверяет открытые ордера после `emitReconnected`; fill, пришедший во время обрыва, должен прийти событием после восстановления.
-- **Точность.** `decimal` → `double`. При необходимости — строковый канал.
-- **DataFrame.** `History` в TS — массив баров/колонки; pandas-код переписывается вручную.
-- **Загрузчик через Babel+eval.** Как и в `@backtest-kit/cli`: стеки ошибок требуют source map (включается в транспиляции); ESM-only зависимости из `node_modules` грузятся через `config/alias.config` с async-фабрикой; top-level `await` в точке входа не поддерживается (точка входа — класс, не скрипт).
-- **Совместимость с lean-cli — по грамматике, не по исполнению.** Нет Docker-образов и Jupyter; `research` — REPL; `report` — своя HTML-реализация; брокеры QC не переносятся — каждый пишется на JS по контракту `LeanBrokerage`.
-- **Reflection.Emit** (fasterflect, CloneExtensions, protobuf-net) — работает в интерпретаторе; под AOT интерпретируется. Trimming откладывается; бандл — десятки МБ.
-- **Globalization/таймзоны.** ICU и TZDB увеличивают бандл; `InvariantGlobalization=true` требует проверки парсинга в LEAN. `DateTime.UtcNow` — часы хоста.
-- **Утечки handle'ов.** `FinalizationRegistry` недетерминирован; для долгих live-сессий — явный `dispose()` на тяжёлых объектах и счётчик живых handle'ов.
-- **Версии инструментов.** `dotnet.js` и формат ассетов меняются между мажорными версиями .NET; `global.json` фиксирует patch-версию .NET 10 SDK.
+### Phase 10 — distribution
+- `npm pack` → tarball; `npm install -g` provides `quantlean`. `runtime/` is built with `quantlean build` on the package developer's machine; the bundle is platform-independent — one built on Linux works on macOS/Windows.
+- The AOT build as the default, the interpreter — `--debug local-platform`.
+- Criterion: `npm install -g` + `quantlean init/create-project/backtest/live deploy` work on clean Linux/macOS/Windows without the .NET SDK.
 
 ---
 
-## 11. Структура репозитория (ветка `node` форка)
+## 10. Risks and limitations
+
+- **Speed.** The Mono interpreter is an order of magnitude slower than JIT; AOT narrows the gap to a small multiple. Every `this.xxx(...)` from TS is marshaling at the boundary; keep hot paths in C# indicators/consolidators. Measurement is in phase 2.
+- **Memory.** 4 GB per wasm instance. Large universes on minute data — several workers.
+- **Single-threaded wasm.** A backtest is one synchronous call in a worker. In live, the step and `onData` execute in full; incoming events accumulate in the `MessagePort` — they are not lost but delayed; `this.history()` via `SyncBridge` blocks the worker. Mono GC pauses are stop-the-world, milliseconds. HFT — no; second/minute strategies — yes.
+- **Experimental .NET 10 threads** are not used as the foundation.
+- **Synchronous requests to the brokerage** (`getCashBalance`/`getAccountHoldings`/`getOpenOrders`/`getHistory`/`lookupSymbols`) block the engine worker; the transport must answer from the mirror where possible.
+- **Reconnections and state.** The state mirror is the brokerage's responsibility; the engine reconciles open orders after `emitReconnected`; a fill that arrived during a disconnect must arrive as an event after recovery.
+- **Precision.** `decimal` → `double`. A string channel if necessary.
+- **DataFrame.** `History` in TS is an array of bars/columns; pandas code is rewritten by hand.
+- **Loader via Babel+eval.** As in `@backtest-kit/cli`: error stacks require source maps (enabled in transpilation); ESM-only dependencies from `node_modules` are loaded via `config/alias.config` with an async factory; top-level `await` in the entry point is not supported (the entry point is a class, not a script).
+- **Compatibility with lean-cli — by grammar, not by execution.** No Docker images or Jupyter; `research` is a REPL; `report` is its own HTML implementation; QC brokerages are not ported — each is written in JS against the `LeanBrokerage` contract.
+- **Reflection.Emit** (fasterflect, CloneExtensions, protobuf-net) — works in the interpreter; under AOT it is interpreted. Trimming is postponed; the bundle is tens of MB.
+- **Globalization/time zones.** ICU and TZDB enlarge the bundle; `InvariantGlobalization=true` requires checking parsing in LEAN. `DateTime.UtcNow` is the host clock.
+- **Handle leaks.** `FinalizationRegistry` is non-deterministic; for long live sessions — an explicit `dispose()` on heavy objects and a counter of live handles.
+- **Tool versions.** `dotnet.js` and the asset format change between major .NET versions; `global.json` pins the patch version of the .NET 10 SDK.
+
+---
+
+## 11. Repository structure (the fork's `node` branch)
 
 ```
-Lean/                       # форк, тег node-base = b07eecfc
-  Common/ Algorithm/ Engine/ Brokerages/ ...   # ядро с точечными правками под wasm, без Python
-  Lean.Node/                # C#-проект browser-wasm
+Lean/                       # fork, tag node-base = b07eecfc
+  Common/ Algorithm/ Engine/ Brokerages/ ...   # the core with targeted changes for wasm, without Python
+  Lean.Node/                # C# browser-wasm project
     Bridge/ObjectRegistry.cs Marshal.cs MemberResolver.cs Exports.cs Imports.cs
     Wrappers/AlgorithmJsWrapper.cs BaseJsWrapper.cs <Model>JsWrapper.cs JsIndicator.cs JsData.cs JsConsolidator.cs
     Providers/NodeDataProvider.cs NodeObjectStore.cs NodeLogHandler.cs NodeResultHandler.cs NodeSetupHandler.cs NodeApi.cs
@@ -521,8 +521,8 @@ Lean/                       # форк, тег node-base = b07eecfc
          NodeLiveResultHandler.cs NodeLiveSetupHandler.cs NodeBrokerageMessageHandler.cs StepDataExchange.cs LiveExports.cs CommandExports.cs
     Tools/DataGeneratorExports.cs
     Lean.Node.csproj        # browser-wasm, WasmFilesToIncludeInFileSystem=Data/**
-  tools/ApiGen/             # генератор types/globals.d.ts + api-manifest.json
-  quantlean/                  # npm-пакет quantlean
+  tools/ApiGen/             # generator of types/globals.d.ts + api-manifest.json
+  quantlean/                  # npm package quantlean
     package.json
     bin/quantlean.mjs
     lib/cli/<command>.mjs   # init create-project delete-project backtest live/* research optimize report logs config object-store library data/* build
@@ -532,7 +532,7 @@ Lean/                       # форк, тег node-base = b07eecfc
     types/globals.d.ts live.d.ts
     api-manifest.json
     sample-data/
-    runtime/                # артефакт dotnet publish (в git не хранится)
-    tests/parity/<name>/    # порты Algorithm.Python как lean-cli-проекты с ожидаемой статистикой
+    runtime/                # dotnet publish artifact (not stored in git)
+    tests/parity/<name>/    # ports of Algorithm.Python as lean-cli projects with expected statistics
     tests/live/replay.test.mjs mock-exchange.test.mjs commands.test.mjs
 ```

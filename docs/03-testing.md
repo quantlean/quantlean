@@ -1,110 +1,110 @@
-# Разработка через тесты
+# Test-driven development
 
-## Принцип
+## Principle
 
-Эталон правильности — сам LEAN. В репозитории LEAN есть готовый регрессионный корпус, и порт обязан его проходить:
+The reference for correctness is LEAN itself. The LEAN repository has a ready-made regression corpus, and the port must pass it:
 
-1. **`Algorithm.CSharp/*.cs`** — 788 регрессионных алгоритмов (на коммите `b07eecfc`; в PLAN.md указано 727 — цифра устарела). Каждый реализует `IRegressionAlgorithmDefinition` (`Common/Interfaces/IRegressionAlgorithmDefinition.cs`):
-   `ExpectedStatistics` (словарь «Total Orders», «Sharpe Ratio», «End Equity», …), `Languages`, `DataPoints`, `AlgorithmHistoryDataPoints`, `AlgorithmStatus`, `CanRunLocally`, `CustomConfigurations`. Пример: `Algorithm.CSharp/BasicTemplateAlgorithm.cs:93`.
-2. **`Algorithm.Python/*.py`** — Python-версии. Ожидаемой статистики в них нет: у 344 C#-алгоритмов в `Languages` указан `Language.Python`, и одноимённый `.py` обязан дать те же `ExpectedStatistics` из C#-файла. Пара «`X.cs` + `X.py`» — готовый эталон для порта на TypeScript: числа берутся из C#, код переносится с Python (правила переноса — PLAN.md §8).
-3. **Харнес в `Tests/`:** `Tests/RegressionTests.cs` собирает все алгоритмы по языкам (`GetRegressionTestParameters`), для каждого вызывает `AlgorithmRunner.RunLocalBacktest(...)` (`Tests/AlgorithmRunner.cs`), который сравнивает фактическую статистику с ожидаемой построчно (строковое сравнение, `AssertAlgorithmState`), а тест дополнительно сверяет `DataPoints` и `AlgorithmHistoryDataPoints` (если не `-1`). Данные — папка `Data/` репозитория.
+1. **`Algorithm.CSharp/*.cs`** — 788 regression algorithms (at commit `b07eecfc`; PLAN.md says 727 — that figure is outdated). Each implements `IRegressionAlgorithmDefinition` (`Common/Interfaces/IRegressionAlgorithmDefinition.cs`):
+   `ExpectedStatistics` (a dictionary of "Total Orders", "Sharpe Ratio", "End Equity", …), `Languages`, `DataPoints`, `AlgorithmHistoryDataPoints`, `AlgorithmStatus`, `CanRunLocally`, `CustomConfigurations`. Example: `Algorithm.CSharp/BasicTemplateAlgorithm.cs:93`.
+2. **`Algorithm.Python/*.py`** — the Python versions. They carry no expected statistics: 344 C# algorithms list `Language.Python` in `Languages`, and the `.py` of the same name must produce the same `ExpectedStatistics` as the C# file. The pair "`X.cs` + `X.py`" is a ready-made reference for a port to TypeScript: the numbers come from C#, the code is carried over from Python (porting rules — PLAN.md §8).
+3. **The harness in `Tests/`:** `Tests/RegressionTests.cs` collects all algorithms by language (`GetRegressionTestParameters`) and for each calls `AlgorithmRunner.RunLocalBacktest(...)` (`Tests/AlgorithmRunner.cs`), which compares the actual statistics with the expected ones line by line (string comparison, `AssertAlgorithmState`), and the test additionally checks `DataPoints` and `AlgorithmHistoryDataPoints` (unless `-1`). The data is the repository's `Data/` folder.
 
-Этот харнес перенесён на vitest один в один. Любое изменение в движке/мосте/CLI проверяется прогоном корпуса; порт стратегии на TS считается готовым, когда её статистика совпадает с C#-эталоном.
+This harness has been carried over to vitest one to one. Any change in the engine/bridge/CLI is verified by a run of the corpus; a strategy port to TS is considered done when its statistics match the C# reference.
 
-## Что перенесено
+## What was carried over
 
 | LEAN (`Tests/`) | quantlean |
 |---|---|
-| `GetRegressionTestParameters` (рефлексия по `Algorithm.CSharp`) | `[JSExport] RegressionCatalog()` (`Lean.Node/Testing/RegressionCatalog.cs`) → `scripts/gen-regression-catalog.mjs` → **`tests/regression/catalog.json`** (788 записей; генерируется из сборок, обрабатывает наследование определений). Перед инстанцированием инициализируются map/factor-провайдеры, как в `TestGlobals.Initialize()`: конструкторы алгоритмов создают `Symbol`. |
-| `AlgorithmRunner.RunLocalBacktest` | `tests/regression/helpers.mjs: runRegressionCase()` — конфиг как в раннере: `setup-handler` → `NodeSetupHandler`, `result-handler` → `Testing.RegressionResultHandler` (`RunResultsAnalysis=false`, фиксирует runtime error), `data-monitor` → `NullDataMonitor`, `fundamental-data-provider` → `TestFundamentalDataProvider`, плюс `CustomConfigurations` алгоритма. Запуск — `lib/engine/backtest.mjs` в отдельном `worker_thread`, один wasm на прогон. |
-| `AssertAlgorithmState` | `compareRun()` — статус, `hasRuntimeError` при ожидаемом `Completed`, каждый ключ `ExpectedStatistics` строкой (нормализация `-0`→`0`), `DataPoints`, `AlgorithmHistoryDataPoints`. `OrderListHash` не сверяется: C#-харнес считает его по собственному логу ордеров. |
-| `RegressionTests.AlgorithmStatisticsRegression` для `Language.CSharp` | **`tests/regression/csharp.test.mjs`** — доказывает верность самого порта движка (алгоритм на C#, движок в wasm) |
-| то же для `Language.Python` | **`tests/regression/typescript.test.mjs`** (фаза 3+) — для каждой пары `X.cs + X.py` запускается `tests/parity/X/main.ts`, ожидания из C# |
+| `GetRegressionTestParameters` (reflection over `Algorithm.CSharp`) | `[JSExport] RegressionCatalog()` (`Lean.Node/Testing/RegressionCatalog.cs`) → `scripts/gen-regression-catalog.mjs` → **`tests/regression/catalog.json`** (788 entries; generated from the assemblies, handles inheritance of definitions). Before instantiation the map/factor providers are initialized, as in `TestGlobals.Initialize()`: algorithm constructors create `Symbol`s. |
+| `AlgorithmRunner.RunLocalBacktest` | `tests/regression/helpers.mjs: runRegressionCase()` — config as in the runner: `setup-handler` → `NodeSetupHandler`, `result-handler` → `Testing.RegressionResultHandler` (`RunResultsAnalysis=false`, records the runtime error), `data-monitor` → `NullDataMonitor`, `fundamental-data-provider` → `TestFundamentalDataProvider`, plus the algorithm's `CustomConfigurations`. Launch — `lib/engine/backtest.mjs` in a separate `worker_thread`, one wasm per run. |
+| `AssertAlgorithmState` | `compareRun()` — status, `hasRuntimeError` when `Completed` is expected, each `ExpectedStatistics` key as a string (normalizing `-0`→`0`), `DataPoints`, `AlgorithmHistoryDataPoints`. `OrderListHash` is not checked: the C# harness computes it from its own order log. |
+| `RegressionTests.AlgorithmStatisticsRegression` for `Language.CSharp` | **`tests/regression/csharp.test.mjs`** — proves the correctness of the engine port itself (algorithm in C#, engine in wasm) |
+| the same for `Language.Python` | **`tests/regression/typescript.test.mjs`** (Phase 3+) — for each pair `X.cs + X.py`, `tests/parity/X/main.ts` is run, expectations from C# |
 
-## Как запускать
+## How to run
 
 ```bash
-npm run catalog                                   # пересобрать tests/regression/catalog.json (после смены коммита upstream)
-npm test                                          # QC_REGRESSION=smoke — 20 представительных алгоритмов
-QC_REGRESSION=all npm test                        # весь корпус (768 локально запускаемых)
-QC_REGRESSION=python npm test                     # только алгоритмы с Python-двойником (344)
+npm run catalog                                   # rebuild tests/regression/catalog.json (after changing the upstream commit)
+npm test                                          # QC_REGRESSION=smoke — 20 representative algorithms
+QC_REGRESSION=all npm test                        # the whole corpus (768 locally runnable)
+QC_REGRESSION=python npm test                     # only algorithms with a Python twin (344)
 QC_REGRESSION=BasicTemplateAlgorithm,HistoryAlgorithm npm test
 QC_REGRESSION='/Option.*Regression/' npm test
-QC_JOBS=4 ...                                     # параллельных воркеров движка (по умолчанию min(cpu, 8))
-QC_INCLUDE_KNOWN=1 ...                            # запускать и алгоритмы из known-failures.json
+QC_JOBS=4 ...                                     # parallel engine workers (default min(cpu, 8))
+QC_INCLUDE_KNOWN=1 ...                            # also run algorithms from known-failures.json
 ```
 
-Артефакты каждого прогона: `tests/.runs/<lang>/<Name>/` — `engine.log` (лог движка), `packets.json` (пакеты, кроме результата), `verdict.json` (вердикт и расхождения), `config` (конфиг, переданный движку) и файлы результата LEAN (`<Name>.json`, `-order-events.json`, `-log.txt`).
+Artifacts of each run: `tests/.runs/<lang>/<Name>/` — `engine.log` (engine log), `packets.json` (packets, except the result), `verdict.json` (verdict and divergences), `config` (the config passed to the engine) and the LEAN result files (`<Name>.json`, `-order-events.json`, `-log.txt`).
 
-`QC_SHARD=i/n` (оба набора регрессии) — i-я из n детерминированных частей выборки (сортировка по имени, по кругу): так CI гонит весь корпус параллельными job, не урезая его ([12-distribution.md](12-distribution.md)).
+`QC_SHARD=i/n` (both regression suites) — the i-th of n deterministic parts of the selection (sorted by name, round-robin): this is how CI runs the whole corpus in parallel jobs without trimming it ([12-distribution.md](12-distribution.md)).
 
-## TypeScript-порты (`tests/regression/typescript.test.mjs`)
+## TypeScript ports (`tests/regression/typescript.test.mjs`)
 
-Аналог ветки `Language.Python` в `RegressionTests.cs`: для каждой папки `tests/parity/<Name>/main.ts` берётся запись каталога `<Name>` и её `ExpectedStatistics` из C#; алгоритм исполняется через мост (`lib/engine/algorithm-loader.mjs`), сравнение — тем же `compareRun`. Порт — перевод `Algorithm.Python/<Name>.py` по таблице PLAN.md §8 и дополнениям в 06-bridge.md. Запуск: `node_modules/.bin/vitest run tests/regression/typescript.test.mjs` (`QC_REGRESSION=Name1,Name2`, `QC_BRIDGE_TRACE=1` для диагностики перегрузок). Артефакты — `tests/.runs/typescript/<Name>/`.
+The counterpart of the `Language.Python` branch in `RegressionTests.cs`: for each folder `tests/parity/<Name>/main.ts`, the catalog entry `<Name>` and its `ExpectedStatistics` from C# are taken; the algorithm is executed through the bridge (`lib/engine/algorithm-loader.mjs`), the comparison is the same `compareRun`. A port is a translation of `Algorithm.Python/<Name>.py` by the table in PLAN.md §8 and the addenda in 06-bridge.md. Run: `node_modules/.bin/vitest run tests/regression/typescript.test.mjs` (`QC_REGRESSION=Name1,Name2`, `QC_BRIDGE_TRACE=1` for overload diagnostics). Artifacts — `tests/.runs/typescript/<Name>/`.
 
-Порты с JS-подклассами (06-bridge.md): `AddAlphaModelAlgorithm` (`extends AlphaModel`), `CustomDataRegressionAlgorithm` (`extends JsData`, удалённый CSV), `CustomWarmUpPeriodIndicatorAlgorithm` (`extends JsIndicator`, в т.ч. `warmUpIndicator` и 360 точек истории) — статистика совпадает с C# по всем ключам.
+Ports with JS subclasses (06-bridge.md): `AddAlphaModelAlgorithm` (`extends AlphaModel`), `CustomDataRegressionAlgorithm` (`extends JsData`, remote CSV), `CustomWarmUpPeriodIndicatorAlgorithm` (`extends JsIndicator`, including `warmUpIndicator` and 360 history points) — the statistics match C# on all keys.
 
-Как порты появляются (черновик транслятором → `tsc` → прогон → правка) и чем корпус отличается от ручных портов — [08-parity-corpus.md](08-parity-corpus.md). `tsconfig.json` в корне включает `tests/parity/**`, так что `node_modules/.bin/tsc -p tsconfig.json` — первый фильтр для всего корпуса (0 ошибок обязательно до прогона).
+How ports come to be (a draft by the translator → `tsc` → run → fix) and how the corpus differs from hand-written ports — [08-parity-corpus.md](08-parity-corpus.md). The root `tsconfig.json` includes `tests/parity/**`, so `node_modules/.bin/tsc -p tsconfig.json` is the first filter for the whole corpus (0 errors is mandatory before a run).
 
-`tests/bridge/bridge.test.mjs` — поведение моста, которое статистикой не проверить (исключение из JS → `RuntimeError` с текстом ошибки), на fixtures из `tests/bridge/fixtures/`. `HandleLifetimeAlgorithm` (5 дней SPY minute, `backtest-step-slices: 250`) проверяет время жизни handle'ов ([ADR-25](02-architecture-decisions.md)): после бэктеста живых handle'ов меньше четверти созданных прокси (без освобождения между шагами их было бы столько же, сколько прокси), а удержанный стратегией бар первого среза валиден в `onEndOfAlgorithm`; итог бэктеста с JS-алгоритмом содержит `steps`, `slices`, `createdProxies`, `liveHandles`.
+`tests/bridge/bridge.test.mjs` — bridge behavior that statistics cannot verify (an exception from JS → `RuntimeError` with the error text), on fixtures from `tests/bridge/fixtures/`. `HandleLifetimeAlgorithm` (5 days of SPY minute, `backtest-step-slices: 250`) checks handle lifetime ([ADR-25](02-architecture-decisions.md)): after the backtest, live handles are fewer than a quarter of the proxies created (without releasing between steps there would be as many as proxies), and a bar of the first slice retained by the strategy is valid in `onEndOfAlgorithm`; the backtest result with a JS algorithm contains `steps`, `slices`, `createdProxies`, `liveHandles`.
 
-`tests/bridge/http.test.mjs` — HTTP из wasm: синхронный помощник (`requestSync`: GET/POST, статусы ошибок как ответы, сетевые ошибки и таймауты как исключения, выживание воркера), `downloadSync` (basic-auth, пустое тело + строка лога при ошибке), `HttpClient.SendAsync(...).Result` через `NodeHttpHandler` (экспорт `TestHttp`), `TestDownload`, managed SHA3-256 против `node:crypto`, и `this.download(...)` из стратегии в engine-воркере. Эхо-сервер живёт в отдельном потоке (`tests/bridge/helpers/echo-server.mjs`): поток, ждущий ответ, заблокирован `Atomics.wait`. Fixture `CustomConsolidatorAlgorithm.ts` (порт `CustomConsolidatorRegressionAlgorithm.py`, у которого нет C#-эталона) проверяет три способа собрать консолидатор: число баров каждого (6 дневных в 15:10, 3 двухдневных, 41 часовой, 1 пятидневный), SMA на кастомном консолидаторе, окно `JsConsolidator`, ордера.
+`tests/bridge/http.test.mjs` — HTTP from wasm: the synchronous helper (`requestSync`: GET/POST, error statuses as responses, network errors and timeouts as exceptions, worker survival), `downloadSync` (basic auth, empty body + a log line on error), `HttpClient.SendAsync(...).Result` through `NodeHttpHandler` (the `TestHttp` export), `TestDownload`, managed SHA3-256 against `node:crypto`, and `this.download(...)` from a strategy in the engine worker. The echo server lives in a separate thread (`tests/bridge/helpers/echo-server.mjs`): the thread waiting for the response is blocked by `Atomics.wait`. The fixture `CustomConsolidatorAlgorithm.ts` (a port of `CustomConsolidatorRegressionAlgorithm.py`, which has no C# reference) checks three ways to assemble a consolidator: the number of bars of each (6 daily at 15:10, 3 two-day, 41 hourly, 1 five-day), an SMA on a custom consolidator, the `JsConsolidator` window, orders.
 
-## Стабильный рантайм для длинных прогонов
+## A stable runtime for long runs
 
-`dotnet publish` переписывает `AppBundle` на месте; воркеры, стартующие в этот момент, падают на загрузке `dotnet.js` (первый полный прогон дал 488 ложных `Crashed`). Для длинных прогонов рантайм копируется (`cp -r lean/Lean.Node/bin/Release/net10.0/browser-wasm/AppBundle tests/.runs/runtime-snapshot`) и указывается через `QUANTLEAN_RUNTIME=…/runtime-snapshot`; сборка продолжается независимо.
+`dotnet publish` rewrites `AppBundle` in place; workers starting at that moment fail while loading `dotnet.js` (the first full run produced 488 false `Crashed`). For long runs the runtime is copied (`cp -r lean/Lean.Node/bin/Release/net10.0/browser-wasm/AppBundle tests/.runs/runtime-snapshot`) and pointed to via `QUANTLEAN_RUNTIME=…/runtime-snapshot`; the build continues independently.
 
-## Конфигурация прогона
+## Run configuration
 
-Харнес повторяет `AlgorithmRunner.RunLocalBacktest`: `RegressionResultHandler` (без `ResultsAnalyzer`), `NullDataMonitor`, `TestFundamentalDataProvider`, `regression-test: true`, `debug-mode: true`, `customConfigurations` алгоритма поверх. Параметры алгоритма — `{"ema-fast": 10, "ema-slow": 20}` из `Launcher/config.json` (на них опирается `ParameterizedAlgorithm`). Удалённые кастомные данные (`CustomDataRegressionAlgorithm`, `ConsolidateRegressionAlgorithm` и др.) качаются с внешних URL через хост (ADR-7) и кэшируются в `./cache/data` — прогон требует сети при первом запуске.
+The harness mirrors `AlgorithmRunner.RunLocalBacktest`: `RegressionResultHandler` (without `ResultsAnalyzer`), `NullDataMonitor`, `TestFundamentalDataProvider`, `regression-test: true`, `debug-mode: true`, the algorithm's `customConfigurations` on top. Algorithm parameters — `{"ema-fast": 10, "ema-slow": 20}` from `Launcher/config.json` (`ParameterizedAlgorithm` relies on them). Remote custom data (`CustomDataRegressionAlgorithm`, `ConsolidateRegressionAlgorithm` and others) is downloaded from external URLs through the host (ADR-7) and cached in `./cache/data` — the run needs network access on the first launch.
 
-Рабочий каталог: харнес LEAN запускается из `Tests/bin/<Configuration>`, и несколько алгоритмов на это опираются (`FillForwardStrictEndTime*RegressionAlgorithm` читают `../../TestData/<Name>.zip`, `PersistentCustomDataUniverseRegressionAlgorithm` — `../../../Tests/TestData/daily-stock-picker-backtest.csv`). NODERAWFS разрешает относительные пути от `process.cwd()`, поэтому `runRegressionCase` делает `process.chdir(lean/upstream/Tests/bin/Debug)` (vitest по умолчанию использует пул `forks`, где `chdir` разрешён); все остальные пути харнеса абсолютные, кэш загрузок закреплён `cache-location` = `<repo>/cache`.
+Working directory: the LEAN harness runs from `Tests/bin/<Configuration>`, and several algorithms rely on that (`FillForwardStrictEndTime*RegressionAlgorithm` read `../../TestData/<Name>.zip`, `PersistentCustomDataUniverseRegressionAlgorithm` — `../../../Tests/TestData/daily-stock-picker-backtest.csv`). NODERAWFS resolves relative paths from `process.cwd()`, so `runRegressionCase` does `process.chdir(lean/upstream/Tests/bin/Debug)` (vitest uses the `forks` pool by default, where `chdir` is allowed); all other harness paths are absolute, the download cache is pinned with `cache-location` = `<repo>/cache`.
 
-Поиск алгоритма по имени: `Composer` видит только публичные типы, а `Loader` LEAN перебирает `Assembly.GetTypes()`, поэтому `NodeSetupHandler` после `Composer` ищет и среди `internal`-классов (`WarmupMinuteResolutionRegressionAlgorithm`, `BacktestingBrokerageRegressionAlgorithm`).
+Algorithm lookup by name: `Composer` sees only public types, while LEAN's `Loader` iterates `Assembly.GetTypes()`, so `NodeSetupHandler`, after `Composer`, also searches among `internal` classes (`WarmupMinuteResolutionRegressionAlgorithm`, `BacktestingBrokerageRegressionAlgorithm`).
 
-Артефакты каждого кейса — в `tests/.runs/<lang>/<Name>/`: `engine.log` (все строки лога LEAN), `packets.json`, `verdict.json` (список расхождений), `config`, результат бэктеста `<Name>.json`.
+Artifacts of each case are in `tests/.runs/<lang>/<Name>/`: `engine.log` (all LEAN log lines), `packets.json`, `verdict.json` (list of divergences), `config`, the backtest result `<Name>.json`.
 
-## Известные расхождения
+## Known divergences
 
-`tests/regression/known-failures.json` — `{ "CSharp": { "Name": "причина" }, "TypeScript": {...} }`. Алгоритмы из списка по умолчанию помечаются `skip` с причиной в имени теста, чтобы прогон оставался зелёным, а пробелы — видимыми. Правило: запись добавляется только с диагнозом (почему расходится, что нужно для исправления) и удаляется, как только тест проходит.
+`tests/regression/known-failures.json` — `{ "CSharp": { "Name": "reason" }, "TypeScript": {...} }`. Algorithms from the list are marked `skip` by default with the reason in the test name, so that the run stays green and the gaps stay visible. Rule: an entry is added only with a diagnosis (why it diverges, what is needed to fix it) and removed as soon as the test passes.
 
-## Таймауты и зависания
+## Timeouts and hangs
 
-Таймаут одного кейса — 25 минут (`runRegressionCase`), теста vitest — 30. По завершении воркер движка всегда уничтожается (`worker.terminate()`): таймеры LEAN в однопоточном wasm иначе держат процесс живым.
+The timeout of one case is 25 minutes (`runRegressionCase`), of a vitest test — 30. On completion the engine worker is always destroyed (`worker.terminate()`): otherwise LEAN timers in single-threaded wasm keep the process alive.
 
-## Тесты CLI и загрузчика (`npm run test:cli`, `tests/cli/`)
+## CLI and loader tests (`npm run test:cli`, `tests/cli/`)
 
-- `args.test.mjs` — парсер команд без побочных эффектов (мс).
-- `client-loader.test.mjs` — ClientLoader на fixtures `tests/cli/fixtures/workspace` с библиотекой-заглушкой вместо wasm: `.env`, `config/*.config.ts`, алиасы папок, циклы, TSX, выбор класса стратегии, варианты разрешения имени файла (`.js`→`.ts`, barrel-index, `.mjs/.cjs`) и Node-хук `require` для `.ts` (мс).
-- `cli.test.mjs` — реальный движок во временной папке (`fs.mkdtemp`), `QUANTLEAN_HOME` указывает на временный каталог, чтобы не трогать `~/.quantlean`; сценарий приёмки фазы 5 целиком, ~30 с. Тесты файла зависят друг от друга по порядку (init → create-project → backtest → logs), поэтому запускать файл целиком, а не `-t`.
-- Если `--debug inspector`-тест падает с текстом статистики вместо `Debugger listening` — порт 9229 занят зависшим `process-host.mjs` от предыдущего прерванного запуска: `pkill -f process-host.mjs`.
+- `args.test.mjs` — the command parser without side effects (ms).
+- `client-loader.test.mjs` — ClientLoader on the fixtures `tests/cli/fixtures/workspace` with a stub library instead of wasm: `.env`, `config/*.config.ts`, folder aliases, cycles, TSX, strategy class selection, file name resolution variants (`.js`→`.ts`, barrel index, `.mjs/.cjs`) and the Node `require` hook for `.ts` (ms).
+- `cli.test.mjs` — the real engine in a temporary folder (`fs.mkdtemp`), `QUANTLEAN_HOME` points to a temporary folder so as not to touch `~/.quantlean`; the whole Phase 5 acceptance scenario, ~30 s. The file's tests depend on each other in order (init → create-project → backtest → logs), so run the file as a whole, not with `-t`.
+- If the `--debug inspector` test fails with statistics text instead of `Debugger listening` — port 9229 is held by a hung `process-host.mjs` from a previous interrupted run: `pkill -f process-host.mjs`.
 
-## Тесты live-контура (`npm run test:live`, `tests/live/`)
+## Live loop tests (`npm run test:live`, `tests/live/`)
 
-- `replay.test.mjs`, фикстура `tests/live/fixtures/replay-project` (`main.ts` — `ReplayParity`, `modules/replay.data.ts` — провайдер replay на ручных часах). Две части:
-  1. Паритет через API движка (`runEngineJob`): бэктест 2013-10-07…11 и live-replay того же периода параллельно в двух воркерах. Сравниваются строки `Debug` стратегии: `Fill <id> <utc> <qty> @ <price> fee=<fee>` (11 штук), `Scheduled <time> price=<price>` (5), `End <time> equity= cash= fees= qty=`. Плюс `Total Orders` из status-файла `<id>.json`, пакеты `OrderEvent`/`LiveResult`, `<id>-log.txt`.
-  2. CLI во временном workspace (`quantlean init`, копия фикстуры): `live stop` без деплоя — ошибка; `live deploy --brokerage "Paper Trading" --data-provider-live replay -d` с `QC_REPLAY_HOLD=1` и `QC_REPLAY_END=2013-10-08` (замороженные часы после последнего бара), затем `live submit-order`, `live liquidate`, `live command` (AddSecurityCommand) и `live stop` через файлы команд; проверяется `result-*.json`, `End 2013-10-08T16:00:00` в логе (`onEndOfAlgorithm` по ручным часам), исчезновение `pid`, статистика в `detached.log`; `logs --live`.
-- Время: ~50 с на 4 CPU (replay 5 дней SPY minute — 4583 слота баров, 4619 шагов, ~15 с). Переменные провайдера: `QC_REPLAY_START`, `QC_REPLAY_END` (UTC-полночь календарного дня биржи), `QC_REPLAY_HOLD`.
-- `afterAll` убивает отвязанный процесс движка, если `pid` остался, — иначе он держал бы workspace.
-- `brokerage.test.mjs` (фаза 8), фикстура `tests/live/fixtures/sim-project` (`main.ts` — `SimLive` на тиках BTCUSD, `modules/sim.brokerage.ts` — симулятор биржи в transport-воркере). API: сценарий `disconnect:3500:1000` за 7 с — Submitted/Filled market-ордера, Submitted/UpdateSubmitted/Canceled limit-ордера, `BrokerageDisconnect`/`BrokerageReconnect`, латентность тиков (медиана ≤ шаг + 50 мс, максимум ≤ 2.5 с), `Total Orders` = 2; `disconnect:1500:never` с дедлайном 2 с → runtime error; `connect()` с ошибкой → деплой не стартует. CLI: `--help` с флагами брокера, `deploy --brokerage "Sim Exchange" -d`, `submit-order` Crypto/coinbase, `cancel-order`, `stop`. ~35 с.
-- `bridge-unit.test.mjs` — SyncBridge между двумя потоками (ответ, ошибка, таймаут, пропуск просроченного ответа) и kill switch `LeanBrokerage` (cancel + liquidate) без движка.
+- `replay.test.mjs`, fixture `tests/live/fixtures/replay-project` (`main.ts` — `ReplayParity`, `modules/replay.data.ts` — a replay provider on a manual clock). Two parts:
+  1. Parity through the engine API (`runEngineJob`): a backtest of 2013-10-07…11 and a live replay of the same period in parallel in two workers. The strategy's `Debug` lines are compared: `Fill <id> <utc> <qty> @ <price> fee=<fee>` (11 of them), `Scheduled <time> price=<price>` (5), `End <time> equity= cash= fees= qty=`. Plus `Total Orders` from the status file `<id>.json`, the `OrderEvent`/`LiveResult` packets, `<id>-log.txt`.
+  2. The CLI in a temporary workspace (`quantlean init`, a copy of the fixture): `live stop` without a deployment — an error; `live deploy --brokerage "Paper Trading" --data-provider-live replay -d` with `QC_REPLAY_HOLD=1` and `QC_REPLAY_END=2013-10-08` (the clock frozen after the last bar), then `live submit-order`, `live liquidate`, `live command` (AddSecurityCommand) and `live stop` through command files; checked are `result-*.json`, `End 2013-10-08T16:00:00` in the log (`onEndOfAlgorithm` by the manual clock), the disappearance of `pid`, the statistics in `detached.log`; `logs --live`.
+- Time: ~50 s on 4 CPUs (replay of 5 days of SPY minute — 4583 bar slots, 4619 steps, ~15 s). Provider variables: `QC_REPLAY_START`, `QC_REPLAY_END` (UTC midnight of the exchange's calendar day), `QC_REPLAY_HOLD`.
+- `afterAll` kills the detached engine process if `pid` is left over — otherwise it would hold the workspace.
+- `brokerage.test.mjs` (Phase 8), fixture `tests/live/fixtures/sim-project` (`main.ts` — `SimLive` on BTCUSD ticks, `modules/sim.brokerage.ts` — an exchange simulator in the transport worker). API: the `disconnect:3500:1000` scenario in 7 s — Submitted/Filled market order, Submitted/UpdateSubmitted/Canceled limit order, `BrokerageDisconnect`/`BrokerageReconnect`, tick latency (median ≤ step + 50 ms, maximum ≤ 2.5 s), `Total Orders` = 2; `disconnect:1500:never` with a 2 s deadline → runtime error; `connect()` with an error → the deployment does not start. CLI: `--help` with the brokerage flags, `deploy --brokerage "Sim Exchange" -d`, `submit-order` Crypto/coinbase, `cancel-order`, `stop`. ~35 s.
+- `bridge-unit.test.mjs` — SyncBridge between two threads (response, error, timeout, skipping an expired response) and the `LeanBrokerage` kill switch (cancel + liquidate) without the engine.
 
-## Фаза 9: optimize, data, build
+## Phase 9: optimize, data, build
 
-- `tests/optimizer/strategies.test.mjs` — порт оптимизатора без движка: сетки/порядок/валидация, `Target`/`Constraint`, Grid и Euler (сходимость к оптимуму за несколько раундов), оркестрация с фейковым раннером (пул, падение бэктеста, ранний конец по `target-value`, формат журнала), round-trip `optimizer-config.json`.
-- `tests/cli/optimize.test.mjs` — `quantlean optimize` на фикстуре `tests/cli/fixtures/param-sma` (SMA-тренд с параметрами `period`/`exit` на SPY sample-data): валидация, `--estimate`, Grid из трёх бэктестов по два параллельно (разные Sharpe, оптимум = максимум, `logs --optimization`), `--optimizer-config` с Euler и невыполнимым ограничением.
-- `tests/cli/data.test.mjs` — `data generate` (валидация до движка; Daily Equity ×2 c seed → zip + map/factor + coarse; бэктест читает сгенерированный тикер) и `data download` (replay-провайдер с `getHistory` из `lean/upstream/Data` → zip в workspace побайтно равны источнику; бэктест стартового проекта на них; ошибки).
-- `tests/cli/build.test.mjs` — `quantlean build`: `--help`, проверки исходников/SDK; полная сборка только с `QC_BUILD_TEST=1`.
+- `tests/optimizer/strategies.test.mjs` — the optimizer port without the engine: grids/order/validation, `Target`/`Constraint`, Grid and Euler (convergence to the optimum in a few rounds), orchestration with a fake runner (pool, backtest failure, early end by `target-value`, log format), round-trip of `optimizer-config.json`.
+- `tests/cli/optimize.test.mjs` — `quantlean optimize` on the fixture `tests/cli/fixtures/param-sma` (an SMA trend strategy with `period`/`exit` parameters on SPY sample-data): validation, `--estimate`, a Grid of three backtests two at a time (different Sharpe, optimum = maximum, `logs --optimization`), `--optimizer-config` with Euler and an unsatisfiable constraint.
+- `tests/cli/data.test.mjs` — `data generate` (validation before the engine; Daily Equity ×2 with a seed → zip + map/factor + coarse; a backtest reads the generated ticker) and `data download` (the replay provider with `getHistory` from `lean/upstream/Data` → zips in the workspace are byte-for-byte equal to the source; a backtest of the starter project on them; errors).
+- `tests/cli/build.test.mjs` — `quantlean build`: `--help`, source/SDK checks; the full build only with `QC_BUILD_TEST=1`.
 
-## Фаза 10: дистрибутив
+## Phase 10: distribution
 
-- `tests/dist/pack.test.mjs` (`npm run test:dist`, `QC_DIST_TEST=0` — пропуск): `npm pack --json` → `npm install -g --prefix <tmp>` → установленный `quantlean` с `PATH` без dotnet и без checkout: `--version`, `init`, `create-project`, `backtest`, `tsc --noEmit` проекта по типам установленного пакета, `live deploy` (Paper Trading + replay) до первого `Filled`, `live stop`. Проверяет также состав тарбола (есть `runtime/_framework/dotnet.js`, нет `runtime/docs/`, `lean/`, `scripts/`, `tests/`, `docs/`). Требует доступ к реестру npm (Babel). ~40 с.
-- `scripts/check-dist.mjs` — prepack-проверка готовности пакета (запускается `npm pack`/`npm publish`, вручную — `npm run check:dist`).
+- `tests/dist/pack.test.mjs` (`npm run test:dist`, `QC_DIST_TEST=0` — skip): `npm pack --json` → `npm install -g --prefix <tmp>` → the installed `quantlean` with a `PATH` without dotnet and without the checkout: `--version`, `init`, `create-project`, `backtest`, `tsc --noEmit` of the project against the installed package's types, `live deploy` (Paper Trading + replay) until the first `Filled`, `live stop`. Also checks the tarball contents (`runtime/_framework/dotnet.js` is present; `runtime/docs/`, `lean/`, `scripts/`, `tests/`, `docs/` are absent). Requires access to the npm registry (Babel). ~40 s.
+- `scripts/check-dist.mjs` — the prepack check of package readiness (run by `npm pack`/`npm publish`, manually — `npm run check:dist`).
 
-## Примеры как тесты (`npm run test:examples`, `tests/examples/`)
+## Examples as tests (`npm run test:examples`, `tests/examples/`)
 
-`examples.test.mjs` ([ADR-24](02-architecture-decisions.md)): для каждого `examples/<name>` — копия во временную папку (без сгенерированных `backtests/`, `live/`, `data/`, `lean.json`), `"quantlean": "file:../.."` переписывается на абсолютный путь checkout, `QUANTLEAN_HOME` — отдельная папка; затем по порядку исполняются ```bash-блоки `README.md` (`bash -e`), и каждый блок с директивой `<!-- test: expect /regex/ -->` над ним должен выдать совпадение. `<!-- test: network -->` — блок исполняется только при `QC_EXAMPLES_NETWORK=1` (Yahoo, Binance), `<!-- test: skip -->` — никогда (отладчик, реальный ключ биржи). `QC_EXAMPLES=a,b` ограничивает набор. Второй `describe` собирает `quantlean --help` всех команд и подкоманд и требует, чтобы каждая команда и каждый флаг встречались хотя бы в одном README (включая индекс), что индекс ссылается на каждый пример и что имена начинаются с `backtest-|paper-|live-`. Время полного прогона без сети — около 5 минут (данные для crypto/forex/futures/universe генерируются `data generate`).
+`examples.test.mjs` ([ADR-24](02-architecture-decisions.md)): for each `examples/<name>` — a copy into a temporary folder (without the generated `backtests/`, `live/`, `data/`, `lean.json`), `"quantlean": "file:../.."` is rewritten to the absolute path of the checkout, `QUANTLEAN_HOME` — a separate folder; then the ```bash blocks of `README.md` are executed in order (`bash -e`), and every block with a `<!-- test: expect /regex/ -->` directive above it must produce a match. `<!-- test: network -->` — the block is executed only with `QC_EXAMPLES_NETWORK=1` (Yahoo, Binance), `<!-- test: skip -->` — never (debugger, a real exchange key). `QC_EXAMPLES=a,b` restricts the set. The second `describe` collects `quantlean --help` of all commands and subcommands and requires that every command and every flag occur in at least one README (including the index), that the index links to every example and that the names start with `backtest-|paper-|live-`. A full run without network takes about 5 minutes (data for crypto/forex/futures/universe is generated by `data generate`).
 
-## Остаток фазы 5: research, report, object-store, library
+## Remainder of Phase 5: research, report, object-store, library
 
-- `tests/cli/tools.test.mjs` — object-store (CLI ↔ `this.objectStore` стратегии через `storage/`), library (`add ms` → стратегия импортирует пакет; локальная папка → `file:`; `remove`), report (отчёт последнего бэктеста: имя/описание из проекта, все плейсхолдеры, ≥12 SVG, KPI, параметры; `--overwrite`; `--pdf` через Playwright, если доступен), research (`--script` по датам, REPL через stdin с TS, ошибка импорта не роняет REPL). ~40 с.
+- `tests/cli/tools.test.mjs` — object-store (CLI ↔ the strategy's `this.objectStore` through `storage/`), library (`add ms` → the strategy imports the package; a local folder → `file:`; `remove`), report (the report of the last backtest: name/description from the project, all placeholders, ≥12 SVG, KPI, parameters; `--overwrite`; `--pdf` via Playwright, if available), research (`--script` by dates, REPL via stdin with TS, an import error does not crash the REPL). ~40 s.
