@@ -11,7 +11,7 @@ Phase goal (PLAN.md §9, Phase 10): `npm pack` → tarball; `npm install -g` pro
 | `runtime/` (without `runtime/docs/`) | the published Lean.Node `AppBundle`: `_framework/dotnet.js`, `dotnet.boot.js`, `dotnet.native.wasm`, 214 `*.wasm` assemblies (LEAN + BCL), ICU `*.dat`, `main.mjs` | ~60 MB |
 | `api-manifest.json`, `types/` | ApiGen: API manifest and `globals.d.ts` (6.7 MB) | ~15 MB |
 | `lib/`, `bin/`, `index.mjs`, `types.d.ts` | engine (wasm loader, workers), bridge, strategy loader, CLI, live, optimizer | <1 MB |
-| `sample-data/` | SPY minute/hour/daily 2013-10, map/factor files, market-hours, symbol-properties — copied by `init` into `data/` | 2 MB |
+| `sample-data/` | SPY minute/hour/daily 2013-10, map/factor files, market-hours, symbol-properties, US interest rates — copied by `init` into `data/` | 2 MB |
 | `README.md`, `LICENSE` | | |
 
 Tarball `quantlean-1.0.1.tgz`: **32.4 MB** compressed, 113 MB unpacked, 325 files (with the AOT runtime, [ADR-26](02-architecture-decisions.md); the interpreter runtime gave 20.7 / 70 MB). The package does not include `lean/` (the fork and patches), `scripts/`, `tests/`, `docs/`, `runtime/docs/*.xml` (needed only by ApiGen during `quantlean build`).

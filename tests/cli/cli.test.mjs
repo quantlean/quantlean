@@ -46,6 +46,7 @@ describe('quantlean CLI', () => {
     expect(r.stdout).toMatch(/^Debug: Typings link node_modules\/quantlean .*: linked$/m);
     expect(fs.existsSync(path.join(workspace, 'lean.json'))).toBe(true);
     expect(fs.existsSync(path.join(workspace, 'data', 'market-hours', 'market-hours.json'))).toBe(true);
+    expect(fs.existsSync(path.join(workspace, 'data', 'alternative', 'interest-rate', 'usa', 'interest-rate.csv'))).toBe(true);
     expect(fs.existsSync(path.join(workspace, 'data', 'equity', 'usa', 'minute', 'spy', '20131007_trade.zip'))).toBe(true);
     expect(fs.realpathSync(path.join(workspace, 'node_modules', 'quantlean'))).toBe(fs.realpathSync(repoRoot));
     expect(qc(['init']).stderr).toMatch(/already exists/);

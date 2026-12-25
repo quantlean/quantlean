@@ -43,3 +43,6 @@ Thumbs.db
 
 # local publish archives (npm pack output + zip for publishing from another machine)
 dist/
+
+# Temp
+tmp

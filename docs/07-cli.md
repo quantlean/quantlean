@@ -18,7 +18,7 @@ lib/loader/client-loader.mjs ClientLoader: eval with its own require, aliases, m
 lib/loader/project-env.mjs  .env (workspace → project), config/{setup,loader,alias}.config.*
 lib/loader/override-module.mjs require('quantlean') from plain CommonJS → the CLI's library instance; Node hook for require of .ts/.tsx
 lib/engine/job.mjs          shared engine job runner for worker_threads (worker.mjs) and child_process (process-host.mjs)
-sample-data/                minimal data for `init` (SPY minute/hour/daily 2013-10, market-hours.json, symbol-properties); built by scripts/build-sample-data.mjs
+sample-data/                minimal data for `init` (SPY minute/hour/daily 2013-10, market-hours.json, symbol-properties, interest-rate.csv); built by scripts/build-sample-data.mjs
 ```
 
 ## Examples

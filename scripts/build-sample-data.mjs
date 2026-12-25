@@ -16,6 +16,7 @@ const out = path.join(repoRoot, 'sample-data');
 export const SAMPLE_DATA_ENTRIES = [
   'market-hours/market-hours.json', // the current format (market-hours-database.json is the deprecated one LEAN falls back to)
   'symbol-properties/symbol-properties-database.csv',
+  'alternative/interest-rate/usa/interest-rate.csv', // risk-free rate for Sharpe, Sortino and PSR; without it LEAN logs an error and falls back to a default rate
   'equity/usa/map_files/spy.csv',
   'equity/usa/factor_files/spy.csv',
   'equity/usa/daily/spy.zip',
@@ -42,5 +43,5 @@ for (const entry of SAMPLE_DATA_ENTRIES) {
   if (!fs.existsSync(src)) { console.error(`missing in LEAN data folder: ${entry}`); process.exit(1); }
   copy(src, path.join(out, entry));
 }
-fs.writeFileSync(path.join(out, 'README.md'), `# sample-data\n\nMinimal LEAN data set copied by \`quantlean init\` into the workspace's \`data/\` folder: SPY minute (2013-10-04 … 2013-10-11), hour and daily bars, SPY map/factor files, the market hours and symbol properties databases. Rebuilt from the LEAN repository (\`Data/\`) by \`node scripts/build-sample-data.mjs\`. Data © QuantConnect, see https://github.com/QuantConnect/Lean/tree/master/Data.\n`);
+fs.writeFileSync(path.join(out, 'README.md'), `# sample-data\n\nMinimal LEAN data set copied by \`quantlean init\` into the workspace's \`data/\` folder: SPY minute (2013-10-04 … 2013-10-11), hour and daily bars, SPY map/factor files, the market hours and symbol properties databases, and the US interest-rate file (risk-free rate for Sharpe, Sortino and PSR). Rebuilt from the LEAN repository (\`Data/\`) by \`node scripts/build-sample-data.mjs\`. Data © QuantConnect, see https://github.com/QuantConnect/Lean/tree/master/Data.\n`);
 console.error(`sample-data: ${files} files, ${(bytes / 1024 / 1024).toFixed(1)} MB`);
