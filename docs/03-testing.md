@@ -72,6 +72,10 @@ The regression corpus runs fixed algorithms on fixed data. The fuzz suite varies
 
 Results and findings are in [08-parity-corpus.md](08-parity-corpus.md#differential-fuzz-native-vs-wasm-vs-typescript-on-generated-data).
 
+## Overload matrix (`tests/bridge/overloads.test.mjs`)
+
+Every group of LEAN overloads a JS call cannot tell apart by argument kinds, from the API manifest, bound in strict mode with sample arguments inside a running algorithm and compared with the committed record `tests/bridge/overload-bindings.json` ([06-bridge.md](06-bridge.md#overload-matrix-scriptsoverload-matrixmjs-testsbridgeoverloadstestmjs)). Part of the `bridge` CI suite; `QC_UPDATE_BINDINGS=1` rewrites the record after a deliberate change of the scoring rules.
+
 ## Native references (`scripts/native-reference.mjs`)
 
 For regression algorithms without an `IRegressionAlgorithmDefinition` the expected statistics come from running the C# algorithm in an *unpatched* native LEAN (the .NET 10 SDK, `/opt/dotnet` in the development container):

@@ -81,7 +81,9 @@ export class OverloadMatrixAlgorithm extends QCAlgorithm {
         const isAlgorithm = group.type === 'QuantConnect.Algorithm.QCAlgorithm';
         const target = isAlgorithm ? this : lookup(group.type);
         const outcome: Outcome = { type: group.type, member: group.member, arity: group.arity, jsSignature: group.jsSignature, args: describe(args) };
-        if (target === null) {
+        if (/`\d+$/.test(group.type)) {
+          outcome.bound = '(skipped: open generic type, no instance to bind against)';
+        } else if (target === null) {
           outcome.error = 'no proxy class for the type';
         } else {
           try {
@@ -89,6 +91,7 @@ export class OverloadMatrixAlgorithm extends QCAlgorithm {
           } catch (e: any) {
             const message = String(e?.message ?? e);
             if (message.includes('Ambiguous call')) outcome.tie = message;
+            else if (message.includes('No overload') && variant === 1) outcome.bound = '(no overload takes a fraction at an integer position)';
             else if (message.includes('No overload')) outcome.unbound = message.split('\n')[0];
             else outcome.error = message.split('\n')[0];
           }

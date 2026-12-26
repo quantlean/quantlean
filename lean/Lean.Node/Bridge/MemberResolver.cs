@@ -264,6 +264,12 @@ namespace QuantConnect.Node.Bridge
                 // interface members are not flattened by reflection
                 members = members.Concat(type.GetInterfaces().SelectMany(i => i.GetMember(name, flags).Where(IsVisible))).ToArray();
             }
+            else if (members.Length == 0 && (flags & BindingFlags.Instance) != 0)
+            {
+                // an explicit interface implementation (FluentScheduledEventBuilder.Run is IFluentSchedulingRunnable.Run) is a private
+                // method with a qualified name: the interface's member invokes it on the instance
+                members = type.GetInterfaces().SelectMany(i => i.GetMember(name, BindingFlags.Public | BindingFlags.Instance)).ToArray();
+            }
             return members;
         }
 
@@ -466,6 +472,9 @@ namespace QuantConnect.Node.Bridge
             var bestScore = int.MinValue;
             // overloads that tie with the best one on a different parameter list: the first declared wins unless Strict
             List<MethodBase> tied = null;
+            // among equal scores: delegates with more parameters (a JS function ignores extra arguments and sees more) and
+            // overloads that are not obsolete win
+            var bestTieBreak = int.MinValue;
             // trailing undefined arguments count as omitted
             var argCount = args.Length;
             while (argCount > 0 && args[argCount - 1] is Marshal.Missing) argCount--;
@@ -524,6 +533,7 @@ namespace QuantConnect.Node.Bridge
 
                 var converted = new object[parameters.Length];
                 var score = genericPenalty;
+                var tieBreak = method.IsDefined(typeof(ObsoleteAttribute), false) ? -100 : 0;
                 var ok = true;
                 for (var i = 0; i < fixedCount && ok; i++)
                 {
@@ -542,7 +552,11 @@ namespace QuantConnect.Node.Bridge
                         {
                             converted[i] = value;
                             score += s;
-                            if (callArgs[i] is Marshal.JsFunctionRef) score += HandlerDataTypeScore(parameterType, target, parameters, callArgs);
+                            if (callArgs[i] is Marshal.JsFunctionRef)
+                            {
+                                score += HandlerDataTypeScore(parameterType, target, parameters, callArgs);
+                                tieBreak += DelegateArity(parameterType);
+                            }
                         }
                         else
                         {
@@ -604,14 +618,15 @@ namespace QuantConnect.Node.Bridge
 
                 // fewer defaulted parameters and exact arity win ties
                 score = score * 4 - (parameters.Length - callCount);
-                if (score > bestScore)
+                if (score > bestScore || (score == bestScore && tieBreak > bestTieBreak))
                 {
                     bestScore = score;
+                    bestTieBreak = tieBreak;
                     best = method;
                     bestArgs = converted;
                     tied = null;
                 }
-                else if (score == bestScore && best != null && !SameParameters(best, method))
+                else if (score == bestScore && tieBreak == bestTieBreak && best != null && !EquivalentParameters(best, method))
                 {
                     (tied ??= new List<MethodBase>()).Add(method);
                 }
@@ -626,11 +641,34 @@ namespace QuantConnect.Node.Bridge
             return best != null;
         }
 
-        private static bool SameParameters(MethodBase a, MethodBase b)
+        /// <summary>
+        /// Two overloads a JS call cannot tell apart and that do the same thing: identical parameter lists, or lists that differ
+        /// only between an array and a sequence interface of the same element type (Symbol[] and IEnumerable&lt;Symbol&gt;).
+        /// </summary>
+        private static bool EquivalentParameters(MethodBase a, MethodBase b)
         {
             var pa = a.GetParameters();
             var pb = b.GetParameters();
-            return pa.Length == pb.Length && pa.Zip(pb, (x, y) => x.ParameterType == y.ParameterType).All(same => same);
+            return pa.Length == pb.Length && pa.Zip(pb, (x, y) => x.ParameterType == y.ParameterType || SequenceElement(x.ParameterType) is { } ex && ex == SequenceElement(y.ParameterType)).All(same => same);
+        }
+
+        private static readonly HashSet<Type> SequenceDefinitions = new()
+        {
+            typeof(IEnumerable<>), typeof(IList<>), typeof(List<>), typeof(ICollection<>), typeof(IReadOnlyList<>), typeof(IReadOnlyCollection<>), typeof(HashSet<>), typeof(ISet<>),
+        };
+
+        private static Type SequenceElement(Type type)
+        {
+            if (type.IsArray && type.GetArrayRank() == 1) return type.GetElementType();
+            if (type.IsGenericType && SequenceDefinitions.Contains(type.GetGenericTypeDefinition())) return type.GetGenericArguments()[0];
+            return null;
+        }
+
+        /// <summary>The parameter count of a delegate type (0 for anything else)</summary>
+        private static int DelegateArity(Type type)
+        {
+            if (!typeof(Delegate).IsAssignableFrom(type)) return 0;
+            return type.GetMethod("Invoke")?.GetParameters().Length ?? 0;
         }
 
         /// <summary>

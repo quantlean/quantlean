@@ -409,10 +409,14 @@ namespace QuantConnect.Node.Bridge
                     {
                         result = JsFunction.CreateDelegate(fn, target);
                         // a JS function fits every delegate; when overloads tie, prefer the one whose result type accepts more
-                        // (IEnumerable<T> over T: a function returning an array must not bind to the scalar overload)
+                        // (IEnumerable<T> over T: a function returning an array must not bind to the scalar overload; Nullable<T> over T:
+                        // a rebalancing function may return null) and, among sequences, one of anything over one of strings
+                        // (IEnumerable<Symbol> over IEnumerable<string>: strings convert to Symbol, not the other way round)
                         var invoke = target.GetMethod("Invoke");
                         var returns = invoke?.ReturnType;
-                        var general = returns != null && (returns == typeof(object) || returns != typeof(string) && typeof(System.Collections.IEnumerable).IsAssignableFrom(returns));
+                        var sequence = returns != null && returns != typeof(string) && typeof(System.Collections.IEnumerable).IsAssignableFrom(returns);
+                        var ofStrings = sequence && returns.IsGenericType && returns.GetGenericArguments().Length == 1 && returns.GetGenericArguments()[0] == typeof(string);
+                        var general = returns != null && (returns == typeof(object) || sequence && !ofStrings || Nullable.GetUnderlyingType(returns) != null);
                         score = general ? 7 : 6;
                         return true;
                     }
