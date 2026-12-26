@@ -68,6 +68,7 @@ describe('bridge', () => {
     expect(log).toContain('utcTime kind Utc');
     expect(log).toContain('time kind Unspecified');
     expect(log).toMatch(/map .*"key":"u","value":"2013-10-07T\d\d:\d\d:\d\dZ".*"key":"t","value":"2013-10-07T\d\d:\d\d:\d\d"\}/);
+    expect(log).toContain('callback date in Utc out ok targets 0');
     expect(log).toContain('request time kind Utc');
     expect(log).toMatch(/event 3 utc kind Utc/); // Filled
     // the order LEAN stored from the request carries the UTC time (serialized with the Z), as for a C# algorithm

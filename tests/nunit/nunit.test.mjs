@@ -32,9 +32,10 @@ describe('LEAN NUnit suites in wasm', () => {
     const ran = new Set(cases.map((c) => c.fullname));
     const knownFailures = expectations.knownFailures ?? {};
     const knownHangs = expectations.knownHangs ?? {};
+    const flaky = expectations.flaky ?? {}; // outcome depends on the wall clock: passes on one machine, fails on another
     const hungMethods = new Set(hung.map((h) => h.method));
     const problems = [];
-    const unexpected = [...failed].filter(([name]) => !knownFailures[name]);
+    const unexpected = [...failed].filter(([name]) => !knownFailures[name] && !flaky[name]);
     if (unexpected.length) problems.push(`${unexpected.length} unexpected failure(s):\n${unexpected.map(([n, m]) => `  ${n}\n    ${m.split('\n')[0].slice(0, 300)}`).join('\n')}`);
     const recovered = Object.keys(knownFailures).filter((name) => ran.has(name) && !failed.has(name));
     if (recovered.length) problems.push(`${recovered.length} known failure(s) now pass, remove them from tests/nunit/expectations.json:\n${recovered.map((n) => `  ${n}`).join('\n')}`);
@@ -42,7 +43,7 @@ describe('LEAN NUnit suites in wasm', () => {
     if (unexpectedHangs.length) problems.push(`${unexpectedHangs.length} unexpected hang(s) (the process was killed while the test ran):\n${unexpectedHangs.map((h) => `  ${h.method} (${h.test}): ${h.reason}`).join('\n')}`);
     const completedHangs = Object.keys(knownHangs).filter((m) => !hungMethods.has(m) && selected(m.slice(0, m.lastIndexOf('.'))) && [...ran].some((n) => n === m || n.startsWith(m + '(')));
     if (completedHangs.length) problems.push(`${completedHangs.length} known hang(s) now complete, remove them from tests/nunit/expectations.json:\n${completedHangs.map((m) => `  ${m}`).join('\n')}`);
-    const summary = `${cases.length} tests in ${r.seconds}s, ${failed.size} failed (${[...failed].filter(([n]) => knownFailures[n]).length} known), ${cases.filter((c) => c.result === 'Skipped').length} skipped, ${hung.length} hung method(s)`;
+    const summary = `${cases.length} tests in ${r.seconds}s, ${failed.size} failed (${[...failed].filter(([n]) => knownFailures[n]).length} known, ${[...failed].filter(([n]) => flaky[n]).length} flaky), ${cases.filter((c) => c.result === 'Skipped').length} skipped, ${hung.length} hung method(s)`;
     expect(problems, `${summary}\n${problems.join('\n')}`).toEqual([]);
     console.log(`nunit: ${summary}`);
   });

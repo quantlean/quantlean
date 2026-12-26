@@ -23,6 +23,12 @@ export class DateKindAlgorithm extends QCAlgorithm {
     const map = new Map<string, Date>([['u', this.utcTime], ['t', this.time]]);
     const json: string = Extensions.serializeJsonToString(map);
     this.lines.push(`map ${json}`);
+    // a callback result: a Func<DateTime, DateTime?> that returns the UTC date it received, as a rebalancing function does
+    // (createTargets asks the function whether a rebalance is due at the algorithm's UTC time and converts its result)
+    let seen = '';
+    const model = new EqualWeightingPortfolioConstructionModel((time: Date) => { seen = this.kindOf(time); return time; });
+    const targets = model.createTargets(this, []);
+    this.lines.push(`callback date in ${seen} out ok targets ${targets.length}`);
   }
 
   onData(slice: Slice): void {

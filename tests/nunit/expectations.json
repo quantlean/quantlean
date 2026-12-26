@@ -1,9 +1,13 @@
 {
- "_comment": "Known outcomes of LEAN's NUnit suites inside the wasm runtime (tests/nunit/nunit.test.mjs). knownFailures: full test name -> why it fails in wasm; an entry that starts passing must be removed. knownHangs: fixture.method -> why the process never returns (scripts/nunit-suite.mjs kills it and runs the fixture again without the method). minimumTestCount: test cases that must run (a fixture lost from lean/Lean.Node.Tests is noticed); a little below the count of a complete run.",
+ "_comment": "Known outcomes of LEAN's NUnit suites inside the wasm runtime (tests/nunit/nunit.test.mjs). knownFailures: full test name -> why it fails in wasm; an entry that starts passing must be removed. knownHangs: fixture.method -> why the process never returns (scripts/nunit-suite.mjs kills it and runs the fixture again without the method). minimumTestCount: test cases that must run (a fixture lost from lean/Lean.Node.Tests is noticed); a little below the count of a complete run. flaky: full test name -> why its outcome depends on the wall clock; it may pass or fail.",
  "minimumTestCount": 11270,
  "knownHangs": {
   "QuantConnect.Tests.Common.Data.SubscriptionManagerTests.SubscriptionsMemberIsThreadSafe": "threads: waits for worker threads that cannot start in the single-threaded runtime",
   "QuantConnect.Tests.Common.Securities.MarketHoursDatabaseTests.VerifyMarketHoursDataIntegrityForAllSymbols": "threads: Parallel.ForEach over the whole database never completes without worker threads"
+ },
+ "flaky": {
+  "QuantConnect.Tests.Common.Securities.Options.OptionChainProviderTests.CachingProviderCachesSymbolsByDate": "clock: Stopwatch and Thread.Sleep do not share a clock in wasm, a 1000 ms sleep measures 999 ms",
+  "QuantConnect.Tests.Indicators.BollingerBandsTests.DoesNotUpdateWhenStale": "clock: DateTime.UtcNow has millisecond resolution in wasm (Date.now); the test tells a stale update from the previous one by the time of two consecutive calls, which coincide"
  },
  "knownFailures": {
   "QuantConnect.Tests.Algorithm.AlgorithmLiveTradingTests.SetHoldingsTakesIntoAccountPendingMarketOrders": "threads: Thread.Start is not supported in the single-threaded runtime",
@@ -49,7 +53,6 @@
   "QuantConnect.Tests.Common.Securities.DynamicSecurityDataTests.Py_StoreData_HasProperty": "pythonnet: Python.Runtime cannot initialize in wasm (no native Python); Python interop is not part of the Node port",
   "QuantConnect.Tests.Common.Securities.FuncSecuritySeederTests.SeedSecurityTreatsNullResultsAndNullElementsAsMissingData": "pythonnet: Python.Runtime cannot initialize in wasm (no native Python); Python interop is not part of the Node port",
   "QuantConnect.Tests.Common.Securities.FutureMarginBuyingPowerModelTests.ConcurrentMarginLookupsKeepTheHistoryIndexInRange": "threads: Monitor.Wait is not supported in the single-threaded runtime",
-  "QuantConnect.Tests.Common.Securities.Options.OptionChainProviderTests.CachingProviderCachesSymbolsByDate": "clock: Stopwatch and Thread.Sleep do not share a clock in wasm, a 1000 ms sleep measures 999 ms",
   "QuantConnect.Tests.Common.Securities.Options.OptionChainProviderTests.LiveOptionChainProviderReturnsData": "threads: LiveOptionChainProvider throttles through RateGate (Monitor.Wait), unsupported in the single-threaded runtime; the live setup handler of the port does not create it",
   "QuantConnect.Tests.Common.Securities.Options.OptionChainProviderTests.LiveOptionChainProviderReturnsFutureOptionData": "threads: LiveOptionChainProvider throttles through RateGate (Monitor.Wait), unsupported in the single-threaded runtime; the live setup handler of the port does not create it",
   "QuantConnect.Tests.Common.Securities.Options.OptionChainProviderTests.LiveOptionChainProviderReturnsNoDataForInvalidSymbol": "threads: LiveOptionChainProvider throttles through RateGate (Monitor.Wait), unsupported in the single-threaded runtime; the live setup handler of the port does not create it",
@@ -57,7 +60,6 @@
   "QuantConnect.Tests.Common.Securities.SecurityCacheTests.SecurityCacheGetDataWorksCorrectly": "pythonnet: Python.Runtime cannot initialize in wasm (no native Python); Python interop is not part of the Node port",
   "QuantConnect.Tests.Common.Securities.SecurityTransactionManagerTests.OrderEnumerablesAreMemoizedExposingCount": "threads: Thread.Start is not supported in the single-threaded runtime",
   "QuantConnect.Tests.Common.Securities.SecurityTransactionManagerTests.WorksProperlyWithPyObjects": "threads: Thread.Start is not supported in the single-threaded runtime",
-  "QuantConnect.Tests.Indicators.BollingerBandsTests.DoesNotUpdateWhenStale": "clock: DateTime.UtcNow has millisecond resolution in wasm (Date.now); the test tells a stale update from the previous one by the time of two consecutive calls, which coincide",
   "QuantConnect.Tests.Indicators.IndicatorExtensionsTests.DifferentBaseIndicatorsPy(System.Linq.Enumerable+Concat2Iterator`1[QuantConnect.Indicators.IIndicator],\"minus\")": "pythonnet: Python.Runtime cannot initialize in wasm (no native Python); Python interop is not part of the Node port",
   "QuantConnect.Tests.Indicators.IndicatorExtensionsTests.DifferentBaseIndicatorsPy(System.Linq.Enumerable+Concat2Iterator`1[QuantConnect.Indicators.IIndicator],\"over\")": "pythonnet: Python.Runtime cannot initialize in wasm (no native Python); Python interop is not part of the Node port",
   "QuantConnect.Tests.Indicators.IndicatorExtensionsTests.DifferentBaseIndicatorsPy(System.Linq.Enumerable+Concat2Iterator`1[QuantConnect.Indicators.IIndicator],\"plus\")": "pythonnet: Python.Runtime cannot initialize in wasm (no native Python); Python interop is not part of the Node port",

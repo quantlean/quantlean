@@ -165,6 +165,8 @@ namespace QuantConnect.Node.Bridge
                 if (js.HasProperty("$entries")) return JsEntries.Parse(js.GetPropertyAsString("$entries"));
                 if (js.HasProperty("$duck")) return new JsDuck(js.GetPropertyAsJSObject("$duck"));
                 if (js.HasProperty("$tuple")) return Newtonsoft.Json.Linq.JArray.Parse(js.GetPropertyAsString("$tuple")).Select(JsEntries.Scalar).ToArray();
+                // a Date that came from a UTC DateTime, returned as it is (a rebalancing function returning the time it received)
+                if (js.HasProperty("$d")) return DateTime.SpecifyKind(DateTimeOffset.FromUnixTimeMilliseconds((long)js.GetPropertyAsDouble("$d")).UtcDateTime, js.HasProperty("$utc") ? DateTimeKind.Utc : DateTimeKind.Unspecified);
             }
             return DecodeArg(raw, ArgKind.Plain);
         }
