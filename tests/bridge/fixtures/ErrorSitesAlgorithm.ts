@@ -29,7 +29,7 @@ export class ErrorSitesAlgorithm extends QCAlgorithm {
     if (this.site === 'caught-managed' && this.caught === 0) {
       // a managed exception is an ordinary JS exception for the strategy: catch it and carry on
       try {
-        this.securities.get(QCSymbol.empty);
+        this.securities.get(QCSymbol.Empty);
       } catch (e) {
         this.caught++;
         this.debug(`caught: ${(e as Error).message.split('\n')[0]}`);

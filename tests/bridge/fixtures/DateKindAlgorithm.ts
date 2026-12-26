@@ -27,7 +27,7 @@ export class DateKindAlgorithm extends QCAlgorithm {
     // (createTargets asks the function whether a rebalance is due at the algorithm's UTC time and converts its result)
     let seen = '';
     const model = new EqualWeightingPortfolioConstructionModel((time: Date) => { seen = this.kindOf(time); return time; });
-    const targets = model.createTargets(this, []);
+    const targets = [...model.createTargets(this, [])];
     this.lines.push(`callback date in ${seen} out ok targets ${targets.length}`);
   }
 
