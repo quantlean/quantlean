@@ -1,0 +1,20 @@
+{
+ "seed": 2026007,
+ "lean": "b07eecfc0dfcb1cf375acface16fa080288327cb",
+ "id": "08-crypto-minute-year-end",
+ "securityType": "Crypto",
+ "market": "coinbase",
+ "tickers": [
+  "ETHUSD",
+  "LTCUSD"
+ ],
+ "resolution": "Minute",
+ "dataDensity": "VerySparse",
+ "start": "20131211",
+ "end": "20140112",
+ "includeCoarse": false,
+ "ipoPercentage": 0,
+ "renamePercentage": 0,
+ "splitsPercentage": 0,
+ "dividendsPercentage": 0
+}

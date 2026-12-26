@@ -1,0 +1,19 @@
+{
+ "seed": 2026011,
+ "lean": "b07eecfc0dfcb1cf375acface16fa080288327cb",
+ "id": "12-crypto-daily-fall-dst",
+ "securityType": "Crypto",
+ "market": "coinbase",
+ "tickers": [
+  "BCHUSD"
+ ],
+ "resolution": "Daily",
+ "dataDensity": "VerySparse",
+ "start": "20120729",
+ "end": "20140604",
+ "includeCoarse": false,
+ "ipoPercentage": 0,
+ "renamePercentage": 0,
+ "splitsPercentage": 0,
+ "dividendsPercentage": 0
+}

@@ -108,7 +108,8 @@ describe('quantlean CLI', () => {
     const config = JSON.parse(fs.readFileSync(path.join(runDir, 'config'), 'utf8'));
     expect(config['backtest-name']).toBe('first');
     expect(JSON.parse(config.parameters)).toEqual({ 'ema-fast': '10', 'ema-slow': '20' });
-    expect(config['data-folder']).toBe(path.join(workspace, 'data') + path.sep);
+    // the CLI resolves the workspace through realpath (macOS: /var/folders is a link to /private/var/folders)
+    expect(config['data-folder']).toBe(path.join(fs.realpathSync(workspace), 'data') + path.sep);
     const result = JSON.parse(fs.readFileSync(path.join(runDir, 'MyProject.json'), 'utf8'));
     expect(result.statistics['Total Orders']).toBe('1');
     expect(fs.readFileSync(path.join(runDir, 'log.txt'), 'utf8')).toMatch(/Launching analysis for MyProject/);

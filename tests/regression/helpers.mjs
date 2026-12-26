@@ -131,7 +131,7 @@ export function parityEntry(name) {
   return fs.existsSync(entry) ? entry : null;
 }
 
-export async function runRegressionCase(entry, { language = 'CSharp', timeoutMs = 25 * 60 * 1000, algorithmLocation, outputDir: outputDirOverride } = {}) {
+export async function runRegressionCase(entry, { language = 'CSharp', timeoutMs = 25 * 60 * 1000, algorithmLocation, outputDir: outputDirOverride, parameters: extraParameters, tsEntry } = {}) {
   const outputDir = outputDirOverride ?? path.join(runsRoot, language.toLowerCase(), entry.name);
   fs.rmSync(outputDir, { recursive: true, force: true });
   fs.mkdirSync(outputDir, { recursive: true });
@@ -147,7 +147,7 @@ export async function runRegressionCase(entry, { language = 'CSharp', timeoutMs 
     ...(entry.customConfigurations ?? {}),
   };
   // Launcher/config.json ships sample parameters ("ema-fast": 10, "ema-slow": 20) which ParameterizedAlgorithm relies on
-  const parameters = { 'ema-fast': 10, 'ema-slow': 20 };
+  const parameters = { 'ema-fast': 10, 'ema-slow': 20, ...(extraParameters ?? {}) };
   // a native-reference entry computed on generated data names its folder (relative to the repository)
   const entryDataFolder = entry.dataFolder ? path.join(repoRoot, entry.dataFolder) : dataFolder;
   const config = buildEngineConfig({ dataFolder: entryDataFolder, outputDir, cacheDir, algorithmTypeName: entry.name, algorithmLocation, parameters, overrides });
@@ -158,7 +158,7 @@ export async function runRegressionCase(entry, { language = 'CSharp', timeoutMs 
   const t0 = Date.now();
   let run;
   try {
-    const algorithm = language === 'TypeScript' ? { entry: parityEntry(entry.name) ?? (() => { throw new Error(`no TypeScript port: tests/parity/${entry.name}/main.ts`); })() } : undefined;
+    const algorithm = language === 'TypeScript' ? { entry: tsEntry ?? parityEntry(entry.name) ?? (() => { throw new Error(`no TypeScript port: tests/parity/${entry.name}/main.ts`); })() } : undefined;
     run = await runBacktest({
       config,
       timeoutMs,

@@ -1,0 +1,19 @@
+{
+ "seed": 2026516,
+ "lean": "b07eecfc0dfcb1cf375acface16fa080288327cb",
+ "id": "17-equity-daily-corporate-actions-benchmark",
+ "securityType": "Equity",
+ "market": "usa",
+ "tickers": [
+  "FZXAA"
+ ],
+ "resolution": "Hour",
+ "dataDensity": "Dense",
+ "start": "20120904",
+ "end": "20150102",
+ "includeCoarse": false,
+ "ipoPercentage": 0,
+ "renamePercentage": 0,
+ "splitsPercentage": 0,
+ "dividendsPercentage": 0
+}

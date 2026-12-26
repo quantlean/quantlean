@@ -103,6 +103,7 @@ jobs:
           - { name: bridge, command: 'npx vitest run tests/bridge tests/typings tests/optimizer' }
           - { name: dist, command: 'npx vitest run tests/dist' }
           - { name: examples, command: 'QC_EXAMPLES_NETWORK=1 npx vitest run tests/examples' }
+          - { name: fuzz, command: 'npx vitest run tests/fuzz' }
           - { name: regression-csharp-1, command: 'QC_REGRESSION=all QC_SHARD=1/6 npx vitest run tests/regression/csharp.test.mjs' }
           - { name: regression-csharp-2, command: 'QC_REGRESSION=all QC_SHARD=2/6 npx vitest run tests/regression/csharp.test.mjs' }
           - { name: regression-csharp-3, command: 'QC_REGRESSION=all QC_SHARD=3/6 npx vitest run tests/regression/csharp.test.mjs' }

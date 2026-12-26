@@ -1,0 +1,21 @@
+{
+ "seed": 2026008,
+ "lean": "b07eecfc0dfcb1cf375acface16fa080288327cb",
+ "id": "09-equity-minute-leap-day",
+ "securityType": "Equity",
+ "market": "usa",
+ "tickers": [
+  "FZIA",
+  "FZIB",
+  "FZIC"
+ ],
+ "resolution": "Minute",
+ "dataDensity": "Dense",
+ "start": "20160209",
+ "end": "20160312",
+ "includeCoarse": false,
+ "ipoPercentage": 0,
+ "renamePercentage": 0,
+ "splitsPercentage": 0,
+ "dividendsPercentage": 50
+}

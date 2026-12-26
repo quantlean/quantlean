@@ -12,5 +12,5 @@
     "lib": ["ES2022"],
     "types": ["node"]
   },
-  "include": ["types/**/*.d.ts", "tests/parity/**/*.ts", "tests/bridge/fixtures/**/*.ts"]
+  "include": ["types/**/*.d.ts", "tests/parity/**/*.ts", "tests/bridge/fixtures/**/*.ts", "tests/fuzz/**/*.ts"]
 }

@@ -66,7 +66,8 @@ describe('ClientLoader', () => {
   test('extensionVariants lists folder/index.*, the name as written and the name without its extension (GET_EXT_VARIANTS_FN order)', () => {
     const v = extensionVariants('/p/x.js');
     const exts = ['.cjs', '.mjs', '.ts', '.tsx', '.mts', '.cts', '.js', '.jsx', '.json'];
-    expect(v.slice(0, 9)).toEqual(exts.map((e) => `/p/x.js/index${e}`));
+    // folder/index.* is built with path.join, so the separator is the platform's (Windows gives \p\x.js\index.cjs)
+    expect(v.slice(0, 9)).toEqual(exts.map((e) => path.join('/p/x.js', `index${e}`)));
     expect(v[9]).toBe('/p/x.js');
     expect(v.slice(10, 19)).toEqual(exts.map((e) => `/p/x.js${e}`));
     expect(v[19]).toBe('/p/x');

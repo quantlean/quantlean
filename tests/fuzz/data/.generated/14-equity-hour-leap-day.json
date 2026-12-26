@@ -1,0 +1,21 @@
+{
+ "seed": 2026013,
+ "lean": "b07eecfc0dfcb1cf375acface16fa080288327cb",
+ "id": "14-equity-hour-leap-day",
+ "securityType": "Equity",
+ "market": "usa",
+ "tickers": [
+  "FZNA",
+  "FZNB",
+  "FZNC"
+ ],
+ "resolution": "Hour",
+ "dataDensity": "VerySparse",
+ "start": "20151225",
+ "end": "20160402",
+ "includeCoarse": false,
+ "ipoPercentage": 0,
+ "renamePercentage": 0,
+ "splitsPercentage": 50,
+ "dividendsPercentage": 50
+}

@@ -1,0 +1,19 @@
+{
+ "seed": 2026000,
+ "lean": "b07eecfc0dfcb1cf375acface16fa080288327cb",
+ "id": "01-equity-hour-spring-dst",
+ "securityType": "Equity",
+ "market": "usa",
+ "tickers": [
+  "FZAA"
+ ],
+ "resolution": "Hour",
+ "dataDensity": "Sparse",
+ "start": "20130103",
+ "end": "20130412",
+ "includeCoarse": false,
+ "ipoPercentage": 0,
+ "renamePercentage": 0,
+ "splitsPercentage": 50,
+ "dividendsPercentage": 0
+}

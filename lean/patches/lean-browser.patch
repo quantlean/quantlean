@@ -1143,6 +1143,31 @@ index 57bf2ac..2dbb2bd 100644
              _client.DefaultRequestHeaders.Connection.Add("keep-alive");
              _client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("*/*", 0.8));
              _client.DefaultRequestHeaders.UserAgent.ParseAdd("Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:122.0) Gecko/20100101 Firefox/122.0");
+diff --git a/Engine/DataFeeds/SubscriptionCollection.cs b/Engine/DataFeeds/SubscriptionCollection.cs
+index fa80c1b..9939e12 100644
+--- a/Engine/DataFeeds/SubscriptionCollection.cs
++++ b/Engine/DataFeeds/SubscriptionCollection.cs
+@@ -218,11 +218,20 @@ namespace QuantConnect.Lean.Engine.DataFeeds
+                 // it's important that we enumerate underlying securities before derivatives to this end,
+                 // we order by security type so that equity subscriptions are enumerated before option
+                 // securities to ensure the underlying data is available when we process the options data
++                // quantlean: the order must be total. Two subscriptions of one symbol and tick type (the user's minute feed and the
++                // internal hour feed of the benchmark) tied here and kept the ConcurrentDictionary order, which follows hash codes
++                // that differ from process to process; the security then saw the hour bar before or after the minute bar depending
++                // on the run, and the price path the TradeBuilder recorded (closed trade drawdowns) was not reproducible.
++                // Internal feeds and coarser resolutions go first, so the user's own data sets the price last.
+                 _subscriptionsByTickType = _subscriptions
+                     .Select(x => x.Value)
+                     .OrderBy(x => x.Configuration.SecurityType)
+                     .ThenBy(x => x.Configuration.TickType)
+                     .ThenBy(x => x.Configuration.Symbol)
++                    .ThenByDescending(x => x.Configuration.IsInternalFeed)
++                    .ThenByDescending(x => x.Configuration.Resolution)
++                    .ThenBy(x => x.Configuration.Type.FullName, StringComparer.Ordinal)
++                    .ThenBy(x => x.Configuration.IsFilteredSubscription)
+                     .ToList();
+             }
+         }
 diff --git a/Engine/DataFeeds/SubscriptionUtils.cs b/Engine/DataFeeds/SubscriptionUtils.cs
 index 5f9c5b0..e809ac6 100644
 --- a/Engine/DataFeeds/SubscriptionUtils.cs

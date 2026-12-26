@@ -1,0 +1,19 @@
+{
+ "seed": 2026512,
+ "lean": "b07eecfc0dfcb1cf375acface16fa080288327cb",
+ "id": "13-equity-daily-year-end-benchmark",
+ "securityType": "Equity",
+ "market": "usa",
+ "tickers": [
+  "FZMA"
+ ],
+ "resolution": "Hour",
+ "dataDensity": "Dense",
+ "start": "20120925",
+ "end": "20140801",
+ "includeCoarse": false,
+ "ipoPercentage": 0,
+ "renamePercentage": 0,
+ "splitsPercentage": 0,
+ "dividendsPercentage": 0
+}

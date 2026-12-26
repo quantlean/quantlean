@@ -70,7 +70,7 @@ describe('CLI environment matrix', () => {
     const runs = fs.readdirSync(path.join(dir, 'backtests'));
     expect(runs).toHaveLength(1);
     const config = JSON.parse(fs.readFileSync(path.join(dir, 'backtests', runs[0], 'config'), 'utf8'));
-    expect(config['data-folder']).toBe(path.join(workspace, 'data') + path.sep);
+    expect(config['data-folder']).toBe(path.join(fs.realpathSync(workspace), 'data') + path.sep); // realpath: macOS links /var to /private/var
     // logs finds the run through the same path
     const logs = run(['logs', '--project', PROJECT_NAME]);
     expect(logs.code, logs.out).toBe(0);
@@ -130,5 +130,83 @@ describe('CLI environment matrix', () => {
       const r = spawnSync(link, [], { encoding: 'utf8' });
       expect(r.stdout.trim()).toBe('ok');
     }
+  });
+});
+
+// lib/engine/host-paths.mjs: the POSIX view of the Windows file system the wasm runtime works in; pure functions, so the
+// translation is checked on every platform, the Windows runner then checks the engine through it
+describe('Windows paths for the wasm runtime', async () => {
+  const { toRuntimePath, fromRuntimePath, isRuntimePath, isWindowsPath, translateConfig, installRuntimeFs } = await import('../../lib/engine/host-paths.mjs');
+
+  test('drive and UNC paths round-trip; POSIX and relative paths are left alone', () => {
+    expect(toRuntimePath('C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\ws\\My Project\\config')).toBe('/C:/Users/RUNNER~1/AppData/Local/Temp/ws/My Project/config');
+    expect(toRuntimePath('d:/a/quantlean/Data/')).toBe('/d:/a/quantlean/Data/');
+    expect(toRuntimePath('\\\\server\\share\\data\\equity')).toBe('/UNC/server/share/data/equity');
+    for (const p of ['/home/user/x', 'relative\\path', '../../../Data/', 'config.json', '', 'C:']) expect(toRuntimePath(p)).toBe(p);
+    expect(fromRuntimePath('/C:/Users/x/y.json')).toBe('C:\\Users\\x\\y.json');
+    expect(fromRuntimePath('/C:')).toBe('C:');
+    expect(fromRuntimePath('/UNC/server/share/x')).toBe('\\\\server\\share\\x');
+    for (const p of ['/home/user/x', '/tmp', 'C:\\x', '/UNCLE/x', '/c/x']) expect(fromRuntimePath(p)).toBe(p);
+    for (const p of ['C:\\x', 'c:/x', '\\\\s\\x']) { expect(isWindowsPath(p)).toBe(true); expect(fromRuntimePath(toRuntimePath(p))).toBe(p.replace(/\//g, '\\')); }
+    expect(isWindowsPath('/C:/x')).toBe(false);
+    expect(isRuntimePath('/C:/x')).toBe(true);
+    expect(isRuntimePath('/UNC/s/x')).toBe(true);
+    expect(isRuntimePath('C:\\x')).toBe(false);
+    expect(toRuntimePath(42)).toBe(42);
+  });
+
+  test('translateConfig rewrites every absolute Windows path in the engine config and nothing else', () => {
+    const config = {
+      'data-folder': 'D:\\a\\quantlean\\quantlean\\lean\\upstream\\Data\\',
+      'results-destination-folder': 'C:\\Users\\me\\ws\\My Project\\backtests\\2026-12-26_14-40-07',
+      'algorithm-type-name': 'JsAlgorithm',
+      'parameters': '{"ema-fast":"10"}',
+      'cache-location': '\\\\nas\\cache',
+      'nested': { list: ['E:\\x', 'plain', 3, null, true], 'relative': '..\\..\\Data' },
+    };
+    const t = translateConfig(config);
+    expect(t['data-folder']).toBe('/D:/a/quantlean/quantlean/lean/upstream/Data/');
+    expect(t['results-destination-folder']).toBe('/C:/Users/me/ws/My Project/backtests/2026-12-26_14-40-07');
+    expect(t['algorithm-type-name']).toBe('JsAlgorithm');
+    expect(t['parameters']).toBe('{"ema-fast":"10"}');
+    expect(t['cache-location']).toBe('/UNC/nas/cache');
+    expect(t.nested).toEqual({ list: ['/E:/x', 'plain', 3, null, true], relative: '..\\..\\Data' });
+    expect(config['data-folder']).toMatch(/^D:\\/); // the original is untouched
+  });
+
+  test('installRuntimeFs hands Windows paths to fs for runtime paths only, reports cwd the runtime way, and uninstalls', () => {
+    const calls = [];
+    const fake = {
+      lstatSync: (p) => { calls.push(['lstatSync', p]); return { p }; },
+      openSync: (p, flags, mode) => { calls.push(['openSync', p, flags, mode]); return 7; },
+      renameSync: (a, b) => { calls.push(['renameSync', a, b]); },
+      readlinkSync: (p) => { calls.push(['readlinkSync', p]); return 'D:\\target\\file'; },
+      writeFileSync: (p, data) => { calls.push(['writeFileSync', p, data]); },
+      readSync: (fd) => { calls.push(['readSync', fd]); return 0; },
+    };
+    const FS = { cwd: () => 'original' };
+    const uninstall = installRuntimeFs(fake, FS, () => 'D:\\a\\quantlean\\quantlean');
+    expect(installRuntimeFs(fake, FS)).toBe(uninstall); // a second install is a no-op
+    expect(fake.lstatSync('/C:/Users/x/config')).toEqual({ p: 'C:\\Users\\x\\config' });
+    expect(fake.lstatSync('C:\\already\\windows')).toEqual({ p: 'C:\\already\\windows' });
+    expect(fake.lstatSync('/home/user/x')).toEqual({ p: '/home/user/x' });
+    expect(fake.openSync('/D:/a/x.zip', 'r', 0o666)).toBe(7);
+    fake.renameSync('/D:/a/x.tmp', '/D:/a/x.zip');
+    expect(fake.readlinkSync('/D:/a/link')).toBe('/D:/target/file');
+    expect(fake.readlinkSync('D:\\a\\link')).toBe('D:\\target\\file'); // a Windows caller gets a Windows answer
+    fake.writeFileSync('/C:/out.txt', '/C:/not a path, data'); // only the path argument is translated
+    expect(fake.readSync(7)).toBe(0);
+    expect(calls).toEqual([
+      ['lstatSync', 'C:\\Users\\x\\config'], ['lstatSync', 'C:\\already\\windows'], ['lstatSync', '/home/user/x'],
+      ['openSync', 'D:\\a\\x.zip', 'r', 0o666],
+      ['renameSync', 'D:\\a\\x.tmp', 'D:\\a\\x.zip'],
+      ['readlinkSync', 'D:\\a\\link'], ['readlinkSync', 'D:\\a\\link'],
+      ['writeFileSync', 'C:\\out.txt', '/C:/not a path, data'],
+      ['readSync', 7],
+    ]);
+    expect(FS.cwd()).toBe('/D:/a/quantlean/quantlean');
+    uninstall();
+    expect(FS.cwd()).toBe('original');
+    expect(fake.lstatSync('/C:/Users/x/config')).toEqual({ p: '/C:/Users/x/config' });
   });
 });
