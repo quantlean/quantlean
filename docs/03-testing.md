@@ -72,6 +72,10 @@ The regression corpus runs fixed algorithms on fixed data. The fuzz suite varies
 
 Results and findings are in [08-parity-corpus.md](08-parity-corpus.md#differential-fuzz-native-vs-wasm-vs-typescript-on-generated-data).
 
+## Error paths and resources (`tests/bridge/errors.test.mjs`)
+
+Fixtures in `tests/bridge/fixtures/`: `ErrorSitesAlgorithm.ts` throws from the handler named by the `error-site` parameter (ten sites, plus `error-kind` string/object and a `caught-managed` mode where the strategy catches a managed `KeyNotFoundException` and completes), `AsyncHandlerAlgorithm.ts` (an `async onData`, resolving or rejecting: refused at the first call), `RetainedHandlesAlgorithm.ts` (every bar kept vs a window of 50: the live handle count follows the retained set), `LongDailyAlgorithm.ts` (1998-2014 daily, five equities, indicators, a weekly consolidator, monthly rebalancing: completes in under a minute on the AOT runtime with a bounded handle count). Part of the `bridge` CI job.
+
 ## Overload matrix (`tests/bridge/overloads.test.mjs`)
 
 Every group of LEAN overloads a JS call cannot tell apart by argument kinds, from the API manifest, bound in strict mode with sample arguments inside a running algorithm and compared with the committed record `tests/bridge/overload-bindings.json` ([06-bridge.md](06-bridge.md#overload-matrix-scriptsoverload-matrixmjs-testsbridgeoverloadstestmjs)). Part of the `bridge` CI suite; `QC_UPDATE_BINDINGS=1` rewrites the record after a deliberate change of the scoring rules.

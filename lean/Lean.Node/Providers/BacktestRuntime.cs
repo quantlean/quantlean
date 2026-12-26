@@ -99,7 +99,9 @@ namespace QuantConnect.Node.Providers
                 ["finished"] = _finished,
                 ["steps"] = _steps,
                 ["slices"] = (_engine?.BacktestSynchronizer?.Slices ?? 0),
-                ["status"] = _algorithmManager?.State.ToString(),
+                // a runtime error in initialization leaves the manager's state at Running, one thrown inside the data
+                // feed (universe selection) lets the manager end as Completed: the summary says RuntimeError for both
+                ["status"] = (NodeMessagingHandler.HasRuntimeError || _fatal != null) ? AlgorithmStatus.RuntimeError.ToString() : _algorithmManager?.State.ToString(),
                 ["algorithmId"] = _job?.AlgorithmId,
                 ["dataPoints"] = _algorithmManager?.DataPoints ?? 0,
                 ["algorithmHistoryDataPoints"] = _algorithmManager?.AlgorithmHistoryDataPoints ?? 0,
