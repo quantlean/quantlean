@@ -48,8 +48,9 @@ describe('overload matrix', () => {
     const key = (o) => `${o.type}.${o.member}/${o.arity}(${o.args})`;
     const actual = Object.fromEntries(outcomes.map((o) => [key(o), o.bound ?? (o.tie ? `TIE: ${o.tie}` : o.unbound ? `UNBOUND: ${o.unbound}` : `ERROR: ${o.error}`)]));
     if (process.env.QC_UPDATE_BINDINGS === '1') {
-      const merged = fs.existsSync(expectedPath) ? JSON.parse(fs.readFileSync(expectedPath, 'utf8')) : {};
-      fs.writeFileSync(expectedPath, JSON.stringify(Object.fromEntries(Object.entries({ ...merged, ...actual }).sort(([a], [b]) => a.localeCompare(b))), null, 1) + '\n');
+      // a full probe replaces the record; a narrowed one (QC_OVERLOADS) updates its own lines
+      const kept = process.env.QC_OVERLOADS && fs.existsSync(expectedPath) ? JSON.parse(fs.readFileSync(expectedPath, 'utf8')) : {};
+      fs.writeFileSync(expectedPath, JSON.stringify(Object.fromEntries(Object.entries({ ...kept, ...actual }).sort(([a], [b]) => a.localeCompare(b))), null, 1) + '\n');
     }
     const expected = JSON.parse(fs.readFileSync(expectedPath, 'utf8'));
     const problems = [];

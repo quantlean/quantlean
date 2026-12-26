@@ -524,7 +524,7 @@ namespace QuantConnect.Node.Bridge
                 }
 
                 var parameters = method.GetParameters();
-                if (parameters.Any(p => p.ParameterType.FullName == "Python.Runtime.PyObject")) { Reject(method, "PyObject parameter"); continue; }
+                if (parameters.Any(p => InvolvesPyObject(p.ParameterType))) { Reject(method, "PyObject parameter"); continue; }
                 if (method is MethodInfo pyReturn && pyReturn.ReturnType.FullName == "Python.Runtime.PyObject") { Reject(method, "PyObject return type (Python-only overload: DynamicSecurityData.Get(Type))"); continue; }
 
                 var isParams = parameters.Length > 0 && parameters[^1].IsDefined(typeof(ParamArrayAttribute), false);
@@ -555,7 +555,9 @@ namespace QuantConnect.Node.Bridge
                             if (callArgs[i] is Marshal.JsFunctionRef)
                             {
                                 score += HandlerDataTypeScore(parameterType, target, parameters, callArgs);
-                                tieBreak += DelegateArity(parameterType);
+                                // more arguments for the JS function first, then a typed result over `object` (the Python-friendly
+                                // overloads take Func<..., object>; a JS array converts to the typed sequence)
+                                tieBreak += 4 * DelegateArity(parameterType) + (DelegateReturnsObject(parameterType) ? 0 : 1);
                             }
                         }
                         else
@@ -669,6 +671,20 @@ namespace QuantConnect.Node.Bridge
         {
             if (!typeof(Delegate).IsAssignableFrom(type)) return 0;
             return type.GetMethod("Invoke")?.GetParameters().Length ?? 0;
+        }
+
+        private static bool DelegateReturnsObject(Type type)
+        {
+            return typeof(Delegate).IsAssignableFrom(type) && type.GetMethod("Invoke")?.ReturnType == typeof(object);
+        }
+
+        /// <summary>A PyObject parameter in any shape: PyObject, PyObject[], Func&lt;PyObject&gt;, IEnumerable&lt;PyObject&gt;</summary>
+        private static bool InvolvesPyObject(Type type)
+        {
+            if (type == null) return false;
+            if (type.FullName == "Python.Runtime.PyObject") return true;
+            if (type.IsArray || type.IsByRef) return InvolvesPyObject(type.GetElementType());
+            return type.IsGenericType && type.GetGenericArguments().Any(InvolvesPyObject);
         }
 
         /// <summary>

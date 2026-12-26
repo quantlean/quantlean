@@ -43,7 +43,16 @@ console.log('--- result');
 console.log(JSON.stringify({ ...result, statistics: result.statistics && Object.keys(result.statistics).length }, null, 1).slice(0, 4000));
 console.log('--- output files');
 console.log(fs.readdirSync(outputDir).join('\n'));
-console.log('--- fs trace (last 150 lines)');
-const trace = fs.existsSync(traceFile) ? fs.readFileSync(traceFile, 'utf8').trimEnd().split('\n') : ['(no trace file: the path layer was not installed, or nothing went through it)'];
-console.log(`${trace.length} line(s)`);
-console.log(trace.slice(-150).join('\n'));
+console.log('--- fs trace (the last 64 KB of the file)');
+if (!fs.existsSync(traceFile)) {
+  console.log('(no trace file: the path layer was not installed, or nothing went through it)');
+} else {
+  const size = fs.statSync(traceFile).size;
+  const fd = fs.openSync(traceFile, 'r');
+  const length = Math.min(size, 64 * 1024);
+  const buffer = Buffer.alloc(length);
+  fs.readSync(fd, buffer, 0, length, size - length);
+  fs.closeSync(fd);
+  console.log(`${size} bytes in all`);
+  console.log(buffer.toString('utf8'));
+}

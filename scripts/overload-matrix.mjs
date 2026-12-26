@@ -18,6 +18,8 @@ const NUMBERS = new Set(['System.Int32', 'System.Int64', 'System.Int16', 'System
 const enums = new Set(manifest.types.filter((t) => t.kind === 'enum').map((t) => t.fullName));
 const delegates = new Set(manifest.types.filter((t) => t.kind === 'delegate').map((t) => t.fullName));
 const enumValues = new Map(manifest.types.filter((t) => t.kind === 'enum').map((t) => [t.fullName, t.values ?? {}]));
+// enums of the base class library the manifest does not describe (it lists LEAN's types)
+const SYSTEM_ENUMS = new Set(['System.DayOfWeek', 'System.StringComparison', 'System.IO.FileMode', 'System.IO.SearchOption']);
 
 /** the kind a JS value presents for a parameter type, and the exact C# spelling for the report */
 export function jsKind(type) {
@@ -26,7 +28,7 @@ export function jsKind(type) {
   const n = type.n;
   if (n === 'System.Nullable`1' && type.a?.length === 1) return jsKind(type.a[0]) + '?';
   if (NUMBERS.has(n)) return 'number';
-  if (enums.has(n)) return 'number(enum)';
+  if (enums.has(n) || SYSTEM_ENUMS.has(n)) return 'number(enum)';
   if (n === 'System.String' || n === 'System.Char') return 'string';
   if (n === 'QuantConnect.Symbol') return 'string|Symbol';
   if (n === 'System.Boolean') return 'boolean';
@@ -76,7 +78,7 @@ export function buildMatrix() {
         const hints = {};
         for (let i = 0; i < arity; i++) {
           const types = same.map((s) => s.params[i].type);
-          const enumType = types.find((x) => enums.has(x.n))?.n;
+          const enumType = types.find((x) => enums.has(x.n) || SYSTEM_ENUMS.has(x.n))?.n;
           if (enumType) hints[i] = { enum: enumType, value: Object.values(enumValues.get(enumType) ?? {})[0] ?? 0 };
           if (kinds.split(', ')[i] !== 'sequence') continue;
           const elements = types.map((x) => x.arr ? spell(x.arr) : x.a?.length === 1 ? spell(x.a[0]) : null).filter(Boolean);

@@ -533,6 +533,7 @@ namespace QuantConnect.Node.Bridge
             result = null;
             score = 0;
             Type elementType = null;
+            var asSet = false;
             if (target.IsArray) elementType = target.GetElementType();
             else if (target.IsGenericType)
             {
@@ -540,6 +541,12 @@ namespace QuantConnect.Node.Bridge
                 if (def == typeof(IEnumerable<>) || def == typeof(IList<>) || def == typeof(List<>) || def == typeof(ICollection<>) || def == typeof(IReadOnlyList<>) || def == typeof(IReadOnlyCollection<>))
                 {
                     elementType = target.GetGenericArguments()[0];
+                }
+                else if (def == typeof(HashSet<>) || def == typeof(ISet<>) || def == typeof(IReadOnlySet<>))
+                {
+                    // BaseDataCollection(..., HashSet<Symbol> filteredContracts): a JS array makes the set
+                    elementType = target.GetGenericArguments()[0];
+                    asSet = true;
                 }
             }
             else if (target == typeof(IEnumerable) || target == typeof(IList) || target == typeof(ICollection))
@@ -557,7 +564,11 @@ namespace QuantConnect.Node.Bridge
                 minScore = Math.Min(minScore, itemScore);
             }
 
-            if (target.IsArray || target.IsInterface)
+            if (asSet)
+            {
+                result = Activator.CreateInstance(typeof(HashSet<>).MakeGenericType(elementType), array);
+            }
+            else if (target.IsArray || target.IsInterface)
             {
                 result = array;
             }

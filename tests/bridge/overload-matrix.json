@@ -2780,8 +2780,12 @@
    "type": "QuantConnect.Securities.LocalMarketHours",
    "member": "#ctor",
    "arity": 2,
-   "jsSignature": "proxy:System.DayOfWeek, sequence",
+   "jsSignature": "number(enum), sequence",
    "hints": {
+    "0": {
+     "enum": "System.DayOfWeek",
+     "value": 0
+    },
     "1": {
      "elements": [
       "QuantConnect.Securities.MarketHoursSegment"
