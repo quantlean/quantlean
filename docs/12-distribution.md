@@ -49,7 +49,7 @@ A user installing the package from npm gets `runtime/` in the tarball; they do n
 
 ## Types in the workspace
 
-`quantlean init` makes `node_modules/quantlean` → a symlink (junction on Windows) to the installed package and a `tsconfig.json` with `"types": ["quantlean/types/globals"]`, so that `tsc`/the editor see the LEAN globals and `quantlean/live`, `quantlean/types/live`. At runtime the link is not needed: the globals are installed by the CLI itself (ClientLoader), `import ... from 'quantlean'` is resolved by the loader alias.
+`quantlean init` makes `node_modules/quantlean` → a symlink (junction on Windows) to the installed package, the bin entries `node_modules/.bin/quantlean` (`.cmd`/`.ps1` on Windows) that `npm install` would create — npx treats the linked package as installed and runs the workspace's `.bin` executable, so without them `npx quantlean create-project` in an initialised workspace failed with `sh: quantlean: command not found` — and a `tsconfig.json` with `"types": ["quantlean/types/globals"]`, so that `tsc`/the editor see the LEAN globals and `quantlean/live`, `quantlean/types/live`. At runtime the link is not needed: the globals are installed by the CLI itself (ClientLoader), `import ... from 'quantlean'` is resolved by the loader alias.
 
 ## Distribution test
 

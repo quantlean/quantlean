@@ -49,6 +49,12 @@ describe('quantlean CLI', () => {
     expect(fs.existsSync(path.join(workspace, 'data', 'alternative', 'interest-rate', 'usa', 'interest-rate.csv'))).toBe(true);
     expect(fs.existsSync(path.join(workspace, 'data', 'equity', 'usa', 'minute', 'spy', '20131007_trade.zip'))).toBe(true);
     expect(fs.realpathSync(path.join(workspace, 'node_modules', 'quantlean'))).toBe(fs.realpathSync(repoRoot));
+    // npx treats the linked package as installed and runs node_modules/.bin/quantlean: without it, "sh: quantlean: command not found"
+    const bin = path.join(workspace, 'node_modules', '.bin', process.platform === 'win32' ? 'quantlean.cmd' : 'quantlean');
+    expect(fs.existsSync(bin), bin).toBe(true);
+    const viaBin = spawnSync(bin, ['--help'], { cwd: workspace, encoding: 'utf8', shell: process.platform === 'win32' });
+    expect(viaBin.status, viaBin.stderr).toBe(0);
+    expect(viaBin.stdout).toMatch(/create-project/);
     expect(qc(['init']).stderr).toMatch(/already exists/);
   });
 
