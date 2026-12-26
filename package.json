@@ -98,7 +98,8 @@
     "check:dist": "node scripts/check-dist.mjs",
     "prepack": "node scripts/check-dist.mjs",
     "test:dist": "vitest run tests/dist",
-    "test:examples": "vitest run tests/examples"
+    "test:examples": "vitest run tests/examples",
+    "test:nunit": "vitest run tests/nunit"
   },
   "sideEffects": false,
   "publishConfig": {

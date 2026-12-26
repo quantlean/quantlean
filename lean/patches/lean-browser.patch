@@ -464,10 +464,56 @@ index 4ceba38..04d8084 100644
 +
 +
 diff --git a/Common/Data/DataMonitor.cs b/Common/Data/DataMonitor.cs
-index f2b9f0d..7a45a71 100644
+index f2b9f0d..44030dd 100644
 --- a/Common/Data/DataMonitor.cs
 +++ b/Common/Data/DataMonitor.cs
-@@ -200,6 +200,12 @@ namespace QuantConnect.Data
+@@ -36,6 +36,7 @@ namespace QuantConnect.Data
+         private const int FailedDataRequestsFileLimit = 100000;
+ 
+         private bool _exited;
++        private bool _initialized;
+ 
+         private TextWriter _succeededDataRequestsWriter;
+         private TextWriter _failedDataRequestsWriter;
+@@ -136,14 +137,15 @@ namespace QuantConnect.Data
+         /// </summary>
+         public void Exit()
+         {
+-            if (_exited || _requestRateCalculationThread == null)
++            if (_exited || !_initialized)
+             {
+                 return;
+             }
+             _exited = true;
+             Log.Trace("DataMonitor.Exit(): start...");
+ 
+-            _requestRateCalculationThread.StopSafely(TimeSpan.FromSeconds(5), _cancellationTokenSource);
++            // single threaded runtime (wasm): the request rate thread does not exist, the report is still generated
++            _requestRateCalculationThread?.StopSafely(TimeSpan.FromSeconds(5), _cancellationTokenSource);
+             _succeededDataRequestsWriter?.Close();
+             _failedDataRequestsWriter?.Close();
+ 
+@@ -181,16 +183,17 @@ namespace QuantConnect.Data
+         /// </summary>
+         private void Initialize()
+         {
+-            if (_requestRateCalculationThread != null)
++            if (_initialized)
+             {
+                 return;
+             }
+             lock (_threadLock)
+             {
+-                if (_requestRateCalculationThread != null)
++                if (_initialized)
+                 {
+                     return;
+                 }
++                _initialized = true;
+                 // we create the files on demand
+                 if (StoreSucceededDataRequests)
+                 {
+@@ -200,6 +203,12 @@ namespace QuantConnect.Data
  
                  _cancellationTokenSource = new CancellationTokenSource();
  
@@ -1128,12 +1174,19 @@ index a2d7d91..b8b486e 100644
  
                      if (!handled)
 diff --git a/Engine/DataFeeds/LiveOptionChainProvider.cs b/Engine/DataFeeds/LiveOptionChainProvider.cs
-index 57bf2ac..2dbb2bd 100644
+index 57bf2ac..2e63003 100644
 --- a/Engine/DataFeeds/LiveOptionChainProvider.cs
 +++ b/Engine/DataFeeds/LiveOptionChainProvider.cs
-@@ -61,7 +61,10 @@ namespace QuantConnect.Lean.Engine.DataFeeds
+@@ -59,9 +59,16 @@ namespace QuantConnect.Lean.Engine.DataFeeds
+         {
+             // The OCC website now requires at least TLS 1.1 for API requests.
              // NET 4.5.2 and below does not enable these more secure protocols by default, so we add them in here
-             ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls11 | SecurityProtocolType.Tls12;
+-            ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls11 | SecurityProtocolType.Tls12;
++            if (!OperatingSystem.IsBrowser())
++            {
++                // browser-wasm: ServicePointManager is not supported (the type initializer would fail for the whole class)
++                ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls11 | SecurityProtocolType.Tls12;
++            }
  
 -            _client = new HttpClient(new HttpClientHandler() { AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate });
 +            // browser-wasm: the host's synchronous handler (fetch decompresses the body itself)
@@ -1739,6 +1792,18 @@ index 5aef727..599ce84 100644
  
                  // Reset our composer; needed for re-creation of QuantBook
                  Composer.Instance.Reset();
+diff --git a/Tests/failed-data-requests-20261226163326921.txt b/Tests/failed-data-requests-20261226163326921.txt
+new file mode 100644
+index 0000000..e69de29
+diff --git a/Tests/failed-data-requests-20261226173250072.txt b/Tests/failed-data-requests-20261226173250072.txt
+new file mode 100644
+index 0000000..e69de29
+diff --git a/Tests/failed-data-requests-20261226173921274.txt b/Tests/failed-data-requests-20261226173921274.txt
+new file mode 100644
+index 0000000..e69de29
+diff --git a/Tests/failed-data-requests-20261226174657649.txt b/Tests/failed-data-requests-20261226174657649.txt
+new file mode 100644
+index 0000000..e69de29
 diff --git a/ToolBox/CoarseUniverseGenerator/CoarseUniverseGeneratorProgram.cs b/ToolBox/CoarseUniverseGenerator/CoarseUniverseGeneratorProgram.cs
 index d3de07d..9f0a647 100644
 --- a/ToolBox/CoarseUniverseGenerator/CoarseUniverseGeneratorProgram.cs

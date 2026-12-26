@@ -34,6 +34,16 @@ namespace QuantConnect.Node.Tests
         {
             Config.SetConfigurationFile(configFile);
             Config.Reset();
+            // --progress=<file>: the name of every test appended to the file as it starts, synchronously (a test that never
+            // returns, waiting on a thread that cannot exist here, is then the last line; stdout is buffered and lost)
+            string progressFile = null;
+            var rest = new List<string>();
+            foreach (var arg in args)
+            {
+                if (arg.StartsWith("--progress=", StringComparison.Ordinal)) progressFile = arg.Substring("--progress=".Length);
+                else rest.Add(arg);
+            }
+            args = rest.ToArray();
             var options = new NUnitLiteOptions(args);
             var writer = new ExtendedTextWrapper(Console.Out);
             var textUI = new TextUI(writer, TextReader.Null, options);
@@ -66,20 +76,34 @@ namespace QuantConnect.Node.Tests
                 var xml = new TestSelectionParser().Parse(options.WhereClause);
                 filter = TestFilter.FromXml(TNode.FromXml(xml));
             }
+            if (options.Explore)
+            {
+                // --explore[=file]: the test tree as NUnit3 XML, nothing run
+                var tree = runner.ExploreTests(filter).ToXml(true);
+                var target = options.ExploreOutputSpecifications.Count > 0 ? options.ExploreOutputSpecifications[0].OutputPath : null;
+                if (target != null) File.WriteAllText(target, tree.OuterXml);
+                else writer.WriteLine(tree.OuterXml);
+                return 0;
+            }
             var started = DateTime.UtcNow;
-            var result = runner.Run(new Listener(textUI, options), filter);
+            var result = runner.Run(new Listener(textUI, options, progressFile), filter);
             var summary = new ResultSummary(result);
-            textUI.DisplayRunSettings();
-            textUI.DisplaySummaryReport(summary);
-            if (summary.ExplicitCount + summary.SkipCount + summary.IgnoreCount > 0) textUI.DisplayNotRunReport(result);
-            if (result.ResultState.Status == TestStatus.Failed || result.ResultState.Status == TestStatus.Warning) textUI.DisplayErrorsFailuresAndWarningsReport(result);
+            // the result file first: the reports below go to stdout, and a long error listing into a pipe the host is
+            // not draining fast enough can throw (the file would then never be written)
             if (options.ResultOutputSpecifications.Count > 0)
             {
                 foreach (var spec in options.ResultOutputSpecifications)
                 {
                     new NUnit3XmlOutputWriter().WriteResultFile(result, spec.OutputPath, settings, filter);
-                    writer.WriteLine($"Results ({spec.Format}) saved as {spec.OutputPath}");
                 }
+            }
+            textUI.DisplayRunSettings();
+            textUI.DisplaySummaryReport(summary);
+            if (summary.ExplicitCount + summary.SkipCount + summary.IgnoreCount > 0) textUI.DisplayNotRunReport(result);
+            if (result.ResultState.Status == TestStatus.Failed || result.ResultState.Status == TestStatus.Warning) textUI.DisplayErrorsFailuresAndWarningsReport(result);
+            foreach (var spec in options.ResultOutputSpecifications)
+            {
+                writer.WriteLine($"Results ({spec.Format}) saved as {spec.OutputPath}");
             }
             writer.WriteLine($"Run time {(DateTime.UtcNow - started).TotalSeconds:F1}s");
             return summary.FailureCount + summary.ErrorCount + summary.InvalidCount;
@@ -114,17 +138,22 @@ namespace QuantConnect.Node.Tests
     {
         private readonly TextUI _textUI;
         private readonly NUnitLiteOptions _options;
+        private readonly string _progressFile;
 
-        public Listener(TextUI textUI, NUnitLiteOptions options) { _textUI = textUI; _options = options; }
+        public Listener(TextUI textUI, NUnitLiteOptions options, string progressFile) { _textUI = textUI; _options = options; _progressFile = progressFile; }
 
         public void TestStarted(ITest test)
         {
-            if (!test.IsSuite) _textUI.TestStarted(test);
+            if (test.IsSuite) return;
+            if (_progressFile != null) File.AppendAllText(_progressFile, test.FullName + "\n");
+            _textUI.TestStarted(test);
         }
 
         public void TestFinished(ITestResult result)
         {
-            if (!result.Test.IsSuite) _textUI.TestFinished(result);
+            if (result.Test.IsSuite) return;
+            if (_progressFile != null) File.AppendAllText(_progressFile, $"  {result.ResultState.Status} {result.Duration:F3}s\n");
+            _textUI.TestFinished(result);
         }
 
         public void TestOutput(TestOutput output) => _textUI.TestOutput(output);

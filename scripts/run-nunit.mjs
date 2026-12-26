@@ -2,7 +2,14 @@
 /**
  * Runs LEAN's own NUnit tests inside the wasm runtime (lean/Lean.Node.Tests, see docs/03-testing.md "LEAN's NUnit suite in wasm").
  *
- *   node scripts/run-nunit.mjs [--publish] [--result <file.xml>] [--where <nunit filter>] [--labels] [-- <more NUnitLite args>]
+ *   node scripts/run-nunit.mjs [--publish] [--result <file.xml>] [--where <nunit filter>] [--labels] [--explore <file.xml>]
+ *                             [--progress <file>] [-- <more NUnitLite args>]
+ *
+ * --explore writes the test tree (NUnit3 XML) without running anything. scripts/nunit-suite.mjs drives this runner one
+ * fixture at a time with a watchdog: a test that waits on a thread never returns in the single-threaded runtime.
+ *
+ * tests/.runs/nunit/progress.log gets the name of every test as it starts and its outcome when it ends (written from C#,
+ * synchronously): when the run hangs, the last line names the test.
  *
  * --publish runs "dotnet publish" of the test app first (interpreter mode, about two minutes; the AppBundle is reused otherwise).
  * The working directory of the tests is the upstream Tests folder (TestData/... paths are relative to it) and the LEAN config
@@ -26,6 +33,8 @@ let publish = false;
 let result = null;
 let where = null;
 let labels = false;
+let explore = null;
+let progress = null;
 for (let i = 0; i < argv.length; i++) {
   const a = argv[i];
   if (a === '--') { extra.push(...argv.slice(i + 1)); break; }
@@ -33,6 +42,8 @@ for (let i = 0; i < argv.length; i++) {
   else if (a === '--result') result = path.resolve(argv[++i]);
   else if (a === '--where') where = argv[++i];
   else if (a === '--labels') labels = true;
+  else if (a === '--explore') explore = path.resolve(argv[++i]);
+  else if (a === '--progress') progress = path.resolve(argv[++i]);
   else extra.push(a);
 }
 
@@ -60,7 +71,11 @@ const configFile = path.join(runDir, 'config.json');
 fs.writeFileSync(configFile, JSON.stringify(template, null, 2) + '\n');
 
 const args = [...extra];
+const progressFile = progress ?? path.join(runDir, 'progress.log');
+fs.rmSync(progressFile, { force: true });
+args.push(`--progress=${progressFile}`);
 if (result) args.push(`--result=${result}`);
+if (explore) args.push(`--explore=${explore}`);
 if (labels) args.push('--labels=Before');
 args.push(`--where=${where ?? 'test !~ /Python/'}`);
 args.push('--noheader', '--nocolor');
@@ -70,6 +85,12 @@ const { getAssemblyExports, getConfig } = await runtime.withDiagnosticTracing(fa
 const exports = await getAssemblyExports(getConfig().mainAssemblyName);
 process.chdir(upstreamTests);
 const started = Date.now();
+process.on('exit', (code) => {
+  // the process is leaving before the run reported: say where it was (a test that never returns is the last started one)
+  if (!finished && fs.existsSync(progressFile)) console.error(`run-nunit: leaving with code ${code} before the run finished; the last lines of ${progressFile}:\n${fs.readFileSync(progressFile, 'utf8').trimEnd().split('\n').slice(-6).join('\n')}`);
+});
+let finished = false;
 const failures = exports.QuantConnect.Node.Tests.Entry.Run(configFile, args);
-console.log(`NUnit finished in ${Math.round((Date.now() - started) / 1000)}s with exit code ${failures}`);
+finished = true;
+console.log(`NUnit finished in ${Math.round((Date.now() - started) / 1000)}s with exit code ${failures}; per-test progress in ${progressFile}`);
 process.exit(failures);

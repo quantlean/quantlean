@@ -105,6 +105,11 @@ describe('quantlean CLI', () => {
     expect(runs[0]).toMatch(/^\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}$/);
     const runDir = path.join(workspace, 'My Project', 'backtests', runs[0]);
     for (const f of ['MyProject.json', 'MyProject-order-events.json', 'MyProject-summary.json', 'log.txt', 'config']) expect(fs.existsSync(path.join(runDir, f)), f).toBe(true);
+    // the data monitor's report (LEAN writes it at exit; in the single-threaded runtime the monitor has no rate thread,
+    // and its exit used to return before generating the report: found by DataMonitorTests of the NUnit suite)
+    const files = fs.readdirSync(runDir);
+    expect(files.some((f) => /^data-monitor-report-.*\.json$/.test(f)), `data monitor report among ${files.join(', ')}`).toBe(true);
+    expect(files.some((f) => /^failed-data-requests-.*\.txt$/.test(f)), `failed data requests file among ${files.join(', ')}`).toBe(true);
     const config = JSON.parse(fs.readFileSync(path.join(runDir, 'config'), 'utf8'));
     expect(config['backtest-name']).toBe('first');
     expect(JSON.parse(config.parameters)).toEqual({ 'ema-fast': '10', 'ema-slow': '20' });
