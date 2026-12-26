@@ -15,6 +15,10 @@ on:
         description: 'Run only the Windows/macOS job (the runtime is still built)'
         type: boolean
         default: false
+      probe:
+        description: 'Run only the Windows file system probe (scripts/windows-fs-probe.mjs) instead of the test jobs'
+        type: boolean
+        default: false
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -88,7 +92,7 @@ jobs:
   test:
     name: Tests (${{ matrix.suite.name }})
     needs: build
-    if: ${{ !inputs.os_only }}
+    if: ${{ !inputs.os_only && !inputs.probe }}
     runs-on: ubuntu-latest
     timeout-minutes: 320   # GitHub caps a job at 360 minutes on every plan
     strategy:
@@ -164,6 +168,7 @@ jobs:
   test-os:
     name: ${{ matrix.os }} (${{ matrix.suite.name }})
     needs: build
+    if: ${{ !inputs.probe }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 120
     strategy:
@@ -222,6 +227,47 @@ jobs:
           name: test-results-${{ matrix.os }}-${{ matrix.suite.name }}
           path: tests/.runs/junit.xml
           if-no-files-found: ignore
+
+  # Diagnostics on demand (workflow_dispatch with probe=true): one engine run on Windows with every file system call traced.
+  probe:
+    name: Windows file system probe
+    needs: build
+    if: ${{ inputs.probe }}
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - run: git config --global core.autocrlf false
+
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Restore the LEAN sources (the data folder of the tests)
+        id: upstream
+        uses: actions/cache@v4
+        with:
+          path: lean/upstream
+          key: lean-upstream-${{ runner.os }}-${{ hashFiles('lean/patches/UPSTREAM', 'lean/patches/*.patch') }}
+
+      - name: Clone LEAN and apply the patches
+        if: steps.upstream.outputs.cache-hit != 'true'
+        run: node scripts/apply-patches.mjs
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: runtime
+          path: runtime
+
+      - name: Node file system behaviour with translated paths
+        run: node scripts/windows-fs-probe.mjs 2>&1 | tail -n 400
 
   publish:
     name: Publish to npm (version tags)

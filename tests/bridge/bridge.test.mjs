@@ -2,13 +2,14 @@
  * Bridge behaviour that the regression statistics do not cover: errors thrown by JS code, handle lifetime, marshaling.
  */
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import { describe, test, expect } from 'vitest';
 import { runBacktest } from '../../lib/engine/backtest.mjs';
 import { buildEngineConfig } from '../../lib/engine/config.mjs';
 import { dataFolder, runsRoot } from '../regression/helpers.mjs';
 
-const fixtures = path.join(path.dirname(new URL(import.meta.url).pathname), 'fixtures');
+const fixtures = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures');
 
 async function run(name, overrides = {}) {
   const outputDir = path.join(runsRoot, 'bridge', name);

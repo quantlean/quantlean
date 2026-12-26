@@ -39,8 +39,64 @@ namespace QuantConnect.Node.Bridge
 
         private static readonly Dictionary<(Type, string, bool), MemberGroup> Cache = new();
 
-        /// <summary>When true every rejected overload candidate is logged (debug level) with the reason</summary>
+        /// <summary>When true every rejected overload candidate is logged (debug level) with the reason, and the overload bound</summary>
         public static bool Trace { get; set; }
+
+        /// <summary>
+        /// When true a call that two overloads with different parameter lists fit equally well throws instead of taking the
+        /// first one declared (QC_BRIDGE_STRICT=1, and the overload matrix test). Off by default: the first declared overload
+        /// is the documented behaviour for the ties the scoring rules cannot separate.
+        /// </summary>
+        public static bool Strict { get; set; }
+
+        /// <summary>The overload a call binds, as the trace and the matrix test report it: Name(Type name, ...) with full type names</summary>
+        public static string Signature(MethodBase method)
+        {
+            var name = method is ConstructorInfo ? method.DeclaringType?.Name + ".ctor" : method.Name;
+            return $"{name}({string.Join(", ", method.GetParameters().Select(p => TypeName(p.ParameterType) + " " + p.Name))})";
+        }
+
+        private static string TypeName(Type type)
+        {
+            if (type.IsByRef) return TypeName(type.GetElementType()) + "&";
+            if (type.IsArray) return TypeName(type.GetElementType()) + "[]";
+            if (type.IsGenericParameter) return type.Name;
+            if (!type.IsGenericType) return type.FullName ?? type.Name;
+            var definition = type.GetGenericTypeDefinition().FullName ?? type.Name;
+            var tick = definition.IndexOf('`');
+            return $"{(tick < 0 ? definition : definition.Substring(0, tick))}<{string.Join(", ", type.GetGenericArguments().Select(TypeName))}>";
+        }
+
+        /// <summary>
+        /// Dry run of the overload resolution: the signature of the overload a call with these arguments would bind, without
+        /// invoking it. "#ctor" names the constructors. Throws MissingMethodException when nothing binds and, when strict,
+        /// AmbiguousMatchException when two overloads tie.
+        /// </summary>
+        public static string Bind(object target, Type type, string jsName, object[] args, bool isStatic, bool strict)
+        {
+            IEnumerable<MethodBase> candidates;
+            if (jsName == "#ctor")
+            {
+                candidates = type.GetConstructors(BindingFlags.Public | BindingFlags.Instance);
+            }
+            else
+            {
+                var group = Resolve(type, jsName, isStatic);
+                if (group.Methods.Length == 0) throw new MissingMemberException(type.FullName, jsName);
+                candidates = group.Methods;
+            }
+            var previous = Strict;
+            Strict = strict;
+            try
+            {
+                if (!TryBind(candidates, args, out var method, out _, target)) throw new MissingMethodException(Describe(type, jsName, args, candidates));
+                return Signature(method);
+            }
+            finally
+            {
+                Strict = previous;
+            }
+        }
 
         private static void Reject(MethodBase method, string reason)
         {
@@ -408,6 +464,8 @@ namespace QuantConnect.Node.Bridge
             best = null;
             bestArgs = null;
             var bestScore = int.MinValue;
+            // overloads that tie with the best one on a different parameter list: the first declared wins unless Strict
+            List<MethodBase> tied = null;
             // trailing undefined arguments count as omitted
             var argCount = args.Length;
             while (argCount > 0 && args[argCount - 1] is Marshal.Missing) argCount--;
@@ -551,9 +609,28 @@ namespace QuantConnect.Node.Bridge
                     bestScore = score;
                     best = method;
                     bestArgs = converted;
+                    tied = null;
+                }
+                else if (score == bestScore && best != null && !SameParameters(best, method))
+                {
+                    (tied ??= new List<MethodBase>()).Add(method);
                 }
             }
+            if (best != null && tied != null)
+            {
+                var message = $"{Signature(best)} and {string.Join(" and ", tied.Select(Signature))} fit ({string.Join(", ", args.Take(argCount).Select(Describe))}) equally (score {bestScore})";
+                if (Strict) throw new AmbiguousMatchException($"Ambiguous call to {best.DeclaringType?.Name}.{best.Name}: {message}; the first declared would be taken");
+                if (Trace) Host.Log("debug", $"MemberResolver: tie, {message}; taking the first declared");
+            }
+            if (best != null && Trace) Host.Log("debug", $"MemberResolver: bound {best.DeclaringType?.Name}.{Signature(best)} (score {bestScore})");
             return best != null;
+        }
+
+        private static bool SameParameters(MethodBase a, MethodBase b)
+        {
+            var pa = a.GetParameters();
+            var pb = b.GetParameters();
+            return pa.Length == pb.Length && pa.Zip(pb, (x, y) => x.ParameterType == y.ParameterType).All(same => same);
         }
 
         /// <summary>

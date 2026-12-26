@@ -4,6 +4,7 @@
  * The echo server runs in its own worker thread because the requesting thread blocks while it waits.
  */
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import { createHash } from 'node:crypto';
 import { describe, test, expect, beforeAll, afterAll } from 'vitest';
@@ -16,7 +17,7 @@ import { runBacktest } from '../../lib/engine/backtest.mjs';
 import { buildEngineConfig } from '../../lib/engine/config.mjs';
 import { dataFolder, runsRoot } from '../regression/helpers.mjs';
 
-const fixtures = path.join(path.dirname(new URL(import.meta.url).pathname), 'fixtures');
+const fixtures = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures');
 let server;
 beforeAll(async () => { server = await startEchoServer(); });
 afterAll(async () => { server?.close(); await closeSyncHttp(); });

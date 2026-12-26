@@ -1,0 +1,3007 @@
+{
+ "lean": "2.5.0.0",
+ "groups": [
+  {
+   "type": "QuantConnect.Algorithm.Framework.Alphas.Analysis.InsightManager",
+   "member": "Cancel",
+   "arity": 1,
+   "jsSignature": "sequence",
+   "hints": {
+    "0": {
+     "elements": [
+      "QuantConnect.Symbol",
+      "QuantConnect.Algorithm.Framework.Alphas.Insight"
+     ]
+    }
+   },
+   "overloads": [
+    "System.Collections.Generic.IEnumerable<QuantConnect.Algorithm.Framework.Alphas.Insight> insights",
+    "System.Collections.Generic.IEnumerable<QuantConnect.Symbol> symbols"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.Framework.Alphas.Analysis.InsightManager",
+   "member": "Expire",
+   "arity": 1,
+   "jsSignature": "sequence",
+   "hints": {
+    "0": {
+     "elements": [
+      "QuantConnect.Symbol",
+      "QuantConnect.Algorithm.Framework.Alphas.Insight"
+     ]
+    }
+   },
+   "overloads": [
+    "System.Collections.Generic.IEnumerable<QuantConnect.Algorithm.Framework.Alphas.Insight> insights",
+    "System.Collections.Generic.IEnumerable<QuantConnect.Symbol> symbols"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.Framework.Portfolio.AccumulativeInsightPortfolioConstructionModel",
+   "member": "#ctor",
+   "arity": 1,
+   "jsSignature": "function",
+   "hints": {},
+   "overloads": [
+    "System.Func<System.DateTime, System.DateTime> rebalancingFunc, QuantConnect.Algorithm.Framework.Portfolio.PortfolioBias portfolioBias, System.Double percent",
+    "System.Func<System.DateTime, System.Nullable<System.DateTime>> rebalancingFunc, QuantConnect.Algorithm.Framework.Portfolio.PortfolioBias portfolioBias, System.Double percent"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.Framework.Portfolio.AccumulativeInsightPortfolioConstructionModel",
+   "member": "#ctor",
+   "arity": 2,
+   "jsSignature": "function, number(enum)",
+   "hints": {
+    "1": {
+     "enum": "QuantConnect.Algorithm.Framework.Portfolio.PortfolioBias",
+     "value": 0
+    }
+   },
+   "overloads": [
+    "System.Func<System.DateTime, System.DateTime> rebalancingFunc, QuantConnect.Algorithm.Framework.Portfolio.PortfolioBias portfolioBias, System.Double percent",
+    "System.Func<System.DateTime, System.Nullable<System.DateTime>> rebalancingFunc, QuantConnect.Algorithm.Framework.Portfolio.PortfolioBias portfolioBias, System.Double percent"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.Framework.Portfolio.AccumulativeInsightPortfolioConstructionModel",
+   "member": "#ctor",
+   "arity": 3,
+   "jsSignature": "function, number(enum), number",
+   "hints": {
+    "1": {
+     "enum": "QuantConnect.Algorithm.Framework.Portfolio.PortfolioBias",
+     "value": 0
+    }
+   },
+   "overloads": [
+    "System.Func<System.DateTime, System.DateTime> rebalancingFunc, QuantConnect.Algorithm.Framework.Portfolio.PortfolioBias portfolioBias, System.Double percent",
+    "System.Func<System.DateTime, System.Nullable<System.DateTime>> rebalancingFunc, QuantConnect.Algorithm.Framework.Portfolio.PortfolioBias portfolioBias, System.Double percent"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.Framework.Portfolio.BlackLittermanOptimizationPortfolioConstructionModel",
+   "member": "#ctor",
+   "arity": 1,
+   "jsSignature": "function",
+   "hints": {},
+   "overloads": [
+    "System.Func<System.DateTime, System.DateTime> rebalancingFunc, QuantConnect.Algorithm.Framework.Portfolio.PortfolioBias portfolioBias, System.Int32 lookback, System.Int32 period, QuantConnect.Resolution resolution, System.Double riskFreeRate, System.Double delta, System.Double tau, QuantConnect.Algorithm.Framework.Portfolio.IPortfolioOptimizer optimizer",
+    "System.Func<System.DateTime, System.Nullable<System.DateTime>> rebalancingFunc, QuantConnect.Algorithm.Framework.Portfolio.PortfolioBias portfolioBias, System.Int32 lookback, System.Int32 period, QuantConnect.Resolution resolution, System.Double riskFreeRate, System.Double delta, System.Double tau, QuantConnect.Algorithm.Framework.Portfolio.IPortfolioOptimizer optimizer"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.Framework.Portfolio.BlackLittermanOptimizationPortfolioConstructionModel",
+   "member": "#ctor",
+   "arity": 2,
+   "jsSignature": "function, number(enum)",
+   "hints": {
+    "1": {
+     "enum": "QuantConnect.Algorithm.Framework.Portfolio.PortfolioBias",
+     "value": 0
+    }
+   },
+   "overloads": [
+    "System.Func<System.DateTime, System.DateTime> rebalancingFunc, QuantConnect.Algorithm.Framework.Portfolio.PortfolioBias portfolioBias, System.Int32 lookback, System.Int32 period, QuantConnect.Resolution resolution, System.Double riskFreeRate, System.Double delta, System.Double tau, QuantConnect.Algorithm.Framework.Portfolio.IPortfolioOptimizer optimizer",
+    "System.Func<System.DateTime, System.Nullable<System.DateTime>> rebalancingFunc, QuantConnect.Algorithm.Framework.Portfolio.PortfolioBias portfolioBias, System.Int32 lookback, System.Int32 period, QuantConnect.Resolution resolution, System.Double riskFreeRate, System.Double delta, System.Double tau, QuantConnect.Algorithm.Framework.Portfolio.IPortfolioOptimizer optimizer"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.Framework.Portfolio.BlackLittermanOptimizationPortfolioConstructionModel",
+   "member": "#ctor",
+   "arity": 3,
+   "jsSignature": "function, number(enum), number",
+   "hints": {
+    "1": {
+     "enum": "QuantConnect.Algorithm.Framework.Portfolio.PortfolioBias",
+     "value": 0
+    }
+   },
+   "overloads": [
+    "System.Func<System.DateTime, System.DateTime> rebalancingFunc, QuantConnect.Algorithm.Framework.Portfolio.PortfolioBias portfolioBias, System.Int32 lookback, System.Int32 period, QuantConnect.Resolution resolution, System.Double riskFreeRate, System.Double delta, System.Double tau, QuantConnect.Algorithm.Framework.Portfolio.IPortfolioOptimizer optimizer",
+    "System.Func<System.DateTime, System.Nullable<System.DateTime>> rebalancingFunc, QuantConnect.Algorithm.Framework.Portfolio.PortfolioBias portfolioBias, System.Int32 lookback, System.Int32 period, QuantConnect.Resolution resolution, System.Double riskFreeRate, System.Double delta, System.Double tau, QuantConnect.Algorithm.Framework.Portfolio.IPortfolioOptimizer optimizer"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.Framework.Portfolio.BlackLittermanOptimizationPortfolioConstructionModel",
+   "member": "#ctor",
+   "arity": 4,
+   "jsSignature": "function, number(enum), number, number",
+   "hints": {
+    "1": {
+     "enum": "QuantConnect.Algorithm.Framework.Portfolio.PortfolioBias",
+     "value": 0
+    }
+   },
+   "overloads": [
+    "System.Func<System.DateTime, System.DateTime> rebalancingFunc, QuantConnect.Algorithm.Framework.Portfolio.PortfolioBias portfolioBias, System.Int32 lookback, System.Int32 period, QuantConnect.Resolution resolution, System.Double riskFreeRate, System.Double delta, System.Double tau, QuantConnect.Algorithm.Framework.Portfolio.IPortfolioOptimizer optimizer",
+    "System.Func<System.DateTime, System.Nullable<System.DateTime>> rebalancingFunc, QuantConnect.Algorithm.Framework.Portfolio.PortfolioBias portfolioBias, System.Int32 lookback, System.Int32 period, QuantConnect.Resolution resolution, System.Double riskFreeRate, System.Double delta, System.Double tau, QuantConnect.Algorithm.Framework.Portfolio.IPortfolioOptimizer optimizer"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.Framework.Portfolio.BlackLittermanOptimizationPortfolioConstructionModel",
+   "member": "#ctor",
+   "arity": 5,
+   "jsSignature": "function, number(enum), number, number, number(enum)",
+   "hints": {
+    "1": {
+     "enum": "QuantConnect.Algorithm.Framework.Portfolio.PortfolioBias",
+     "value": 0
+    },
+    "4": {
+     "enum": "QuantConnect.Resolution",
+     "value": 0
+    }
+   },
+   "overloads": [
+    "System.Func<System.DateTime, System.DateTime> rebalancingFunc, QuantConnect.Algorithm.Framework.Portfolio.PortfolioBias portfolioBias, System.Int32 lookback, System.Int32 period, QuantConnect.Resolution resolution, System.Double riskFreeRate, System.Double delta, System.Double tau, QuantConnect.Algorithm.Framework.Portfolio.IPortfolioOptimizer optimizer",
+    "System.Func<System.DateTime, System.Nullable<System.DateTime>> rebalancingFunc, QuantConnect.Algorithm.Framework.Portfolio.PortfolioBias portfolioBias, System.Int32 lookback, System.Int32 period, QuantConnect.Resolution resolution, System.Double riskFreeRate, System.Double delta, System.Double tau, QuantConnect.Algorithm.Framework.Portfolio.IPortfolioOptimizer optimizer"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.Framework.Portfolio.BlackLittermanOptimizationPortfolioConstructionModel",
+   "member": "#ctor",
+   "arity": 6,
+   "jsSignature": "function, number(enum), number, number, number(enum), number",
+   "hints": {
+    "1": {
+     "enum": "QuantConnect.Algorithm.Framework.Portfolio.PortfolioBias",
+     "value": 0
+    },
+    "4": {
+     "enum": "QuantConnect.Resolution",
+     "value": 0
+    }
+   },
+   "overloads": [
+    "System.Func<System.DateTime, System.DateTime> rebalancingFunc, QuantConnect.Algorithm.Framework.Portfolio.PortfolioBias portfolioBias, System.Int32 lookback, System.Int32 period, QuantConnect.Resolution resolution, System.Double riskFreeRate, System.Double delta, System.Double tau, QuantConnect.Algorithm.Framework.Portfolio.IPortfolioOptimizer optimizer",
+    "System.Func<System.DateTime, System.Nullable<System.DateTime>> rebalancingFunc, QuantConnect.Algorithm.Framework.Portfolio.PortfolioBias portfolioBias, System.Int32 lookback, System.Int32 period, QuantConnect.Resolution resolution, System.Double riskFreeRate, System.Double delta, System.Double tau, QuantConnect.Algorithm.Framework.Portfolio.IPortfolioOptimizer optimizer"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.Framework.Portfolio.BlackLittermanOptimizationPortfolioConstructionModel",
+   "member": "#ctor",
+   "arity": 7,
+   "jsSignature": "function, number(enum), number, number, number(enum), number, number",
+   "hints": {
+    "1": {
+     "enum": "QuantConnect.Algorithm.Framework.Portfolio.PortfolioBias",
+     "value": 0
+    },
+    "4": {
+     "enum": "QuantConnect.Resolution",
+     "value": 0
+    }
+   },
+   "overloads": [
+    "System.Func<System.DateTime, System.DateTime> rebalancingFunc, QuantConnect.Algorithm.Framework.Portfolio.PortfolioBias portfolioBias, System.Int32 lookback, System.Int32 period, QuantConnect.Resolution resolution, System.Double riskFreeRate, System.Double delta, System.Double tau, QuantConnect.Algorithm.Framework.Portfolio.IPortfolioOptimizer optimizer",
+    "System.Func<System.DateTime, System.Nullable<System.DateTime>> rebalancingFunc, QuantConnect.Algorithm.Framework.Portfolio.PortfolioBias portfolioBias, System.Int32 lookback, System.Int32 period, QuantConnect.Resolution resolution, System.Double riskFreeRate, System.Double delta, System.Double tau, QuantConnect.Algorithm.Framework.Portfolio.IPortfolioOptimizer optimizer"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.Framework.Portfolio.BlackLittermanOptimizationPortfolioConstructionModel",
+   "member": "#ctor",
+   "arity": 8,
+   "jsSignature": "function, number(enum), number, number, number(enum), number, number, number",
+   "hints": {
+    "1": {
+     "enum": "QuantConnect.Algorithm.Framework.Portfolio.PortfolioBias",
+     "value": 0
+    },
+    "4": {
+     "enum": "QuantConnect.Resolution",
+     "value": 0
+    }
+   },
+   "overloads": [
+    "System.Func<System.DateTime, System.DateTime> rebalancingFunc, QuantConnect.Algorithm.Framework.Portfolio.PortfolioBias portfolioBias, System.Int32 lookback, System.Int32 period, QuantConnect.Resolution resolution, System.Double riskFreeRate, System.Double delta, System.Double tau, QuantConnect.Algorithm.Framework.Portfolio.IPortfolioOptimizer optimizer",
+    "System.Func<System.DateTime, System.Nullable<System.DateTime>> rebalancingFunc, QuantConnect.Algorithm.Framework.Portfolio.PortfolioBias portfolioBias, System.Int32 lookback, System.Int32 period, QuantConnect.Resolution resolution, System.Double riskFreeRate, System.Double delta, System.Double tau, QuantConnect.Algorithm.Framework.Portfolio.IPortfolioOptimizer optimizer"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.Framework.Portfolio.BlackLittermanOptimizationPortfolioConstructionModel",
+   "member": "#ctor",
+   "arity": 9,
+   "jsSignature": "function, number(enum), number, number, number(enum), number, number, number, proxy:QuantConnect.Algorithm.Framework.Portfolio.IPortfolioOptimizer",
+   "hints": {
+    "1": {
+     "enum": "QuantConnect.Algorithm.Framework.Portfolio.PortfolioBias",
+     "value": 0
+    },
+    "4": {
+     "enum": "QuantConnect.Resolution",
+     "value": 0
+    }
+   },
+   "overloads": [
+    "System.Func<System.DateTime, System.DateTime> rebalancingFunc, QuantConnect.Algorithm.Framework.Portfolio.PortfolioBias portfolioBias, System.Int32 lookback, System.Int32 period, QuantConnect.Resolution resolution, System.Double riskFreeRate, System.Double delta, System.Double tau, QuantConnect.Algorithm.Framework.Portfolio.IPortfolioOptimizer optimizer",
+    "System.Func<System.DateTime, System.Nullable<System.DateTime>> rebalancingFunc, QuantConnect.Algorithm.Framework.Portfolio.PortfolioBias portfolioBias, System.Int32 lookback, System.Int32 period, QuantConnect.Resolution resolution, System.Double riskFreeRate, System.Double delta, System.Double tau, QuantConnect.Algorithm.Framework.Portfolio.IPortfolioOptimizer optimizer"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.Framework.Portfolio.ConfidenceWeightedPortfolioConstructionModel",
+   "member": "#ctor",
+   "arity": 1,
+   "jsSignature": "function",
+   "hints": {},
+   "overloads": [
+    "System.Func<System.DateTime, System.DateTime> rebalancingFunc, QuantConnect.Algorithm.Framework.Portfolio.PortfolioBias portfolioBias",
+    "System.Func<System.DateTime, System.Nullable<System.DateTime>> rebalancingFunc, QuantConnect.Algorithm.Framework.Portfolio.PortfolioBias portfolioBias"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.Framework.Portfolio.ConfidenceWeightedPortfolioConstructionModel",
+   "member": "#ctor",
+   "arity": 2,
+   "jsSignature": "function, number(enum)",
+   "hints": {
+    "1": {
+     "enum": "QuantConnect.Algorithm.Framework.Portfolio.PortfolioBias",
+     "value": 0
+    }
+   },
+   "overloads": [
+    "System.Func<System.DateTime, System.DateTime> rebalancingFunc, QuantConnect.Algorithm.Framework.Portfolio.PortfolioBias portfolioBias",
+    "System.Func<System.DateTime, System.Nullable<System.DateTime>> rebalancingFunc, QuantConnect.Algorithm.Framework.Portfolio.PortfolioBias portfolioBias"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.Framework.Portfolio.EqualWeightingPortfolioConstructionModel",
+   "member": "#ctor",
+   "arity": 1,
+   "jsSignature": "function",
+   "hints": {},
+   "overloads": [
+    "System.Func<System.DateTime, System.DateTime> rebalancingFunc, QuantConnect.Algorithm.Framework.Portfolio.PortfolioBias portfolioBias",
+    "System.Func<System.DateTime, System.Nullable<System.DateTime>> rebalancingFunc, QuantConnect.Algorithm.Framework.Portfolio.PortfolioBias portfolioBias"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.Framework.Portfolio.EqualWeightingPortfolioConstructionModel",
+   "member": "#ctor",
+   "arity": 2,
+   "jsSignature": "function, number(enum)",
+   "hints": {
+    "1": {
+     "enum": "QuantConnect.Algorithm.Framework.Portfolio.PortfolioBias",
+     "value": 0
+    }
+   },
+   "overloads": [
+    "System.Func<System.DateTime, System.DateTime> rebalancingFunc, QuantConnect.Algorithm.Framework.Portfolio.PortfolioBias portfolioBias",
+    "System.Func<System.DateTime, System.Nullable<System.DateTime>> rebalancingFunc, QuantConnect.Algorithm.Framework.Portfolio.PortfolioBias portfolioBias"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.Framework.Portfolio.InsightWeightingPortfolioConstructionModel",
+   "member": "#ctor",
+   "arity": 1,
+   "jsSignature": "function",
+   "hints": {},
+   "overloads": [
+    "System.Func<System.DateTime, System.DateTime> rebalancingFunc, QuantConnect.Algorithm.Framework.Portfolio.PortfolioBias portfolioBias",
+    "System.Func<System.DateTime, System.Nullable<System.DateTime>> rebalancingFunc, QuantConnect.Algorithm.Framework.Portfolio.PortfolioBias portfolioBias"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.Framework.Portfolio.InsightWeightingPortfolioConstructionModel",
+   "member": "#ctor",
+   "arity": 2,
+   "jsSignature": "function, number(enum)",
+   "hints": {
+    "1": {
+     "enum": "QuantConnect.Algorithm.Framework.Portfolio.PortfolioBias",
+     "value": 0
+    }
+   },
+   "overloads": [
+    "System.Func<System.DateTime, System.DateTime> rebalancingFunc, QuantConnect.Algorithm.Framework.Portfolio.PortfolioBias portfolioBias",
+    "System.Func<System.DateTime, System.Nullable<System.DateTime>> rebalancingFunc, QuantConnect.Algorithm.Framework.Portfolio.PortfolioBias portfolioBias"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.Framework.Portfolio.MeanReversionPortfolioConstructionModel",
+   "member": "#ctor",
+   "arity": 1,
+   "jsSignature": "function",
+   "hints": {},
+   "overloads": [
+    "System.Func<System.DateTime, System.DateTime> rebalancingFunc, QuantConnect.Algorithm.Framework.Portfolio.PortfolioBias portfolioBias, System.Decimal reversionThreshold, System.Int32 windowSize, QuantConnect.Resolution resolution",
+    "System.Func<System.DateTime, System.Nullable<System.DateTime>> rebalancingFunc, QuantConnect.Algorithm.Framework.Portfolio.PortfolioBias portfolioBias, System.Decimal reversionThreshold, System.Int32 windowSize, QuantConnect.Resolution resolution"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.Framework.Portfolio.MeanReversionPortfolioConstructionModel",
+   "member": "#ctor",
+   "arity": 2,
+   "jsSignature": "function, number(enum)",
+   "hints": {
+    "1": {
+     "enum": "QuantConnect.Algorithm.Framework.Portfolio.PortfolioBias",
+     "value": 0
+    }
+   },
+   "overloads": [
+    "System.Func<System.DateTime, System.DateTime> rebalancingFunc, QuantConnect.Algorithm.Framework.Portfolio.PortfolioBias portfolioBias, System.Decimal reversionThreshold, System.Int32 windowSize, QuantConnect.Resolution resolution",
+    "System.Func<System.DateTime, System.Nullable<System.DateTime>> rebalancingFunc, QuantConnect.Algorithm.Framework.Portfolio.PortfolioBias portfolioBias, System.Decimal reversionThreshold, System.Int32 windowSize, QuantConnect.Resolution resolution"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.Framework.Portfolio.MeanReversionPortfolioConstructionModel",
+   "member": "#ctor",
+   "arity": 3,
+   "jsSignature": "function, number(enum), number",
+   "hints": {
+    "1": {
+     "enum": "QuantConnect.Algorithm.Framework.Portfolio.PortfolioBias",
+     "value": 0
+    }
+   },
+   "overloads": [
+    "System.Func<System.DateTime, System.DateTime> rebalancingFunc, QuantConnect.Algorithm.Framework.Portfolio.PortfolioBias portfolioBias, System.Decimal reversionThreshold, System.Int32 windowSize, QuantConnect.Resolution resolution",
+    "System.Func<System.DateTime, System.Nullable<System.DateTime>> rebalancingFunc, QuantConnect.Algorithm.Framework.Portfolio.PortfolioBias portfolioBias, System.Decimal reversionThreshold, System.Int32 windowSize, QuantConnect.Resolution resolution"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.Framework.Portfolio.MeanReversionPortfolioConstructionModel",
+   "member": "#ctor",
+   "arity": 4,
+   "jsSignature": "function, number(enum), number, number",
+   "hints": {
+    "1": {
+     "enum": "QuantConnect.Algorithm.Framework.Portfolio.PortfolioBias",
+     "value": 0
+    }
+   },
+   "overloads": [
+    "System.Func<System.DateTime, System.DateTime> rebalancingFunc, QuantConnect.Algorithm.Framework.Portfolio.PortfolioBias portfolioBias, System.Decimal reversionThreshold, System.Int32 windowSize, QuantConnect.Resolution resolution",
+    "System.Func<System.DateTime, System.Nullable<System.DateTime>> rebalancingFunc, QuantConnect.Algorithm.Framework.Portfolio.PortfolioBias portfolioBias, System.Decimal reversionThreshold, System.Int32 windowSize, QuantConnect.Resolution resolution"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.Framework.Portfolio.MeanReversionPortfolioConstructionModel",
+   "member": "#ctor",
+   "arity": 5,
+   "jsSignature": "function, number(enum), number, number, number(enum)",
+   "hints": {
+    "1": {
+     "enum": "QuantConnect.Algorithm.Framework.Portfolio.PortfolioBias",
+     "value": 0
+    },
+    "4": {
+     "enum": "QuantConnect.Resolution",
+     "value": 0
+    }
+   },
+   "overloads": [
+    "System.Func<System.DateTime, System.DateTime> rebalancingFunc, QuantConnect.Algorithm.Framework.Portfolio.PortfolioBias portfolioBias, System.Decimal reversionThreshold, System.Int32 windowSize, QuantConnect.Resolution resolution",
+    "System.Func<System.DateTime, System.Nullable<System.DateTime>> rebalancingFunc, QuantConnect.Algorithm.Framework.Portfolio.PortfolioBias portfolioBias, System.Decimal reversionThreshold, System.Int32 windowSize, QuantConnect.Resolution resolution"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.Framework.Portfolio.MeanVarianceOptimizationPortfolioConstructionModel",
+   "member": "#ctor",
+   "arity": 1,
+   "jsSignature": "function",
+   "hints": {},
+   "overloads": [
+    "System.Func<System.DateTime, System.DateTime> rebalancingFunc, QuantConnect.Algorithm.Framework.Portfolio.PortfolioBias portfolioBias, System.Int32 lookback, System.Int32 period, QuantConnect.Resolution resolution, System.Double targetReturn, QuantConnect.Algorithm.Framework.Portfolio.IPortfolioOptimizer optimizer",
+    "System.Func<System.DateTime, System.Nullable<System.DateTime>> rebalancingFunc, QuantConnect.Algorithm.Framework.Portfolio.PortfolioBias portfolioBias, System.Int32 lookback, System.Int32 period, QuantConnect.Resolution resolution, System.Double targetReturn, QuantConnect.Algorithm.Framework.Portfolio.IPortfolioOptimizer optimizer"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.Framework.Portfolio.MeanVarianceOptimizationPortfolioConstructionModel",
+   "member": "#ctor",
+   "arity": 2,
+   "jsSignature": "function, number(enum)",
+   "hints": {
+    "1": {
+     "enum": "QuantConnect.Algorithm.Framework.Portfolio.PortfolioBias",
+     "value": 0
+    }
+   },
+   "overloads": [
+    "System.Func<System.DateTime, System.DateTime> rebalancingFunc, QuantConnect.Algorithm.Framework.Portfolio.PortfolioBias portfolioBias, System.Int32 lookback, System.Int32 period, QuantConnect.Resolution resolution, System.Double targetReturn, QuantConnect.Algorithm.Framework.Portfolio.IPortfolioOptimizer optimizer",
+    "System.Func<System.DateTime, System.Nullable<System.DateTime>> rebalancingFunc, QuantConnect.Algorithm.Framework.Portfolio.PortfolioBias portfolioBias, System.Int32 lookback, System.Int32 period, QuantConnect.Resolution resolution, System.Double targetReturn, QuantConnect.Algorithm.Framework.Portfolio.IPortfolioOptimizer optimizer"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.Framework.Portfolio.MeanVarianceOptimizationPortfolioConstructionModel",
+   "member": "#ctor",
+   "arity": 3,
+   "jsSignature": "function, number(enum), number",
+   "hints": {
+    "1": {
+     "enum": "QuantConnect.Algorithm.Framework.Portfolio.PortfolioBias",
+     "value": 0
+    }
+   },
+   "overloads": [
+    "System.Func<System.DateTime, System.DateTime> rebalancingFunc, QuantConnect.Algorithm.Framework.Portfolio.PortfolioBias portfolioBias, System.Int32 lookback, System.Int32 period, QuantConnect.Resolution resolution, System.Double targetReturn, QuantConnect.Algorithm.Framework.Portfolio.IPortfolioOptimizer optimizer",
+    "System.Func<System.DateTime, System.Nullable<System.DateTime>> rebalancingFunc, QuantConnect.Algorithm.Framework.Portfolio.PortfolioBias portfolioBias, System.Int32 lookback, System.Int32 period, QuantConnect.Resolution resolution, System.Double targetReturn, QuantConnect.Algorithm.Framework.Portfolio.IPortfolioOptimizer optimizer"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.Framework.Portfolio.MeanVarianceOptimizationPortfolioConstructionModel",
+   "member": "#ctor",
+   "arity": 4,
+   "jsSignature": "function, number(enum), number, number",
+   "hints": {
+    "1": {
+     "enum": "QuantConnect.Algorithm.Framework.Portfolio.PortfolioBias",
+     "value": 0
+    }
+   },
+   "overloads": [
+    "System.Func<System.DateTime, System.DateTime> rebalancingFunc, QuantConnect.Algorithm.Framework.Portfolio.PortfolioBias portfolioBias, System.Int32 lookback, System.Int32 period, QuantConnect.Resolution resolution, System.Double targetReturn, QuantConnect.Algorithm.Framework.Portfolio.IPortfolioOptimizer optimizer",
+    "System.Func<System.DateTime, System.Nullable<System.DateTime>> rebalancingFunc, QuantConnect.Algorithm.Framework.Portfolio.PortfolioBias portfolioBias, System.Int32 lookback, System.Int32 period, QuantConnect.Resolution resolution, System.Double targetReturn, QuantConnect.Algorithm.Framework.Portfolio.IPortfolioOptimizer optimizer"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.Framework.Portfolio.MeanVarianceOptimizationPortfolioConstructionModel",
+   "member": "#ctor",
+   "arity": 5,
+   "jsSignature": "function, number(enum), number, number, number(enum)",
+   "hints": {
+    "1": {
+     "enum": "QuantConnect.Algorithm.Framework.Portfolio.PortfolioBias",
+     "value": 0
+    },
+    "4": {
+     "enum": "QuantConnect.Resolution",
+     "value": 0
+    }
+   },
+   "overloads": [
+    "System.Func<System.DateTime, System.DateTime> rebalancingFunc, QuantConnect.Algorithm.Framework.Portfolio.PortfolioBias portfolioBias, System.Int32 lookback, System.Int32 period, QuantConnect.Resolution resolution, System.Double targetReturn, QuantConnect.Algorithm.Framework.Portfolio.IPortfolioOptimizer optimizer",
+    "System.Func<System.DateTime, System.Nullable<System.DateTime>> rebalancingFunc, QuantConnect.Algorithm.Framework.Portfolio.PortfolioBias portfolioBias, System.Int32 lookback, System.Int32 period, QuantConnect.Resolution resolution, System.Double targetReturn, QuantConnect.Algorithm.Framework.Portfolio.IPortfolioOptimizer optimizer"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.Framework.Portfolio.MeanVarianceOptimizationPortfolioConstructionModel",
+   "member": "#ctor",
+   "arity": 6,
+   "jsSignature": "function, number(enum), number, number, number(enum), number",
+   "hints": {
+    "1": {
+     "enum": "QuantConnect.Algorithm.Framework.Portfolio.PortfolioBias",
+     "value": 0
+    },
+    "4": {
+     "enum": "QuantConnect.Resolution",
+     "value": 0
+    }
+   },
+   "overloads": [
+    "System.Func<System.DateTime, System.DateTime> rebalancingFunc, QuantConnect.Algorithm.Framework.Portfolio.PortfolioBias portfolioBias, System.Int32 lookback, System.Int32 period, QuantConnect.Resolution resolution, System.Double targetReturn, QuantConnect.Algorithm.Framework.Portfolio.IPortfolioOptimizer optimizer",
+    "System.Func<System.DateTime, System.Nullable<System.DateTime>> rebalancingFunc, QuantConnect.Algorithm.Framework.Portfolio.PortfolioBias portfolioBias, System.Int32 lookback, System.Int32 period, QuantConnect.Resolution resolution, System.Double targetReturn, QuantConnect.Algorithm.Framework.Portfolio.IPortfolioOptimizer optimizer"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.Framework.Portfolio.MeanVarianceOptimizationPortfolioConstructionModel",
+   "member": "#ctor",
+   "arity": 7,
+   "jsSignature": "function, number(enum), number, number, number(enum), number, proxy:QuantConnect.Algorithm.Framework.Portfolio.IPortfolioOptimizer",
+   "hints": {
+    "1": {
+     "enum": "QuantConnect.Algorithm.Framework.Portfolio.PortfolioBias",
+     "value": 0
+    },
+    "4": {
+     "enum": "QuantConnect.Resolution",
+     "value": 0
+    }
+   },
+   "overloads": [
+    "System.Func<System.DateTime, System.DateTime> rebalancingFunc, QuantConnect.Algorithm.Framework.Portfolio.PortfolioBias portfolioBias, System.Int32 lookback, System.Int32 period, QuantConnect.Resolution resolution, System.Double targetReturn, QuantConnect.Algorithm.Framework.Portfolio.IPortfolioOptimizer optimizer",
+    "System.Func<System.DateTime, System.Nullable<System.DateTime>> rebalancingFunc, QuantConnect.Algorithm.Framework.Portfolio.PortfolioBias portfolioBias, System.Int32 lookback, System.Int32 period, QuantConnect.Resolution resolution, System.Double targetReturn, QuantConnect.Algorithm.Framework.Portfolio.IPortfolioOptimizer optimizer"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.Framework.Portfolio.PortfolioConstructionModel",
+   "member": "#ctor",
+   "arity": 1,
+   "jsSignature": "function",
+   "hints": {},
+   "overloads": [
+    "System.Func<System.DateTime, System.DateTime> rebalancingFunc",
+    "System.Func<System.DateTime, System.Nullable<System.DateTime>> rebalancingFunc"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.Framework.Portfolio.PortfolioTarget",
+   "member": "#ctor",
+   "arity": 2,
+   "jsSignature": "string|Symbol, number",
+   "hints": {},
+   "overloads": [
+    "QuantConnect.Symbol symbol, System.Decimal quantity, System.String tag",
+    "QuantConnect.Symbol symbol, System.Int32 quantity, System.String tag"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.Framework.Portfolio.PortfolioTarget",
+   "member": "#ctor",
+   "arity": 3,
+   "jsSignature": "string|Symbol, number, string",
+   "hints": {},
+   "overloads": [
+    "QuantConnect.Symbol symbol, System.Decimal quantity, System.String tag",
+    "QuantConnect.Symbol symbol, System.Int32 quantity, System.String tag"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.Framework.Portfolio.PortfolioTargetCollection",
+   "member": "AddRange",
+   "arity": 1,
+   "jsSignature": "sequence",
+   "hints": {
+    "0": {
+     "elements": [
+      "QuantConnect.Algorithm.Framework.Portfolio.IPortfolioTarget"
+     ]
+    }
+   },
+   "overloads": [
+    "QuantConnect.Algorithm.Framework.Portfolio.IPortfolioTarget[] targets",
+    "System.Collections.Generic.IEnumerable<QuantConnect.Algorithm.Framework.Portfolio.IPortfolioTarget> targets"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.Framework.Portfolio.PortfolioTargetCollection",
+   "member": "CopyTo",
+   "arity": 2,
+   "jsSignature": "sequence, number",
+   "hints": {
+    "0": {
+     "elements": [
+      "QuantConnect.Algorithm.Framework.Portfolio.IPortfolioTarget",
+      "System.Collections.Generic.KeyValuePair<QuantConnect.Symbol, QuantConnect.Algorithm.Framework.Portfolio.IPortfolioTarget>"
+     ]
+    }
+   },
+   "overloads": [
+    "QuantConnect.Algorithm.Framework.Portfolio.IPortfolioTarget[] array, System.Int32 arrayIndex",
+    "System.Collections.Generic.KeyValuePair<QuantConnect.Symbol, QuantConnect.Algorithm.Framework.Portfolio.IPortfolioTarget>[] array, System.Int32 arrayIndex"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.Framework.Portfolio.RiskParityPortfolioConstructionModel",
+   "member": "#ctor",
+   "arity": 1,
+   "jsSignature": "function",
+   "hints": {},
+   "overloads": [
+    "System.Func<System.DateTime, System.DateTime> rebalancingFunc, QuantConnect.Algorithm.Framework.Portfolio.PortfolioBias portfolioBias, System.Int32 lookback, System.Int32 period, QuantConnect.Resolution resolution, QuantConnect.Algorithm.Framework.Portfolio.IPortfolioOptimizer optimizer",
+    "System.Func<System.DateTime, System.Nullable<System.DateTime>> rebalancingFunc, QuantConnect.Algorithm.Framework.Portfolio.PortfolioBias portfolioBias, System.Int32 lookback, System.Int32 period, QuantConnect.Resolution resolution, QuantConnect.Algorithm.Framework.Portfolio.IPortfolioOptimizer optimizer"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.Framework.Portfolio.RiskParityPortfolioConstructionModel",
+   "member": "#ctor",
+   "arity": 2,
+   "jsSignature": "function, number(enum)",
+   "hints": {
+    "1": {
+     "enum": "QuantConnect.Algorithm.Framework.Portfolio.PortfolioBias",
+     "value": 0
+    }
+   },
+   "overloads": [
+    "System.Func<System.DateTime, System.DateTime> rebalancingFunc, QuantConnect.Algorithm.Framework.Portfolio.PortfolioBias portfolioBias, System.Int32 lookback, System.Int32 period, QuantConnect.Resolution resolution, QuantConnect.Algorithm.Framework.Portfolio.IPortfolioOptimizer optimizer",
+    "System.Func<System.DateTime, System.Nullable<System.DateTime>> rebalancingFunc, QuantConnect.Algorithm.Framework.Portfolio.PortfolioBias portfolioBias, System.Int32 lookback, System.Int32 period, QuantConnect.Resolution resolution, QuantConnect.Algorithm.Framework.Portfolio.IPortfolioOptimizer optimizer"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.Framework.Portfolio.RiskParityPortfolioConstructionModel",
+   "member": "#ctor",
+   "arity": 3,
+   "jsSignature": "function, number(enum), number",
+   "hints": {
+    "1": {
+     "enum": "QuantConnect.Algorithm.Framework.Portfolio.PortfolioBias",
+     "value": 0
+    }
+   },
+   "overloads": [
+    "System.Func<System.DateTime, System.DateTime> rebalancingFunc, QuantConnect.Algorithm.Framework.Portfolio.PortfolioBias portfolioBias, System.Int32 lookback, System.Int32 period, QuantConnect.Resolution resolution, QuantConnect.Algorithm.Framework.Portfolio.IPortfolioOptimizer optimizer",
+    "System.Func<System.DateTime, System.Nullable<System.DateTime>> rebalancingFunc, QuantConnect.Algorithm.Framework.Portfolio.PortfolioBias portfolioBias, System.Int32 lookback, System.Int32 period, QuantConnect.Resolution resolution, QuantConnect.Algorithm.Framework.Portfolio.IPortfolioOptimizer optimizer"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.Framework.Portfolio.RiskParityPortfolioConstructionModel",
+   "member": "#ctor",
+   "arity": 4,
+   "jsSignature": "function, number(enum), number, number",
+   "hints": {
+    "1": {
+     "enum": "QuantConnect.Algorithm.Framework.Portfolio.PortfolioBias",
+     "value": 0
+    }
+   },
+   "overloads": [
+    "System.Func<System.DateTime, System.DateTime> rebalancingFunc, QuantConnect.Algorithm.Framework.Portfolio.PortfolioBias portfolioBias, System.Int32 lookback, System.Int32 period, QuantConnect.Resolution resolution, QuantConnect.Algorithm.Framework.Portfolio.IPortfolioOptimizer optimizer",
+    "System.Func<System.DateTime, System.Nullable<System.DateTime>> rebalancingFunc, QuantConnect.Algorithm.Framework.Portfolio.PortfolioBias portfolioBias, System.Int32 lookback, System.Int32 period, QuantConnect.Resolution resolution, QuantConnect.Algorithm.Framework.Portfolio.IPortfolioOptimizer optimizer"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.Framework.Portfolio.RiskParityPortfolioConstructionModel",
+   "member": "#ctor",
+   "arity": 5,
+   "jsSignature": "function, number(enum), number, number, number(enum)",
+   "hints": {
+    "1": {
+     "enum": "QuantConnect.Algorithm.Framework.Portfolio.PortfolioBias",
+     "value": 0
+    },
+    "4": {
+     "enum": "QuantConnect.Resolution",
+     "value": 0
+    }
+   },
+   "overloads": [
+    "System.Func<System.DateTime, System.DateTime> rebalancingFunc, QuantConnect.Algorithm.Framework.Portfolio.PortfolioBias portfolioBias, System.Int32 lookback, System.Int32 period, QuantConnect.Resolution resolution, QuantConnect.Algorithm.Framework.Portfolio.IPortfolioOptimizer optimizer",
+    "System.Func<System.DateTime, System.Nullable<System.DateTime>> rebalancingFunc, QuantConnect.Algorithm.Framework.Portfolio.PortfolioBias portfolioBias, System.Int32 lookback, System.Int32 period, QuantConnect.Resolution resolution, QuantConnect.Algorithm.Framework.Portfolio.IPortfolioOptimizer optimizer"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.Framework.Portfolio.RiskParityPortfolioConstructionModel",
+   "member": "#ctor",
+   "arity": 6,
+   "jsSignature": "function, number(enum), number, number, number(enum), proxy:QuantConnect.Algorithm.Framework.Portfolio.IPortfolioOptimizer",
+   "hints": {
+    "1": {
+     "enum": "QuantConnect.Algorithm.Framework.Portfolio.PortfolioBias",
+     "value": 0
+    },
+    "4": {
+     "enum": "QuantConnect.Resolution",
+     "value": 0
+    }
+   },
+   "overloads": [
+    "System.Func<System.DateTime, System.DateTime> rebalancingFunc, QuantConnect.Algorithm.Framework.Portfolio.PortfolioBias portfolioBias, System.Int32 lookback, System.Int32 period, QuantConnect.Resolution resolution, QuantConnect.Algorithm.Framework.Portfolio.IPortfolioOptimizer optimizer",
+    "System.Func<System.DateTime, System.Nullable<System.DateTime>> rebalancingFunc, QuantConnect.Algorithm.Framework.Portfolio.PortfolioBias portfolioBias, System.Int32 lookback, System.Int32 period, QuantConnect.Resolution resolution, QuantConnect.Algorithm.Framework.Portfolio.IPortfolioOptimizer optimizer"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.Framework.Portfolio.SectorWeightingPortfolioConstructionModel",
+   "member": "#ctor",
+   "arity": 1,
+   "jsSignature": "function",
+   "hints": {},
+   "overloads": [
+    "System.Func<System.DateTime, System.DateTime> rebalancingFunc",
+    "System.Func<System.DateTime, System.Nullable<System.DateTime>> rebalancingFunc"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.Framework.Risk.CompositeRiskManagementModel",
+   "member": "#ctor",
+   "arity": 1,
+   "jsSignature": "sequence",
+   "hints": {
+    "0": {
+     "elements": [
+      "QuantConnect.Algorithm.Framework.Risk.IRiskManagementModel"
+     ]
+    }
+   },
+   "overloads": [
+    "QuantConnect.Algorithm.Framework.Risk.IRiskManagementModel[] riskManagementModels",
+    "System.Collections.Generic.IEnumerable<QuantConnect.Algorithm.Framework.Risk.IRiskManagementModel> riskManagementModels"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.Framework.Selection.ManualUniverse",
+   "member": "#ctor",
+   "arity": 3,
+   "jsSignature": "proxy:QuantConnect.Data.SubscriptionDataConfig, proxy:QuantConnect.Data.UniverseSelection.UniverseSettings, sequence",
+   "hints": {
+    "2": {
+     "elements": [
+      "QuantConnect.Symbol"
+     ]
+    }
+   },
+   "overloads": [
+    "QuantConnect.Data.SubscriptionDataConfig configuration, QuantConnect.Data.UniverseSelection.UniverseSettings universeSettings, QuantConnect.Symbol[] symbols",
+    "QuantConnect.Data.SubscriptionDataConfig configuration, QuantConnect.Data.UniverseSelection.UniverseSettings universeSettings, System.Collections.Generic.IEnumerable<QuantConnect.Symbol> symbols"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.Framework.Selection.ManualUniverseSelectionModel",
+   "member": "#ctor",
+   "arity": 0,
+   "jsSignature": "",
+   "hints": {},
+   "overloads": [
+    "",
+    "QuantConnect.Symbol[] symbols"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.Framework.Selection.ManualUniverseSelectionModel",
+   "member": "#ctor",
+   "arity": 1,
+   "jsSignature": "sequence",
+   "hints": {
+    "0": {
+     "elements": [
+      "QuantConnect.Symbol"
+     ]
+    }
+   },
+   "overloads": [
+    "QuantConnect.Symbol[] symbols",
+    "System.Collections.Generic.IEnumerable<QuantConnect.Symbol> symbols"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.QCAlgorithm",
+   "member": "AddUniverse",
+   "arity": 1,
+   "jsSignature": "function",
+   "hints": {},
+   "overloads": [
+    "System.Func<System.Collections.Generic.IEnumerable<QuantConnect.Data.BaseData>, System.Collections.Generic.IEnumerable<QuantConnect.Symbol>> selector",
+    "System.Func<System.Collections.Generic.IEnumerable<QuantConnect.Data.BaseData>, System.Collections.Generic.IEnumerable<System.String>> selector",
+    "System.Func<System.Collections.Generic.IEnumerable<QuantConnect.Data.Fundamental.Fundamental>, System.Collections.Generic.IEnumerable<QuantConnect.Symbol>> selector"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.QCAlgorithm",
+   "member": "AddUniverse",
+   "arity": 2,
+   "jsSignature": "string, function",
+   "hints": {},
+   "overloads": [
+    "System.String name, System.Func<System.Collections.Generic.IEnumerable<QuantConnect.Data.BaseData>, System.Collections.Generic.IEnumerable<QuantConnect.Symbol>> selector",
+    "System.String name, System.Func<System.Collections.Generic.IEnumerable<QuantConnect.Data.BaseData>, System.Collections.Generic.IEnumerable<System.String>> selector",
+    "System.String name, System.Func<System.DateTime, System.Collections.Generic.IEnumerable<System.String>> selector"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.QCAlgorithm",
+   "member": "AddUniverse",
+   "arity": 3,
+   "jsSignature": "string, proxy:QuantConnect.Data.UniverseSelection.UniverseSettings, function",
+   "hints": {},
+   "overloads": [
+    "System.String name, QuantConnect.Data.UniverseSelection.UniverseSettings universeSettings, System.Func<System.Collections.Generic.IEnumerable<QuantConnect.Data.BaseData>, System.Collections.Generic.IEnumerable<QuantConnect.Symbol>> selector",
+    "System.String name, QuantConnect.Data.UniverseSelection.UniverseSettings universeSettings, System.Func<System.Collections.Generic.IEnumerable<QuantConnect.Data.BaseData>, System.Collections.Generic.IEnumerable<System.String>> selector"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.QCAlgorithm",
+   "member": "AddUniverse",
+   "arity": 3,
+   "jsSignature": "string, number(enum), function",
+   "hints": {
+    "1": {
+     "enum": "QuantConnect.Resolution",
+     "value": 0
+    }
+   },
+   "overloads": [
+    "System.String name, QuantConnect.Resolution resolution, System.Func<System.Collections.Generic.IEnumerable<QuantConnect.Data.BaseData>, System.Collections.Generic.IEnumerable<QuantConnect.Symbol>> selector",
+    "System.String name, QuantConnect.Resolution resolution, System.Func<System.Collections.Generic.IEnumerable<QuantConnect.Data.BaseData>, System.Collections.Generic.IEnumerable<System.String>> selector",
+    "System.String name, QuantConnect.Resolution resolution, System.Func<System.DateTime, System.Collections.Generic.IEnumerable<System.String>> selector"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.QCAlgorithm",
+   "member": "AddUniverse",
+   "arity": 4,
+   "jsSignature": "string, number(enum), proxy:QuantConnect.Data.UniverseSelection.UniverseSettings, function",
+   "hints": {
+    "1": {
+     "enum": "QuantConnect.Resolution",
+     "value": 0
+    }
+   },
+   "overloads": [
+    "System.String name, QuantConnect.Resolution resolution, QuantConnect.Data.UniverseSelection.UniverseSettings universeSettings, System.Func<System.Collections.Generic.IEnumerable<QuantConnect.Data.BaseData>, System.Collections.Generic.IEnumerable<QuantConnect.Symbol>> selector",
+    "System.String name, QuantConnect.Resolution resolution, QuantConnect.Data.UniverseSelection.UniverseSettings universeSettings, System.Func<System.Collections.Generic.IEnumerable<QuantConnect.Data.BaseData>, System.Collections.Generic.IEnumerable<System.String>> selector"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.QCAlgorithm",
+   "member": "AddUniverse",
+   "arity": 6,
+   "jsSignature": "number(enum), string, number(enum), string, proxy:QuantConnect.Data.UniverseSelection.UniverseSettings, function",
+   "hints": {
+    "0": {
+     "enum": "QuantConnect.SecurityType",
+     "value": 0
+    },
+    "2": {
+     "enum": "QuantConnect.Resolution",
+     "value": 0
+    }
+   },
+   "overloads": [
+    "QuantConnect.SecurityType securityType, System.String name, QuantConnect.Resolution resolution, System.String market, QuantConnect.Data.UniverseSelection.UniverseSettings universeSettings, System.Func<System.Collections.Generic.IEnumerable<QuantConnect.Data.BaseData>, System.Collections.Generic.IEnumerable<System.String>> selector",
+    "QuantConnect.SecurityType securityType, System.String name, QuantConnect.Resolution resolution, System.String market, QuantConnect.Data.UniverseSelection.UniverseSettings universeSettings, System.Func<System.DateTime, System.Collections.Generic.IEnumerable<System.String>> selector"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.QCAlgorithm",
+   "member": "Buy",
+   "arity": 2,
+   "jsSignature": "string|Symbol, number",
+   "hints": {},
+   "overloads": [
+    "QuantConnect.Symbol symbol, System.Decimal quantity",
+    "QuantConnect.Symbol symbol, System.Double quantity",
+    "QuantConnect.Symbol symbol, System.Int32 quantity",
+    "QuantConnect.Symbol symbol, System.Single quantity"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.QCAlgorithm",
+   "member": "CalculateOrderQuantity",
+   "arity": 2,
+   "jsSignature": "string|Symbol, number",
+   "hints": {},
+   "overloads": [
+    "QuantConnect.Symbol symbol, System.Decimal target",
+    "QuantConnect.Symbol symbol, System.Double target"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.QCAlgorithm",
+   "member": "Consolidate",
+   "arity": 3,
+   "jsSignature": "string|Symbol, number(enum), function",
+   "hints": {
+    "1": {
+     "enum": "QuantConnect.Resolution",
+     "value": 0
+    }
+   },
+   "overloads": [
+    "QuantConnect.Symbol symbol, QuantConnect.Resolution period, System.Action<QuantConnect.Data.Market.QuoteBar> handler",
+    "QuantConnect.Symbol symbol, QuantConnect.Resolution period, System.Action<QuantConnect.Data.Market.TradeBar> handler"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.QCAlgorithm",
+   "member": "Consolidate",
+   "arity": 3,
+   "jsSignature": "string|Symbol, timespan, function",
+   "hints": {},
+   "overloads": [
+    "QuantConnect.Symbol symbol, System.TimeSpan period, System.Action<QuantConnect.Data.Market.QuoteBar> handler",
+    "QuantConnect.Symbol symbol, System.TimeSpan period, System.Action<QuantConnect.Data.Market.TradeBar> handler",
+    "QuantConnect.Symbol symbol, System.TimeSpan period, System.Action<T> handler"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.QCAlgorithm",
+   "member": "Consolidate",
+   "arity": 3,
+   "jsSignature": "string|Symbol, function, function",
+   "hints": {},
+   "overloads": [
+    "QuantConnect.Symbol symbol, System.Func<System.DateTime, QuantConnect.Data.Consolidators.CalendarInfo> calendar, System.Action<QuantConnect.Data.Market.QuoteBar> handler",
+    "QuantConnect.Symbol symbol, System.Func<System.DateTime, QuantConnect.Data.Consolidators.CalendarInfo> calendar, System.Action<QuantConnect.Data.Market.TradeBar> handler",
+    "QuantConnect.Symbol symbol, System.Func<System.DateTime, QuantConnect.Data.Consolidators.CalendarInfo> calendar, System.Action<T> handler"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.QCAlgorithm",
+   "member": "Debug",
+   "arity": 1,
+   "jsSignature": "number",
+   "hints": {},
+   "overloads": [
+    "System.Decimal message",
+    "System.Double message",
+    "System.Int32 message"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.QCAlgorithm",
+   "member": "Error",
+   "arity": 1,
+   "jsSignature": "number",
+   "hints": {},
+   "overloads": [
+    "System.Decimal message",
+    "System.Double message",
+    "System.Int32 message"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.QCAlgorithm",
+   "member": "GetLastKnownPrices",
+   "arity": 1,
+   "jsSignature": "sequence",
+   "hints": {
+    "0": {
+     "elements": [
+      "QuantConnect.Securities.Security",
+      "QuantConnect.Symbol"
+     ]
+    }
+   },
+   "overloads": [
+    "System.Collections.Generic.IEnumerable<QuantConnect.Securities.Security> securities",
+    "System.Collections.Generic.IEnumerable<QuantConnect.Symbol> symbols"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.QCAlgorithm",
+   "member": "GetParameter",
+   "arity": 2,
+   "jsSignature": "string, number",
+   "hints": {},
+   "overloads": [
+    "System.String name, System.Decimal defaultValue",
+    "System.String name, System.Double defaultValue",
+    "System.String name, System.Int32 defaultValue"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.QCAlgorithm",
+   "member": "IndicatorHistory",
+   "arity": 2,
+   "jsSignature": "proxy:QuantConnect.Indicators.IndicatorBase`1, sequence",
+   "hints": {
+    "1": {
+     "elements": [
+      "QuantConnect.Data.Slice"
+     ]
+    }
+   },
+   "overloads": [
+    "QuantConnect.Indicators.IndicatorBase<QuantConnect.Indicators.IndicatorDataPoint> indicator, System.Collections.Generic.IEnumerable<QuantConnect.Data.Slice> history, System.Func<QuantConnect.Data.IBaseData, System.Decimal> selector",
+    "QuantConnect.Indicators.IndicatorBase<T> indicator, System.Collections.Generic.IEnumerable<QuantConnect.Data.Slice> history, System.Func<QuantConnect.Data.IBaseData, T> selector"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.QCAlgorithm",
+   "member": "IndicatorHistory",
+   "arity": 3,
+   "jsSignature": "proxy:QuantConnect.Indicators.IndicatorBase`1, string|Symbol, number",
+   "hints": {},
+   "overloads": [
+    "QuantConnect.Indicators.IndicatorBase<QuantConnect.Indicators.IndicatorDataPoint> indicator, QuantConnect.Symbol symbol, System.Int32 period, System.Nullable<QuantConnect.Resolution> resolution, System.Func<QuantConnect.Data.IBaseData, System.Decimal> selector",
+    "QuantConnect.Indicators.IndicatorBase<T> indicator, QuantConnect.Symbol symbol, System.Int32 period, System.Nullable<QuantConnect.Resolution> resolution, System.Func<QuantConnect.Data.IBaseData, T> selector"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.QCAlgorithm",
+   "member": "IndicatorHistory",
+   "arity": 3,
+   "jsSignature": "proxy:QuantConnect.Indicators.IndicatorBase`1, sequence, number",
+   "hints": {
+    "1": {
+     "elements": [
+      "QuantConnect.Symbol"
+     ]
+    }
+   },
+   "overloads": [
+    "QuantConnect.Indicators.IndicatorBase<QuantConnect.Indicators.IndicatorDataPoint> indicator, System.Collections.Generic.IEnumerable<QuantConnect.Symbol> symbols, System.Int32 period, System.Nullable<QuantConnect.Resolution> resolution, System.Func<QuantConnect.Data.IBaseData, System.Decimal> selector",
+    "QuantConnect.Indicators.IndicatorBase<T> indicator, System.Collections.Generic.IEnumerable<QuantConnect.Symbol> symbols, System.Int32 period, System.Nullable<QuantConnect.Resolution> resolution, System.Func<QuantConnect.Data.IBaseData, T> selector"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.QCAlgorithm",
+   "member": "IndicatorHistory",
+   "arity": 3,
+   "jsSignature": "proxy:QuantConnect.Indicators.IndicatorBase`1, string|Symbol, timespan",
+   "hints": {},
+   "overloads": [
+    "QuantConnect.Indicators.IndicatorBase<QuantConnect.Indicators.IndicatorDataPoint> indicator, QuantConnect.Symbol symbol, System.TimeSpan span, System.Nullable<QuantConnect.Resolution> resolution, System.Func<QuantConnect.Data.IBaseData, System.Decimal> selector",
+    "QuantConnect.Indicators.IndicatorBase<T> indicator, QuantConnect.Symbol symbol, System.TimeSpan span, System.Nullable<QuantConnect.Resolution> resolution, System.Func<QuantConnect.Data.IBaseData, T> selector"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.QCAlgorithm",
+   "member": "IndicatorHistory",
+   "arity": 3,
+   "jsSignature": "proxy:QuantConnect.Indicators.IndicatorBase`1, sequence, timespan",
+   "hints": {
+    "1": {
+     "elements": [
+      "QuantConnect.Symbol"
+     ]
+    }
+   },
+   "overloads": [
+    "QuantConnect.Indicators.IndicatorBase<QuantConnect.Indicators.IndicatorDataPoint> indicator, System.Collections.Generic.IEnumerable<QuantConnect.Symbol> symbols, System.TimeSpan span, System.Nullable<QuantConnect.Resolution> resolution, System.Func<QuantConnect.Data.IBaseData, System.Decimal> selector",
+    "QuantConnect.Indicators.IndicatorBase<T> indicator, System.Collections.Generic.IEnumerable<QuantConnect.Symbol> symbols, System.TimeSpan span, System.Nullable<QuantConnect.Resolution> resolution, System.Func<QuantConnect.Data.IBaseData, T> selector"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.QCAlgorithm",
+   "member": "IndicatorHistory",
+   "arity": 3,
+   "jsSignature": "proxy:QuantConnect.Indicators.IndicatorBase`1, sequence, function",
+   "hints": {
+    "1": {
+     "elements": [
+      "QuantConnect.Data.Slice"
+     ]
+    }
+   },
+   "overloads": [
+    "QuantConnect.Indicators.IndicatorBase<QuantConnect.Indicators.IndicatorDataPoint> indicator, System.Collections.Generic.IEnumerable<QuantConnect.Data.Slice> history, System.Func<QuantConnect.Data.IBaseData, System.Decimal> selector",
+    "QuantConnect.Indicators.IndicatorBase<T> indicator, System.Collections.Generic.IEnumerable<QuantConnect.Data.Slice> history, System.Func<QuantConnect.Data.IBaseData, T> selector"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.QCAlgorithm",
+   "member": "IndicatorHistory",
+   "arity": 4,
+   "jsSignature": "proxy:QuantConnect.Indicators.IndicatorBase`1, string|Symbol, number, number(enum)?",
+   "hints": {},
+   "overloads": [
+    "QuantConnect.Indicators.IndicatorBase<QuantConnect.Indicators.IndicatorDataPoint> indicator, QuantConnect.Symbol symbol, System.Int32 period, System.Nullable<QuantConnect.Resolution> resolution, System.Func<QuantConnect.Data.IBaseData, System.Decimal> selector",
+    "QuantConnect.Indicators.IndicatorBase<T> indicator, QuantConnect.Symbol symbol, System.Int32 period, System.Nullable<QuantConnect.Resolution> resolution, System.Func<QuantConnect.Data.IBaseData, T> selector"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.QCAlgorithm",
+   "member": "IndicatorHistory",
+   "arity": 4,
+   "jsSignature": "proxy:QuantConnect.Indicators.IndicatorBase`1, sequence, number, number(enum)?",
+   "hints": {
+    "1": {
+     "elements": [
+      "QuantConnect.Symbol"
+     ]
+    }
+   },
+   "overloads": [
+    "QuantConnect.Indicators.IndicatorBase<QuantConnect.Indicators.IndicatorDataPoint> indicator, System.Collections.Generic.IEnumerable<QuantConnect.Symbol> symbols, System.Int32 period, System.Nullable<QuantConnect.Resolution> resolution, System.Func<QuantConnect.Data.IBaseData, System.Decimal> selector",
+    "QuantConnect.Indicators.IndicatorBase<T> indicator, System.Collections.Generic.IEnumerable<QuantConnect.Symbol> symbols, System.Int32 period, System.Nullable<QuantConnect.Resolution> resolution, System.Func<QuantConnect.Data.IBaseData, T> selector"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.QCAlgorithm",
+   "member": "IndicatorHistory",
+   "arity": 4,
+   "jsSignature": "proxy:QuantConnect.Indicators.IndicatorBase`1, string|Symbol, timespan, number(enum)?",
+   "hints": {},
+   "overloads": [
+    "QuantConnect.Indicators.IndicatorBase<QuantConnect.Indicators.IndicatorDataPoint> indicator, QuantConnect.Symbol symbol, System.TimeSpan span, System.Nullable<QuantConnect.Resolution> resolution, System.Func<QuantConnect.Data.IBaseData, System.Decimal> selector",
+    "QuantConnect.Indicators.IndicatorBase<T> indicator, QuantConnect.Symbol symbol, System.TimeSpan span, System.Nullable<QuantConnect.Resolution> resolution, System.Func<QuantConnect.Data.IBaseData, T> selector"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.QCAlgorithm",
+   "member": "IndicatorHistory",
+   "arity": 4,
+   "jsSignature": "proxy:QuantConnect.Indicators.IndicatorBase`1, sequence, timespan, number(enum)?",
+   "hints": {
+    "1": {
+     "elements": [
+      "QuantConnect.Symbol"
+     ]
+    }
+   },
+   "overloads": [
+    "QuantConnect.Indicators.IndicatorBase<QuantConnect.Indicators.IndicatorDataPoint> indicator, System.Collections.Generic.IEnumerable<QuantConnect.Symbol> symbols, System.TimeSpan span, System.Nullable<QuantConnect.Resolution> resolution, System.Func<QuantConnect.Data.IBaseData, System.Decimal> selector",
+    "QuantConnect.Indicators.IndicatorBase<T> indicator, System.Collections.Generic.IEnumerable<QuantConnect.Symbol> symbols, System.TimeSpan span, System.Nullable<QuantConnect.Resolution> resolution, System.Func<QuantConnect.Data.IBaseData, T> selector"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.QCAlgorithm",
+   "member": "IndicatorHistory",
+   "arity": 4,
+   "jsSignature": "proxy:QuantConnect.Indicators.IndicatorBase`1, sequence, date, date",
+   "hints": {
+    "1": {
+     "elements": [
+      "QuantConnect.Symbol"
+     ]
+    }
+   },
+   "overloads": [
+    "QuantConnect.Indicators.IndicatorBase<QuantConnect.Indicators.IndicatorDataPoint> indicator, System.Collections.Generic.IEnumerable<QuantConnect.Symbol> symbols, System.DateTime start, System.DateTime end, System.Nullable<QuantConnect.Resolution> resolution, System.Func<QuantConnect.Data.IBaseData, System.Decimal> selector",
+    "QuantConnect.Indicators.IndicatorBase<T> indicator, System.Collections.Generic.IEnumerable<QuantConnect.Symbol> symbols, System.DateTime start, System.DateTime end, System.Nullable<QuantConnect.Resolution> resolution, System.Func<QuantConnect.Data.IBaseData, T> selector"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.QCAlgorithm",
+   "member": "IndicatorHistory",
+   "arity": 4,
+   "jsSignature": "proxy:QuantConnect.Indicators.IndicatorBase`1, string|Symbol, date, date",
+   "hints": {},
+   "overloads": [
+    "QuantConnect.Indicators.IndicatorBase<QuantConnect.Indicators.IndicatorDataPoint> indicator, QuantConnect.Symbol symbol, System.DateTime start, System.DateTime end, System.Nullable<QuantConnect.Resolution> resolution, System.Func<QuantConnect.Data.IBaseData, System.Decimal> selector",
+    "QuantConnect.Indicators.IndicatorBase<T> indicator, QuantConnect.Symbol symbol, System.DateTime start, System.DateTime end, System.Nullable<QuantConnect.Resolution> resolution, System.Func<QuantConnect.Data.IBaseData, T> selector"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.QCAlgorithm",
+   "member": "IndicatorHistory",
+   "arity": 5,
+   "jsSignature": "proxy:QuantConnect.Indicators.IndicatorBase`1, string|Symbol, number, number(enum)?, function",
+   "hints": {},
+   "overloads": [
+    "QuantConnect.Indicators.IndicatorBase<QuantConnect.Indicators.IndicatorDataPoint> indicator, QuantConnect.Symbol symbol, System.Int32 period, System.Nullable<QuantConnect.Resolution> resolution, System.Func<QuantConnect.Data.IBaseData, System.Decimal> selector",
+    "QuantConnect.Indicators.IndicatorBase<T> indicator, QuantConnect.Symbol symbol, System.Int32 period, System.Nullable<QuantConnect.Resolution> resolution, System.Func<QuantConnect.Data.IBaseData, T> selector"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.QCAlgorithm",
+   "member": "IndicatorHistory",
+   "arity": 5,
+   "jsSignature": "proxy:QuantConnect.Indicators.IndicatorBase`1, sequence, number, number(enum)?, function",
+   "hints": {
+    "1": {
+     "elements": [
+      "QuantConnect.Symbol"
+     ]
+    }
+   },
+   "overloads": [
+    "QuantConnect.Indicators.IndicatorBase<QuantConnect.Indicators.IndicatorDataPoint> indicator, System.Collections.Generic.IEnumerable<QuantConnect.Symbol> symbols, System.Int32 period, System.Nullable<QuantConnect.Resolution> resolution, System.Func<QuantConnect.Data.IBaseData, System.Decimal> selector",
+    "QuantConnect.Indicators.IndicatorBase<T> indicator, System.Collections.Generic.IEnumerable<QuantConnect.Symbol> symbols, System.Int32 period, System.Nullable<QuantConnect.Resolution> resolution, System.Func<QuantConnect.Data.IBaseData, T> selector"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.QCAlgorithm",
+   "member": "IndicatorHistory",
+   "arity": 5,
+   "jsSignature": "proxy:QuantConnect.Indicators.IndicatorBase`1, string|Symbol, timespan, number(enum)?, function",
+   "hints": {},
+   "overloads": [
+    "QuantConnect.Indicators.IndicatorBase<QuantConnect.Indicators.IndicatorDataPoint> indicator, QuantConnect.Symbol symbol, System.TimeSpan span, System.Nullable<QuantConnect.Resolution> resolution, System.Func<QuantConnect.Data.IBaseData, System.Decimal> selector",
+    "QuantConnect.Indicators.IndicatorBase<T> indicator, QuantConnect.Symbol symbol, System.TimeSpan span, System.Nullable<QuantConnect.Resolution> resolution, System.Func<QuantConnect.Data.IBaseData, T> selector"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.QCAlgorithm",
+   "member": "IndicatorHistory",
+   "arity": 5,
+   "jsSignature": "proxy:QuantConnect.Indicators.IndicatorBase`1, sequence, timespan, number(enum)?, function",
+   "hints": {
+    "1": {
+     "elements": [
+      "QuantConnect.Symbol"
+     ]
+    }
+   },
+   "overloads": [
+    "QuantConnect.Indicators.IndicatorBase<QuantConnect.Indicators.IndicatorDataPoint> indicator, System.Collections.Generic.IEnumerable<QuantConnect.Symbol> symbols, System.TimeSpan span, System.Nullable<QuantConnect.Resolution> resolution, System.Func<QuantConnect.Data.IBaseData, System.Decimal> selector",
+    "QuantConnect.Indicators.IndicatorBase<T> indicator, System.Collections.Generic.IEnumerable<QuantConnect.Symbol> symbols, System.TimeSpan span, System.Nullable<QuantConnect.Resolution> resolution, System.Func<QuantConnect.Data.IBaseData, T> selector"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.QCAlgorithm",
+   "member": "IndicatorHistory",
+   "arity": 5,
+   "jsSignature": "proxy:QuantConnect.Indicators.IndicatorBase`1, sequence, date, date, number(enum)?",
+   "hints": {
+    "1": {
+     "elements": [
+      "QuantConnect.Symbol"
+     ]
+    }
+   },
+   "overloads": [
+    "QuantConnect.Indicators.IndicatorBase<QuantConnect.Indicators.IndicatorDataPoint> indicator, System.Collections.Generic.IEnumerable<QuantConnect.Symbol> symbols, System.DateTime start, System.DateTime end, System.Nullable<QuantConnect.Resolution> resolution, System.Func<QuantConnect.Data.IBaseData, System.Decimal> selector",
+    "QuantConnect.Indicators.IndicatorBase<T> indicator, System.Collections.Generic.IEnumerable<QuantConnect.Symbol> symbols, System.DateTime start, System.DateTime end, System.Nullable<QuantConnect.Resolution> resolution, System.Func<QuantConnect.Data.IBaseData, T> selector"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.QCAlgorithm",
+   "member": "IndicatorHistory",
+   "arity": 5,
+   "jsSignature": "proxy:QuantConnect.Indicators.IndicatorBase`1, string|Symbol, date, date, number(enum)?",
+   "hints": {},
+   "overloads": [
+    "QuantConnect.Indicators.IndicatorBase<QuantConnect.Indicators.IndicatorDataPoint> indicator, QuantConnect.Symbol symbol, System.DateTime start, System.DateTime end, System.Nullable<QuantConnect.Resolution> resolution, System.Func<QuantConnect.Data.IBaseData, System.Decimal> selector",
+    "QuantConnect.Indicators.IndicatorBase<T> indicator, QuantConnect.Symbol symbol, System.DateTime start, System.DateTime end, System.Nullable<QuantConnect.Resolution> resolution, System.Func<QuantConnect.Data.IBaseData, T> selector"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.QCAlgorithm",
+   "member": "IndicatorHistory",
+   "arity": 6,
+   "jsSignature": "proxy:QuantConnect.Indicators.IndicatorBase`1, sequence, date, date, number(enum)?, function",
+   "hints": {
+    "1": {
+     "elements": [
+      "QuantConnect.Symbol"
+     ]
+    }
+   },
+   "overloads": [
+    "QuantConnect.Indicators.IndicatorBase<QuantConnect.Indicators.IndicatorDataPoint> indicator, System.Collections.Generic.IEnumerable<QuantConnect.Symbol> symbols, System.DateTime start, System.DateTime end, System.Nullable<QuantConnect.Resolution> resolution, System.Func<QuantConnect.Data.IBaseData, System.Decimal> selector",
+    "QuantConnect.Indicators.IndicatorBase<T> indicator, System.Collections.Generic.IEnumerable<QuantConnect.Symbol> symbols, System.DateTime start, System.DateTime end, System.Nullable<QuantConnect.Resolution> resolution, System.Func<QuantConnect.Data.IBaseData, T> selector"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.QCAlgorithm",
+   "member": "IndicatorHistory",
+   "arity": 6,
+   "jsSignature": "proxy:QuantConnect.Indicators.IndicatorBase`1, string|Symbol, date, date, number(enum)?, function",
+   "hints": {},
+   "overloads": [
+    "QuantConnect.Indicators.IndicatorBase<QuantConnect.Indicators.IndicatorDataPoint> indicator, QuantConnect.Symbol symbol, System.DateTime start, System.DateTime end, System.Nullable<QuantConnect.Resolution> resolution, System.Func<QuantConnect.Data.IBaseData, System.Decimal> selector",
+    "QuantConnect.Indicators.IndicatorBase<T> indicator, QuantConnect.Symbol symbol, System.DateTime start, System.DateTime end, System.Nullable<QuantConnect.Resolution> resolution, System.Func<QuantConnect.Data.IBaseData, T> selector"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.QCAlgorithm",
+   "member": "LimitIfTouchedOrder",
+   "arity": 4,
+   "jsSignature": "string|Symbol, number, number, number",
+   "hints": {},
+   "overloads": [
+    "QuantConnect.Symbol symbol, System.Decimal quantity, System.Decimal triggerPrice, System.Decimal limitPrice, System.Boolean asynchronous, System.String tag, QuantConnect.Interfaces.IOrderProperties orderProperties",
+    "QuantConnect.Symbol symbol, System.Double quantity, System.Decimal triggerPrice, System.Decimal limitPrice, System.Boolean asynchronous, System.String tag, QuantConnect.Interfaces.IOrderProperties orderProperties",
+    "QuantConnect.Symbol symbol, System.Int32 quantity, System.Decimal triggerPrice, System.Decimal limitPrice, System.Boolean asynchronous, System.String tag, QuantConnect.Interfaces.IOrderProperties orderProperties"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.QCAlgorithm",
+   "member": "LimitIfTouchedOrder",
+   "arity": 5,
+   "jsSignature": "string|Symbol, number, number, number, boolean",
+   "hints": {},
+   "overloads": [
+    "QuantConnect.Symbol symbol, System.Decimal quantity, System.Decimal triggerPrice, System.Decimal limitPrice, System.Boolean asynchronous, System.String tag, QuantConnect.Interfaces.IOrderProperties orderProperties",
+    "QuantConnect.Symbol symbol, System.Double quantity, System.Decimal triggerPrice, System.Decimal limitPrice, System.Boolean asynchronous, System.String tag, QuantConnect.Interfaces.IOrderProperties orderProperties",
+    "QuantConnect.Symbol symbol, System.Int32 quantity, System.Decimal triggerPrice, System.Decimal limitPrice, System.Boolean asynchronous, System.String tag, QuantConnect.Interfaces.IOrderProperties orderProperties"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.QCAlgorithm",
+   "member": "LimitIfTouchedOrder",
+   "arity": 6,
+   "jsSignature": "string|Symbol, number, number, number, boolean, string",
+   "hints": {},
+   "overloads": [
+    "QuantConnect.Symbol symbol, System.Decimal quantity, System.Decimal triggerPrice, System.Decimal limitPrice, System.Boolean asynchronous, System.String tag, QuantConnect.Interfaces.IOrderProperties orderProperties",
+    "QuantConnect.Symbol symbol, System.Double quantity, System.Decimal triggerPrice, System.Decimal limitPrice, System.Boolean asynchronous, System.String tag, QuantConnect.Interfaces.IOrderProperties orderProperties",
+    "QuantConnect.Symbol symbol, System.Int32 quantity, System.Decimal triggerPrice, System.Decimal limitPrice, System.Boolean asynchronous, System.String tag, QuantConnect.Interfaces.IOrderProperties orderProperties"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.QCAlgorithm",
+   "member": "LimitIfTouchedOrder",
+   "arity": 7,
+   "jsSignature": "string|Symbol, number, number, number, boolean, string, proxy:QuantConnect.Interfaces.IOrderProperties",
+   "hints": {},
+   "overloads": [
+    "QuantConnect.Symbol symbol, System.Decimal quantity, System.Decimal triggerPrice, System.Decimal limitPrice, System.Boolean asynchronous, System.String tag, QuantConnect.Interfaces.IOrderProperties orderProperties",
+    "QuantConnect.Symbol symbol, System.Double quantity, System.Decimal triggerPrice, System.Decimal limitPrice, System.Boolean asynchronous, System.String tag, QuantConnect.Interfaces.IOrderProperties orderProperties",
+    "QuantConnect.Symbol symbol, System.Int32 quantity, System.Decimal triggerPrice, System.Decimal limitPrice, System.Boolean asynchronous, System.String tag, QuantConnect.Interfaces.IOrderProperties orderProperties"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.QCAlgorithm",
+   "member": "LimitOrder",
+   "arity": 3,
+   "jsSignature": "string|Symbol, number, number",
+   "hints": {},
+   "overloads": [
+    "QuantConnect.Symbol symbol, System.Decimal quantity, System.Decimal limitPrice, System.Boolean asynchronous, System.String tag, QuantConnect.Interfaces.IOrderProperties orderProperties",
+    "QuantConnect.Symbol symbol, System.Double quantity, System.Decimal limitPrice, System.Boolean asynchronous, System.String tag, QuantConnect.Interfaces.IOrderProperties orderProperties",
+    "QuantConnect.Symbol symbol, System.Int32 quantity, System.Decimal limitPrice, System.Boolean asynchronous, System.String tag, QuantConnect.Interfaces.IOrderProperties orderProperties"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.QCAlgorithm",
+   "member": "LimitOrder",
+   "arity": 4,
+   "jsSignature": "string|Symbol, number, number, boolean",
+   "hints": {},
+   "overloads": [
+    "QuantConnect.Symbol symbol, System.Decimal quantity, System.Decimal limitPrice, System.Boolean asynchronous, System.String tag, QuantConnect.Interfaces.IOrderProperties orderProperties",
+    "QuantConnect.Symbol symbol, System.Double quantity, System.Decimal limitPrice, System.Boolean asynchronous, System.String tag, QuantConnect.Interfaces.IOrderProperties orderProperties",
+    "QuantConnect.Symbol symbol, System.Int32 quantity, System.Decimal limitPrice, System.Boolean asynchronous, System.String tag, QuantConnect.Interfaces.IOrderProperties orderProperties"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.QCAlgorithm",
+   "member": "LimitOrder",
+   "arity": 5,
+   "jsSignature": "string|Symbol, number, number, boolean, string",
+   "hints": {},
+   "overloads": [
+    "QuantConnect.Symbol symbol, System.Decimal quantity, System.Decimal limitPrice, System.Boolean asynchronous, System.String tag, QuantConnect.Interfaces.IOrderProperties orderProperties",
+    "QuantConnect.Symbol symbol, System.Double quantity, System.Decimal limitPrice, System.Boolean asynchronous, System.String tag, QuantConnect.Interfaces.IOrderProperties orderProperties",
+    "QuantConnect.Symbol symbol, System.Int32 quantity, System.Decimal limitPrice, System.Boolean asynchronous, System.String tag, QuantConnect.Interfaces.IOrderProperties orderProperties"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.QCAlgorithm",
+   "member": "LimitOrder",
+   "arity": 6,
+   "jsSignature": "string|Symbol, number, number, boolean, string, proxy:QuantConnect.Interfaces.IOrderProperties",
+   "hints": {},
+   "overloads": [
+    "QuantConnect.Symbol symbol, System.Decimal quantity, System.Decimal limitPrice, System.Boolean asynchronous, System.String tag, QuantConnect.Interfaces.IOrderProperties orderProperties",
+    "QuantConnect.Symbol symbol, System.Double quantity, System.Decimal limitPrice, System.Boolean asynchronous, System.String tag, QuantConnect.Interfaces.IOrderProperties orderProperties",
+    "QuantConnect.Symbol symbol, System.Int32 quantity, System.Decimal limitPrice, System.Boolean asynchronous, System.String tag, QuantConnect.Interfaces.IOrderProperties orderProperties"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.QCAlgorithm",
+   "member": "Log",
+   "arity": 1,
+   "jsSignature": "number",
+   "hints": {},
+   "overloads": [
+    "System.Decimal message",
+    "System.Double message",
+    "System.Int32 message"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.QCAlgorithm",
+   "member": "MarketOnCloseOrder",
+   "arity": 2,
+   "jsSignature": "string|Symbol, number",
+   "hints": {},
+   "overloads": [
+    "QuantConnect.Symbol symbol, System.Decimal quantity, System.Boolean asynchronous, System.String tag, QuantConnect.Interfaces.IOrderProperties orderProperties",
+    "QuantConnect.Symbol symbol, System.Double quantity, System.Boolean asynchronous, System.String tag, QuantConnect.Interfaces.IOrderProperties orderProperties",
+    "QuantConnect.Symbol symbol, System.Int32 quantity, System.Boolean asynchronous, System.String tag, QuantConnect.Interfaces.IOrderProperties orderProperties"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.QCAlgorithm",
+   "member": "MarketOnCloseOrder",
+   "arity": 3,
+   "jsSignature": "string|Symbol, number, boolean",
+   "hints": {},
+   "overloads": [
+    "QuantConnect.Symbol symbol, System.Decimal quantity, System.Boolean asynchronous, System.String tag, QuantConnect.Interfaces.IOrderProperties orderProperties",
+    "QuantConnect.Symbol symbol, System.Double quantity, System.Boolean asynchronous, System.String tag, QuantConnect.Interfaces.IOrderProperties orderProperties",
+    "QuantConnect.Symbol symbol, System.Int32 quantity, System.Boolean asynchronous, System.String tag, QuantConnect.Interfaces.IOrderProperties orderProperties"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.QCAlgorithm",
+   "member": "MarketOnCloseOrder",
+   "arity": 4,
+   "jsSignature": "string|Symbol, number, boolean, string",
+   "hints": {},
+   "overloads": [
+    "QuantConnect.Symbol symbol, System.Decimal quantity, System.Boolean asynchronous, System.String tag, QuantConnect.Interfaces.IOrderProperties orderProperties",
+    "QuantConnect.Symbol symbol, System.Double quantity, System.Boolean asynchronous, System.String tag, QuantConnect.Interfaces.IOrderProperties orderProperties",
+    "QuantConnect.Symbol symbol, System.Int32 quantity, System.Boolean asynchronous, System.String tag, QuantConnect.Interfaces.IOrderProperties orderProperties"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.QCAlgorithm",
+   "member": "MarketOnCloseOrder",
+   "arity": 5,
+   "jsSignature": "string|Symbol, number, boolean, string, proxy:QuantConnect.Interfaces.IOrderProperties",
+   "hints": {},
+   "overloads": [
+    "QuantConnect.Symbol symbol, System.Decimal quantity, System.Boolean asynchronous, System.String tag, QuantConnect.Interfaces.IOrderProperties orderProperties",
+    "QuantConnect.Symbol symbol, System.Double quantity, System.Boolean asynchronous, System.String tag, QuantConnect.Interfaces.IOrderProperties orderProperties",
+    "QuantConnect.Symbol symbol, System.Int32 quantity, System.Boolean asynchronous, System.String tag, QuantConnect.Interfaces.IOrderProperties orderProperties"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.QCAlgorithm",
+   "member": "MarketOnOpenOrder",
+   "arity": 2,
+   "jsSignature": "string|Symbol, number",
+   "hints": {},
+   "overloads": [
+    "QuantConnect.Symbol symbol, System.Decimal quantity, System.Boolean asynchronous, System.String tag, QuantConnect.Interfaces.IOrderProperties orderProperties",
+    "QuantConnect.Symbol symbol, System.Double quantity, System.Boolean asynchronous, System.String tag, QuantConnect.Interfaces.IOrderProperties orderProperties",
+    "QuantConnect.Symbol symbol, System.Int32 quantity, System.Boolean asynchronous, System.String tag, QuantConnect.Interfaces.IOrderProperties orderProperties"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.QCAlgorithm",
+   "member": "MarketOnOpenOrder",
+   "arity": 3,
+   "jsSignature": "string|Symbol, number, boolean",
+   "hints": {},
+   "overloads": [
+    "QuantConnect.Symbol symbol, System.Decimal quantity, System.Boolean asynchronous, System.String tag, QuantConnect.Interfaces.IOrderProperties orderProperties",
+    "QuantConnect.Symbol symbol, System.Double quantity, System.Boolean asynchronous, System.String tag, QuantConnect.Interfaces.IOrderProperties orderProperties",
+    "QuantConnect.Symbol symbol, System.Int32 quantity, System.Boolean asynchronous, System.String tag, QuantConnect.Interfaces.IOrderProperties orderProperties"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.QCAlgorithm",
+   "member": "MarketOnOpenOrder",
+   "arity": 4,
+   "jsSignature": "string|Symbol, number, boolean, string",
+   "hints": {},
+   "overloads": [
+    "QuantConnect.Symbol symbol, System.Decimal quantity, System.Boolean asynchronous, System.String tag, QuantConnect.Interfaces.IOrderProperties orderProperties",
+    "QuantConnect.Symbol symbol, System.Double quantity, System.Boolean asynchronous, System.String tag, QuantConnect.Interfaces.IOrderProperties orderProperties",
+    "QuantConnect.Symbol symbol, System.Int32 quantity, System.Boolean asynchronous, System.String tag, QuantConnect.Interfaces.IOrderProperties orderProperties"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.QCAlgorithm",
+   "member": "MarketOnOpenOrder",
+   "arity": 5,
+   "jsSignature": "string|Symbol, number, boolean, string, proxy:QuantConnect.Interfaces.IOrderProperties",
+   "hints": {},
+   "overloads": [
+    "QuantConnect.Symbol symbol, System.Decimal quantity, System.Boolean asynchronous, System.String tag, QuantConnect.Interfaces.IOrderProperties orderProperties",
+    "QuantConnect.Symbol symbol, System.Double quantity, System.Boolean asynchronous, System.String tag, QuantConnect.Interfaces.IOrderProperties orderProperties",
+    "QuantConnect.Symbol symbol, System.Int32 quantity, System.Boolean asynchronous, System.String tag, QuantConnect.Interfaces.IOrderProperties orderProperties"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.QCAlgorithm",
+   "member": "MarketOrder",
+   "arity": 2,
+   "jsSignature": "string|Symbol, number",
+   "hints": {},
+   "overloads": [
+    "QuantConnect.Symbol symbol, System.Decimal quantity, System.Boolean asynchronous, System.String tag, QuantConnect.Interfaces.IOrderProperties orderProperties",
+    "QuantConnect.Symbol symbol, System.Double quantity, System.Boolean asynchronous, System.String tag, QuantConnect.Interfaces.IOrderProperties orderProperties",
+    "QuantConnect.Symbol symbol, System.Int32 quantity, System.Boolean asynchronous, System.String tag, QuantConnect.Interfaces.IOrderProperties orderProperties"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.QCAlgorithm",
+   "member": "MarketOrder",
+   "arity": 3,
+   "jsSignature": "string|Symbol, number, boolean",
+   "hints": {},
+   "overloads": [
+    "QuantConnect.Symbol symbol, System.Decimal quantity, System.Boolean asynchronous, System.String tag, QuantConnect.Interfaces.IOrderProperties orderProperties",
+    "QuantConnect.Symbol symbol, System.Double quantity, System.Boolean asynchronous, System.String tag, QuantConnect.Interfaces.IOrderProperties orderProperties",
+    "QuantConnect.Symbol symbol, System.Int32 quantity, System.Boolean asynchronous, System.String tag, QuantConnect.Interfaces.IOrderProperties orderProperties"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.QCAlgorithm",
+   "member": "MarketOrder",
+   "arity": 4,
+   "jsSignature": "string|Symbol, number, boolean, string",
+   "hints": {},
+   "overloads": [
+    "QuantConnect.Symbol symbol, System.Decimal quantity, System.Boolean asynchronous, System.String tag, QuantConnect.Interfaces.IOrderProperties orderProperties",
+    "QuantConnect.Symbol symbol, System.Double quantity, System.Boolean asynchronous, System.String tag, QuantConnect.Interfaces.IOrderProperties orderProperties",
+    "QuantConnect.Symbol symbol, System.Int32 quantity, System.Boolean asynchronous, System.String tag, QuantConnect.Interfaces.IOrderProperties orderProperties"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.QCAlgorithm",
+   "member": "MarketOrder",
+   "arity": 5,
+   "jsSignature": "string|Symbol, number, boolean, string, proxy:QuantConnect.Interfaces.IOrderProperties",
+   "hints": {},
+   "overloads": [
+    "QuantConnect.Symbol symbol, System.Decimal quantity, System.Boolean asynchronous, System.String tag, QuantConnect.Interfaces.IOrderProperties orderProperties",
+    "QuantConnect.Symbol symbol, System.Double quantity, System.Boolean asynchronous, System.String tag, QuantConnect.Interfaces.IOrderProperties orderProperties",
+    "QuantConnect.Symbol symbol, System.Int32 quantity, System.Boolean asynchronous, System.String tag, QuantConnect.Interfaces.IOrderProperties orderProperties"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.QCAlgorithm",
+   "member": "MOSC",
+   "arity": 1,
+   "jsSignature": "sequence",
+   "hints": {
+    "0": {
+     "elements": [
+      "QuantConnect.Symbol"
+     ]
+    }
+   },
+   "overloads": [
+    "QuantConnect.Symbol[] symbols, System.Int32 fastPeriod, System.Int32 slowPeriod, System.Nullable<QuantConnect.Resolution> resolution, System.Func<QuantConnect.Data.IBaseData, QuantConnect.Data.Market.TradeBar> selector",
+    "System.Collections.Generic.IEnumerable<QuantConnect.Symbol> symbols, System.Int32 fastPeriod, System.Int32 slowPeriod, System.Nullable<QuantConnect.Resolution> resolution, System.Func<QuantConnect.Data.IBaseData, QuantConnect.Data.Market.TradeBar> selector"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.QCAlgorithm",
+   "member": "MOSC",
+   "arity": 2,
+   "jsSignature": "sequence, number",
+   "hints": {
+    "0": {
+     "elements": [
+      "QuantConnect.Symbol"
+     ]
+    }
+   },
+   "overloads": [
+    "QuantConnect.Symbol[] symbols, System.Int32 fastPeriod, System.Int32 slowPeriod, System.Nullable<QuantConnect.Resolution> resolution, System.Func<QuantConnect.Data.IBaseData, QuantConnect.Data.Market.TradeBar> selector",
+    "System.Collections.Generic.IEnumerable<QuantConnect.Symbol> symbols, System.Int32 fastPeriod, System.Int32 slowPeriod, System.Nullable<QuantConnect.Resolution> resolution, System.Func<QuantConnect.Data.IBaseData, QuantConnect.Data.Market.TradeBar> selector"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.QCAlgorithm",
+   "member": "MOSC",
+   "arity": 3,
+   "jsSignature": "sequence, number, number",
+   "hints": {
+    "0": {
+     "elements": [
+      "QuantConnect.Symbol"
+     ]
+    }
+   },
+   "overloads": [
+    "QuantConnect.Symbol[] symbols, System.Int32 fastPeriod, System.Int32 slowPeriod, System.Nullable<QuantConnect.Resolution> resolution, System.Func<QuantConnect.Data.IBaseData, QuantConnect.Data.Market.TradeBar> selector",
+    "System.Collections.Generic.IEnumerable<QuantConnect.Symbol> symbols, System.Int32 fastPeriod, System.Int32 slowPeriod, System.Nullable<QuantConnect.Resolution> resolution, System.Func<QuantConnect.Data.IBaseData, QuantConnect.Data.Market.TradeBar> selector"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.QCAlgorithm",
+   "member": "MOSC",
+   "arity": 4,
+   "jsSignature": "sequence, number, number, number(enum)?",
+   "hints": {
+    "0": {
+     "elements": [
+      "QuantConnect.Symbol"
+     ]
+    }
+   },
+   "overloads": [
+    "QuantConnect.Symbol[] symbols, System.Int32 fastPeriod, System.Int32 slowPeriod, System.Nullable<QuantConnect.Resolution> resolution, System.Func<QuantConnect.Data.IBaseData, QuantConnect.Data.Market.TradeBar> selector",
+    "System.Collections.Generic.IEnumerable<QuantConnect.Symbol> symbols, System.Int32 fastPeriod, System.Int32 slowPeriod, System.Nullable<QuantConnect.Resolution> resolution, System.Func<QuantConnect.Data.IBaseData, QuantConnect.Data.Market.TradeBar> selector"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.QCAlgorithm",
+   "member": "MOSC",
+   "arity": 5,
+   "jsSignature": "sequence, number, number, number(enum)?, function",
+   "hints": {
+    "0": {
+     "elements": [
+      "QuantConnect.Symbol"
+     ]
+    }
+   },
+   "overloads": [
+    "QuantConnect.Symbol[] symbols, System.Int32 fastPeriod, System.Int32 slowPeriod, System.Nullable<QuantConnect.Resolution> resolution, System.Func<QuantConnect.Data.IBaseData, QuantConnect.Data.Market.TradeBar> selector",
+    "System.Collections.Generic.IEnumerable<QuantConnect.Symbol> symbols, System.Int32 fastPeriod, System.Int32 slowPeriod, System.Nullable<QuantConnect.Resolution> resolution, System.Func<QuantConnect.Data.IBaseData, QuantConnect.Data.Market.TradeBar> selector"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.QCAlgorithm",
+   "member": "MSI",
+   "arity": 1,
+   "jsSignature": "sequence",
+   "hints": {
+    "0": {
+     "elements": [
+      "QuantConnect.Symbol"
+     ]
+    }
+   },
+   "overloads": [
+    "QuantConnect.Symbol[] symbols, System.Int32 fastPeriod, System.Int32 slowPeriod, System.Nullable<QuantConnect.Resolution> resolution, System.Func<QuantConnect.Data.IBaseData, QuantConnect.Data.Market.TradeBar> selector",
+    "System.Collections.Generic.IEnumerable<QuantConnect.Symbol> symbols, System.Int32 fastPeriod, System.Int32 slowPeriod, System.Nullable<QuantConnect.Resolution> resolution, System.Func<QuantConnect.Data.IBaseData, QuantConnect.Data.Market.TradeBar> selector"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.QCAlgorithm",
+   "member": "MSI",
+   "arity": 2,
+   "jsSignature": "sequence, number",
+   "hints": {
+    "0": {
+     "elements": [
+      "QuantConnect.Symbol"
+     ]
+    }
+   },
+   "overloads": [
+    "QuantConnect.Symbol[] symbols, System.Int32 fastPeriod, System.Int32 slowPeriod, System.Nullable<QuantConnect.Resolution> resolution, System.Func<QuantConnect.Data.IBaseData, QuantConnect.Data.Market.TradeBar> selector",
+    "System.Collections.Generic.IEnumerable<QuantConnect.Symbol> symbols, System.Int32 fastPeriod, System.Int32 slowPeriod, System.Nullable<QuantConnect.Resolution> resolution, System.Func<QuantConnect.Data.IBaseData, QuantConnect.Data.Market.TradeBar> selector"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.QCAlgorithm",
+   "member": "MSI",
+   "arity": 3,
+   "jsSignature": "sequence, number, number",
+   "hints": {
+    "0": {
+     "elements": [
+      "QuantConnect.Symbol"
+     ]
+    }
+   },
+   "overloads": [
+    "QuantConnect.Symbol[] symbols, System.Int32 fastPeriod, System.Int32 slowPeriod, System.Nullable<QuantConnect.Resolution> resolution, System.Func<QuantConnect.Data.IBaseData, QuantConnect.Data.Market.TradeBar> selector",
+    "System.Collections.Generic.IEnumerable<QuantConnect.Symbol> symbols, System.Int32 fastPeriod, System.Int32 slowPeriod, System.Nullable<QuantConnect.Resolution> resolution, System.Func<QuantConnect.Data.IBaseData, QuantConnect.Data.Market.TradeBar> selector"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.QCAlgorithm",
+   "member": "MSI",
+   "arity": 4,
+   "jsSignature": "sequence, number, number, number(enum)?",
+   "hints": {
+    "0": {
+     "elements": [
+      "QuantConnect.Symbol"
+     ]
+    }
+   },
+   "overloads": [
+    "QuantConnect.Symbol[] symbols, System.Int32 fastPeriod, System.Int32 slowPeriod, System.Nullable<QuantConnect.Resolution> resolution, System.Func<QuantConnect.Data.IBaseData, QuantConnect.Data.Market.TradeBar> selector",
+    "System.Collections.Generic.IEnumerable<QuantConnect.Symbol> symbols, System.Int32 fastPeriod, System.Int32 slowPeriod, System.Nullable<QuantConnect.Resolution> resolution, System.Func<QuantConnect.Data.IBaseData, QuantConnect.Data.Market.TradeBar> selector"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.QCAlgorithm",
+   "member": "MSI",
+   "arity": 5,
+   "jsSignature": "sequence, number, number, number(enum)?, function",
+   "hints": {
+    "0": {
+     "elements": [
+      "QuantConnect.Symbol"
+     ]
+    }
+   },
+   "overloads": [
+    "QuantConnect.Symbol[] symbols, System.Int32 fastPeriod, System.Int32 slowPeriod, System.Nullable<QuantConnect.Resolution> resolution, System.Func<QuantConnect.Data.IBaseData, QuantConnect.Data.Market.TradeBar> selector",
+    "System.Collections.Generic.IEnumerable<QuantConnect.Symbol> symbols, System.Int32 fastPeriod, System.Int32 slowPeriod, System.Nullable<QuantConnect.Resolution> resolution, System.Func<QuantConnect.Data.IBaseData, QuantConnect.Data.Market.TradeBar> selector"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.QCAlgorithm",
+   "member": "Order",
+   "arity": 2,
+   "jsSignature": "string|Symbol, number",
+   "hints": {},
+   "overloads": [
+    "QuantConnect.Symbol symbol, System.Decimal quantity",
+    "QuantConnect.Symbol symbol, System.Decimal quantity, System.Boolean asynchronous, System.String tag, QuantConnect.Interfaces.IOrderProperties orderProperties",
+    "QuantConnect.Symbol symbol, System.Double quantity",
+    "QuantConnect.Symbol symbol, System.Int32 quantity"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.QCAlgorithm",
+   "member": "Order",
+   "arity": 3,
+   "jsSignature": "string|Symbol, number, number(enum)",
+   "hints": {
+    "2": {
+     "enum": "QuantConnect.Orders.OrderType",
+     "value": 0
+    }
+   },
+   "overloads": [
+    "QuantConnect.Symbol symbol, System.Decimal quantity, QuantConnect.Orders.OrderType type",
+    "QuantConnect.Symbol symbol, System.Int32 quantity, QuantConnect.Orders.OrderType type",
+    "QuantConnect.Symbol symbol, System.Int32 quantity, QuantConnect.Orders.OrderType type, System.Boolean asynchronous, System.String tag, QuantConnect.Interfaces.IOrderProperties orderProperties"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.QCAlgorithm",
+   "member": "Plot",
+   "arity": 2,
+   "jsSignature": "string, number",
+   "hints": {},
+   "overloads": [
+    "System.String series, System.Decimal value",
+    "System.String series, System.Double value",
+    "System.String series, System.Int32 value",
+    "System.String series, System.Single value"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.QCAlgorithm",
+   "member": "Plot",
+   "arity": 3,
+   "jsSignature": "string, string, number",
+   "hints": {},
+   "overloads": [
+    "System.String chart, System.String series, System.Decimal value",
+    "System.String chart, System.String series, System.Double value",
+    "System.String chart, System.String series, System.Int32 value",
+    "System.String chart, System.String series, System.Single value"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.QCAlgorithm",
+   "member": "Plot",
+   "arity": 5,
+   "jsSignature": "string, number, number, number, number",
+   "hints": {},
+   "overloads": [
+    "System.String series, System.Decimal open, System.Decimal high, System.Decimal low, System.Decimal close",
+    "System.String series, System.Double open, System.Double high, System.Double low, System.Double close",
+    "System.String series, System.Int32 open, System.Int32 high, System.Int32 low, System.Int32 close",
+    "System.String series, System.Single open, System.Single high, System.Single low, System.Single close"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.QCAlgorithm",
+   "member": "Plot",
+   "arity": 6,
+   "jsSignature": "string, string, number, number, number, number",
+   "hints": {},
+   "overloads": [
+    "System.String chart, System.String series, System.Decimal open, System.Decimal high, System.Decimal low, System.Decimal close",
+    "System.String chart, System.String series, System.Double open, System.Double high, System.Double low, System.Double close",
+    "System.String chart, System.String series, System.Int32 open, System.Int32 high, System.Int32 low, System.Int32 close",
+    "System.String chart, System.String series, System.Single open, System.Single high, System.Single low, System.Single close"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.QCAlgorithm",
+   "member": "Record",
+   "arity": 2,
+   "jsSignature": "string, number",
+   "hints": {},
+   "overloads": [
+    "System.String series, System.Decimal value",
+    "System.String series, System.Double value",
+    "System.String series, System.Int32 value"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.QCAlgorithm",
+   "member": "RegisterIndicator",
+   "arity": 2,
+   "jsSignature": "string|Symbol, proxy:QuantConnect.Indicators.IndicatorBase`1",
+   "hints": {},
+   "overloads": [
+    "QuantConnect.Symbol symbol, QuantConnect.Indicators.IndicatorBase<QuantConnect.Indicators.IndicatorDataPoint> indicator, System.Nullable<QuantConnect.Resolution> resolution, System.Func<QuantConnect.Data.IBaseData, System.Decimal> selector",
+    "QuantConnect.Symbol symbol, QuantConnect.Indicators.IndicatorBase<QuantConnect.Indicators.IndicatorDataPoint> indicator, System.Nullable<System.TimeSpan> resolution, System.Func<QuantConnect.Data.IBaseData, System.Decimal> selector",
+    "QuantConnect.Symbol symbol, QuantConnect.Indicators.IndicatorBase<T> indicator, System.Nullable<QuantConnect.Resolution> resolution"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.QCAlgorithm",
+   "member": "RegisterIndicator",
+   "arity": 3,
+   "jsSignature": "string|Symbol, proxy:QuantConnect.Indicators.IndicatorBase`1, number(enum)?",
+   "hints": {},
+   "overloads": [
+    "QuantConnect.Symbol symbol, QuantConnect.Indicators.IndicatorBase<QuantConnect.Indicators.IndicatorDataPoint> indicator, System.Nullable<QuantConnect.Resolution> resolution, System.Func<QuantConnect.Data.IBaseData, System.Decimal> selector",
+    "QuantConnect.Symbol symbol, QuantConnect.Indicators.IndicatorBase<T> indicator, System.Nullable<QuantConnect.Resolution> resolution"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.QCAlgorithm",
+   "member": "RegisterIndicator",
+   "arity": 3,
+   "jsSignature": "string|Symbol, proxy:QuantConnect.Indicators.IndicatorBase`1, timespan?",
+   "hints": {},
+   "overloads": [
+    "QuantConnect.Symbol symbol, QuantConnect.Indicators.IndicatorBase<QuantConnect.Indicators.IndicatorDataPoint> indicator, System.Nullable<System.TimeSpan> resolution, System.Func<QuantConnect.Data.IBaseData, System.Decimal> selector",
+    "QuantConnect.Symbol symbol, QuantConnect.Indicators.IndicatorBase<T> indicator, System.Nullable<System.TimeSpan> resolution, System.Func<QuantConnect.Data.IBaseData, T> selector"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.QCAlgorithm",
+   "member": "RegisterIndicator",
+   "arity": 3,
+   "jsSignature": "string|Symbol, proxy:QuantConnect.Indicators.IndicatorBase`1, proxy:QuantConnect.Data.Consolidators.IDataConsolidator",
+   "hints": {},
+   "overloads": [
+    "QuantConnect.Symbol symbol, QuantConnect.Indicators.IndicatorBase<QuantConnect.Indicators.IndicatorDataPoint> indicator, QuantConnect.Data.Consolidators.IDataConsolidator consolidator, System.Func<QuantConnect.Data.IBaseData, System.Decimal> selector",
+    "QuantConnect.Symbol symbol, QuantConnect.Indicators.IndicatorBase<T> indicator, QuantConnect.Data.Consolidators.IDataConsolidator consolidator, System.Func<QuantConnect.Data.IBaseData, T> selector"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.QCAlgorithm",
+   "member": "RegisterIndicator",
+   "arity": 4,
+   "jsSignature": "string|Symbol, proxy:QuantConnect.Indicators.IndicatorBase`1, number(enum)?, function",
+   "hints": {},
+   "overloads": [
+    "QuantConnect.Symbol symbol, QuantConnect.Indicators.IndicatorBase<QuantConnect.Indicators.IndicatorDataPoint> indicator, System.Nullable<QuantConnect.Resolution> resolution, System.Func<QuantConnect.Data.IBaseData, System.Decimal> selector",
+    "QuantConnect.Symbol symbol, QuantConnect.Indicators.IndicatorBase<T> indicator, System.Nullable<QuantConnect.Resolution> resolution, System.Func<QuantConnect.Data.IBaseData, T> selector"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.QCAlgorithm",
+   "member": "RegisterIndicator",
+   "arity": 4,
+   "jsSignature": "string|Symbol, proxy:QuantConnect.Indicators.IndicatorBase`1, timespan?, function",
+   "hints": {},
+   "overloads": [
+    "QuantConnect.Symbol symbol, QuantConnect.Indicators.IndicatorBase<QuantConnect.Indicators.IndicatorDataPoint> indicator, System.Nullable<System.TimeSpan> resolution, System.Func<QuantConnect.Data.IBaseData, System.Decimal> selector",
+    "QuantConnect.Symbol symbol, QuantConnect.Indicators.IndicatorBase<T> indicator, System.Nullable<System.TimeSpan> resolution, System.Func<QuantConnect.Data.IBaseData, T> selector"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.QCAlgorithm",
+   "member": "RegisterIndicator",
+   "arity": 4,
+   "jsSignature": "string|Symbol, proxy:QuantConnect.Indicators.IndicatorBase`1, proxy:QuantConnect.Data.Consolidators.IDataConsolidator, function",
+   "hints": {},
+   "overloads": [
+    "QuantConnect.Symbol symbol, QuantConnect.Indicators.IndicatorBase<QuantConnect.Indicators.IndicatorDataPoint> indicator, QuantConnect.Data.Consolidators.IDataConsolidator consolidator, System.Func<QuantConnect.Data.IBaseData, System.Decimal> selector",
+    "QuantConnect.Symbol symbol, QuantConnect.Indicators.IndicatorBase<T> indicator, QuantConnect.Data.Consolidators.IDataConsolidator consolidator, System.Func<QuantConnect.Data.IBaseData, T> selector"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.QCAlgorithm",
+   "member": "Sell",
+   "arity": 2,
+   "jsSignature": "string|Symbol, number",
+   "hints": {},
+   "overloads": [
+    "QuantConnect.Symbol symbol, System.Decimal quantity",
+    "QuantConnect.Symbol symbol, System.Double quantity",
+    "QuantConnect.Symbol symbol, System.Int32 quantity",
+    "QuantConnect.Symbol symbol, System.Single quantity"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.QCAlgorithm",
+   "member": "SetCash",
+   "arity": 1,
+   "jsSignature": "number",
+   "hints": {},
+   "overloads": [
+    "System.Decimal startingCash",
+    "System.Double startingCash",
+    "System.Int32 startingCash"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.QCAlgorithm",
+   "member": "SetHoldings",
+   "arity": 2,
+   "jsSignature": "string|Symbol, number",
+   "hints": {},
+   "overloads": [
+    "QuantConnect.Symbol symbol, System.Decimal percentage, System.Boolean liquidateExistingHoldings, System.Boolean asynchronous, System.String tag, QuantConnect.Interfaces.IOrderProperties orderProperties",
+    "QuantConnect.Symbol symbol, System.Double percentage, System.Boolean liquidateExistingHoldings, System.Boolean asynchronous, System.String tag, QuantConnect.Interfaces.IOrderProperties orderProperties",
+    "QuantConnect.Symbol symbol, System.Int32 percentage, System.Boolean liquidateExistingHoldings, System.Boolean asynchronous, System.String tag, QuantConnect.Interfaces.IOrderProperties orderProperties",
+    "QuantConnect.Symbol symbol, System.Single percentage, System.Boolean liquidateExistingHoldings, System.Boolean asynchronous, System.String tag, QuantConnect.Interfaces.IOrderProperties orderProperties"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.QCAlgorithm",
+   "member": "SetHoldings",
+   "arity": 3,
+   "jsSignature": "string|Symbol, number, boolean",
+   "hints": {},
+   "overloads": [
+    "QuantConnect.Symbol symbol, System.Decimal percentage, System.Boolean liquidateExistingHoldings, System.Boolean asynchronous, System.String tag, QuantConnect.Interfaces.IOrderProperties orderProperties",
+    "QuantConnect.Symbol symbol, System.Double percentage, System.Boolean liquidateExistingHoldings, System.Boolean asynchronous, System.String tag, QuantConnect.Interfaces.IOrderProperties orderProperties",
+    "QuantConnect.Symbol symbol, System.Int32 percentage, System.Boolean liquidateExistingHoldings, System.Boolean asynchronous, System.String tag, QuantConnect.Interfaces.IOrderProperties orderProperties",
+    "QuantConnect.Symbol symbol, System.Single percentage, System.Boolean liquidateExistingHoldings, System.Boolean asynchronous, System.String tag, QuantConnect.Interfaces.IOrderProperties orderProperties"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.QCAlgorithm",
+   "member": "SetHoldings",
+   "arity": 4,
+   "jsSignature": "string|Symbol, number, boolean, boolean",
+   "hints": {},
+   "overloads": [
+    "QuantConnect.Symbol symbol, System.Decimal percentage, System.Boolean liquidateExistingHoldings, System.Boolean asynchronous, System.String tag, QuantConnect.Interfaces.IOrderProperties orderProperties",
+    "QuantConnect.Symbol symbol, System.Double percentage, System.Boolean liquidateExistingHoldings, System.Boolean asynchronous, System.String tag, QuantConnect.Interfaces.IOrderProperties orderProperties",
+    "QuantConnect.Symbol symbol, System.Int32 percentage, System.Boolean liquidateExistingHoldings, System.Boolean asynchronous, System.String tag, QuantConnect.Interfaces.IOrderProperties orderProperties",
+    "QuantConnect.Symbol symbol, System.Single percentage, System.Boolean liquidateExistingHoldings, System.Boolean asynchronous, System.String tag, QuantConnect.Interfaces.IOrderProperties orderProperties"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.QCAlgorithm",
+   "member": "SetHoldings",
+   "arity": 5,
+   "jsSignature": "string|Symbol, number, boolean, boolean, string",
+   "hints": {},
+   "overloads": [
+    "QuantConnect.Symbol symbol, System.Decimal percentage, System.Boolean liquidateExistingHoldings, System.Boolean asynchronous, System.String tag, QuantConnect.Interfaces.IOrderProperties orderProperties",
+    "QuantConnect.Symbol symbol, System.Double percentage, System.Boolean liquidateExistingHoldings, System.Boolean asynchronous, System.String tag, QuantConnect.Interfaces.IOrderProperties orderProperties",
+    "QuantConnect.Symbol symbol, System.Int32 percentage, System.Boolean liquidateExistingHoldings, System.Boolean asynchronous, System.String tag, QuantConnect.Interfaces.IOrderProperties orderProperties",
+    "QuantConnect.Symbol symbol, System.Single percentage, System.Boolean liquidateExistingHoldings, System.Boolean asynchronous, System.String tag, QuantConnect.Interfaces.IOrderProperties orderProperties"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.QCAlgorithm",
+   "member": "SetHoldings",
+   "arity": 6,
+   "jsSignature": "string|Symbol, number, boolean, boolean, string, proxy:QuantConnect.Interfaces.IOrderProperties",
+   "hints": {},
+   "overloads": [
+    "QuantConnect.Symbol symbol, System.Decimal percentage, System.Boolean liquidateExistingHoldings, System.Boolean asynchronous, System.String tag, QuantConnect.Interfaces.IOrderProperties orderProperties",
+    "QuantConnect.Symbol symbol, System.Double percentage, System.Boolean liquidateExistingHoldings, System.Boolean asynchronous, System.String tag, QuantConnect.Interfaces.IOrderProperties orderProperties",
+    "QuantConnect.Symbol symbol, System.Int32 percentage, System.Boolean liquidateExistingHoldings, System.Boolean asynchronous, System.String tag, QuantConnect.Interfaces.IOrderProperties orderProperties",
+    "QuantConnect.Symbol symbol, System.Single percentage, System.Boolean liquidateExistingHoldings, System.Boolean asynchronous, System.String tag, QuantConnect.Interfaces.IOrderProperties orderProperties"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.QCAlgorithm",
+   "member": "SetRuntimeStatistic",
+   "arity": 2,
+   "jsSignature": "string, number",
+   "hints": {},
+   "overloads": [
+    "System.String name, System.Decimal value",
+    "System.String name, System.Double value",
+    "System.String name, System.Int32 value"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.QCAlgorithm",
+   "member": "SetSecurityInitializer",
+   "arity": 1,
+   "jsSignature": "function",
+   "hints": {},
+   "overloads": [
+    "System.Action<QuantConnect.Securities.Security, System.Boolean> securityInitializer",
+    "System.Action<QuantConnect.Securities.Security> securityInitializer"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.QCAlgorithm",
+   "member": "SetSummaryStatistic",
+   "arity": 2,
+   "jsSignature": "string, number",
+   "hints": {},
+   "overloads": [
+    "System.String name, System.Decimal value",
+    "System.String name, System.Double value",
+    "System.String name, System.Int32 value"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.QCAlgorithm",
+   "member": "StopLimitOrder",
+   "arity": 4,
+   "jsSignature": "string|Symbol, number, number, number",
+   "hints": {},
+   "overloads": [
+    "QuantConnect.Symbol symbol, System.Decimal quantity, System.Decimal stopPrice, System.Decimal limitPrice, System.Boolean asynchronous, System.String tag, QuantConnect.Interfaces.IOrderProperties orderProperties",
+    "QuantConnect.Symbol symbol, System.Double quantity, System.Decimal stopPrice, System.Decimal limitPrice, System.Boolean asynchronous, System.String tag, QuantConnect.Interfaces.IOrderProperties orderProperties",
+    "QuantConnect.Symbol symbol, System.Int32 quantity, System.Decimal stopPrice, System.Decimal limitPrice, System.Boolean asynchronous, System.String tag, QuantConnect.Interfaces.IOrderProperties orderProperties"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.QCAlgorithm",
+   "member": "StopLimitOrder",
+   "arity": 5,
+   "jsSignature": "string|Symbol, number, number, number, boolean",
+   "hints": {},
+   "overloads": [
+    "QuantConnect.Symbol symbol, System.Decimal quantity, System.Decimal stopPrice, System.Decimal limitPrice, System.Boolean asynchronous, System.String tag, QuantConnect.Interfaces.IOrderProperties orderProperties",
+    "QuantConnect.Symbol symbol, System.Double quantity, System.Decimal stopPrice, System.Decimal limitPrice, System.Boolean asynchronous, System.String tag, QuantConnect.Interfaces.IOrderProperties orderProperties",
+    "QuantConnect.Symbol symbol, System.Int32 quantity, System.Decimal stopPrice, System.Decimal limitPrice, System.Boolean asynchronous, System.String tag, QuantConnect.Interfaces.IOrderProperties orderProperties"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.QCAlgorithm",
+   "member": "StopLimitOrder",
+   "arity": 6,
+   "jsSignature": "string|Symbol, number, number, number, boolean, string",
+   "hints": {},
+   "overloads": [
+    "QuantConnect.Symbol symbol, System.Decimal quantity, System.Decimal stopPrice, System.Decimal limitPrice, System.Boolean asynchronous, System.String tag, QuantConnect.Interfaces.IOrderProperties orderProperties",
+    "QuantConnect.Symbol symbol, System.Double quantity, System.Decimal stopPrice, System.Decimal limitPrice, System.Boolean asynchronous, System.String tag, QuantConnect.Interfaces.IOrderProperties orderProperties",
+    "QuantConnect.Symbol symbol, System.Int32 quantity, System.Decimal stopPrice, System.Decimal limitPrice, System.Boolean asynchronous, System.String tag, QuantConnect.Interfaces.IOrderProperties orderProperties"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.QCAlgorithm",
+   "member": "StopLimitOrder",
+   "arity": 7,
+   "jsSignature": "string|Symbol, number, number, number, boolean, string, proxy:QuantConnect.Interfaces.IOrderProperties",
+   "hints": {},
+   "overloads": [
+    "QuantConnect.Symbol symbol, System.Decimal quantity, System.Decimal stopPrice, System.Decimal limitPrice, System.Boolean asynchronous, System.String tag, QuantConnect.Interfaces.IOrderProperties orderProperties",
+    "QuantConnect.Symbol symbol, System.Double quantity, System.Decimal stopPrice, System.Decimal limitPrice, System.Boolean asynchronous, System.String tag, QuantConnect.Interfaces.IOrderProperties orderProperties",
+    "QuantConnect.Symbol symbol, System.Int32 quantity, System.Decimal stopPrice, System.Decimal limitPrice, System.Boolean asynchronous, System.String tag, QuantConnect.Interfaces.IOrderProperties orderProperties"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.QCAlgorithm",
+   "member": "StopMarketOrder",
+   "arity": 3,
+   "jsSignature": "string|Symbol, number, number",
+   "hints": {},
+   "overloads": [
+    "QuantConnect.Symbol symbol, System.Decimal quantity, System.Decimal stopPrice, System.Boolean asynchronous, System.String tag, QuantConnect.Interfaces.IOrderProperties orderProperties",
+    "QuantConnect.Symbol symbol, System.Double quantity, System.Decimal stopPrice, System.Boolean asynchronous, System.String tag, QuantConnect.Interfaces.IOrderProperties orderProperties",
+    "QuantConnect.Symbol symbol, System.Int32 quantity, System.Decimal stopPrice, System.Boolean asynchronous, System.String tag, QuantConnect.Interfaces.IOrderProperties orderProperties"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.QCAlgorithm",
+   "member": "StopMarketOrder",
+   "arity": 4,
+   "jsSignature": "string|Symbol, number, number, boolean",
+   "hints": {},
+   "overloads": [
+    "QuantConnect.Symbol symbol, System.Decimal quantity, System.Decimal stopPrice, System.Boolean asynchronous, System.String tag, QuantConnect.Interfaces.IOrderProperties orderProperties",
+    "QuantConnect.Symbol symbol, System.Double quantity, System.Decimal stopPrice, System.Boolean asynchronous, System.String tag, QuantConnect.Interfaces.IOrderProperties orderProperties",
+    "QuantConnect.Symbol symbol, System.Int32 quantity, System.Decimal stopPrice, System.Boolean asynchronous, System.String tag, QuantConnect.Interfaces.IOrderProperties orderProperties"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.QCAlgorithm",
+   "member": "StopMarketOrder",
+   "arity": 5,
+   "jsSignature": "string|Symbol, number, number, boolean, string",
+   "hints": {},
+   "overloads": [
+    "QuantConnect.Symbol symbol, System.Decimal quantity, System.Decimal stopPrice, System.Boolean asynchronous, System.String tag, QuantConnect.Interfaces.IOrderProperties orderProperties",
+    "QuantConnect.Symbol symbol, System.Double quantity, System.Decimal stopPrice, System.Boolean asynchronous, System.String tag, QuantConnect.Interfaces.IOrderProperties orderProperties",
+    "QuantConnect.Symbol symbol, System.Int32 quantity, System.Decimal stopPrice, System.Boolean asynchronous, System.String tag, QuantConnect.Interfaces.IOrderProperties orderProperties"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.QCAlgorithm",
+   "member": "StopMarketOrder",
+   "arity": 6,
+   "jsSignature": "string|Symbol, number, number, boolean, string, proxy:QuantConnect.Interfaces.IOrderProperties",
+   "hints": {},
+   "overloads": [
+    "QuantConnect.Symbol symbol, System.Decimal quantity, System.Decimal stopPrice, System.Boolean asynchronous, System.String tag, QuantConnect.Interfaces.IOrderProperties orderProperties",
+    "QuantConnect.Symbol symbol, System.Double quantity, System.Decimal stopPrice, System.Boolean asynchronous, System.String tag, QuantConnect.Interfaces.IOrderProperties orderProperties",
+    "QuantConnect.Symbol symbol, System.Int32 quantity, System.Decimal stopPrice, System.Boolean asynchronous, System.String tag, QuantConnect.Interfaces.IOrderProperties orderProperties"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.QCAlgorithm",
+   "member": "TrailingStopOrder",
+   "arity": 4,
+   "jsSignature": "string|Symbol, number, number, boolean",
+   "hints": {},
+   "overloads": [
+    "QuantConnect.Symbol symbol, System.Decimal quantity, System.Decimal trailingAmount, System.Boolean trailingAsPercentage, System.Boolean asynchronous, System.String tag, QuantConnect.Interfaces.IOrderProperties orderProperties",
+    "QuantConnect.Symbol symbol, System.Double quantity, System.Decimal trailingAmount, System.Boolean trailingAsPercentage, System.Boolean asynchronous, System.String tag, QuantConnect.Interfaces.IOrderProperties orderProperties",
+    "QuantConnect.Symbol symbol, System.Int32 quantity, System.Decimal trailingAmount, System.Boolean trailingAsPercentage, System.Boolean asynchronous, System.String tag, QuantConnect.Interfaces.IOrderProperties orderProperties"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.QCAlgorithm",
+   "member": "TrailingStopOrder",
+   "arity": 5,
+   "jsSignature": "string|Symbol, number, number, boolean, boolean",
+   "hints": {},
+   "overloads": [
+    "QuantConnect.Symbol symbol, System.Decimal quantity, System.Decimal trailingAmount, System.Boolean trailingAsPercentage, System.Boolean asynchronous, System.String tag, QuantConnect.Interfaces.IOrderProperties orderProperties",
+    "QuantConnect.Symbol symbol, System.Double quantity, System.Decimal trailingAmount, System.Boolean trailingAsPercentage, System.Boolean asynchronous, System.String tag, QuantConnect.Interfaces.IOrderProperties orderProperties",
+    "QuantConnect.Symbol symbol, System.Int32 quantity, System.Decimal trailingAmount, System.Boolean trailingAsPercentage, System.Boolean asynchronous, System.String tag, QuantConnect.Interfaces.IOrderProperties orderProperties"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.QCAlgorithm",
+   "member": "TrailingStopOrder",
+   "arity": 5,
+   "jsSignature": "string|Symbol, number, number, number, boolean",
+   "hints": {},
+   "overloads": [
+    "QuantConnect.Symbol symbol, System.Decimal quantity, System.Decimal stopPrice, System.Decimal trailingAmount, System.Boolean trailingAsPercentage, System.Boolean asynchronous, System.String tag, QuantConnect.Interfaces.IOrderProperties orderProperties",
+    "QuantConnect.Symbol symbol, System.Double quantity, System.Decimal stopPrice, System.Decimal trailingAmount, System.Boolean trailingAsPercentage, System.Boolean asynchronous, System.String tag, QuantConnect.Interfaces.IOrderProperties orderProperties",
+    "QuantConnect.Symbol symbol, System.Int32 quantity, System.Decimal stopPrice, System.Decimal trailingAmount, System.Boolean trailingAsPercentage, System.Boolean asynchronous, System.String tag, QuantConnect.Interfaces.IOrderProperties orderProperties"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.QCAlgorithm",
+   "member": "TrailingStopOrder",
+   "arity": 6,
+   "jsSignature": "string|Symbol, number, number, boolean, boolean, string",
+   "hints": {},
+   "overloads": [
+    "QuantConnect.Symbol symbol, System.Decimal quantity, System.Decimal trailingAmount, System.Boolean trailingAsPercentage, System.Boolean asynchronous, System.String tag, QuantConnect.Interfaces.IOrderProperties orderProperties",
+    "QuantConnect.Symbol symbol, System.Double quantity, System.Decimal trailingAmount, System.Boolean trailingAsPercentage, System.Boolean asynchronous, System.String tag, QuantConnect.Interfaces.IOrderProperties orderProperties",
+    "QuantConnect.Symbol symbol, System.Int32 quantity, System.Decimal trailingAmount, System.Boolean trailingAsPercentage, System.Boolean asynchronous, System.String tag, QuantConnect.Interfaces.IOrderProperties orderProperties"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.QCAlgorithm",
+   "member": "TrailingStopOrder",
+   "arity": 6,
+   "jsSignature": "string|Symbol, number, number, number, boolean, boolean",
+   "hints": {},
+   "overloads": [
+    "QuantConnect.Symbol symbol, System.Decimal quantity, System.Decimal stopPrice, System.Decimal trailingAmount, System.Boolean trailingAsPercentage, System.Boolean asynchronous, System.String tag, QuantConnect.Interfaces.IOrderProperties orderProperties",
+    "QuantConnect.Symbol symbol, System.Double quantity, System.Decimal stopPrice, System.Decimal trailingAmount, System.Boolean trailingAsPercentage, System.Boolean asynchronous, System.String tag, QuantConnect.Interfaces.IOrderProperties orderProperties",
+    "QuantConnect.Symbol symbol, System.Int32 quantity, System.Decimal stopPrice, System.Decimal trailingAmount, System.Boolean trailingAsPercentage, System.Boolean asynchronous, System.String tag, QuantConnect.Interfaces.IOrderProperties orderProperties"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.QCAlgorithm",
+   "member": "TrailingStopOrder",
+   "arity": 7,
+   "jsSignature": "string|Symbol, number, number, boolean, boolean, string, proxy:QuantConnect.Interfaces.IOrderProperties",
+   "hints": {},
+   "overloads": [
+    "QuantConnect.Symbol symbol, System.Decimal quantity, System.Decimal trailingAmount, System.Boolean trailingAsPercentage, System.Boolean asynchronous, System.String tag, QuantConnect.Interfaces.IOrderProperties orderProperties",
+    "QuantConnect.Symbol symbol, System.Double quantity, System.Decimal trailingAmount, System.Boolean trailingAsPercentage, System.Boolean asynchronous, System.String tag, QuantConnect.Interfaces.IOrderProperties orderProperties",
+    "QuantConnect.Symbol symbol, System.Int32 quantity, System.Decimal trailingAmount, System.Boolean trailingAsPercentage, System.Boolean asynchronous, System.String tag, QuantConnect.Interfaces.IOrderProperties orderProperties"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.QCAlgorithm",
+   "member": "TrailingStopOrder",
+   "arity": 7,
+   "jsSignature": "string|Symbol, number, number, number, boolean, boolean, string",
+   "hints": {},
+   "overloads": [
+    "QuantConnect.Symbol symbol, System.Decimal quantity, System.Decimal stopPrice, System.Decimal trailingAmount, System.Boolean trailingAsPercentage, System.Boolean asynchronous, System.String tag, QuantConnect.Interfaces.IOrderProperties orderProperties",
+    "QuantConnect.Symbol symbol, System.Double quantity, System.Decimal stopPrice, System.Decimal trailingAmount, System.Boolean trailingAsPercentage, System.Boolean asynchronous, System.String tag, QuantConnect.Interfaces.IOrderProperties orderProperties",
+    "QuantConnect.Symbol symbol, System.Int32 quantity, System.Decimal stopPrice, System.Decimal trailingAmount, System.Boolean trailingAsPercentage, System.Boolean asynchronous, System.String tag, QuantConnect.Interfaces.IOrderProperties orderProperties"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.QCAlgorithm",
+   "member": "TrailingStopOrder",
+   "arity": 8,
+   "jsSignature": "string|Symbol, number, number, number, boolean, boolean, string, proxy:QuantConnect.Interfaces.IOrderProperties",
+   "hints": {},
+   "overloads": [
+    "QuantConnect.Symbol symbol, System.Decimal quantity, System.Decimal stopPrice, System.Decimal trailingAmount, System.Boolean trailingAsPercentage, System.Boolean asynchronous, System.String tag, QuantConnect.Interfaces.IOrderProperties orderProperties",
+    "QuantConnect.Symbol symbol, System.Double quantity, System.Decimal stopPrice, System.Decimal trailingAmount, System.Boolean trailingAsPercentage, System.Boolean asynchronous, System.String tag, QuantConnect.Interfaces.IOrderProperties orderProperties",
+    "QuantConnect.Symbol symbol, System.Int32 quantity, System.Decimal stopPrice, System.Decimal trailingAmount, System.Boolean trailingAsPercentage, System.Boolean asynchronous, System.String tag, QuantConnect.Interfaces.IOrderProperties orderProperties"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.QCAlgorithm",
+   "member": "TRIN",
+   "arity": 1,
+   "jsSignature": "sequence",
+   "hints": {
+    "0": {
+     "elements": [
+      "QuantConnect.Symbol"
+     ]
+    }
+   },
+   "overloads": [
+    "QuantConnect.Symbol[] symbols, System.Nullable<QuantConnect.Resolution> resolution, System.Func<QuantConnect.Data.IBaseData, QuantConnect.Data.Market.TradeBar> selector",
+    "System.Collections.Generic.IEnumerable<QuantConnect.Symbol> symbols, System.Nullable<QuantConnect.Resolution> resolution, System.Func<QuantConnect.Data.IBaseData, QuantConnect.Data.Market.TradeBar> selector"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.QCAlgorithm",
+   "member": "TRIN",
+   "arity": 2,
+   "jsSignature": "sequence, number(enum)?",
+   "hints": {
+    "0": {
+     "elements": [
+      "QuantConnect.Symbol"
+     ]
+    }
+   },
+   "overloads": [
+    "QuantConnect.Symbol[] symbols, System.Nullable<QuantConnect.Resolution> resolution, System.Func<QuantConnect.Data.IBaseData, QuantConnect.Data.Market.TradeBar> selector",
+    "System.Collections.Generic.IEnumerable<QuantConnect.Symbol> symbols, System.Nullable<QuantConnect.Resolution> resolution, System.Func<QuantConnect.Data.IBaseData, QuantConnect.Data.Market.TradeBar> selector"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.QCAlgorithm",
+   "member": "TRIN",
+   "arity": 3,
+   "jsSignature": "sequence, number(enum)?, function",
+   "hints": {
+    "0": {
+     "elements": [
+      "QuantConnect.Symbol"
+     ]
+    }
+   },
+   "overloads": [
+    "QuantConnect.Symbol[] symbols, System.Nullable<QuantConnect.Resolution> resolution, System.Func<QuantConnect.Data.IBaseData, QuantConnect.Data.Market.TradeBar> selector",
+    "System.Collections.Generic.IEnumerable<QuantConnect.Symbol> symbols, System.Nullable<QuantConnect.Resolution> resolution, System.Func<QuantConnect.Data.IBaseData, QuantConnect.Data.Market.TradeBar> selector"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.QCAlgorithm",
+   "member": "WarmUpIndicator",
+   "arity": 2,
+   "jsSignature": "string|Symbol, proxy:QuantConnect.Indicators.IndicatorBase`1",
+   "hints": {},
+   "overloads": [
+    "QuantConnect.Symbol symbol, QuantConnect.Indicators.IndicatorBase<QuantConnect.Indicators.IndicatorDataPoint> indicator, System.Nullable<QuantConnect.Resolution> resolution, System.Func<QuantConnect.Data.IBaseData, System.Decimal> selector",
+    "QuantConnect.Symbol symbol, QuantConnect.Indicators.IndicatorBase<T> indicator, System.Nullable<QuantConnect.Resolution> resolution, System.Func<QuantConnect.Data.IBaseData, T> selector"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.QCAlgorithm",
+   "member": "WarmUpIndicator",
+   "arity": 2,
+   "jsSignature": "sequence, proxy:QuantConnect.Indicators.IndicatorBase`1",
+   "hints": {
+    "0": {
+     "elements": [
+      "QuantConnect.Symbol"
+     ]
+    }
+   },
+   "overloads": [
+    "System.Collections.Generic.IEnumerable<QuantConnect.Symbol> symbols, QuantConnect.Indicators.IndicatorBase<QuantConnect.Indicators.IndicatorDataPoint> indicator, System.Nullable<QuantConnect.Resolution> resolution, System.Func<QuantConnect.Data.IBaseData, System.Decimal> selector",
+    "System.Collections.Generic.IEnumerable<QuantConnect.Symbol> symbols, QuantConnect.Indicators.IndicatorBase<T> indicator, System.Nullable<QuantConnect.Resolution> resolution, System.Func<QuantConnect.Data.IBaseData, T> selector"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.QCAlgorithm",
+   "member": "WarmUpIndicator",
+   "arity": 3,
+   "jsSignature": "string|Symbol, proxy:QuantConnect.Indicators.IndicatorBase`1, number(enum)?",
+   "hints": {},
+   "overloads": [
+    "QuantConnect.Symbol symbol, QuantConnect.Indicators.IndicatorBase<QuantConnect.Indicators.IndicatorDataPoint> indicator, System.Nullable<QuantConnect.Resolution> resolution, System.Func<QuantConnect.Data.IBaseData, System.Decimal> selector",
+    "QuantConnect.Symbol symbol, QuantConnect.Indicators.IndicatorBase<T> indicator, System.Nullable<QuantConnect.Resolution> resolution, System.Func<QuantConnect.Data.IBaseData, T> selector"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.QCAlgorithm",
+   "member": "WarmUpIndicator",
+   "arity": 3,
+   "jsSignature": "sequence, proxy:QuantConnect.Indicators.IndicatorBase`1, number(enum)?",
+   "hints": {
+    "0": {
+     "elements": [
+      "QuantConnect.Symbol"
+     ]
+    }
+   },
+   "overloads": [
+    "System.Collections.Generic.IEnumerable<QuantConnect.Symbol> symbols, QuantConnect.Indicators.IndicatorBase<QuantConnect.Indicators.IndicatorDataPoint> indicator, System.Nullable<QuantConnect.Resolution> resolution, System.Func<QuantConnect.Data.IBaseData, System.Decimal> selector",
+    "System.Collections.Generic.IEnumerable<QuantConnect.Symbol> symbols, QuantConnect.Indicators.IndicatorBase<T> indicator, System.Nullable<QuantConnect.Resolution> resolution, System.Func<QuantConnect.Data.IBaseData, T> selector"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.QCAlgorithm",
+   "member": "WarmUpIndicator",
+   "arity": 3,
+   "jsSignature": "string|Symbol, proxy:QuantConnect.Indicators.IndicatorBase`1, timespan",
+   "hints": {},
+   "overloads": [
+    "QuantConnect.Symbol symbol, QuantConnect.Indicators.IndicatorBase<QuantConnect.Indicators.IndicatorDataPoint> indicator, System.TimeSpan period, System.Func<QuantConnect.Data.IBaseData, System.Decimal> selector",
+    "QuantConnect.Symbol symbol, QuantConnect.Indicators.IndicatorBase<T> indicator, System.TimeSpan period, System.Func<QuantConnect.Data.IBaseData, T> selector"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.QCAlgorithm",
+   "member": "WarmUpIndicator",
+   "arity": 3,
+   "jsSignature": "sequence, proxy:QuantConnect.Indicators.IndicatorBase`1, timespan",
+   "hints": {
+    "0": {
+     "elements": [
+      "QuantConnect.Symbol"
+     ]
+    }
+   },
+   "overloads": [
+    "System.Collections.Generic.IEnumerable<QuantConnect.Symbol> symbols, QuantConnect.Indicators.IndicatorBase<QuantConnect.Indicators.IndicatorDataPoint> indicator, System.TimeSpan period, System.Func<QuantConnect.Data.IBaseData, System.Decimal> selector",
+    "System.Collections.Generic.IEnumerable<QuantConnect.Symbol> symbols, QuantConnect.Indicators.IndicatorBase<T> indicator, System.TimeSpan period, System.Func<QuantConnect.Data.IBaseData, T> selector"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.QCAlgorithm",
+   "member": "WarmUpIndicator",
+   "arity": 4,
+   "jsSignature": "string|Symbol, proxy:QuantConnect.Indicators.IndicatorBase`1, number(enum)?, function",
+   "hints": {},
+   "overloads": [
+    "QuantConnect.Symbol symbol, QuantConnect.Indicators.IndicatorBase<QuantConnect.Indicators.IndicatorDataPoint> indicator, System.Nullable<QuantConnect.Resolution> resolution, System.Func<QuantConnect.Data.IBaseData, System.Decimal> selector",
+    "QuantConnect.Symbol symbol, QuantConnect.Indicators.IndicatorBase<T> indicator, System.Nullable<QuantConnect.Resolution> resolution, System.Func<QuantConnect.Data.IBaseData, T> selector"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.QCAlgorithm",
+   "member": "WarmUpIndicator",
+   "arity": 4,
+   "jsSignature": "sequence, proxy:QuantConnect.Indicators.IndicatorBase`1, number(enum)?, function",
+   "hints": {
+    "0": {
+     "elements": [
+      "QuantConnect.Symbol"
+     ]
+    }
+   },
+   "overloads": [
+    "System.Collections.Generic.IEnumerable<QuantConnect.Symbol> symbols, QuantConnect.Indicators.IndicatorBase<QuantConnect.Indicators.IndicatorDataPoint> indicator, System.Nullable<QuantConnect.Resolution> resolution, System.Func<QuantConnect.Data.IBaseData, System.Decimal> selector",
+    "System.Collections.Generic.IEnumerable<QuantConnect.Symbol> symbols, QuantConnect.Indicators.IndicatorBase<T> indicator, System.Nullable<QuantConnect.Resolution> resolution, System.Func<QuantConnect.Data.IBaseData, T> selector"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.QCAlgorithm",
+   "member": "WarmUpIndicator",
+   "arity": 4,
+   "jsSignature": "string|Symbol, proxy:QuantConnect.Indicators.IndicatorBase`1, timespan, function",
+   "hints": {},
+   "overloads": [
+    "QuantConnect.Symbol symbol, QuantConnect.Indicators.IndicatorBase<QuantConnect.Indicators.IndicatorDataPoint> indicator, System.TimeSpan period, System.Func<QuantConnect.Data.IBaseData, System.Decimal> selector",
+    "QuantConnect.Symbol symbol, QuantConnect.Indicators.IndicatorBase<T> indicator, System.TimeSpan period, System.Func<QuantConnect.Data.IBaseData, T> selector"
+   ]
+  },
+  {
+   "type": "QuantConnect.Algorithm.QCAlgorithm",
+   "member": "WarmUpIndicator",
+   "arity": 4,
+   "jsSignature": "sequence, proxy:QuantConnect.Indicators.IndicatorBase`1, timespan, function",
+   "hints": {
+    "0": {
+     "elements": [
+      "QuantConnect.Symbol"
+     ]
+    }
+   },
+   "overloads": [
+    "System.Collections.Generic.IEnumerable<QuantConnect.Symbol> symbols, QuantConnect.Indicators.IndicatorBase<QuantConnect.Indicators.IndicatorDataPoint> indicator, System.TimeSpan period, System.Func<QuantConnect.Data.IBaseData, System.Decimal> selector",
+    "System.Collections.Generic.IEnumerable<QuantConnect.Symbol> symbols, QuantConnect.Indicators.IndicatorBase<T> indicator, System.TimeSpan period, System.Func<QuantConnect.Data.IBaseData, T> selector"
+   ]
+  },
+  {
+   "type": "QuantConnect.AlgorithmFactory.Python.Wrappers.AlgorithmPythonWrapper",
+   "member": "GetParameter",
+   "arity": 2,
+   "jsSignature": "string, number",
+   "hints": {},
+   "overloads": [
+    "System.String name, System.Decimal defaultValue",
+    "System.String name, System.Double defaultValue",
+    "System.String name, System.Int32 defaultValue"
+   ]
+  },
+  {
+   "type": "QuantConnect.Api.ApiConnection",
+   "member": "#ctor",
+   "arity": 2,
+   "jsSignature": "number, string",
+   "hints": {},
+   "overloads": [
+    "System.Int32 userId, System.String token",
+    "System.Int32 userId, System.String token, System.String baseUrl, System.Collections.Generic.Dictionary<System.String, System.String> defaultHeaders, System.Int32 timeout"
+   ]
+  },
+  {
+   "type": "QuantConnect.Chart",
+   "member": "#ctor",
+   "arity": 1,
+   "jsSignature": "string",
+   "hints": {},
+   "overloads": [
+    "System.String name",
+    "System.String name, QuantConnect.ChartType type"
+   ]
+  },
+  {
+   "type": "QuantConnect.Data.Slice",
+   "member": "#ctor",
+   "arity": 3,
+   "jsSignature": "date, sequence, date",
+   "hints": {
+    "1": {
+     "elements": [
+      "QuantConnect.Data.BaseData"
+     ]
+    }
+   },
+   "overloads": [
+    "System.DateTime time, System.Collections.Generic.IEnumerable<QuantConnect.Data.BaseData> data, System.DateTime utcTime",
+    "System.DateTime time, System.Collections.Generic.List<QuantConnect.Data.BaseData> data, System.DateTime utcTime"
+   ]
+  },
+  {
+   "type": "QuantConnect.Data.UniverseSelection.BaseDataCollection",
+   "member": "#ctor",
+   "arity": 6,
+   "jsSignature": "date, date, string|Symbol, sequence, proxy:QuantConnect.Data.BaseData, sequence",
+   "hints": {
+    "3": {
+     "elements": [
+      "QuantConnect.Data.BaseData"
+     ]
+    },
+    "5": {
+     "elements": [
+      "QuantConnect.Symbol"
+     ]
+    }
+   },
+   "overloads": [
+    "System.DateTime time, System.DateTime endTime, QuantConnect.Symbol symbol, System.Collections.Generic.IEnumerable<QuantConnect.Data.BaseData> data, QuantConnect.Data.BaseData underlying, System.Collections.Generic.HashSet<QuantConnect.Symbol> filteredContracts",
+    "System.DateTime time, System.DateTime endTime, QuantConnect.Symbol symbol, System.Collections.Generic.List<QuantConnect.Data.BaseData> data, QuantConnect.Data.BaseData underlying, System.Collections.Generic.HashSet<QuantConnect.Symbol> filteredContracts"
+   ]
+  },
+  {
+   "type": "QuantConnect.Data.UniverseSelection.FundamentalUniverseFactory",
+   "member": "#ctor",
+   "arity": 3,
+   "jsSignature": "string, proxy:QuantConnect.Data.UniverseSelection.UniverseSettings, function",
+   "hints": {},
+   "overloads": [
+    "System.String market, QuantConnect.Data.UniverseSelection.UniverseSettings universeSettings, System.Func<System.Collections.Generic.IEnumerable<QuantConnect.Data.Fundamental.Fundamental>, System.Collections.Generic.IEnumerable<QuantConnect.Symbol>> selector",
+    "System.String market, QuantConnect.Data.UniverseSelection.UniverseSettings universeSettings, System.Func<System.Collections.Generic.IEnumerable<QuantConnect.Data.Fundamental.Fundamental>, System.Object> selector"
+   ]
+  },
+  {
+   "type": "QuantConnect.Indicators.ArnaudLegouxMovingAverage",
+   "member": "#ctor",
+   "arity": 2,
+   "jsSignature": "string, number",
+   "hints": {},
+   "overloads": [
+    "System.String name, System.Int32 period",
+    "System.String name, System.Int32 period, System.Int32 sigma, System.Decimal offset"
+   ]
+  },
+  {
+   "type": "QuantConnect.Indicators.PivotPointsHighLow",
+   "member": "#ctor",
+   "arity": 2,
+   "jsSignature": "number, number",
+   "hints": {},
+   "overloads": [
+    "System.Int32 surroundingBarsCount, System.Int32 lastStoredValues",
+    "System.Int32 surroundingBarsCountForHighPoint, System.Int32 surroundingBarsCountForLowPoint, System.Int32 lastStoredValues, System.Boolean strict"
+   ]
+  },
+  {
+   "type": "QuantConnect.Interfaces.IAlgorithm",
+   "member": "GetParameter",
+   "arity": 2,
+   "jsSignature": "string, number",
+   "hints": {},
+   "overloads": [
+    "System.String name, System.Decimal defaultValue",
+    "System.String name, System.Double defaultValue",
+    "System.String name, System.Int32 defaultValue"
+   ]
+  },
+  {
+   "type": "QuantConnect.Lean.Engine.DataFeeds.Enumerators.SynchronizingBaseDataEnumerator",
+   "member": "#ctor",
+   "arity": 1,
+   "jsSignature": "sequence",
+   "hints": {
+    "0": {
+     "elements": [
+      "System.Collections.Generic.IEnumerator<QuantConnect.Data.BaseData>",
+      "System.Collections.IEnumerator"
+     ]
+    }
+   },
+   "overloads": [
+    "System.Collections.Generic.IEnumerable<System.Collections.IEnumerator> enumerators",
+    "System.Collections.Generic.IEnumerator<QuantConnect.Data.BaseData>[] enumerators"
+   ]
+  },
+  {
+   "type": "QuantConnect.Lean.Engine.DataFeeds.Enumerators.SynchronizingSliceEnumerator",
+   "member": "#ctor",
+   "arity": 1,
+   "jsSignature": "sequence",
+   "hints": {
+    "0": {
+     "elements": [
+      "System.Collections.Generic.IEnumerator<QuantConnect.Data.Slice>",
+      "System.Collections.IEnumerator"
+     ]
+    }
+   },
+   "overloads": [
+    "System.Collections.Generic.IEnumerable<System.Collections.IEnumerator> enumerators",
+    "System.Collections.Generic.IEnumerator<QuantConnect.Data.Slice>[] enumerators"
+   ]
+  },
+  {
+   "type": "QuantConnect.Orders.GroupOrderManager",
+   "member": "#ctor",
+   "arity": 3,
+   "jsSignature": "number, number, number",
+   "hints": {},
+   "overloads": [
+    "System.Int32 id, System.Int32 legCount, System.Decimal quantity, System.Decimal limitPrice",
+    "System.Int32 legCount, System.Decimal quantity, System.Decimal limitPrice"
+   ]
+  },
+  {
+   "type": "QuantConnect.Orders.OrderFactory",
+   "member": "OneCancelsOther",
+   "arity": 1,
+   "jsSignature": "sequence",
+   "hints": {
+    "0": {
+     "elements": [
+      "QuantConnect.Orders.SubmitOrderRequest"
+     ]
+    }
+   },
+   "overloads": [
+    "QuantConnect.Orders.SubmitOrderRequest[] orders",
+    "System.Collections.Generic.IEnumerable<QuantConnect.Orders.SubmitOrderRequest> orders"
+   ]
+  },
+  {
+   "type": "QuantConnect.Orders.OrderFactory",
+   "member": "OneUpdatesOther",
+   "arity": 1,
+   "jsSignature": "sequence",
+   "hints": {
+    "0": {
+     "elements": [
+      "QuantConnect.Orders.SubmitOrderRequest"
+     ]
+    }
+   },
+   "overloads": [
+    "QuantConnect.Orders.SubmitOrderRequest[] orders",
+    "System.Collections.Generic.IEnumerable<QuantConnect.Orders.SubmitOrderRequest> orders"
+   ]
+  },
+  {
+   "type": "QuantConnect.Orders.SubmitOrderRequest",
+   "member": "Triggers",
+   "arity": 1,
+   "jsSignature": "sequence",
+   "hints": {
+    "0": {
+     "elements": [
+      "QuantConnect.Orders.SubmitOrderRequest"
+     ]
+    }
+   },
+   "overloads": [
+    "QuantConnect.Orders.SubmitOrderRequest[] orders",
+    "System.Collections.Generic.IEnumerable<QuantConnect.Orders.SubmitOrderRequest> orders"
+   ]
+  },
+  {
+   "type": "QuantConnect.Research.QuantBook",
+   "member": "GetFundamental",
+   "arity": 1,
+   "jsSignature": "sequence",
+   "hints": {
+    "0": {
+     "elements": [
+      "QuantConnect.Symbol",
+      "System.String"
+     ]
+    }
+   },
+   "overloads": [
+    "System.Collections.Generic.IEnumerable<QuantConnect.Symbol> symbols, System.String selector, System.Nullable<System.DateTime> start, System.Nullable<System.DateTime> end",
+    "System.Collections.Generic.IEnumerable<System.String> tickers, System.String selector, System.Nullable<System.DateTime> start, System.Nullable<System.DateTime> end"
+   ]
+  },
+  {
+   "type": "QuantConnect.Research.QuantBook",
+   "member": "GetFundamental",
+   "arity": 2,
+   "jsSignature": "sequence, string",
+   "hints": {
+    "0": {
+     "elements": [
+      "QuantConnect.Symbol",
+      "System.String"
+     ]
+    }
+   },
+   "overloads": [
+    "System.Collections.Generic.IEnumerable<QuantConnect.Symbol> symbols, System.String selector, System.Nullable<System.DateTime> start, System.Nullable<System.DateTime> end",
+    "System.Collections.Generic.IEnumerable<System.String> tickers, System.String selector, System.Nullable<System.DateTime> start, System.Nullable<System.DateTime> end"
+   ]
+  },
+  {
+   "type": "QuantConnect.Research.QuantBook",
+   "member": "GetFundamental",
+   "arity": 3,
+   "jsSignature": "sequence, string, date?",
+   "hints": {
+    "0": {
+     "elements": [
+      "QuantConnect.Symbol",
+      "System.String"
+     ]
+    }
+   },
+   "overloads": [
+    "System.Collections.Generic.IEnumerable<QuantConnect.Symbol> symbols, System.String selector, System.Nullable<System.DateTime> start, System.Nullable<System.DateTime> end",
+    "System.Collections.Generic.IEnumerable<System.String> tickers, System.String selector, System.Nullable<System.DateTime> start, System.Nullable<System.DateTime> end"
+   ]
+  },
+  {
+   "type": "QuantConnect.Research.QuantBook",
+   "member": "GetFundamental",
+   "arity": 4,
+   "jsSignature": "sequence, string, date?, date?",
+   "hints": {
+    "0": {
+     "elements": [
+      "QuantConnect.Symbol",
+      "System.String"
+     ]
+    }
+   },
+   "overloads": [
+    "System.Collections.Generic.IEnumerable<QuantConnect.Symbol> symbols, System.String selector, System.Nullable<System.DateTime> start, System.Nullable<System.DateTime> end",
+    "System.Collections.Generic.IEnumerable<System.String> tickers, System.String selector, System.Nullable<System.DateTime> start, System.Nullable<System.DateTime> end"
+   ]
+  },
+  {
+   "type": "QuantConnect.Scheduling.CompositeTimeRule",
+   "member": "#ctor",
+   "arity": 1,
+   "jsSignature": "sequence",
+   "hints": {
+    "0": {
+     "elements": [
+      "QuantConnect.Scheduling.ITimeRule"
+     ]
+    }
+   },
+   "overloads": [
+    "QuantConnect.Scheduling.ITimeRule[] timeRules",
+    "System.Collections.Generic.IEnumerable<QuantConnect.Scheduling.ITimeRule> timeRules"
+   ]
+  },
+  {
+   "type": "QuantConnect.Scheduling.FluentScheduledEventBuilder",
+   "member": "Run",
+   "arity": 1,
+   "jsSignature": "function",
+   "hints": {},
+   "overloads": [
+    "System.Action callback",
+    "System.Action<System.DateTime> callback",
+    "System.Action<System.String, System.DateTime> callback"
+   ]
+  },
+  {
+   "type": "QuantConnect.Scheduling.IFluentSchedulingRunnable",
+   "member": "Run",
+   "arity": 1,
+   "jsSignature": "function",
+   "hints": {},
+   "overloads": [
+    "System.Action callback",
+    "System.Action<System.DateTime> callback",
+    "System.Action<System.String, System.DateTime> callback"
+   ]
+  },
+  {
+   "type": "QuantConnect.Scheduling.ScheduleManager",
+   "member": "On",
+   "arity": 3,
+   "jsSignature": "proxy:QuantConnect.Scheduling.IDateRule, proxy:QuantConnect.Scheduling.ITimeRule, function",
+   "hints": {},
+   "overloads": [
+    "QuantConnect.Scheduling.IDateRule dateRule, QuantConnect.Scheduling.ITimeRule timeRule, System.Action callback",
+    "QuantConnect.Scheduling.IDateRule dateRule, QuantConnect.Scheduling.ITimeRule timeRule, System.Action<System.String, System.DateTime> callback"
+   ]
+  },
+  {
+   "type": "QuantConnect.Scheduling.ScheduleManager",
+   "member": "On",
+   "arity": 4,
+   "jsSignature": "string, proxy:QuantConnect.Scheduling.IDateRule, proxy:QuantConnect.Scheduling.ITimeRule, function",
+   "hints": {},
+   "overloads": [
+    "System.String name, QuantConnect.Scheduling.IDateRule dateRule, QuantConnect.Scheduling.ITimeRule timeRule, System.Action callback",
+    "System.String name, QuantConnect.Scheduling.IDateRule dateRule, QuantConnect.Scheduling.ITimeRule timeRule, System.Action<System.String, System.DateTime> callback"
+   ]
+  },
+  {
+   "type": "QuantConnect.Scheduling.ScheduleManager",
+   "member": "Training",
+   "arity": 3,
+   "jsSignature": "proxy:QuantConnect.Scheduling.IDateRule, proxy:QuantConnect.Scheduling.ITimeRule, function",
+   "hints": {},
+   "overloads": [
+    "QuantConnect.Scheduling.IDateRule dateRule, QuantConnect.Scheduling.ITimeRule timeRule, System.Action trainingCode",
+    "QuantConnect.Scheduling.IDateRule dateRule, QuantConnect.Scheduling.ITimeRule timeRule, System.Action<System.DateTime> trainingCode"
+   ]
+  },
+  {
+   "type": "QuantConnect.Securities.ContractSecurityFilterUniverse`2",
+   "member": "Contracts",
+   "arity": 1,
+   "jsSignature": "sequence",
+   "hints": {
+    "0": {
+     "elements": [
+      "QuantConnect.Symbol",
+      "TData"
+     ]
+    }
+   },
+   "overloads": [
+    "System.Collections.Generic.IEnumerable<QuantConnect.Symbol> contracts",
+    "System.Collections.Generic.IEnumerable<TData> contracts"
+   ]
+  },
+  {
+   "type": "QuantConnect.Securities.ContractSecurityFilterUniverse`2",
+   "member": "Contracts",
+   "arity": 1,
+   "jsSignature": "function",
+   "hints": {},
+   "overloads": [
+    "System.Func<System.Collections.Generic.IEnumerable<TData>, System.Collections.Generic.IEnumerable<QuantConnect.Symbol>> contractSelector",
+    "System.Func<System.Collections.Generic.IEnumerable<TData>, System.Collections.Generic.IEnumerable<TData>> contractSelector"
+   ]
+  },
+  {
+   "type": "QuantConnect.Securities.CryptoFuture.CryptoFutureMarginModel",
+   "member": "#ctor",
+   "arity": 1,
+   "jsSignature": "number",
+   "hints": {},
+   "overloads": [
+    "System.Decimal leverage",
+    "System.Decimal leverage, System.Decimal maintenanceMarginRate, System.Decimal maintenanceAmount"
+   ]
+  },
+  {
+   "type": "QuantConnect.Securities.FuncSecuritySeeder",
+   "member": "#ctor",
+   "arity": 1,
+   "jsSignature": "function",
+   "hints": {},
+   "overloads": [
+    "System.Func<QuantConnect.Securities.Security, QuantConnect.Data.BaseData> seedFunction",
+    "System.Func<QuantConnect.Securities.Security, System.Collections.Generic.IEnumerable<QuantConnect.Data.BaseData>> seedFunction"
+   ]
+  },
+  {
+   "type": "QuantConnect.Securities.GetMaximumOrderQuantityResult",
+   "member": "#ctor",
+   "arity": 2,
+   "jsSignature": "number, string",
+   "hints": {},
+   "overloads": [
+    "System.Decimal quantity, System.String reason",
+    "System.Decimal quantity, System.String reason, System.Boolean isError"
+   ]
+  },
+  {
+   "type": "QuantConnect.Securities.LocalMarketHours",
+   "member": "#ctor",
+   "arity": 2,
+   "jsSignature": "proxy:System.DayOfWeek, sequence",
+   "hints": {
+    "1": {
+     "elements": [
+      "QuantConnect.Securities.MarketHoursSegment"
+     ]
+    }
+   },
+   "overloads": [
+    "System.DayOfWeek day, QuantConnect.Securities.MarketHoursSegment[] segments",
+    "System.DayOfWeek day, System.Collections.Generic.IEnumerable<QuantConnect.Securities.MarketHoursSegment> segments"
+   ]
+  },
+  {
+   "type": "QuantConnect.Securities.Option.QLOptionPriceModel",
+   "member": "#ctor",
+   "arity": 1,
+   "jsSignature": "function",
+   "hints": {},
+   "overloads": [
+    "System.Func<QLNet.GeneralizedBlackScholesProcess, QLNet.IPricingEngine> pricingEngineFunc, QuantConnect.Securities.Option.IQLUnderlyingVolatilityEstimator underlyingVolEstimator, QuantConnect.Securities.Option.IQLRiskFreeRateEstimator riskFreeRateEstimator, QuantConnect.Securities.Option.IQLDividendYieldEstimator dividendYieldEstimator, QuantConnect.OptionStyle[] allowedOptionStyles",
+    "System.Func<QuantConnect.Symbol, QLNet.GeneralizedBlackScholesProcess, QLNet.IPricingEngine> pricingEngineFunc, QuantConnect.Securities.Option.IQLUnderlyingVolatilityEstimator underlyingVolEstimator, QuantConnect.Securities.Option.IQLRiskFreeRateEstimator riskFreeRateEstimator, QuantConnect.Securities.Option.IQLDividendYieldEstimator dividendYieldEstimator, QuantConnect.OptionStyle[] allowedOptionStyles"
+   ]
+  },
+  {
+   "type": "QuantConnect.Securities.Option.QLOptionPriceModel",
+   "member": "#ctor",
+   "arity": 2,
+   "jsSignature": "function, proxy:QuantConnect.Securities.Option.IQLUnderlyingVolatilityEstimator",
+   "hints": {},
+   "overloads": [
+    "System.Func<QLNet.GeneralizedBlackScholesProcess, QLNet.IPricingEngine> pricingEngineFunc, QuantConnect.Securities.Option.IQLUnderlyingVolatilityEstimator underlyingVolEstimator, QuantConnect.Securities.Option.IQLRiskFreeRateEstimator riskFreeRateEstimator, QuantConnect.Securities.Option.IQLDividendYieldEstimator dividendYieldEstimator, QuantConnect.OptionStyle[] allowedOptionStyles",
+    "System.Func<QuantConnect.Symbol, QLNet.GeneralizedBlackScholesProcess, QLNet.IPricingEngine> pricingEngineFunc, QuantConnect.Securities.Option.IQLUnderlyingVolatilityEstimator underlyingVolEstimator, QuantConnect.Securities.Option.IQLRiskFreeRateEstimator riskFreeRateEstimator, QuantConnect.Securities.Option.IQLDividendYieldEstimator dividendYieldEstimator, QuantConnect.OptionStyle[] allowedOptionStyles"
+   ]
+  },
+  {
+   "type": "QuantConnect.Securities.Option.QLOptionPriceModel",
+   "member": "#ctor",
+   "arity": 3,
+   "jsSignature": "function, proxy:QuantConnect.Securities.Option.IQLUnderlyingVolatilityEstimator, proxy:QuantConnect.Securities.Option.IQLRiskFreeRateEstimator",
+   "hints": {},
+   "overloads": [
+    "System.Func<QLNet.GeneralizedBlackScholesProcess, QLNet.IPricingEngine> pricingEngineFunc, QuantConnect.Securities.Option.IQLUnderlyingVolatilityEstimator underlyingVolEstimator, QuantConnect.Securities.Option.IQLRiskFreeRateEstimator riskFreeRateEstimator, QuantConnect.Securities.Option.IQLDividendYieldEstimator dividendYieldEstimator, QuantConnect.OptionStyle[] allowedOptionStyles",
+    "System.Func<QuantConnect.Symbol, QLNet.GeneralizedBlackScholesProcess, QLNet.IPricingEngine> pricingEngineFunc, QuantConnect.Securities.Option.IQLUnderlyingVolatilityEstimator underlyingVolEstimator, QuantConnect.Securities.Option.IQLRiskFreeRateEstimator riskFreeRateEstimator, QuantConnect.Securities.Option.IQLDividendYieldEstimator dividendYieldEstimator, QuantConnect.OptionStyle[] allowedOptionStyles"
+   ]
+  },
+  {
+   "type": "QuantConnect.Securities.Option.QLOptionPriceModel",
+   "member": "#ctor",
+   "arity": 4,
+   "jsSignature": "function, proxy:QuantConnect.Securities.Option.IQLUnderlyingVolatilityEstimator, proxy:QuantConnect.Securities.Option.IQLRiskFreeRateEstimator, proxy:QuantConnect.Securities.Option.IQLDividendYieldEstimator",
+   "hints": {},
+   "overloads": [
+    "System.Func<QLNet.GeneralizedBlackScholesProcess, QLNet.IPricingEngine> pricingEngineFunc, QuantConnect.Securities.Option.IQLUnderlyingVolatilityEstimator underlyingVolEstimator, QuantConnect.Securities.Option.IQLRiskFreeRateEstimator riskFreeRateEstimator, QuantConnect.Securities.Option.IQLDividendYieldEstimator dividendYieldEstimator, QuantConnect.OptionStyle[] allowedOptionStyles",
+    "System.Func<QuantConnect.Symbol, QLNet.GeneralizedBlackScholesProcess, QLNet.IPricingEngine> pricingEngineFunc, QuantConnect.Securities.Option.IQLUnderlyingVolatilityEstimator underlyingVolEstimator, QuantConnect.Securities.Option.IQLRiskFreeRateEstimator riskFreeRateEstimator, QuantConnect.Securities.Option.IQLDividendYieldEstimator dividendYieldEstimator, QuantConnect.OptionStyle[] allowedOptionStyles"
+   ]
+  },
+  {
+   "type": "QuantConnect.Securities.Option.QLOptionPriceModel",
+   "member": "#ctor",
+   "arity": 5,
+   "jsSignature": "function, proxy:QuantConnect.Securities.Option.IQLUnderlyingVolatilityEstimator, proxy:QuantConnect.Securities.Option.IQLRiskFreeRateEstimator, proxy:QuantConnect.Securities.Option.IQLDividendYieldEstimator, sequence",
+   "hints": {
+    "4": {
+     "elements": [
+      "QuantConnect.OptionStyle"
+     ]
+    }
+   },
+   "overloads": [
+    "System.Func<QLNet.GeneralizedBlackScholesProcess, QLNet.IPricingEngine> pricingEngineFunc, QuantConnect.Securities.Option.IQLUnderlyingVolatilityEstimator underlyingVolEstimator, QuantConnect.Securities.Option.IQLRiskFreeRateEstimator riskFreeRateEstimator, QuantConnect.Securities.Option.IQLDividendYieldEstimator dividendYieldEstimator, QuantConnect.OptionStyle[] allowedOptionStyles",
+    "System.Func<QuantConnect.Symbol, QLNet.GeneralizedBlackScholesProcess, QLNet.IPricingEngine> pricingEngineFunc, QuantConnect.Securities.Option.IQLUnderlyingVolatilityEstimator underlyingVolEstimator, QuantConnect.Securities.Option.IQLRiskFreeRateEstimator riskFreeRateEstimator, QuantConnect.Securities.Option.IQLDividendYieldEstimator dividendYieldEstimator, QuantConnect.OptionStyle[] allowedOptionStyles"
+   ]
+  },
+  {
+   "type": "QuantConnect.Securities.Option.StrategyMatcher.OptionPositionCollection",
+   "member": "AddRange",
+   "arity": 1,
+   "jsSignature": "sequence",
+   "hints": {
+    "0": {
+     "elements": [
+      "QuantConnect.Securities.Option.StrategyMatcher.OptionPosition"
+     ]
+    }
+   },
+   "overloads": [
+    "QuantConnect.Securities.Option.StrategyMatcher.OptionPosition[] positions",
+    "System.Collections.Generic.IEnumerable<QuantConnect.Securities.Option.StrategyMatcher.OptionPosition> positions"
+   ]
+  },
+  {
+   "type": "QuantConnect.Securities.Option.StrategyMatcher.OptionPositionCollection",
+   "member": "Slice",
+   "arity": 1,
+   "jsSignature": "number(enum)",
+   "hints": {
+    "0": {
+     "enum": "QuantConnect.OptionRight",
+     "value": 0
+    }
+   },
+   "overloads": [
+    "QuantConnect.OptionRight right, System.Boolean includeUnderlying",
+    "QuantConnect.PositionSide side, System.Boolean includeUnderlying"
+   ]
+  },
+  {
+   "type": "QuantConnect.Securities.Option.StrategyMatcher.OptionPositionCollection",
+   "member": "Slice",
+   "arity": 2,
+   "jsSignature": "number(enum), boolean",
+   "hints": {
+    "0": {
+     "enum": "QuantConnect.OptionRight",
+     "value": 0
+    }
+   },
+   "overloads": [
+    "QuantConnect.OptionRight right, System.Boolean includeUnderlying",
+    "QuantConnect.PositionSide side, System.Boolean includeUnderlying"
+   ]
+  },
+  {
+   "type": "QuantConnect.Securities.Positions.CompositePositionGroupResolver",
+   "member": "#ctor",
+   "arity": 1,
+   "jsSignature": "sequence",
+   "hints": {
+    "0": {
+     "elements": [
+      "QuantConnect.Securities.Positions.IPositionGroupResolver"
+     ]
+    }
+   },
+   "overloads": [
+    "QuantConnect.Securities.Positions.IPositionGroupResolver[] resolvers",
+    "System.Collections.Generic.IEnumerable<QuantConnect.Securities.Positions.IPositionGroupResolver> resolvers"
+   ]
+  },
+  {
+   "type": "QuantConnect.Securities.Positions.GetMaximumLotsResult",
+   "member": "#ctor",
+   "arity": 2,
+   "jsSignature": "number, string",
+   "hints": {},
+   "overloads": [
+    "System.Decimal numberOfLots, System.String reason",
+    "System.Decimal numberOfLots, System.String reason, System.Boolean isError"
+   ]
+  },
+  {
+   "type": "QuantConnect.Securities.SecurityHolding",
+   "member": "SetHoldings",
+   "arity": 2,
+   "jsSignature": "number, number",
+   "hints": {},
+   "overloads": [
+    "System.Decimal averagePrice, System.Decimal quantity",
+    "System.Decimal averagePrice, System.Int32 quantity"
+   ]
+  },
+  {
+   "type": "QuantConnect.Series",
+   "member": "#ctor",
+   "arity": 1,
+   "jsSignature": "string",
+   "hints": {},
+   "overloads": [
+    "System.String name",
+    "System.String name, QuantConnect.SeriesType type, System.String unit"
+   ]
+  },
+  {
+   "type": "QuantConnect.Series",
+   "member": "#ctor",
+   "arity": 4,
+   "jsSignature": "string, number(enum), string, proxy:System.Drawing.Color",
+   "hints": {
+    "1": {
+     "enum": "QuantConnect.SeriesType",
+     "value": 0
+    }
+   },
+   "overloads": [
+    "System.String name, QuantConnect.SeriesType type, System.String unit, System.Drawing.Color color",
+    "System.String name, QuantConnect.SeriesType type, System.String unit, System.Drawing.Color color, QuantConnect.ScatterMarkerSymbol symbol"
+   ]
+  },
+  {
+   "type": "QuantConnect.TimeKeeper",
+   "member": "#ctor",
+   "arity": 2,
+   "jsSignature": "date, sequence",
+   "hints": {
+    "1": {
+     "elements": [
+      "NodaTime.DateTimeZone"
+     ]
+    }
+   },
+   "overloads": [
+    "System.DateTime utcDateTime, NodaTime.DateTimeZone[] timeZones",
+    "System.DateTime utcDateTime, System.Collections.Generic.IEnumerable<NodaTime.DateTimeZone> timeZones"
+   ]
+  },
+  {
+   "type": "QuantConnect.Util.CircularQueue`1",
+   "member": "#ctor",
+   "arity": 1,
+   "jsSignature": "sequence",
+   "hints": {
+    "0": {
+     "elements": [
+      "T"
+     ]
+    }
+   },
+   "overloads": [
+    "System.Collections.Generic.IEnumerable<T> items",
+    "T[] items"
+   ]
+  }
+ ]
+}
