@@ -42,8 +42,22 @@ export const SMOKE = [
   'ParameterizedAlgorithm', 'BasicTemplateFuturesHistoryAlgorithm', 'UniverseSelectionRegressionAlgorithm', 'DividendAlgorithm',
 ];
 
+/**
+ * The regression definitions: catalog.json (the C# IRegressionAlgorithmDefinition metadata of Algorithm.CSharp) plus
+ * native-reference.json (algorithms without a definition, whose expected statistics were computed by running the C#
+ * algorithm in an unpatched native LEAN — scripts/native-reference.mjs; entries carry reference: 'native').
+ */
 export function loadCatalog() {
-  return JSON.parse(fs.readFileSync(path.join(testsRoot, 'catalog.json'), 'utf8'));
+  const catalog = JSON.parse(fs.readFileSync(path.join(testsRoot, 'catalog.json'), 'utf8'));
+  const nativeFile = path.join(testsRoot, 'native-reference.json');
+  if (!fs.existsSync(nativeFile)) return catalog;
+  const native = JSON.parse(fs.readFileSync(nativeFile, 'utf8'));
+  const known = new Set(catalog.map((a) => a.name));
+  for (const [name, def] of Object.entries(native.algorithms ?? {})) {
+    if (known.has(name)) continue; // a definition written by LEAN's authors wins
+    catalog.push({ name, fullName: `QuantConnect.Algorithm.CSharp.${name}`, canRunLocally: true, reference: 'native', ...def });
+  }
+  return catalog;
 }
 
 export function loadKnownFailures() {
@@ -134,7 +148,9 @@ export async function runRegressionCase(entry, { language = 'CSharp', timeoutMs 
   };
   // Launcher/config.json ships sample parameters ("ema-fast": 10, "ema-slow": 20) which ParameterizedAlgorithm relies on
   const parameters = { 'ema-fast': 10, 'ema-slow': 20 };
-  const config = buildEngineConfig({ dataFolder, outputDir, cacheDir, algorithmTypeName: entry.name, algorithmLocation, parameters, overrides });
+  // a native-reference entry computed on generated data names its folder (relative to the repository)
+  const entryDataFolder = entry.dataFolder ? path.join(repoRoot, entry.dataFolder) : dataFolder;
+  const config = buildEngineConfig({ dataFolder: entryDataFolder, outputDir, cacheDir, algorithmTypeName: entry.name, algorithmLocation, parameters, overrides });
   enterLeanTestsWorkingDirectory();
 
   const log = [];

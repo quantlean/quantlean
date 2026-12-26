@@ -1,0 +1,247 @@
+{
+ "folder": "tests/regression/synthetic-data",
+ "seed": 20261226,
+ "auxiliary": [
+  "market-hours/market-hours.json",
+  "symbol-properties/symbol-properties-database.csv",
+  "symbol-properties/security-database.csv",
+  "alternative/interest-rate/usa/interest-rate.csv",
+  "future/cme/margins/ES.csv",
+  "future/cme/map_files/es.csv",
+  "future/cme/factor_files/es.csv"
+ ],
+ "jobs": [
+  {
+   "id": "universe-daily",
+   "securityType": "Equity",
+   "symbolCount": 25,
+   "resolution": "Daily",
+   "start": "20091201",
+   "end": "20150105",
+   "dataDensity": "Dense",
+   "includeCoarse": true,
+   "ipoPercentage": 0,
+   "renamePercentage": 0,
+   "splitsPercentage": 0,
+   "dividendsPercentage": 0
+  },
+  {
+   "id": "spy-hour",
+   "securityType": "Equity",
+   "tickers": [
+    "SPY"
+   ],
+   "resolution": "Hour",
+   "start": "20091201",
+   "end": "20170110",
+   "dataDensity": "Dense",
+   "includeCoarse": false,
+   "ipoPercentage": 0,
+   "renamePercentage": 0,
+   "splitsPercentage": 0,
+   "dividendsPercentage": 0
+  },
+  {
+   "id": "spy-daily",
+   "securityType": "Equity",
+   "tickers": [
+    "SPY"
+   ],
+   "resolution": "Daily",
+   "start": "20151001",
+   "end": "20160830",
+   "dataDensity": "Dense",
+   "includeCoarse": false,
+   "ipoPercentage": 0,
+   "renamePercentage": 0,
+   "splitsPercentage": 0,
+   "dividendsPercentage": 0
+  },
+  {
+   "id": "equities-minute-2014",
+   "securityType": "Equity",
+   "tickers": [
+    "AAPL",
+    "IBM",
+    "SPY"
+   ],
+   "resolution": "Minute",
+   "start": "20141115",
+   "end": "20150203",
+   "dataDensity": "Sparse",
+   "includeCoarse": false,
+   "ipoPercentage": 0,
+   "renamePercentage": 0,
+   "splitsPercentage": 0,
+   "dividendsPercentage": 0
+  },
+  {
+   "id": "asur-second",
+   "securityType": "Equity",
+   "tickers": [
+    "ASUR"
+   ],
+   "resolution": "Second",
+   "start": "20130925",
+   "end": "20131203",
+   "dataDensity": "Sparse",
+   "includeCoarse": false,
+   "ipoPercentage": 0,
+   "renamePercentage": 0,
+   "splitsPercentage": 0,
+   "dividendsPercentage": 0
+  },
+  {
+   "id": "forex-minute-2013",
+   "securityType": "Forex",
+   "market": "oanda",
+   "tickers": [
+    "EURUSD",
+    "GBPUSD",
+    "USDJPY",
+    "AUDUSD",
+    "NZDUSD",
+    "USDCAD",
+    "USDCHF",
+    "USDNOK",
+    "USDSEK"
+   ],
+   "resolution": "Minute",
+   "start": "20130923",
+   "end": "20131013",
+   "dataDensity": "Sparse",
+   "ipoPercentage": 0
+  },
+  {
+   "id": "forex-minute-2014",
+   "securityType": "Forex",
+   "market": "oanda",
+   "tickers": [
+    "EURUSD",
+    "USDJPY",
+    "EURGBP",
+    "EURCHF",
+    "USDCAD",
+    "USDCHF",
+    "AUDUSD",
+    "NZDUSD",
+    "GBPUSD"
+   ],
+   "resolution": "Minute",
+   "start": "20141115",
+   "end": "20150203",
+   "dataDensity": "Sparse",
+   "ipoPercentage": 0
+  },
+  {
+   "id": "eurusd-second",
+   "securityType": "Forex",
+   "market": "oanda",
+   "tickers": [
+    "EURUSD"
+   ],
+   "resolution": "Second",
+   "start": "20131001",
+   "end": "20131013",
+   "dataDensity": "VerySparse",
+   "ipoPercentage": 0
+  },
+  {
+   "id": "dust-option",
+   "securityType": "Option",
+   "tickers": [
+    "DUST"
+   ],
+   "resolution": "Minute",
+   "start": "20161120",
+   "end": "20170104",
+   "dataDensity": "Sparse",
+   "chainSymbolCount": 10,
+   "ipoPercentage": 0,
+   "renamePercentage": 0,
+   "splitsPercentage": 0,
+   "dividendsPercentage": 0
+  },
+  {
+   "id": "goog-option",
+   "securityType": "Option",
+   "tickers": [
+    "GOOG"
+   ],
+   "resolution": "Minute",
+   "start": "20151214",
+   "end": "20151226",
+   "dataDensity": "Sparse",
+   "chainSymbolCount": 10,
+   "ipoPercentage": 0,
+   "renamePercentage": 0,
+   "splitsPercentage": 0,
+   "dividendsPercentage": 0
+  },
+  {
+   "id": "es-future-201312",
+   "securityType": "Future",
+   "market": "cme",
+   "tickers": [
+    "ES"
+   ],
+   "resolution": "Minute",
+   "dataDensity": "Sparse",
+   "ipoPercentage": 0,
+   "start": "20131001",
+   "end": "20131221"
+  },
+  {
+   "id": "es-future-201603",
+   "securityType": "Future",
+   "market": "cme",
+   "tickers": [
+    "ES"
+   ],
+   "resolution": "Minute",
+   "dataDensity": "Sparse",
+   "ipoPercentage": 0,
+   "start": "20151001",
+   "end": "20160319",
+   "seed": 3
+  },
+  {
+   "id": "es-future-201609",
+   "securityType": "Future",
+   "market": "cme",
+   "tickers": [
+    "ES"
+   ],
+   "resolution": "Minute",
+   "dataDensity": "Sparse",
+   "ipoPercentage": 0,
+   "start": "20160319",
+   "end": "20160917",
+   "seed": 3
+  }
+ ],
+ "algorithms": [
+  "EmaCrossUniverseSelectionAlgorithm",
+  "EmaCrossUniverseSelectionFrameworkAlgorithm",
+  "RawPricesCoarseUniverseAlgorithm",
+  "MultipleSymbolConsolidationAlgorithm",
+  "G10CurrencySelectionModelFrameworkAlgorithm",
+  "WarmupHistoryAlgorithm",
+  "BasicTemplateFillForwardAlgorithm",
+  "OptionDataNullReferenceRegressionAlgorithm",
+  "BasicTemplateOptionsHistoryAlgorithm",
+  "BasicTemplateFuturesConsolidationAlgorithm",
+  "FuturesMomentumAlgorithm"
+ ],
+ "excluded": {
+  "MovingAverageCrossAlgorithm": "its only data handler is the legacy OnData(TradeBars), which AlgorithmManager no longer invokes: the C# backtest never trades, so a reference would measure nothing (the Python twin uses on_data(Slice) and does trade)",
+  "RegressionChannelAlgorithm": "legacy OnData(TradeBars) handler, never invoked: the C# backtest never trades",
+  "CustomChartingAlgorithm": "legacy OnData(TradeBars) handler, never invoked: the C# backtest never trades",
+  "DividendAlgorithm": "legacy OnData(TradeBars), OnData(Dividends) and OnData(Splits) handlers, never invoked: the C# backtest never trades",
+  "BasicTemplateFutureOptionAlgorithm": "the generator has no future options",
+  "CoarseFineFundamentalComboAlgorithm": "needs fine fundamental data, which the generator does not produce",
+  "ConstituentsQC500GeneratorAlgorithm": "needs fine fundamental data, which the generator does not produce",
+  "LiquidETFUniverseFrameworkAlgorithm": "needs ETF constituent files, which the generator does not produce",
+  "NumeraiSignalExportDemonstrationAlgorithm": "needs fine fundamental data and reaches the network"
+ }
+}

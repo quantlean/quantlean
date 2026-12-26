@@ -28,7 +28,7 @@ describe.concurrent(`TypeScript parity algorithms (${entries.length})`, () => {
     // like the C# harness (RegressionTests + AlgorithmRunner), definitions with CanRunLocally == false are not run: their data is not in the repository
     const reason = entry.canRunLocally === false ? 'CanRunLocally is false in the C# definition' : known[entry.name];
     const t = reason && !(includeKnown && entry.canRunLocally !== false) ? test.skip : test;
-    t(`TypeScript/${entry.name}${reason ? ` [known: ${reason}]` : ''}`, async () => {
+    t(`TypeScript/${entry.name}${entry.reference === 'native' ? ' [native reference]' : ''}${reason ? ` [known: ${reason}]` : ''}`, async () => {
       const result = await runRegressionCase(entry, { language: 'TypeScript' });
       expect(result.problems, formatProblems(entry, result)).toEqual([]);
     });

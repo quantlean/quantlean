@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using System.Runtime.ExceptionServices;
+using QuantConnect.Data;
 
 namespace QuantConnect.Node.Bridge
 {
@@ -483,6 +484,7 @@ namespace QuantConnect.Node.Bridge
                         {
                             converted[i] = value;
                             score += s;
+                            if (callArgs[i] is Marshal.JsFunctionRef) score += HandlerDataTypeScore(parameterType, target, parameters, callArgs);
                         }
                         else
                         {
@@ -552,6 +554,23 @@ namespace QuantConnect.Node.Bridge
                 }
             }
             return best != null;
+        }
+
+        /// <summary>
+        /// A JS function fits Action&lt;TradeBar&gt; and Action&lt;QuoteBar&gt; alike, so Consolidate("EURUSD", Resolution.Daily, handler)
+        /// would bind the first overload and LEAN would reject the TradeBar handler for a quote subscription. Score the handler
+        /// by the symbol's subscription type: exact bar type wins, a type that cannot take the bars loses.
+        /// </summary>
+        private static int HandlerDataTypeScore(Type delegateType, object target, ParameterInfo[] parameters, object[] args)
+        {
+            if (!typeof(Delegate).IsAssignableFrom(delegateType)) return 0;
+            var handlerParameters = delegateType.GetMethod("Invoke")?.GetParameters();
+            if (handlerParameters == null || handlerParameters.Length != 1) return 0;
+            var dataType = handlerParameters[0].ParameterType;
+            if (!typeof(IBaseData).IsAssignableFrom(dataType)) return 0;
+            var barType = GenericInference.SubscriptionBarType(target, parameters, args);
+            if (barType == null) return 0;
+            return dataType == barType ? 2 : dataType.IsAssignableFrom(barType) ? 0 : -3;
         }
 
         private static string Describe(object value) => value == null ? "null" : value is Type t ? $"type {t.Name}" : value.GetType().Name;

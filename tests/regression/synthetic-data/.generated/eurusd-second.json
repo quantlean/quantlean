@@ -1,0 +1,15 @@
+{
+ "seed": 20261226,
+ "lean": "b07eecfc0dfcb1cf375acface16fa080288327cb",
+ "id": "eurusd-second",
+ "securityType": "Forex",
+ "market": "oanda",
+ "tickers": [
+  "EURUSD"
+ ],
+ "resolution": "Second",
+ "start": "20131001",
+ "end": "20131013",
+ "dataDensity": "VerySparse",
+ "ipoPercentage": 0
+}
