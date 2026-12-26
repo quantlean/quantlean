@@ -79,7 +79,7 @@ describe('quantlean CLI', () => {
     const v = qc(['create-project', 'Verbose Demo', '--verbose']);
     expect(v.code, v.out).toBe(0);
     expect(v.stdout).toMatch(/^Debug: Using the Lean configuration file .*lean\.json/m);
-    expect(v.stdout).toMatch(/^Debug: Wrote .*Verbose Demo\/main\.ts \(\d+ bytes\)/m);
+    expect(v.stdout).toMatch(/^Debug: Wrote .*Verbose Demo[\\/]main\.ts \(\d+ bytes\)/m);
     expect(v.stdout).toMatch(/^Debug: Class name derived from 'Verbose Demo': VerboseDemo$/m);
     expect(v.stdout).toMatch(/^Debug: Typings link node_modules\/quantlean in the workspace: exists$/m);
     const q = qc(['delete-project', 'Verbose Demo', '--verbose']);

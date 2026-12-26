@@ -1,0 +1,154 @@
+/*
+ * Entry points of the wasm NUnit app: Node boots the runtime (scripts/run-nunit.mjs) and calls Run with NUnitLite's arguments.
+ */
+
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Reflection;
+using System.Runtime.InteropServices.JavaScript;
+using NUnit.Common;
+using NUnit.Framework;
+using NUnit.Framework.Api;
+using NUnit.Framework.Interfaces;
+using NUnit.Framework.Internal;
+using NUnit.Framework.Internal.Filters;
+using NUnitLite;
+using QuantConnect.Configuration;
+using QuantConnect.Logging;
+using QuantConnect.Tests;
+
+namespace QuantConnect.Node.Tests
+{
+    public static partial class Entry
+    {
+        public static int Main(string[] args) => 0;
+
+        /// <summary>
+        /// Runs the suite with NUnitLite's arguments (--where, --result, --labels, ...) and returns the number of failed tests
+        /// (negative on a runner error, as NUnitLite does). configFile is the LEAN config.json to read (data folder and providers);
+        /// the working directory is set by the Node runner.
+        /// </summary>
+        [JSExport]
+        public static int Run(string configFile, string[] args)
+        {
+            Config.SetConfigurationFile(configFile);
+            Config.Reset();
+            var options = new NUnitLiteOptions(args);
+            var writer = new ExtendedTextWrapper(Console.Out);
+            var textUI = new TextUI(writer, TextReader.Null, options);
+            if (options.ErrorMessages.Count > 0)
+            {
+                foreach (var message in options.ErrorMessages) writer.WriteLine(message);
+                return -1;
+            }
+
+            // NUnitLite's TextRunner would build the suite from Assembly.Location, which is empty in wasm (TestAssembly refuses an
+            // empty name): the same runner with a builder that names the assembly itself.
+            var assembly = typeof(Entry).Assembly;
+            var runner = new NUnitTestAssemblyRunner(new NamedAssemblyBuilder("QuantConnect.Tests.dll"));
+            // the keys of NUnit's FrameworkPackageSettings (internal in NUnit 4)
+            var settings = new Dictionary<string, object>
+            {
+                ["NumberOfTestWorkers"] = 0,
+                // no threads in this runtime: the work items run on the calling thread (NUnit's dispatcher for platforms without threads)
+                ["RunOnMainThread"] = true,
+                ["SynchronousEvents"] = true,
+                ["StopOnError"] = options.StopOnError,
+                ["DefaultTestNamePattern"] = options.DefaultTestNamePattern ?? "{m}{a}",
+            };
+            if (options.DefaultTimeout >= 0) settings["DefaultTimeout"] = options.DefaultTimeout;
+            runner.Load(assembly, settings);
+
+            var filter = TestFilter.Empty;
+            if (options.WhereClauseSpecified)
+            {
+                var xml = new TestSelectionParser().Parse(options.WhereClause);
+                filter = TestFilter.FromXml(TNode.FromXml(xml));
+            }
+            var started = DateTime.UtcNow;
+            var result = runner.Run(new Listener(textUI, options), filter);
+            var summary = new ResultSummary(result);
+            textUI.DisplayRunSettings();
+            textUI.DisplaySummaryReport(summary);
+            if (summary.ExplicitCount + summary.SkipCount + summary.IgnoreCount > 0) textUI.DisplayNotRunReport(result);
+            if (result.ResultState.Status == TestStatus.Failed || result.ResultState.Status == TestStatus.Warning) textUI.DisplayErrorsFailuresAndWarningsReport(result);
+            if (options.ResultOutputSpecifications.Count > 0)
+            {
+                foreach (var spec in options.ResultOutputSpecifications)
+                {
+                    new NUnit3XmlOutputWriter().WriteResultFile(result, spec.OutputPath, settings, filter);
+                    writer.WriteLine($"Results ({spec.Format}) saved as {spec.OutputPath}");
+                }
+            }
+            writer.WriteLine($"Run time {(DateTime.UtcNow - started).TotalSeconds:F1}s");
+            return summary.FailureCount + summary.ErrorCount + summary.InvalidCount;
+        }
+    }
+
+    /// <summary>
+    /// The default builder, told the assembly's name instead of asking Assembly.Location: the overload that takes the name is
+    /// private in NUnit 4, so it is reached by reflection (the interpreter runtime allows it).
+    /// </summary>
+    internal sealed class NamedAssemblyBuilder : ITestAssemblyBuilder
+    {
+        private readonly DefaultTestAssemblyBuilder _inner = new DefaultTestAssemblyBuilder();
+        private readonly MethodInfo _build;
+        private readonly string _name;
+
+        public NamedAssemblyBuilder(string name)
+        {
+            _name = name;
+            _build = typeof(DefaultTestAssemblyBuilder).GetMethod("Build", BindingFlags.NonPublic | BindingFlags.Instance, null,
+                new[] { typeof(Assembly), typeof(string), typeof(IDictionary<string, object>) }, null)
+                ?? throw new MissingMethodException("DefaultTestAssemblyBuilder.Build(Assembly, string, IDictionary<string, object>) is not in this NUnit version");
+        }
+
+        public ITest Build(Assembly assembly, IDictionary<string, object> options) => (ITest)_build.Invoke(_inner, new object[] { assembly, _name, options });
+
+        public ITest Build(string assemblyNameOrPath, IDictionary<string, object> options) => Build(typeof(Entry).Assembly, options);
+    }
+
+    /// <summary>Forwards the run's events to NUnitLite's text output (what TextRunner does as a listener)</summary>
+    internal sealed class Listener : ITestListener
+    {
+        private readonly TextUI _textUI;
+        private readonly NUnitLiteOptions _options;
+
+        public Listener(TextUI textUI, NUnitLiteOptions options) { _textUI = textUI; _options = options; }
+
+        public void TestStarted(ITest test)
+        {
+            if (!test.IsSuite) _textUI.TestStarted(test);
+        }
+
+        public void TestFinished(ITestResult result)
+        {
+            if (!result.Test.IsSuite) _textUI.TestFinished(result);
+        }
+
+        public void TestOutput(TestOutput output) => _textUI.TestOutput(output);
+
+        public void SendMessage(TestMessage message) { }
+    }
+
+    /// <summary>
+    /// Stands in for the upstream AssemblyInitialize (which needs Python): the working directory is the upstream Tests folder,
+    /// set by the Node runner, so relative TestData paths resolve as they do under the upstream runner.
+    /// </summary>
+    [SetUpFixture]
+    public class WasmAssemblyInitialize
+    {
+        [OneTimeSetUp]
+        public void InitializeTestEnvironment()
+        {
+            Globals.Reset();
+            Log.DebuggingEnabled = Config.GetBool("debug-mode");
+            Log.LogHandler = new ConsoleLogHandler();
+            TestGlobals.Initialize();
+        }
+    }
+}
+
+// imported by upstream files whose other needs are met elsewhere
+namespace QuantConnect.Tests.Algorithm { }

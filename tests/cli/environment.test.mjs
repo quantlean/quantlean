@@ -155,6 +155,18 @@ describe('Windows paths for the wasm runtime', async () => {
     expect(toRuntimePath(42)).toBe(42);
   });
 
+  test('the runtime spelling after Node win32 normalization (Emscripten PATH.normalize/join on a Windows host) is a runtime path too', () => {
+    // mkdir(2) goes through PATH.normalize = path.win32.normalize, which turns '/D:/a/x' into '\\D:\\a\\x' (the storage folder of
+    // every engine run failed with EINVAL on the Windows runner until the layer knew this form); open and stat do not normalize
+    expect(isRuntimePath('\\D:\\a\\quantlean\\tests\\.runs\\x\\storage')).toBe(true);
+    expect(fromRuntimePath('\\D:\\a\\quantlean\\tests\\.runs\\x\\storage')).toBe('D:\\a\\quantlean\\tests\\.runs\\x\\storage');
+    expect(fromRuntimePath('\\D:')).toBe('D:');
+    expect(fromRuntimePath('\\UNC\\server\\share\\x')).toBe('\\\\server\\share\\x');
+    expect(fromRuntimePath('/D:\\a/mixed\\x')).toBe('D:\\a\\mixed\\x');
+    // a root-relative Windows path ('\\Users') and a bare backslash are not runtime paths
+    for (const p of ['\\Users\\x', '\\', '\\UNCLE\\x']) { expect(isRuntimePath(p)).toBe(false); expect(fromRuntimePath(p)).toBe(p); }
+  });
+
   test('translateConfig rewrites every absolute Windows path in the engine config and nothing else', () => {
     const config = {
       'data-folder': 'D:\\a\\quantlean\\quantlean\\lean\\upstream\\Data\\',

@@ -93,7 +93,7 @@ describe('quantlean library', () => {
     expect(add.stdout).toMatch(/^Debug: Project 'Lib' resolved to .*Lib \(entry .*main\.ts\)$/m);
     expect(add.stdout).toMatch(/^Debug: .*package\.json does not exist yet: it will be created$/m);
     expect(add.stdout).toMatch(/^Debug: Using the requested version 2\.1\.3$/m);
-    expect(add.stdout).toMatch(/^Debug: Running npm install --no-fund --no-audit --loglevel notice in .*Lib$/m);
+    expect(add.stdout).toMatch(/^Debug: Running (npm|node \S*npm-cli\.c?js) install --no-fund --no-audit --loglevel notice in .*Lib$/m);
     expect(add.stdout).toMatch(/^Debug: npm install exited with 0 after [\d.]+ s$/m);
     const pkg = JSON.parse(fs.readFileSync(path.join(workspace, 'Lib', 'package.json'), 'utf8'));
     expect(pkg.dependencies.ms).toBe('^2.1.3');

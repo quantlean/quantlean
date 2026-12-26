@@ -34,7 +34,7 @@ let scratch, prefix, workspace, home, tarball, cli, pkgDir;
 /** the executable `npm install -g --prefix` creates: <prefix>/bin/quantlean on POSIX, <prefix>/quantlean.cmd on Windows */
 const globalShim = () => win ? path.join(prefix, 'quantlean.cmd') : path.join(prefix, 'bin', 'quantlean');
 const sh = (cmd, args, opts = {}) => {
-  const r = spawnSync(cmd, args, { cwd: opts.cwd ?? workspace, encoding: 'utf8', timeout: opts.timeout ?? 10 * 60 * 1000, env: { ...process.env, PATH: cleanPath, QUANTLEAN_HOME: home, QUANTLEAN_RUNTIME: '', QUANTLEAN_DOTNET: '', DOTNET_ROOT: '', ...(opts.env ?? {}) } });
+  const r = spawnSync(cmd, args, { windowsVerbatimArguments: opts.windowsVerbatimArguments, cwd: opts.cwd ?? workspace, encoding: 'utf8', timeout: opts.timeout ?? 10 * 60 * 1000, env: { ...process.env, PATH: cleanPath, QUANTLEAN_HOME: home, QUANTLEAN_RUNTIME: '', QUANTLEAN_DOTNET: '', DOTNET_ROOT: '', ...(opts.env ?? {}) } });
   return { code: r.status, stdout: r.stdout, stderr: r.stderr, out: `${r.stdout}\n${r.stderr}` };
 };
 const qc = (args, opts = {}) => sh(process.execPath, [cli, ...args], opts);
@@ -81,7 +81,8 @@ describe.skipIf(process.env.QC_DIST_TEST === '0')('npm pack + install -g', () =>
     const version = JSON.parse(fs.readFileSync(path.join(repoRoot, 'package.json'), 'utf8')).version;
     expect(qc(['--version']).stdout.trim()).toBe(`quantlean, version ${version}`);
     // the global bin shim works too
-    const shim = win ? sh('cmd.exe', ['/d', '/s', '/c', `"${globalShim()}" --version`]) : sh(globalShim(), ['--version']);
+    // cmd.exe gets the command line verbatim: Node's own quoting of an argument with inner quotes breaks /s /c
+    const shim = win ? sh('cmd.exe', ['/d', '/s', '/c', `"${globalShim()}" --version`], { windowsVerbatimArguments: true }) : sh(globalShim(), ['--version']);
     expect(shim.code, shim.out).toBe(0);
     expect(shim.stdout.trim()).toBe(`quantlean, version ${version}`);
     if (!win) expect(sh('sh', ['-c', 'command -v dotnet']).code).not.toBe(0);

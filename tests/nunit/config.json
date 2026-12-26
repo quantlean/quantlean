@@ -1,0 +1,18 @@
+{
+  "environment": "backtesting",
+  "data-folder": "(set by scripts/run-nunit.mjs to lean/upstream/Data)",
+  "debug-mode": false,
+  "data-provider": "QuantConnect.Lean.Engine.DataFeeds.DefaultDataProvider",
+  "map-file-provider": "QuantConnect.Data.Auxiliary.LocalDiskMapFileProvider",
+  "factor-file-provider": "QuantConnect.Data.Auxiliary.LocalDiskFactorFileProvider",
+  "data-permission-manager": "DataPermissionManager",
+  "object-store": "QuantConnect.Lean.Engine.Storage.LocalObjectStore",
+  "symbol-minute-limit": 10000,
+  "symbol-second-limit": 10000,
+  "symbol-tick-limit": 10000,
+  "maximum-data-points-per-chart-series": 1000000,
+  "maximum-chart-series": 30,
+  "force-exchange-always-open": false,
+  "show-missing-data-logs": false,
+  "log-handler": "ConsoleLogHandler"
+}
