@@ -18,7 +18,7 @@ describe.concurrent(`C# regression algorithms (${entries.length})`, () => {
   for (const entry of entries) {
     const reason = known[entry.name];
     const t = reason && !includeKnown ? test.skip : test;
-    t(`CSharp/${entry.name}${reason ? ` [known: ${reason}]` : ''}`, async () => {
+    t(`CSharp/${entry.name}${entry.reference === 'native' ? ' [native reference]' : ''}${reason ? ` [known: ${reason}]` : ''}`, async () => {
       const result = await runRegressionCase(entry, { language: 'CSharp' });
       expect(result.problems, formatProblems(entry, result)).toEqual([]);
     });

@@ -25,6 +25,9 @@ PY_DIR = os.path.join(REPO, 'lean', 'upstream', 'Algorithm.Python')
 PARITY = os.path.join(REPO, 'tests', 'parity')
 MANIFEST = json.load(open(os.path.join(REPO, 'api-manifest.json')))
 CATALOG = {e['name'] for e in json.load(open(os.path.join(REPO, 'tests', 'regression', 'catalog.json')))}
+_NATIVE = os.path.join(REPO, 'tests', 'regression', 'native-reference.json')
+if os.path.exists(_NATIVE):  # algorithms whose reference comes from a native LEAN run are regression cases too
+    CATALOG |= set(json.load(open(_NATIVE)).get('algorithms', {}))
 
 # ------------------------------------------------------------------------------------------------ manifest lookups
 BY_FULL = {t['fullName']: t for t in MANIFEST['types']}

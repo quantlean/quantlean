@@ -51,6 +51,18 @@ How ports come to be (a draft by the translator → `tsc` → run → fix) and h
 
 `tests/bridge/http.test.mjs` — HTTP from wasm: the synchronous helper (`requestSync`: GET/POST, error statuses as responses, network errors and timeouts as exceptions, worker survival), `downloadSync` (basic auth, empty body + a log line on error), `HttpClient.SendAsync(...).Result` through `NodeHttpHandler` (the `TestHttp` export), `TestDownload`, managed SHA3-256 against `node:crypto`, and `this.download(...)` from a strategy in the engine worker. The echo server lives in a separate thread (`tests/bridge/helpers/echo-server.mjs`): the thread waiting for the response is blocked by `Atomics.wait`. The fixture `CustomConsolidatorAlgorithm.ts` (a port of `CustomConsolidatorRegressionAlgorithm.py`, which has no C# reference) checks three ways to assemble a consolidator: the number of bars of each (6 daily at 15:10, 3 two-day, 41 hourly, 1 five-day), an SMA on a custom consolidator, the `JsConsolidator` window, orders.
 
+## Native references (`scripts/native-reference.mjs`)
+
+For regression algorithms without an `IRegressionAlgorithmDefinition` the expected statistics come from running the C# algorithm in an *unpatched* native LEAN (the .NET 10 SDK, `/opt/dotnet` in the development container):
+
+```bash
+node scripts/native-reference.mjs --prepare                 # clean worktree of lean/upstream HEAD in .cache/lean-clean + dotnet build of the Launcher
+node scripts/native-reference.mjs --keep-rejected --jobs 2  # every candidate (a .cs + .py pair outside the catalog), 2 runs each
+node scripts/native-reference.mjs Name1 Name2               # rerun some; the result merges into the file
+```
+
+Options: `--lean DIR` (another LEAN checkout), `--runs N` (default 2), `--jobs N`, `--out FILE`. The output `tests/regression/native-reference.json` is appended to the catalog by `loadCatalog()` (`reference: 'native'`, test titles `[native reference]`), so `QC_REGRESSION=all`, the shards and `QC_REGRESSION=Name` cover these algorithms like any other; the acceptance rules and the accepted/rejected lists are in [08-parity-corpus.md](08-parity-corpus.md). The per-run kill timeout is 10 minutes (an algorithm that reaches the network can hang).
+
 ## A stable runtime for long runs
 
 `dotnet publish` rewrites `AppBundle` in place; workers starting at that moment fail while loading `dotnet.js` (the first full run produced 488 false `Crashed`). For long runs the runtime is copied (`cp -r lean/Lean.Node/bin/Release/net10.0/browser-wasm/AppBundle tests/.runs/runtime-snapshot`) and pointed to via `QUANTLEAN_RUNTIME=…/runtime-snapshot`; the build continues independently.

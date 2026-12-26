@@ -42,8 +42,22 @@ export const SMOKE = [
   'ParameterizedAlgorithm', 'BasicTemplateFuturesHistoryAlgorithm', 'UniverseSelectionRegressionAlgorithm', 'DividendAlgorithm',
 ];
 
+/**
+ * The regression definitions: catalog.json (the C# IRegressionAlgorithmDefinition metadata of Algorithm.CSharp) plus
+ * native-reference.json (algorithms without a definition, whose expected statistics were computed by running the C#
+ * algorithm in an unpatched native LEAN — scripts/native-reference.mjs; entries carry reference: 'native').
+ */
 export function loadCatalog() {
-  return JSON.parse(fs.readFileSync(path.join(testsRoot, 'catalog.json'), 'utf8'));
+  const catalog = JSON.parse(fs.readFileSync(path.join(testsRoot, 'catalog.json'), 'utf8'));
+  const nativeFile = path.join(testsRoot, 'native-reference.json');
+  if (!fs.existsSync(nativeFile)) return catalog;
+  const native = JSON.parse(fs.readFileSync(nativeFile, 'utf8'));
+  const known = new Set(catalog.map((a) => a.name));
+  for (const [name, def] of Object.entries(native.algorithms ?? {})) {
+    if (known.has(name)) continue; // a definition written by LEAN's authors wins
+    catalog.push({ name, fullName: `QuantConnect.Algorithm.CSharp.${name}`, canRunLocally: true, reference: 'native', ...def });
+  }
+  return catalog;
 }
 
 export function loadKnownFailures() {

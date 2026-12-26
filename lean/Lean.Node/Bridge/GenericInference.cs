@@ -95,6 +95,37 @@ namespace QuantConnect.Node.Bridge
             }
         }
 
+        /// <summary>
+        /// The bar type (TradeBar or QuoteBar) of the subscription of the Symbol argument of a QCAlgorithm call, or null: the
+        /// same rule QCAlgorithm.Consolidate(..., PyObject handler) applies for Python. Used to infer a handler's data type and
+        /// to pick between the Action&lt;TradeBar&gt; and Action&lt;QuoteBar&gt; overloads, which a JS function fits equally.
+        /// </summary>
+        public static Type SubscriptionBarType(object target, ParameterInfo[] parameters, object[] args)
+        {
+            if (target is not QCAlgorithm algorithm || GetSubscription == null) return null;
+            // the symbol argument as decoded (a Symbol) or as the caller wrote it (a ticker: consolidate("EURUSD", ...))
+            var symbol = args.OfType<Symbol>().FirstOrDefault()
+                ?? args.OfType<string>().Select(ticker => SymbolCache.TryGetSymbol(ticker, out var cached) ? cached : null).FirstOrDefault(s => s != null);
+            if (symbol == null) return null;
+            TickType? tickType = null;
+            for (var i = 0; i < parameters.Length && i < args.Length; i++)
+            {
+                if (parameters[i].ParameterType != typeof(TickType?)) continue;
+                if (args[i] is double d) tickType = (TickType)(int)d;
+                else if (args[i] is TickType t) tickType = t;
+            }
+            try
+            {
+                var config = (SubscriptionDataConfig)GetSubscription.Invoke(algorithm, new object[] { symbol, tickType });
+                if (config?.Type == typeof(Data.Market.TradeBar) || config?.Type == typeof(Data.Market.QuoteBar)) return config.Type;
+            }
+            catch (TargetInvocationException)
+            {
+                // no subscription
+            }
+            return null;
+        }
+
         private static IEnumerable<Type> Hierarchy(Type type)
         {
             for (var t = type; t != null; t = t.BaseType) yield return t;
@@ -110,29 +141,7 @@ namespace QuantConnect.Node.Bridge
             var constraints = typeParameter.GetGenericParameterConstraints();
             if (constraints.Any(c => c == typeof(IBaseData) || typeof(IBaseData).IsAssignableFrom(c)))
             {
-                if (target is QCAlgorithm algorithm && GetSubscription != null)
-                {
-                    var symbol = args.OfType<Symbol>().FirstOrDefault();
-                    if (symbol != null)
-                    {
-                        TickType? tickType = null;
-                        for (var i = 0; i < parameters.Length && i < args.Length; i++)
-                        {
-                            if (parameters[i].ParameterType == typeof(TickType?) && args[i] is double d) tickType = (TickType)(int)d;
-                        }
-                        try
-                        {
-                            // same rule as QCAlgorithm.Consolidate(..., PyObject handler): bars keep their type, anything else is BaseData
-                            var config = (SubscriptionDataConfig)GetSubscription.Invoke(algorithm, new object[] { symbol, tickType });
-                            if (config?.Type == typeof(Data.Market.TradeBar) || config?.Type == typeof(Data.Market.QuoteBar)) return config.Type;
-                        }
-                        catch (TargetInvocationException)
-                        {
-                            // no subscription: fall through to the generic fallback
-                        }
-                    }
-                }
-                return typeof(BaseData);
+                return SubscriptionBarType(target, parameters, args) ?? typeof(BaseData);
             }
             var classConstraint = constraints.FirstOrDefault(c => c.IsClass);
             if (classConstraint != null) return classConstraint;
