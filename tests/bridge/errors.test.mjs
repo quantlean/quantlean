@@ -34,13 +34,17 @@ async function run(name, parameters = {}, overrides = {}) {
 }
 
 const SITES = ['initialize', 'onData', 'universe', 'indicator-updated', 'consolidator', 'scheduled', 'onOrderEvent', 'onSecuritiesChanged', 'onEndOfDay', 'onEndOfAlgorithm'];
+// LEAN's own state after the error (what its regression algorithms declare too, e.g. CoarseFineAsyncUniverseRegressionAlgorithm
+// is `Running`): an error in initialization never reaches the manager, one thrown inside the data feed (a universe filter) is
+// recorded by the synchronizer and the manager ends normally. `hasRuntimeError` is the flag that holds everywhere.
+const STATUS = { initialize: 'Running', universe: 'Completed' };
 
 describe('error paths', () => {
   for (const site of SITES) {
     test(`a JS error thrown in ${site} ends the backtest with a runtime error that names the error and the strategy file`, async () => {
       const { summary, runtimeError, resultPath } = await run('ErrorSitesAlgorithm', { 'error-site': site });
       expect(summary.hasRuntimeError, `summary ${JSON.stringify(summary)}`).toBe(true);
-      expect(summary.status).toBe('RuntimeError');
+      expect(summary.status).toBe(STATUS[site] ?? 'RuntimeError');
       expect(runtimeError, 'a RuntimeError packet').not.toBeNull();
       expect(runtimeError.Message).toContain(`boom from ${site}`);
       // the JS stack with the fixture's file name reaches the user: in the message (initialization) or the stack trace
