@@ -157,7 +157,7 @@ describe('quantlean CLI', () => {
     const r = qc(['logs']);
     expect(r.code, r.out).toBe(0);
     // the newest run in the workspace is the failed 'Syntax' compile: its log.txt holds the engine trace and the error
-    expect(r.stdout).toMatch(/trace:: Using .*Syntax\/backtests/);
+    expect(r.stdout).toMatch(/trace:: Using .*Syntax[\\/]backtests/);
     expect(r.stdout).toMatch(/Error: .*main\.ts/);
     const p = qc(['logs', '--backtest', '--project', 'My Project']);
     expect(p.stdout).toMatch(/Launching analysis for MyProject/);
@@ -165,7 +165,7 @@ describe('quantlean CLI', () => {
     // --verbose: which projects were scanned, which run was chosen and the log file read
     const v = qc(['logs', '--verbose']);
     expect(v.stdout).toMatch(/^Debug: .*My Project: latest backtest [\d_-]+$/m);
-    expect(v.stdout).toMatch(/^Debug: \d+ project\(s\) scanned, \d+ with runs; newest by timestamp: .*Syntax\/backtests/m);
+    expect(v.stdout).toMatch(/^Debug: \d+ project\(s\) scanned, \d+ with runs; newest by timestamp: .*Syntax[\\/]backtests/m);
     expect(v.stdout).toMatch(/^Debug: Reading .*log\.txt \(\d+ bytes\)$/m);
     const pv = qc(['logs', '--project', 'My Project', '--verbose']);
     expect(pv.stdout).toMatch(/^Debug: Project 'My Project' resolved to .*: latest run .*backtests/m);

@@ -49,7 +49,7 @@ describe('quantlean object-store', () => {
     expect(vl.stdout).toMatch(/^Debug: Walked .*storage: 2 key\(s\), 30 bytes$/m);
     const vs = qc(['object-store', 'set', '/sub\\dir/data.json', 'greeting.txt', '--verbose']);
     expect(vs.stdout).toMatch(/^Debug: Read 15 bytes from .*greeting\.txt$/m);
-    expect(vs.stdout).toMatch(/^Debug: Key '\/sub\\dir\/data\.json' normalized to 'sub\/dir\/data\.json' → .*storage\/sub\/dir\/data\.json \(overwriting\)$/m);
+    expect(vs.stdout).toMatch(/^Debug: Key '\/sub\\dir\/data\.json' normalized to 'sub\/dir\/data\.json' → .*storage[\\/]sub[\\/]dir[\\/]data\.json \(overwriting\)$/m);
     const vg = qc(['object-store', 'get', 'greeting', '--verbose']);
     expect(vg.stdout).toMatch(/^Debug: Writing 15 bytes to standard output\nhello from cli$/m);
     const props = qc(['object-store', 'properties', 'sub/dir/data.json']);
@@ -59,9 +59,9 @@ describe('quantlean object-store', () => {
     expect(fs.readFileSync(path.join(workspace, 'out', 'greeting'), 'utf8')).toBe('hello from cli\n');
     const vd = qc(['object-store', 'delete', 'sub/dir/data.json', '--verbose']);
     expect(vd.code).toBe(0);
-    expect(vd.stdout).toMatch(/^Debug: Deleting .*storage\/sub\/dir\/data\.json \(15 bytes\)$/m);
-    expect(vd.stdout).toMatch(/^Debug: Removed the empty folder .*storage\/sub\/dir$/m);
-    expect(vd.stdout).toMatch(/^Debug: Removed the empty folder .*storage\/sub$/m);
+    expect(vd.stdout).toMatch(/^Debug: Deleting .*storage[\\/]sub[\\/]dir[\\/]data\.json \(15 bytes\)$/m);
+    expect(vd.stdout).toMatch(/^Debug: Removed the empty folder .*storage[\\/]sub[\\/]dir$/m);
+    expect(vd.stdout).toMatch(/^Debug: Removed the empty folder .*storage[\\/]sub$/m);
     expect(fs.existsSync(path.join(workspace, 'storage', 'sub'))).toBe(false);
     expect(qc(['object-store', 'get', 'missing']).stderr).toMatch(/does not exist/);
     expect(qc(['object-store', 'set', '../escape', 'greeting.txt']).stderr).toMatch(/Invalid object store key/);
@@ -122,7 +122,7 @@ export class Lib extends QCAlgorithm {
     expect(qc(['library', 'remove', 'Lib', 'Library/Utils', '--no-local']).code).toBe(0);
     const rm = qc(['library', 'remove', 'Lib', 'ms', '--verbose']);
     expect(rm.stdout).toMatch(/^Debug: Read .*package\.json: dependencies \{"ms":"\^2\.1\.3"\}$/m);
-    expect(rm.stdout).toMatch(/^Debug: Removing .*Lib\/node_modules\/ms( \(already gone\))?$/m);
+    expect(rm.stdout).toMatch(/^Debug: Removing .*Lib[\\/]node_modules[\\/]ms( \(already gone\))?$/m);
     expect(rm.code, rm.out).toBe(0);
     expect(JSON.parse(fs.readFileSync(path.join(workspace, 'Lib', 'package.json'), 'utf8')).dependencies).toEqual({});
     expect(fs.existsSync(path.join(workspace, 'Lib', 'node_modules', 'ms'))).toBe(false);
@@ -158,11 +158,11 @@ describe('quantlean report', () => {
     const r = qc(['report', '--report-destination', 'reports/latest.html', '--strategy-version', '1.2', '--verbose']);
     // --verbose: how the latest backtest was found, where name/description came from, what was rendered
     expect(r.stdout).toMatch(/^Debug: No --backtest-results: looking for the latest backtest of the workspace/m);
-    expect(r.stdout).toMatch(/^Debug: Newest run .*Rep\/backtests\/[\d_-]+: result file .*\.json$/m);
+    expect(r.stdout).toMatch(/^Debug: Newest run .*Rep[\\/]backtests[\\/][\d_-]+: result file .*\.json$/m);
     expect(r.stdout).toMatch(/^Debug: The result file lies in the project .*Rep \(config\.json found\)$/m);
     expect(r.stdout).toMatch(/^Debug: Strategy name 'Rep', version '1\.2', description "SMA demo strategy"$/m);
     expect(r.stdout).toMatch(/^Debug: Loaded .*\.json: \d+ chart\(s\), \d+ statistic\(s\)$/m);
-    expect(r.stdout).toMatch(/^Debug: Rendered \d+ bytes of HTML in \d+ ms and wrote .*reports\/latest\.html$/m);
+    expect(r.stdout).toMatch(/^Debug: Rendered \d+ bytes of HTML in \d+ ms and wrote .*reports[\\/]latest\.html$/m);
     expect(r.code, r.out).toBe(0);
     expect(r.stdout).toMatch(/Generating a report from '.*Rep[\\/]backtests[\\/].*\.json'/);
     const html = fs.readFileSync(path.join(workspace, 'reports', 'latest.html'), 'utf8');
