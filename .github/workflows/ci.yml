@@ -87,9 +87,9 @@ jobs:
     timeout-minutes: 320   # GitHub caps a job at 360 minutes on every plan
     strategy:
       fail-fast: false
-      # Every test of the repository runs on every push: the fast suites as one job each, the two regression corpora
-      # (768 C# algorithms, 345 TypeScript ports; 43 and 26 minutes on a 4-core machine) split into deterministic shards
-      # (QC_SHARD=i/n in tests/regression/helpers.mjs, every algorithm in exactly one shard) so each job stays short.
+      # Every test of the repository runs on every push: the fast suites as one job each, the regression corpora
+      # (C# algorithms, TypeScript ports, and the C#/TypeScript equivalence suite that runs both) split into deterministic
+      # shards (QC_SHARD=i/n in tests/regression/helpers.mjs, every algorithm in exactly one shard) so each job stays short.
       matrix:
         suite:
           - { name: cli, command: 'npx vitest run tests/cli' }
@@ -107,6 +107,13 @@ jobs:
           - { name: regression-typescript-2, command: 'QC_REGRESSION=all QC_SHARD=2/4 npx vitest run tests/regression/typescript.test.mjs' }
           - { name: regression-typescript-3, command: 'QC_REGRESSION=all QC_SHARD=3/4 npx vitest run tests/regression/typescript.test.mjs' }
           - { name: regression-typescript-4, command: 'QC_REGRESSION=all QC_SHARD=4/4 npx vitest run tests/regression/typescript.test.mjs' }
+          # C# in wasm against the TypeScript port on the same data: order events, orders, engine charts, profit/loss, data counters
+          - { name: equivalence-1, command: 'QC_REGRESSION=all QC_SHARD=1/6 npx vitest run tests/regression/equivalence.test.mjs' }
+          - { name: equivalence-2, command: 'QC_REGRESSION=all QC_SHARD=2/6 npx vitest run tests/regression/equivalence.test.mjs' }
+          - { name: equivalence-3, command: 'QC_REGRESSION=all QC_SHARD=3/6 npx vitest run tests/regression/equivalence.test.mjs' }
+          - { name: equivalence-4, command: 'QC_REGRESSION=all QC_SHARD=4/6 npx vitest run tests/regression/equivalence.test.mjs' }
+          - { name: equivalence-5, command: 'QC_REGRESSION=all QC_SHARD=5/6 npx vitest run tests/regression/equivalence.test.mjs' }
+          - { name: equivalence-6, command: 'QC_REGRESSION=all QC_SHARD=6/6 npx vitest run tests/regression/equivalence.test.mjs' }
     steps:
       - uses: actions/checkout@v4
 

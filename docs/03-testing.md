@@ -51,6 +51,15 @@ How ports come to be (a draft by the translator → `tsc` → run → fix) and h
 
 `tests/bridge/http.test.mjs` — HTTP from wasm: the synchronous helper (`requestSync`: GET/POST, error statuses as responses, network errors and timeouts as exceptions, worker survival), `downloadSync` (basic auth, empty body + a log line on error), `HttpClient.SendAsync(...).Result` through `NodeHttpHandler` (the `TestHttp` export), `TestDownload`, managed SHA3-256 against `node:crypto`, and `this.download(...)` from a strategy in the engine worker. The echo server lives in a separate thread (`tests/bridge/helpers/echo-server.mjs`): the thread waiting for the response is blocked by `Atomics.wait`. The fixture `CustomConsolidatorAlgorithm.ts` (a port of `CustomConsolidatorRegressionAlgorithm.py`, which has no C# reference) checks three ways to assemble a consolidator: the number of bars of each (6 daily at 15:10, 3 two-day, 41 hourly, 1 five-day), an SMA on a custom consolidator, the `JsConsolidator` window, orders.
 
+## C# / TypeScript equivalence (`tests/regression/equivalence.test.mjs`)
+
+The statistics compare a run to a dozen aggregate numbers; differences that cancel out, or that only touch orders, charts or control flow, pass them. This suite runs the C# algorithm and its TypeScript port in the wasm engine on the same data and compares the artifacts of the two runs (`tests/regression/equivalence.mjs`, both written by `RegressionResultHandler` into `tests/.runs/equivalence/<Name>/{csharp,typescript}`):
+
+- **asserted**: `statistics`, `runtimeStatistics`, `profitLoss`, `totalPerformance` (closed trades without their random GUIDs), the whole order-event sequence, the orders (without the tag), the engine charts point by point (Strategy Equity, Benchmark, Drawdown, Exposure, Portfolio Turnover, Capacity, Assets Sales Volume, Portfolio Margin), the data and history counters and the final status;
+- **reported** (`equivalence.json` and `log.diff` in the run folder): order tags, the algorithm's own charts (series and point counts), the number of log lines per timestamp and the log texts (numbers to 6 significant digits). The Python twins the ports come from log differently from the C# originals, so the log is where a changed control flow shows up, not a failure.
+
+Lines whose presence or time depends on the wall clock are skipped (`Launching analysis`, `completed in N seconds`, `Processing algorithm warm-up request N%`). `tests/regression/equivalence-waivers.json` (`{ Name: { check: reason } }`) waives a check for an algorithm that legitimately differs; the waiver is written to the report. Selection, sharding and known failures as in the TypeScript suite; CI runs it as 6 shards.
+
 ## Native references (`scripts/native-reference.mjs`)
 
 For regression algorithms without an `IRegressionAlgorithmDefinition` the expected statistics come from running the C# algorithm in an *unpatched* native LEAN (the .NET 10 SDK, `/opt/dotnet` in the development container):

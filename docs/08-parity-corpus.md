@@ -149,6 +149,18 @@ Agreed follow-up: for the algorithms rejected only because their data is not in 
 
 Found by this set: a `QCSymbol.create(...)` in a TypeScript field initializer runs in the constructor, before the bridge is bound to the algorithm, and fails with a null reference; the symbol is created in `initialize()` instead (the C# field initializer has no such constraint).
 
+## C# / TypeScript equivalence beyond the statistics
+
+The statistics compare a port to its C# through a dozen aggregates. `tests/regression/equivalence.test.mjs` runs the C# algorithm and the port in the wasm engine on the same data and compares the artifacts of the two runs: order events (without the message text), orders (without the tag), the engine charts point by point, profit/loss, trade statistics (without the random trade GUIDs), data and history counters; numbers with a 1e-9 tolerance (LEAN computes in `decimal`, a port's model returns a `double`). The log, the tags, the messages and the algorithm's own charts are reported, not asserted: the Python twins log differently from the C# originals. Details and the run configuration in [03-testing.md](03-testing.md#c--typescript-equivalence-testsregressionequivalencetestmjs).
+
+First full run (382 pairs): 371 equal, 10 different, 1 skipped (known failure). Of the 10:
+
+- **a bridge bug** (3: `LimitIfTouchedRegressionAlgorithm`, `LimitIfTouchedAsyncRegressionAlgorithm`, `UpdateOrderRegressionAlgorithm`, and the `lastFillTime` of `CustomOptionExerciseModelRegressionAlgorithm`): a `DateTime` with Kind=Utc lost its kind on the way through a JS `Date`, so the orders built from `this.utcTime` serialized their times without the `Z` (06-bridge.md, "DateTime kind");
+- **double vs decimal in the last digits** (3: `CustomModelsAlgorithm`, `IndicatorWarmupAlgorithm`, `CustomOptionExerciseModelRegressionAlgorithm`): a slippage or a stop price computed in JS and converted to `decimal` differs from the C# by 1e-13; the suite tolerates 1e-9;
+- **texts** (`BrokerageModelAlgorithm`: `$500.00` vs `$500` in a brokerage message): order-event messages are reported, not asserted;
+- **the Python twin differs from the C#** (2, waived in `tests/regression/equivalence-waivers.json` with the reason): `ExtendedMarketTradingRegressionAlgorithm` subscribes with leverage 1 where the C# takes the default (the margin chart differs), `HistoryAlgorithm` makes other history requests (the history counter differs; the catalog has -1 for both);
+- **a documented bridge rule** (`StringToSymbolImplicitConversionRegressionAlgorithm`, waived): the ticker of an unknown symbol becomes a US equity in the bridge, as in LEAN's Python layer, and a `Base` security in the C# implicit conversion; the C# run has an empty `Base` exposure series.
+
 ## Phase 6 summary
 
 All 344 catalog pairs are ported (347 folders in `tests/parity/` together with the base classes in `_lib/`); the full run `QC_REGRESSION=all QC_JOBS=4 vitest run tests/regression/typescript.test.mjs` — 342 matches of statistics and data counters with C#, 3 skipped (below), 0 failed, ~29 minutes on 4 cores; the control run after closing the Phase 4 gaps (`tests/.runs/ts-full-2.json`) — 343 matches, 2 skipped, 0 failed, 26 minutes. A re-run after translator/prelude changes is mandatory for the whole corpus, not only for the current batch: a new rule (`py.truthy` for managed collections) broke 9 previously green ports until it started checking the type's `isEnumerable`.

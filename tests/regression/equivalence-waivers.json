@@ -1,0 +1,12 @@
+{
+  "_comment": "Checks of tests/regression/equivalence.test.mjs waived per algorithm: { Name: { check: reason } }. Checks: statistics, runtimeStatistics, profitLoss, totalPerformance, orderEvents, orders, charts, chart:<Name>, dataPoints, algorithmHistoryDataPoints, status.",
+  "ExtendedMarketTradingRegressionAlgorithm": {
+    "chart:Portfolio Margin": "the Python twin subscribes SPY with leverage 1, the C# with the default (0 = 2x): the margin chart differs, orders and statistics are the same"
+  },
+  "HistoryAlgorithm": {
+    "algorithmHistoryDataPoints": "the Python twin makes other history requests than the C# (12 calls on other overloads, no AssertHistoryCount checks); the catalog has -1 for both"
+  },
+  "StringToSymbolImplicitConversionRegressionAlgorithm": {
+    "chart:Exposure": "the ticker of an unknown symbol becomes a US equity in the bridge (as in LEAN's Python layer), a Base security in the C# implicit conversion: the C# run has an empty 'Base' exposure series; the order is invalid in both"
+  }
+}

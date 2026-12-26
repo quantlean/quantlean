@@ -15,6 +15,7 @@ JS → C#: `Interop.Call(handle, name, values[], kinds[])`. `values` is marshall
 | kind | value | C# |
 |---|---|---|
 | 0 plain | primitive, `Date`, typed array, `null` | as is (`Date` → `DateTime` with Kind=Unspecified, UTC fields = LEAN wall clock) |
+| 10 date utc | `Date` marked by the bridge as coming from a UTC `DateTime` | `DateTime` with Kind=Utc (see the kind rule below) |
 | 1 handle | number | object from `ObjectRegistry` |
 | 2 type | number | `Type` from `TypeRegistry` (a proxy class passed as a value: `history(TradeBar, …)`) |
 | 3 handle array | `Int32Array` of handles | `HandleArray` → converted to `T[]`/`IEnumerable<T>`/`List<T>` |
@@ -26,7 +27,9 @@ JS → C#: `Interop.Call(handle, name, values[], kinds[])`. `values` is marshall
 
 Functions cannot be passed as `JSObject` in an `Any` array (the runtime throws "JSObject proxy is not supported for function"), so they live in a JS registry and are passed by id; C# calls `[JSImport] invokeCallback(id, args)`.
 
-C# → JS (`Marshal.Encode`): numbers of all types and `decimal` → `double`; enum → number; `DateTime` → `Date` (UTC fields = the algorithm's local time); `string`, `bool`, `byte[]`, `double[]`, `string[]` — as is; `Type` → `Int32Array [3, typeId]`; **any other object** → `Int32Array [1, handle, typeId]`; enumerations of objects (`ToArray`) → `Int32Array [2, h0, t0, h1, t1, …]`. JS decodes the tag from the first element.
+C# → JS (`Marshal.Encode`): numbers of all types and `decimal` → `double`; enum → number; `DateTime` → `Date` (UTC fields = the algorithm's local time; a `DateTime` with Kind=Utc goes as `Int32Array [5, high, low]` of epoch milliseconds and JS marks the `Date` it builds); `string`, `bool`, `byte[]`, `double[]`, `string[]` — as is; `Type` → `Int32Array [3, typeId]`; **any other object** → `Int32Array [1, handle, typeId]`; enumerations of objects (`ToArray`) → `Int32Array [2, h0, t0, h1, t1, …]`. JS decodes the tag from the first element.
+
+**DateTime kind.** LEAN tells a wall-clock time (`Time`, `new DateTime(2013, 10, 7)`, Kind=Unspecified) from an instant (`UtcTime`, an order's `Time`, an order event's `UtcTime`, Kind=Utc) by `DateTime.Kind`, and Newtonsoft serializes them differently (`2013-10-07T13:31:00` vs `…Z`). A JS `Date` has no kind, so the bridge carries it: a `Date` built from a UTC-kind `DateTime` is marked (a symbol property, `UTC_KIND`) and goes back to C# as kind 10 (an argument), as `{"$d": ms, "$utc": 1}` (a dictionary value, a callback result) and is decoded with Kind=Utc; a `Date` made in JS stays Unspecified. Before the rule a port that passed `this.utcTime` into `new SubmitOrderRequest(…)` or `new OrderEvent(…)` produced orders and closed trades whose times serialized without the `Z`, which the equivalence suite (03-testing.md) found on three algorithms; `tests/bridge/fixtures/DateKindAlgorithm.ts` checks the rule.
 
 Hooks and callbacks C# → JS: `[JSImport] invokeMember(instance, "onData", args)` / `invokeCallback(id, args)` with already-encoded arguments; the result is decoded by `Marshal.DecodeJsResult`. The same forms work on the way back (JS result → C#): a `Map`/plain object arrives as `{ $entries: json }`, an instance of a JS class as `{ $duck: obj }`, a mixed array as `{ $tuple: json }`. A duck object returning from C# to JS (`security.settlementModel`) is decoded into the original JS object rather than into a proxy of its managed wrapper (`JsSubclass.TryGetDuckJs`).
 

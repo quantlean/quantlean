@@ -36,6 +36,8 @@ namespace QuantConnect.Node.Bridge
             public const int Duck = 8;
             /// <summary>Float64Array of epoch milliseconds: a JS Date[] → DateTime[] (UTC fields = wall clock, as for a single Date)</summary>
             public const int DateArray = 9;
+            /// <summary>A JS Date that came from a UTC DateTime (the bridge marks it): goes back with DateTimeKind.Utc</summary>
+            public const int DateUtc = 10;
         }
 
         /// <summary>Tags of int[] results sent to JS</summary>
@@ -46,6 +48,8 @@ namespace QuantConnect.Node.Bridge
             public const int Type = 3;
             /// <summary>[ [Json], "json" ]: a dynamic/JSON object (LEAN's Command payload of OnCommand) parsed into a plain JS object</summary>
             public const int Json = 4;
+            /// <summary>[DateUtc, high, low]: a DateTime with DateTimeKind.Utc as epoch milliseconds split in two ints (JS marks the Date it builds)</summary>
+            public const int DateUtc = 5;
         }
 
         /// <summary>Marker for a missing (undefined) JS argument, used to apply default parameter values</summary>
@@ -121,10 +125,13 @@ namespace QuantConnect.Node.Bridge
                     var ms = value as double[] ?? Array.Empty<double>();
                     return ms.Select(m => DateTime.SpecifyKind(DateTimeOffset.FromUnixTimeMilliseconds((long)m).UtcDateTime, DateTimeKind.Unspecified)).ToArray();
                 }
+                case ArgKind.DateUtc:
+                    return value is DateTime utc ? DateTime.SpecifyKind(utc.ToUniversalTime(), DateTimeKind.Utc) : value;
                 default:
                     if (value is DateTime dateTime)
                     {
-                        // JS Date → LEAN wall clock: the instant's UTC fields are the clock values
+                        // JS Date → LEAN wall clock: the instant's UTC fields are the clock values (a Date made in JS is Unspecified,
+                        // like a `new DateTime(y, m, d)`; one that came from a UTC DateTime arrives as ArgKind.DateUtc)
                         return DateTime.SpecifyKind(dateTime.ToUniversalTime(), DateTimeKind.Unspecified);
                     }
                     return value;
@@ -203,7 +210,7 @@ namespace QuantConnect.Node.Bridge
                         var obj = (Newtonsoft.Json.Linq.JObject)token;
                         if (obj.TryGetValue("$h", out var handle)) return ObjectRegistry.Get(handle.ToObject<int>());
                         if (obj.TryGetValue("$t", out var type)) return TypeRegistry.Get(type.ToObject<int>());
-                        if (obj.TryGetValue("$d", out var ms)) return DateTime.SpecifyKind(DateTimeOffset.FromUnixTimeMilliseconds(ms.ToObject<long>()).UtcDateTime, DateTimeKind.Unspecified);
+                        if (obj.TryGetValue("$d", out var ms)) return DateTime.SpecifyKind(DateTimeOffset.FromUnixTimeMilliseconds(ms.ToObject<long>()).UtcDateTime, obj.ContainsKey("$utc") ? DateTimeKind.Utc : DateTimeKind.Unspecified);
                         if (obj.TryGetValue("$entries", out var nested)) return Parse(nested.ToString());
                         return null;
                     }
@@ -259,7 +266,13 @@ namespace QuantConnect.Node.Bridge
                 case char c: return c.ToString();
                 case Enum e: return Convert.ToDouble(e, CultureInfo.InvariantCulture);
                 case DateTime dt:
-                    // LEAN wall clock → JS Date whose UTC fields equal the clock values
+                    // LEAN wall clock → JS Date whose UTC fields equal the clock values; a UTC-kind value (UtcTime, the utcTime of a
+                    // model callback) goes tagged so that the Date keeps the kind when it comes back (order times, trade statistics)
+                    if (dt.Kind == DateTimeKind.Utc)
+                    {
+                        var ms = new DateTimeOffset(dt).ToUnixTimeMilliseconds();
+                        return new[] { Tag.DateUtc, (int)(ms >> 32), unchecked((int)(ms & 0xFFFFFFFF)) };
+                    }
                     return DateTime.SpecifyKind(dt, DateTimeKind.Utc);
                 case byte[] bytes: return bytes;
                 case double[] doubles: return doubles;

@@ -131,8 +131,8 @@ export function parityEntry(name) {
   return fs.existsSync(entry) ? entry : null;
 }
 
-export async function runRegressionCase(entry, { language = 'CSharp', timeoutMs = 25 * 60 * 1000, algorithmLocation } = {}) {
-  const outputDir = path.join(runsRoot, language.toLowerCase(), entry.name);
+export async function runRegressionCase(entry, { language = 'CSharp', timeoutMs = 25 * 60 * 1000, algorithmLocation, outputDir: outputDirOverride } = {}) {
+  const outputDir = outputDirOverride ?? path.join(runsRoot, language.toLowerCase(), entry.name);
   fs.rmSync(outputDir, { recursive: true, force: true });
   fs.mkdirSync(outputDir, { recursive: true });
 

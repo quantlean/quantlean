@@ -332,3 +332,12 @@ Request: "what can be done honestly for the algorithms rejected for data: synthe
 ## Addendum: `npx quantlean create-project` after `npx quantlean init`
 
 Report: without a global install, `npx quantlean init` works but `npx quantlean create-project "Example"` fails with `sh: quantlean: command not found`. Cause: `init` links `node_modules/quantlean` for the typings, npx then treats the package as installed in the workspace and runs `node_modules/.bin/quantlean`, which did not exist, falling back to the shell. Fix: `linkPackageForTypes` also creates the bin entries `npm install` would (`.bin/quantlean` symlink on POSIX, `.cmd`/`.ps1` shims on Windows), and re-creates them when the link already exists; `tests/cli/cli.test.mjs` runs the linked executable.
+
+## Addendum: C# / TypeScript equivalence suite ([08-parity-corpus.md](08-parity-corpus.md#c--typescript-equivalence-beyond-the-statistics))
+
+Request: after the bug found by the synthetic-data set, "what else can we test to find bugs?" — seven blocks were agreed; this is the first: a diff of the order events and logs of the C# run against the TypeScript port.
+
+1. **Suite** `tests/regression/equivalence.test.mjs` + `tests/regression/equivalence.mjs`: both languages run per algorithm into `tests/.runs/equivalence/<Name>/{csharp,typescript}` (`runRegressionCase` takes an `outputDir`); asserted: statistics, runtime statistics, profit/loss, trade statistics without the trade GUIDs, the order-event sequence without the message, orders without the tag, the engine charts point by point, data/history counters, status; reported in `equivalence.json` and `log.diff`: tags, messages, custom charts, log line counts per timestamp and log texts (numbers to 6 digits). Wall-clock lines (`Launching analysis`, `completed in`, `warm-up request N%`) are skipped. Numbers compare with a 1e-9 tolerance. `equivalence-waivers.json` waives a check per algorithm with a reason that goes to the report.
+2. **Result of the first full run**: 371/382 equal; the 10 differences are classified in 08-parity-corpus.md. **Bridge bug found**: `DateTime.Kind` was lost through a JS `Date` (UTC instants came back as wall clock), so orders built by a port from `this.utcTime` serialized without the `Z`; fixed on both sides of the bridge (kind 10 / tag 5 / `$utc`), `tests/bridge/fixtures/DateKindAlgorithm.ts` covers it (06-bridge.md).
+3. **CI**: six `equivalence-N` shards in the test matrix (`QC_SHARD=i/6`); the full suite takes 30 minutes on 4 cores.
+
