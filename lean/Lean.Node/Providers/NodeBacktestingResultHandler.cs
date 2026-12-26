@@ -55,7 +55,7 @@ namespace QuantConnect.Node.Providers
                 var elapsed = now - _startedAt;
                 var equity = algorithm.Portfolio?.TotalPortfolioValue ?? 0;
                 var orders = algorithm.Transactions?.OrdersCount ?? 0;
-                Log.Trace($"Backtest step{(final ? " (final)" : "")}: algorithm time {time:yyyy-MM-dd HH:mm:ss}, {progress:P0} of {start:yyyy-MM-dd}..{end:yyyy-MM-dd}, equity {equity:F2}, orders {orders}, securities {algorithm.Securities?.Count ?? 0}, loop iterations {_calls}, elapsed {elapsed.TotalSeconds:F1} s");
+                Log.Trace($"Backtest step{(final ? " (final)" : "")}: algorithm time {time:yyyy-MM-dd HH:mm:ss}, {Math.Round(progress * 100)}% of {start:yyyy-MM-dd}..{end:yyyy-MM-dd}, equity {equity:F2}, orders {orders}, securities {algorithm.Securities?.Count ?? 0}, loop iterations {_calls}, elapsed {elapsed.TotalSeconds:F1} s");
             }
             catch (Exception err)
             {

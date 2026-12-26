@@ -341,3 +341,9 @@ Request: after the bug found by the synthetic-data set, "what else can we test t
 2. **Result of the first full run**: 371/382 equal; the 10 differences are classified in 08-parity-corpus.md. **Bridge bug found**: `DateTime.Kind` was lost through a JS `Date` (UTC instants came back as wall clock), so orders built by a port from `this.utcTime` serialized without the `Z`; fixed on both sides of the bridge (kind 10 / tag 5 / `$utc`), `tests/bridge/fixtures/DateKindAlgorithm.ts` covers it (06-bridge.md).
 3. **CI**: six `equivalence-N` shards in the test matrix (`QC_SHARD=i/6`); the full suite takes 30 minutes on 4 cores.
 
+## Addendum: CLI environment matrix (block 2 of the bug hunt)
+
+1. **Local tests** `tests/cli/environment.test.mjs`: paths with spaces and non-ASCII letters (workspace, project, `--output`), the backtest under five time zone / locale combinations compared artifact by artifact with the UTC run, the Windows bin shims (`linkBin(dir, platform)`) and the POSIX link. **Found**: the wasm runtime formatted engine messages in the host locale (`de_DE`: `completed in 1,28 seconds ... 3.943 data points`); `Runtime.Initialize` fixes the invariant culture (07-cli.md, "Host independence").
+2. **Distribution test**: the `npx` scenario without any install (the tarball from the npm cache, then the bin entries `init` creates), and the `-g` scenario on Windows (`<prefix>/quantlean.cmd`, a clean `PATH` without symlinks).
+3. **CI** `test-os`: `windows-latest` and `macos-latest` × cli, bridge, live, dist, examples, regression smoke; bash steps, `core.autocrlf=false` before the checkout and in `scripts/apply-patches.mjs` (LF patches and data files); `workflow_dispatch` with `os_only` to iterate on that job alone (12-distribution.md). `tsc` is run through node in the tests (`node_modules/.bin/tsc` is a shell script, a `.cmd` on Windows).
+

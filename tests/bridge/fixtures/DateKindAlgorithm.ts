@@ -4,7 +4,7 @@
 
 export class DateKindAlgorithm extends QCAlgorithm {
   private lines: string[] = [];
-  private spy!: Symbol;
+  private spy!: QCSymbol;
 
   kindOf(d: Date): string {
     const json: string = Extensions.serializeJsonToString(d);

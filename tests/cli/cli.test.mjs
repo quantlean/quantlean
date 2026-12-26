@@ -11,7 +11,7 @@ import { describe, test, expect, beforeAll, afterAll } from 'vitest';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const bin = path.join(repoRoot, 'bin', 'quantlean.mjs');
-const tsc = path.join(repoRoot, 'node_modules', '.bin', 'tsc');
+const tsc = path.join(repoRoot, 'node_modules', 'typescript', 'bin', 'tsc'); // through node: node_modules/.bin/tsc is a shell script (a .cmd on Windows)
 
 let workspace;
 let home;
@@ -71,7 +71,7 @@ describe('quantlean CLI', () => {
     expect(fs.readFileSync(path.join(dir, 'main.ts'), 'utf8')).toMatch(/^export class MyProject extends QCAlgorithm/m);
     expect(fs.readFileSync(path.join(dir, 'main.ts'), 'utf8')).not.toMatch(/^import /m);
     expect(qc(['create-project', 'My Project']).stderr).toMatch(/already exists/);
-    const t = spawnSync(tsc, ['-p', 'tsconfig.json'], { cwd: dir, encoding: 'utf8' });
+    const t = spawnSync(process.execPath, [tsc, '-p', 'tsconfig.json'], { cwd: dir, encoding: 'utf8' });
     expect(t.status, t.stdout + t.stderr).toBe(0);
   });
 

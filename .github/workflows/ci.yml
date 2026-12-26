@@ -10,6 +10,11 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      os_only:
+        description: 'Run only the Windows/macOS job (the runtime is still built)'
+        type: boolean
+        default: false
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -83,6 +88,7 @@ jobs:
   test:
     name: Tests (${{ matrix.suite.name }})
     needs: build
+    if: ${{ !inputs.os_only }}
     runs-on: ubuntu-latest
     timeout-minutes: 320   # GitHub caps a job at 360 minutes on every plan
     strategy:
@@ -152,9 +158,73 @@ jobs:
           path: tests/.runs/junit.xml
           if-no-files-found: ignore
 
+  # The CLI, the engine host and the live loop on the other operating systems users install the package on: the fast suites
+  # and a smoke of both regression corpora. Every step runs in bash (Git Bash on Windows) so the commands are the same.
+  test-os:
+    name: ${{ matrix.os }} (${{ matrix.suite.name }})
+    needs: build
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+        suite:
+          - { name: cli, command: 'npx vitest run tests/cli' }
+          - { name: bridge, command: 'npx vitest run tests/bridge tests/typings tests/optimizer' }
+          - { name: live, command: 'npx vitest run tests/live' }
+          - { name: dist, command: 'npx vitest run tests/dist' }
+          - { name: examples, command: 'npx vitest run tests/examples', network: '1' }
+          - { name: regression-smoke, command: 'npx vitest run tests/regression/csharp.test.mjs tests/regression/typescript.test.mjs', regression: 'BasicTemplateAlgorithm,BasicTemplateFrameworkAlgorithm,BasicTemplateOptionsAlgorithm,BasicTemplateFuturesAlgorithm,BasicTemplateCryptoAlgorithm,BasicTemplateForexAlgorithm,BasicTemplateIndexAlgorithm,CustomDataRegressionAlgorithm' }
+    defaults:
+      run:
+        shell: bash
+    steps:
+      # the patches and LEAN's data files are LF; a Windows git converts text files unless told not to
+      - run: git config --global core.autocrlf false
+
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Restore the LEAN sources (the data folder of the tests)
+        id: upstream
+        uses: actions/cache@v4
+        with:
+          path: lean/upstream
+          key: lean-upstream-${{ runner.os }}-${{ hashFiles('lean/patches/UPSTREAM', 'lean/patches/*.patch') }}
+
+      - name: Clone LEAN and apply the patches
+        if: steps.upstream.outputs.cache-hit != 'true'
+        run: node scripts/apply-patches.mjs
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: runtime
+          path: runtime
+
+      - name: ${{ matrix.suite.name }}
+        run: ${{ matrix.suite.command }}
+        env:
+          CI: 'true'
+          QC_EXAMPLES_NETWORK: ${{ matrix.suite.network }}
+          QC_REGRESSION: ${{ matrix.suite.regression }}
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-results-${{ matrix.os }}-${{ matrix.suite.name }}
+          path: tests/.runs/junit.xml
+          if-no-files-found: ignore
+
   publish:
     name: Publish to npm (version tags)
-    needs: [build, test]
+    needs: [build, test, test-os]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     timeout-minutes: 15

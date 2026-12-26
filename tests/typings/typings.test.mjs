@@ -23,10 +23,10 @@ describe('typings', () => {
   }, 120_000);
 
   it('types/globals.d.ts compiles under strict TypeScript together with the parity ports', () => {
-    const tsc = path.join(repoRoot, 'node_modules', '.bin', 'tsc');
+    const tsc = path.join(repoRoot, 'node_modules', 'typescript', 'bin', 'tsc'); // through node: .bin/tsc is a shell script (a .cmd on Windows)
     let output = '';
     try {
-      output = execFileSync(tsc, ['-p', path.join(repoRoot, 'tsconfig.json')], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+      output = execFileSync(process.execPath, [tsc, '-p', path.join(repoRoot, 'tsconfig.json')], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
     } catch (e) {
       output = (e.stdout ?? '') + (e.stderr ?? '');
       throw new Error(`tsc failed:\n${output.split('\n').slice(0, 40).join('\n')}`);

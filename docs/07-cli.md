@@ -70,6 +70,10 @@ A port of the `@backtest-kit/cli` loader to the LEAN domain:
 
 The engine (`lib/engine/job.mjs`) calls `bindJsAlgorithm` → `installGlobals` → ClientLoader → `interop.CreateAlgorithm(instance)`; the TS ports of the regression harness (`tests/regression/typescript.test.mjs`) take the same path, so the loader is covered by the parity tests as well.
 
+## Host independence
+
+The engine's output must not depend on the machine: `Runtime.Initialize` (wasm host) fixes `CultureInfo.InvariantCulture` for the current and the default thread cultures, because the .NET runtime in wasm takes the host locale from Node's ICU (`LANG`/`LC_ALL`, the Windows user locale) and engine messages formatted with the current culture then read `completed in 1,28 seconds ... 3.943 data points`. Times cross the bridge as UTC fields (06-bridge.md), so `TZ` changes nothing in the results; the wall-clock stamps of the CLI log and the `backtests/<timestamp>` folder names are local time on purpose. Paths with spaces and non-ASCII letters are passed as arguments, never through a shell. `tests/cli/environment.test.mjs` checks all of this (03-testing.md).
+
 ## Debugging (`--debug inspector`)
 
 The inspector of a worker thread (`worker_threads` + `execArgv: ['--inspect-brk']`) is not reachable from outside the process — Node does not publish a port for a worker. So in debug mode the engine runs not in a worker but in a child process (`child_process.fork(lib/engine/process-host.mjs, …, { execArgv: ['--inspect-brk=9229'] })`), with the same message protocol (`lib/engine/job.mjs`). The process waits for a debugger to attach before the first line; VS Code (`.vscode/launch.json`, attach 9229) sets breakpoints in `main.ts` via the source map. The CLI kills the child process on SIGINT/SIGTERM and on exit, so that a host stuck on `--inspect-brk` does not hold the port.

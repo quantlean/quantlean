@@ -24,6 +24,13 @@ namespace QuantConnect.Node.Bridge
         /// </summary>
         public static void Initialize(string configPath)
         {
+            // the host's locale (LANG/LC_ALL on Linux and macOS, the user locale on Windows) reaches the wasm runtime through
+            // Node's ICU; LEAN's own formatting is invariant where it matters, but engine messages formatted with the current
+            // culture ("completed in 1,28 seconds ... 3.943 data points" under de_DE) must not depend on the machine
+            System.Globalization.CultureInfo.DefaultThreadCurrentCulture = System.Globalization.CultureInfo.InvariantCulture;
+            System.Globalization.CultureInfo.DefaultThreadCurrentUICulture = System.Globalization.CultureInfo.InvariantCulture;
+            System.Globalization.CultureInfo.CurrentCulture = System.Globalization.CultureInfo.InvariantCulture;
+            System.Globalization.CultureInfo.CurrentUICulture = System.Globalization.CultureInfo.InvariantCulture;
             Log.LogHandler = new NodeLogHandler();
             // LEAN's synchronous HTTP (signal exports, DownloadData, REST transport) goes through the host: see NodeHttpHandler
             QuantConnect.Util.HttpClientFactory.HandlerFactory ??= () => new Providers.NodeHttpHandler();
