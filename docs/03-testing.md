@@ -59,9 +59,11 @@ For regression algorithms without an `IRegressionAlgorithmDefinition` the expect
 node scripts/native-reference.mjs --prepare                 # clean worktree of lean/upstream HEAD in .cache/lean-clean + dotnet build of the Launcher
 node scripts/native-reference.mjs --keep-rejected --jobs 2  # every candidate (a .cs + .py pair outside the catalog), 2 runs each
 node scripts/native-reference.mjs Name1 Name2               # rerun some; the result merges into the file
+node scripts/native-reference.mjs --synthetic               # tests/regression/synthetic-data.json: generate the data (clean ToolBox), run its algorithms
+node scripts/native-reference.mjs --synthetic Name1         # rerun one of them on the synthetic folder
 ```
 
-Options: `--lean DIR` (another LEAN checkout), `--runs N` (default 2), `--jobs N`, `--out FILE`. The output `tests/regression/native-reference.json` is appended to the catalog by `loadCatalog()` (`reference: 'native'`, test titles `[native reference]`), so `QC_REGRESSION=all`, the shards and `QC_REGRESSION=Name` cover these algorithms like any other; the acceptance rules and the accepted/rejected lists are in [08-parity-corpus.md](08-parity-corpus.md). The per-run kill timeout is 10 minutes (an algorithm that reaches the network can hang).
+Options: `--lean DIR` (another LEAN checkout), `--runs N` (default 2), `--jobs N`, `--out FILE`. `--synthetic` reads `tests/regression/synthetic-data.json` (jobs, seed, auxiliary files, algorithms, exclusions), generates each job whose marker in `tests/regression/synthetic-data/.generated/` does not match the spec, and writes entries with `dataFolder` + `synthetic: true`; the harness runs those on that folder ([08-parity-corpus.md](08-parity-corpus.md#synthetic-data-for-the-pairs-rejected-for-missing-data)). The output `tests/regression/native-reference.json` is appended to the catalog by `loadCatalog()` (`reference: 'native'`, test titles `[native reference]`), so `QC_REGRESSION=all`, the shards and `QC_REGRESSION=Name` cover these algorithms like any other; the acceptance rules and the accepted/rejected lists are in [08-parity-corpus.md](08-parity-corpus.md). The per-run kill timeout is 10 minutes (an algorithm that reaches the network can hang).
 
 ## A stable runtime for long runs
 

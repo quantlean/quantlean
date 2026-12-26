@@ -1,0 +1,23 @@
+{
+ "seed": 20261226,
+ "lean": "b07eecfc0dfcb1cf375acface16fa080288327cb",
+ "id": "forex-minute-2013",
+ "securityType": "Forex",
+ "market": "oanda",
+ "tickers": [
+  "EURUSD",
+  "GBPUSD",
+  "USDJPY",
+  "AUDUSD",
+  "NZDUSD",
+  "USDCAD",
+  "USDCHF",
+  "USDNOK",
+  "USDSEK"
+ ],
+ "resolution": "Minute",
+ "start": "20130923",
+ "end": "20131013",
+ "dataDensity": "Sparse",
+ "ipoPercentage": 0
+}

@@ -148,7 +148,9 @@ export async function runRegressionCase(entry, { language = 'CSharp', timeoutMs 
   };
   // Launcher/config.json ships sample parameters ("ema-fast": 10, "ema-slow": 20) which ParameterizedAlgorithm relies on
   const parameters = { 'ema-fast': 10, 'ema-slow': 20 };
-  const config = buildEngineConfig({ dataFolder, outputDir, cacheDir, algorithmTypeName: entry.name, algorithmLocation, parameters, overrides });
+  // a native-reference entry computed on generated data names its folder (relative to the repository)
+  const entryDataFolder = entry.dataFolder ? path.join(repoRoot, entry.dataFolder) : dataFolder;
+  const config = buildEngineConfig({ dataFolder: entryDataFolder, outputDir, cacheDir, algorithmTypeName: entry.name, algorithmLocation, parameters, overrides });
   enterLeanTestsWorkingDirectory();
 
   const log = [];

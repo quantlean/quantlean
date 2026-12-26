@@ -1,0 +1,15 @@
+{
+ "seed": 20261226,
+ "lean": "b07eecfc0dfcb1cf375acface16fa080288327cb",
+ "id": "es-future-201312",
+ "securityType": "Future",
+ "market": "cme",
+ "tickers": [
+  "ES"
+ ],
+ "resolution": "Minute",
+ "dataDensity": "Sparse",
+ "ipoPercentage": 0,
+ "start": "20131001",
+ "end": "20131221"
+}

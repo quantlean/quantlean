@@ -1,0 +1,15 @@
+{
+ "seed": 3,
+ "lean": "b07eecfc0dfcb1cf375acface16fa080288327cb",
+ "id": "es-future-201603",
+ "securityType": "Future",
+ "market": "cme",
+ "tickers": [
+  "ES"
+ ],
+ "resolution": "Minute",
+ "dataDensity": "Sparse",
+ "ipoPercentage": 0,
+ "start": "20151001",
+ "end": "20160319"
+}
