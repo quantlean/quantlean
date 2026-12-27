@@ -1124,4 +1124,13 @@ describe('strategies written by a user', () => {
     expect(r.lines.some((l) => l === 'this.log from initialize')).toBe(true); // the log file, without the time stamp
     expect(r.errors.some((l) => /this\.error from initialize/.test(l))).toBe(true);
   }, 180_000);
+  test('second resolution workbench: a day of SPY seconds next to minute IBM, a 15-second consolidator, a 30-second schedule, a fill at second resolution', async () => {
+    const r = await runStrategy('SecondResolutionWorkbench');
+    ok(r);
+    // a two-minute warm-up by span before Monday midnight finds no data: the indicator starts cold at 09:30:01
+    expect(r.find(/^first /)).toBe('first 09:30:01 smaReady=false samples=1 secondBar=1s 09:30:00-09:30:01');
+    expect(r.find(/^fill /)).toBe('fill ordered 10:00:00 filled 14:00:00Z at 145.015173352 spyPrice=145.015173352 status=Filled');
+    // 23400 second slices; the minute symbol is filled forward into every one of them; every(30s) runs from midnight to the close
+    expect(r.find(/^end /)).toBe('end {"slices":23400,"spy":23400,"spyQuotes":23400,"ibm":23400,"ibmFillForward":23010,"consolidated":1560,"scheduled":1921,"warmup":0} sma=144.8405');
+  }, 180_000);
 });
