@@ -936,4 +936,13 @@ describe('strategies written by a user', () => {
     expect(r.find(/^debug from a timer/)).toBe('debug from a timer at 2013-10-07T16:00:00.000Z');
     expect(r.lines).toContain('log from an async method');
   }, 180_000);
+  test('long run workbench: twenty years of daily bars for three symbols, indicators, weekly rebalancing, charts; the handles of a day do not pile up', async () => {
+    const started = Date.now();
+    const r = await runStrategy('LongRunWorkbench');
+    ok(r);
+    expect(r.find(/^end slices=/)).toBe('end slices=5589 rebalances=1096 orders=1656 equity=3669010 window=30 warmedUp=true');
+    expect(r.summary.createdProxies).toBeGreaterThan(30_000);
+    expect(r.summary.liveHandles).toBeLessThan(1_000);
+    console.log(`long run: ${((Date.now() - started) / 1000).toFixed(1)} s, ${r.summary.createdProxies} proxies created, ${r.summary.liveHandles} live at the end`);
+  }, 600_000);
 });
