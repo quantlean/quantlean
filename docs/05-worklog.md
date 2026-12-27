@@ -528,3 +528,7 @@ Done on the back of the numbers: **binding metadata is read once per method.** `
 ## Addendum: round 18 (optional and positional arguments)
 
 `OptionalsWorkbench` (52 fixtures): `undefined` in the middle of a call takes the default and the arguments after it apply; `null` is accepted for a nullable (`Resolution?`) and refused for a `bool`; `params` arrays work spread and as one array (`dateRules.on(d1, d2)`, `dateRules.every([Monday])`); `history()` with every flag up to the contract depth offset; `consolidate()` with a tick type, a calendar and a resolution; `setHoldings()` with target arrays, `PortfolioTarget.percent`, tags in their place (the tag is the fourth argument, after `asynchronous`: a string in the third place is refused, which the typings show as well). No bug.
+
+## Addendum: round 19 (intraday custom data, a default export)
+
+`IntradayCustomDataWorkbench` (54 fixtures with `DefaultExportWorkbench`): minute rows of a user's own CSV from the object store through two `JsData` types, one setting only `time` (LEAN takes it as the end time, so the row arrives at that minute with the SPY bar) and one setting `endTime` a minute later (arrives then, also after the close), `defaultResolution` Minute, `supportedResolutions`, `isSparseData`; custom data is not filled forward by default (LEAN's `AddData` default). `DefaultExportWorkbench`: the strategy as the module's default export, as the loader documents. No bug in either.

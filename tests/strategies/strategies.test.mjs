@@ -975,4 +975,19 @@ describe('strategies written by a user', () => {
     expect(r.find(/^fired /)).toBe('fired array 2013-10-07|everyArray 2013-10-07|dates 2013-10-08|every 2013-10-08|dates 2013-10-09|every 2013-10-09');
     expect(r.find(/^end consolidated /)).toBe('end consolidated trade=21 quote=21 weekly=0 orders=6');
   }, 180_000);
+  test('intraday custom data workbench: minute rows from the object store, time against endTime, dense and sparse, when each row reaches onData', async () => {
+    const r = await runStrategy('IntradayCustomDataWorkbench');
+    ok(r);
+    expect(r.find(/^subscriptions /)).toBe('subscriptions pulse=Minute fillForward=false spanSparse=true'); // custom data is not filled forward by default
+    // a row that sets only `time` is delivered at that time (its end time is the time); one that sets endTime a minute later arrives then
+    expect(r.find(/^pulse rows /)).toBe('pulse rows 09:31 level=1 time=09:31 end=09:31 spyHere=true | 09:32 level=2 time=09:32 end=09:32 spyHere=true | 10:00 level=3 time=10:00 end=10:00 spyHere=true | 15:59 level=4 time=15:59 end=15:59 spyHere=true | 16:00 level=5 time=16:00 end=16:00 spyHere=true');
+    expect(r.find(/^span rows /)).toBe('span rows 09:32 level=1 time=09:31 end=09:32 | 09:33 level=2 time=09:32 end=09:33 | 10:01 level=3 time=10:00 end=10:01 | 16:00 level=4 time=15:59 end=16:00 | 16:01 level=5 time=16:00 end=16:01');
+    expect(r.find(/^end slicesWithPulse=/)).toBe('end slicesWithPulse=5 fillForwarded=0 pulsePrice=5 spanPrice=5');
+  }, 180_000);
+
+  test('default export workbench: the strategy class as the module default export', async () => {
+    const r = await runStrategy('DefaultExportWorkbench');
+    ok(r);
+    expect(r.find(/^end bars=/)).toBe('end bars=7 class=DefaultExportWorkbench');
+  }, 180_000);
 });
