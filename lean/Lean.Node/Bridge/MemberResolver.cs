@@ -37,7 +37,17 @@ namespace QuantConnect.Node.Bridge
             public bool IsEmpty => Methods.Length == 0 && Property == null && Field == null && Event == null && Indexers.Length == 0;
         }
 
-        private static readonly Dictionary<(Type, string, bool), MemberGroup> Cache = new();
+        // Type and MethodBase keys compare by reference: runtime Type objects are canonical, and Mono's Type.Equals/GetHashCode go
+        // through metadata comparisons (mono_metadata_type_equal) that showed up in the profile of every bridge call
+        private static readonly Dictionary<Type, Dictionary<string, MemberGroup>> InstanceCache = new(ReferenceEqualityComparer.Instance);
+        private static readonly Dictionary<Type, Dictionary<string, MemberGroup>> StaticCache = new(ReferenceEqualityComparer.Instance);
+
+        private static Dictionary<string, MemberGroup> CacheFor(Type type, bool isStatic)
+        {
+            var cache = isStatic ? StaticCache : InstanceCache;
+            if (!cache.TryGetValue(type, out var byName)) cache[type] = byName = new Dictionary<string, MemberGroup>(StringComparer.Ordinal);
+            return byName;
+        }
 
         /// <summary>When true every rejected overload candidate is logged (debug level) with the reason, and the overload bound</summary>
         public static bool Trace { get; set; }
@@ -137,8 +147,8 @@ namespace QuantConnect.Node.Bridge
 
         private static MemberGroup Resolve(Type type, string jsName, bool isStatic)
         {
-            var key = (type, jsName, isStatic);
-            if (Cache.TryGetValue(key, out var cached)) return cached;
+            var byName = CacheFor(type, isStatic);
+            if (byName.TryGetValue(jsName, out var cached)) return cached;
 
             var flags = BindingFlags.Public | BindingFlags.FlattenHierarchy | (isStatic ? BindingFlags.Static : BindingFlags.Instance);
             var candidates = new List<string> { ToPascal(jsName) };
@@ -175,12 +185,12 @@ namespace QuantConnect.Node.Bridge
             {
                 group.Indexers = Indexers(type);
             }
-            Cache[key] = group;
+            byName[jsName] = group;
             return group;
         }
 
         /// <summary>`a == b` through a user defined operator == of either type, converting the other operand implicitly</summary>
-        private static readonly Dictionary<Type, MethodInfo> NumericConversions = new();
+        private static readonly Dictionary<Type, MethodInfo> NumericConversions = new(ReferenceEqualityComparer.Instance);
 
         /// <summary>op_Implicit of the instance's type (or a base) to decimal/double/float/long/int, applied; null when there is none</summary>
         public static double? ImplicitToNumber(object instance)
@@ -289,7 +299,7 @@ namespace QuantConnect.Node.Bridge
             }
         }
 
-        private static readonly Dictionary<Type, PropertyInfo[]> IndexerCache = new();
+        private static readonly Dictionary<Type, PropertyInfo[]> IndexerCache = new(ReferenceEqualityComparer.Instance);
 
         private static PropertyInfo[] Indexers(Type type)
         {
@@ -548,7 +558,7 @@ namespace QuantConnect.Node.Bridge
             public int TieBreak;
         }
 
-        private static readonly Dictionary<MethodBase, Shape> Shapes = new();
+        private static readonly Dictionary<MethodBase, Shape> Shapes = new(ReferenceEqualityComparer.Instance);
 
         private static Shape ShapeOf(MethodBase method)
         {

@@ -90,7 +90,7 @@ namespace QuantConnect.Node.Bridge
         private void Action5<T1, T2, T3, T4, T5>(T1 a, T2 b, T3 c, T4 d, T5 e) => Invoke(a, b, c, d, e);
         private void Action6<T1, T2, T3, T4, T5, T6>(T1 a, T2 b, T3 c, T4 d, T5 e, T6 f) => Invoke(a, b, c, d, e, f);
 
-        private static readonly Dictionary<Type, MethodInfo> WhereContainsCache = new();
+        private static readonly Dictionary<Type, MethodInfo> WhereContainsCache = new(ReferenceEqualityComparer.Instance);
 
         /// <summary>
         /// `WhereContains(List&lt;Symbol&gt;)` of a filter universe: an instance method, or an extension method in a static class of the

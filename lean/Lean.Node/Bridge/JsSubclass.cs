@@ -34,7 +34,7 @@ namespace QuantConnect.Node.Bridge
 
         private static readonly ConditionalWeakTable<object, Binding> Bindings = new();
         private static readonly Dictionary<int, Type> ByClassId = new();
-        private static readonly Dictionary<Type, int> ClassIdByType = new();
+        private static readonly Dictionary<Type, int> ClassIdByType = new(ReferenceEqualityComparer.Instance);
         private static readonly ModuleBuilder Module = AssemblyBuilder
             .DefineDynamicAssembly(new AssemblyName("QuantConnect.Node.JsSubclasses"), AssemblyBuilderAccess.Run)
             .DefineDynamicModule("JsSubclasses");
