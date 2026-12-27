@@ -708,4 +708,84 @@ describe('strategies written by a user', () => {
     expect(r.find(/^roundTrip /)).toBe('roundTrip equals=true dayOfWeek=Monday managedDayOfWeek=Tuesday');
     expect(r.find(/^strings /)).toBe('strings ok:5 ok:5');
   }, 180_000);
+  test('model errors workbench: a throw inside a fee model, an alpha model, a data reader, a universe selector, a security initializer, a benchmark', async () => {
+    const checks = {
+      // the fee model is first called by the buying power check: the transaction handler catches the throw, reports it as an
+      // error and invalidates the order; the algorithm goes on
+      fee: { completes: true, errors: [/^Order Error: id: 1, Error executing margin models: Error: boom in fee model/], end: 'end site=fee rows=none invested=false' },
+      alpha: { completes: false, runtime: [/^Runtime Error: Error: boom in alpha model/, /ExplodingAlpha\.update \(.*ModelErrorsWorkbench\.ts:17:11\)/] },
+      // one bad row stops the backtest (LEAN's ReaderErrorDetected is a runtime error), naming the line and the TypeScript location
+      reader: { completes: false, runtime: [/Error invoking ROWS\.RowData data reader\. Line: 2013-10-07,bad Error: Error: boom in reader at 2013-10-07/, /RowData\.reader \(.*ModelErrorsWorkbench\.ts:27:32\)/] },
+      // the synchronizer catches the selector and sets the runtime error; the loop ends and OnEndOfAlgorithm still runs
+      selector: { completes: false, runtime: [/^Runtime Error: Error: boom in universe selector/, /ModelErrorsWorkbench\.ts:56:13/], end: 'end site=selector rows=none invested=false' },
+      initializer: { completes: false, runtime: [/^During the algorithm initialization, the following exception has occurred: Error: boom in security initializer for SPY/, /ModelErrorsWorkbench\.ts:47:13/] },
+      benchmark: { completes: false, runtime: [/^Runtime Error: Error: boom in benchmark/, /ModelErrorsWorkbench\.ts:53:13/] },
+    };
+    for (const [site, expected] of Object.entries(checks)) {
+      const r = await runStrategy('ModelErrorsWorkbench', { throwIn: site });
+      if (expected.completes) {
+        ok(r);
+        for (const p of expected.errors) expect(r.errors.find((e) => p.test(e)), `${site}: ${r.errors.join(' | ')}`).toBeDefined();
+      } else {
+        expect(r.runtimeError, site).not.toBeNull();
+        expect(r.summary.hasRuntimeError, site).toBe(true);
+        const message = String(r.runtimeError.Message).replace(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} /, '');
+        for (const p of expected.runtime) expect(message, `${site}: ${message}`).toMatch(p);
+      }
+      if (expected.end) expect(r.find(/^end site=/), site).toBe(expected.end);
+      else expect(r.find(/^end site=/), site).toBeUndefined();
+    }
+    const r = await runStrategy('ModelErrorsWorkbench', { throwIn: 'none' });
+    ok(r);
+    expect(r.find(/^end site=/)).toBe('end site=none rows=none invested=true');
+  }, 600_000);
+
+  test('symbols workbench: creating, parsing and comparing symbols, identity against equality, JS and API collections', async () => {
+    const r = await runStrategy('SymbolsWorkbench');
+    ok(r);
+    const checks = Object.fromEntries(r.all(/^check /).map((l) => { const m = /^check (\w+)=(.*)$/.exec(l); return [m[1], m[2]]; }));
+    expect(checks).toMatchObject({
+      equity: 'SPY|SPY R735QTJ8XC9X|Equity|usa|1998-01-02',
+      createdEqualsSubscribed: 'true:false:true:true', // equal by value, a different proxy
+      parsed: 'ok:SPY|true|true',
+      option: 'SPY   140118C00170000|Option|Call|170|2014-01-18|American|underlying=SPY|hasUnderlying=true|canonical=false',
+      canonicalOption: '?SPY|true|1899-12-30|true',
+      future: 'ES20Z13|ES|cme|2013-12-20|canonical=false',
+      crypto: 'BTCUSD|coinbase|Crypto',
+      strings: 'SPY|SPY|{"value":"SPY","id":"SPY R735QTJ8XC9X","permtick":"SPY"}|16',
+      bySid: 'ok:SPY', byTicker: 'ok:SPY', containsKeyString: 'true:false',
+      // a JS Map or Set keyed by symbol proxies works by identity: key by symbol.id.toString() to compare by value
+      mapKeys: 'proxy:true/false string:true', setSize: '3',
+      apiLookup: 'true:true:SPY', comparison: 'true:0:true', empty: 'true:NONE:true',
+    });
+    expect(checks.fromString).toMatch(/^error:Symbol must not contain the characters '\|' or ' '/); // a SID string is not a ticker
+    // a getter that throws surfaces LEAN's own message (StrikePrice of an equity identifier), not reflection's wrapper
+    expect(checks.sidFields).toBe('true:error:StrikePrice is only defined for SecurityType.Option, SecurityType.FutureOption, and SecurityType.IndexOption:error:OptionRight is only defined for SecurityType.Option, SecurityType.FutureOption, and SecurityType.IndexOption');
+    expect(checks.sidFields).not.toContain('target of an invocation');
+  }, 180_000);
+
+  test('brokerage models workbench: LEAN models by name, a TypeScript brokerage model refusing orders and updates, message handlers', async () => {
+    const r = await runStrategy('BrokerageModelsWorkbench');
+    ok(r);
+    const checks = Object.fromEntries(r.all(/^check /).map((l) => { const m = /^check (\w+)=(.*)$/.exec(l); return [m[1], m[2]]; }));
+    expect(checks).toMatchObject({
+      ib: 'InteractiveBrokersBrokerageModel|InteractiveBrokersFeeModel|Margin|leverage=2|freeBuyingPower=0',
+      ibMoc: 'ok:true:none',
+      custom: 'StrictBrokerageModel|ConstantFeeModel|handler=CountingMessageHandler',
+      ibmFee: 'ConstantFeeModel', // a security added after the model goes through the model's fee model
+      small: 'Filled:fee=2.5',
+      large: 'Invalid:BrokerageModelRefusedToSubmitOrder:BrokerageModel declared unable to submit order: [2] Warning - Code: TooLarge - orders over 100 shares are refused (150)',
+      updateImmediate: 'false:None', // update() returns before the handler processes the request
+      cancelImmediate: 'false:None:null',
+      updateProcessed: 'true:BrokerageModelRefusedToUpdateOrder:OrderID: 3 Warning - Code: NoUpdates - this brokerage does not update orders:quantity=10:status=Canceled',
+      cancelProcessed: 'false:None:null', // the cancel after the refused update went through
+      seen: 'SPY:50|SPY:150|SPY:10',
+      defaultHandler: 'DefaultBrokerageMessageHandler',
+      handlerMessages: 'Information:Manual',
+    });
+    expect(checks.coinbase).toMatch(/^ok:CoinbaseBrokerageModel:false:NotSupported:The CoinbaseBrokerageModel does not support Equity security/);
+    expect(r.errors).toContain('BrokerageModel declared unable to submit order: [2] Warning - Code: TooLarge - orders over 100 shares are refused (150)');
+    expect(r.errors).toContain('Brokerage Warning: a warning through the default handler');
+    expect(r.errors).toContain('OrderID: 3 Warning - Code: NoUpdates - this brokerage does not update orders');
+  }, 180_000);
 });

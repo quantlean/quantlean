@@ -337,7 +337,7 @@ namespace QuantConnect.Node.Bridge
 
             if (group.Property != null && args.Length == 0)
             {
-                return group.Property.GetValue(target);
+                return ReadProperty(group.Property, target);
             }
             if (group.Field != null && args.Length == 0)
             {
@@ -361,10 +361,27 @@ namespace QuantConnect.Node.Bridge
         public static object GetMember(object target, Type type, string jsName, bool isStatic)
         {
             var group = Resolve(type, jsName, isStatic);
-            if (group.Property != null) return group.Property.GetValue(target);
+            if (group.Property != null) return ReadProperty(group.Property, target);
             if (group.Field != null) return group.Field.GetValue(target);
             if (group.Methods.Length > 0) throw new InvalidOperationException($"{type.Name}.{jsName} is a method, call it");
             throw new MissingMemberException(type.FullName, jsName);
+        }
+
+        /// <summary>
+        /// A getter that throws (SecurityIdentifier.StrikePrice of an equity) surfaces its own exception, not reflection's
+        /// "Exception has been thrown by the target of an invocation" wrapper, like a method call does
+        /// </summary>
+        private static object ReadProperty(PropertyInfo property, object target)
+        {
+            try
+            {
+                return property.GetValue(target);
+            }
+            catch (TargetInvocationException e) when (e.InnerException != null)
+            {
+                ExceptionDispatchInfo.Capture(e.InnerException).Throw();
+                throw;
+            }
         }
 
         /// <summary>Writes a property or field by JS name</summary>
