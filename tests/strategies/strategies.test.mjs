@@ -460,4 +460,48 @@ describe('strategies written by a user', () => {
     expect(r.log.some((l) => /Option underlying GetLastData returned null/.test(l))).toBe(true);
     expect(r.find(/^end quotes=/)).toBe('end quotes=120 holding=0 avg=0 value=0 securities=2 orders=0');
   }, 180_000);
+
+  test('inheritance workbench: a base strategy under the strategy, models subclassed twice, a protected hook returning a Map, super through a JS middle class', async () => {
+    const r = await runStrategy('InheritanceWorkbench');
+    ok(r);
+    const end = r.find(/^end notes=/);
+    // the loader picked the leaf (BaseStrategy is exported too); base and leaf each ran their part of initialize and the end hook
+    expect(end).toContain('end notes=configure ran, alpha=MomentumAlpha(30) isMomentum=true isAlphaModel=true pcmIsEqualWeighting=true | configured by InheritanceWorkbench | base end bars=1170 ');
+    // every insight passed through both JS levels; the protected hook ran for every rebalance and its Map became the weights (half of equal)
+    expect(r.field(end, 'updates')).toBe('1170');
+    expect(r.field(end, 'decorated')).toBe(r.field(end, 'insights'));
+    expect(Number(r.field(end, 'insights'))).toBeGreaterThan(20);
+    expect(Number(r.field(end, 'hookCalls'))).toBeGreaterThan(20);
+    expect(Number(r.field(end, 'targetsSeen'))).toBeGreaterThan(Number(r.field(end, 'hookCalls')));
+    expect(r.field(end, 'weights')).toBe('IBM=0.25,SPY=0.25');
+    expect(Number(r.field(end, 'orders'))).toBeGreaterThan(10);
+  }, 180_000);
+
+  test('duck models workbench: plain classes as volatility, risk-free rate, settlement, shortable and margin interest models', async () => {
+    const r = await runStrategy('DuckModelsWorkbench');
+    ok(r);
+    expect(r.find(/^installed/)).toBe('installed vol=RollingVolatility settlement=NextDaySettlement shortable=LimitedShortable interest=CountingMarginInterest rate=0.0425 volAtStart=0');
+    // the engine reads the JS property back, the same object the strategy holds; the shortable limit refuses the big short (-31)
+    expect(r.find(/^day2 /)).toMatch(/^day2 volatility=0\.\d{4} securityVol=true updates=840 settled=\d+\.\d\d unsettled=0\.00 shortableQty=50$/);
+    expect(r.find(/^end volUpdates=/)).toMatch(/^end volUpdates=2340 rateCalls=\d+ applied=2 scans>0=true shortableAsks=\d+ interestCalls=\d+ refused=Invalid:-31 cash=\d+\.\d\d orders=3 invested=false$/);
+  }, 180_000);
+
+  test('marshalling workbench: numbers at the edges, bigint, Sets, null against undefined, Symbol identity, unicode, read-only writes', async () => {
+    const r = await runStrategy('MarshallingWorkbench');
+    ok(r);
+    const checks = Object.fromEntries(r.all(/^check /).map((l) => { const m = /^check ([\w>]+)=(.*)$/.exec(l); return [m[1], m[2]]; }));
+    expect(checks).toMatchObject({
+      cash: '1000000000000', bigintCash: '500000', symbolIdentity: 'true', mapBySymbol: 'yes', symbolString: 'SPY', symbolEqualsString: 'true',
+      timeSpanHours: '36', timeSpanAdd: '90', dateMin: 'true', startDate: '2013-10-07T00:00:00.000Z', unicodeTag: 'logged',
+      nullOptional: 'object', undefinedOptional: 'object', setToIterable: '2', arrayToParams: '2', groupArray: '1',
+      hugeQuantity: 'ok:Invalid', negativeZero: 'ok:0', decimalRoundTrip: '0.3', longVolume: 'number', enumByName: 'Daily',
+      barVolumeType: 'number', 'barVolume>0': 'true', slicePropertyAccess: 'true', sliceKeysCount: '2', kvpIteration: 'IBM:number,SPY:number',
+      liquidateArray: '0', tagUnicode: 'ünïcödé 🚀', readonlyWrite: '0.9/0.25',
+    });
+    expect(checks.nanToDecimal).toMatch(/^error:No overload of QCAlgorithm\.LimitOrder accepts \(Symbol, Double, Double\) \(argument 3 is NaN: not a decimal or an integer\)/);
+    expect(checks.infinityToDecimal).toMatch(/\(argument 3 is Infinity: not a decimal or an integer\)/);
+    expect(checks.nestedArrays).toMatch(/^error:Cannot pass a mixed array/);
+    expect(Number(checks.priceDecimals)).toBeGreaterThan(2);
+    expect(r.lines).toContain('ünïcödé 🚀 ∑ 日本');
+  }, 180_000);
 });

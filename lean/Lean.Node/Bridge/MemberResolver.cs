@@ -732,7 +732,10 @@ namespace QuantConnect.Node.Bridge
         {
             var signature = string.Join(", ", args.Select(Describe));
             var available = string.Join("\n  ", overloads.Select(m => $"{m.Name}({string.Join(", ", m.GetParameters().Select(p => p.ParameterType.Name + " " + p.Name))})"));
-            return $"No overload of {type.Name}.{name} accepts ({signature}). Available:\n  {available}";
+            // NaN or Infinity never converts to a decimal or an integer: say which argument it is, the signature alone reads as a plain Double
+            var nonFinite = args.Select((a, i) => a is double d && !double.IsFinite(d) ? $"argument {i + 1} is {(double.IsNaN(d) ? "NaN" : d > 0 ? "Infinity" : "-Infinity")}" : null).Where(x => x != null).ToList();
+            var hint = nonFinite.Count > 0 ? $" ({string.Join(", ", nonFinite)}: not a decimal or an integer)" : "";
+            return $"No overload of {type.Name}.{name} accepts ({signature}){hint}. Available:\n  {available}";
         }
 
         private sealed class MethodSignatureComparer : IEqualityComparer<MethodInfo>
