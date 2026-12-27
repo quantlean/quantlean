@@ -159,3 +159,42 @@ describe('user strategies in a live paper deployment against the backtest', () =
     expect(live.find(/^day5 /)).toMatch(/^day5 invested=false cash=\d+ tpv=\d+ closedTrades=\d+ orders=8 filled=7$/);
   }, 20 * 60 * 1000);
 });
+
+describe('a user strategy on a JavaScript brokerage on the real clock', () => {
+  test('warm-up with no history, a tick consolidator, a two-second schedule, history() and an order on the simulated exchange', async () => {
+    const name = 'LiveSimWorkbench';
+    const brokerageFile = path.join(repoRoot, 'tests', 'live', 'fixtures', 'sim-project', 'modules', 'sim.brokerage.ts');
+    const outputDir = path.join(runsRoot, 'live-parity', `${name}-sim`);
+    fs.rmSync(outputDir, { recursive: true, force: true });
+    fs.mkdirSync(outputDir, { recursive: true });
+    const config = buildEngineConfig({
+      dataFolder, outputDir, cacheDir: path.join(repoRoot, 'cache'), algorithmTypeName: name, parameters: {},
+      overrides: { ...LIVE_ENGINE_DEFAULTS, 'live-mode-brokerage': 'JsBrokerage', 'js-brokerage': brokerageFile, 'js-brokerage-name': 'Sim Exchange', 'transaction-handler': 'QuantConnect.Node.Live.NodeBrokerageTransactionHandler', 'live-step-interval': 100, 'debug-mode': false },
+    });
+    const saved = { QC_SIM_SCENARIO: process.env.QC_SIM_SCENARIO, QC_SIM_DURATION_MS: process.env.QC_SIM_DURATION_MS };
+    delete process.env.QC_SIM_SCENARIO;
+    process.env.QC_SIM_DURATION_MS = '8000'; // the exchange stops the deployment after eight seconds
+    const debug = [];
+    let runtimeError = null;
+    let result;
+    try {
+      result = await runEngineJob({
+        config, job: 'live', timeoutMs: 3 * 60 * 1000,
+        algorithm: { entry: path.join(fixtures, `${name}.ts`), className: name, projectDir: fixtures },
+        live: { brokerage: { file: brokerageFile, settings: { 'sim-latency-ms': '30', 'sim-api-key': 'demo' } } },
+        onPacket: (type, p) => { if (type === 'Debug' && p?.Message) debug.push(strip(p.Message)); if (type === 'RuntimeError') runtimeError = p?.Message ?? 'runtime error'; },
+      });
+    } finally {
+      for (const [k, v] of Object.entries(saved)) { if (v === undefined) delete process.env[k]; else process.env[k] = v; }
+    }
+    expect(runtimeError).toBeNull();
+    expect(result.status).toBe('Completed');
+    // the warm-up window (five minutes before now) has no data anywhere: the warm-up ends when the first live tick arrives
+    expect(debug.find((l) => /^init /.test(l))).toMatch(/^init liveMode=true isWarmingUp=true history=0 startDate=\d{4}-\d{2}-\d{2} utcNowYear=\d{4}$/);
+    const end = debug.find((l) => /^end /.test(l));
+    expect(end).toMatch(/^end ticks=\d+ consolidated=\d+ emaReady=true scheduled=\d+ warmupFinished=true firstTickAfterWarmup=true ordered=true invested=true$/);
+    // the two-second schedule is also fired for the warm-up window as the clock catches up (LEAN scans past events), then live
+    expect(Number(/scheduled=(\d+)/.exec(end)[1])).toBeGreaterThan(140);
+    expect(debug.filter((l) => /^order 1 /.test(l))).toEqual(['order 1 Submitted 0', 'order 1 Filled 0.1']);
+  }, 5 * 60 * 1000);
+});
