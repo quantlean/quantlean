@@ -2158,6 +2158,12 @@ declare global {
        */
       readonly universeSettings: UniverseSettings;
       /**
+       * The clock live mode reads "now" from: the start of a live algorithm (the end of its warm-up) and the date checks of
+       * SetStartDate/SetEndDate. Real time by default; a host that drives a live deployment on a manual clock (a replay)
+       * installs its own, otherwise a warm-up on replayed data would wait for the wall clock and never end.
+       */
+      static utcNowProvider: () => Date;
+      /**
        * Current date/time in UTC.
        */
       readonly utcTime: Date;
