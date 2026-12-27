@@ -587,3 +587,7 @@ A gap rather than a bug: the project `tsconfig.json` that `create-project` write
 ## Addendum: round 30 (history on every bar)
 
 `HistoryEveryBarWorkbench` (68 fixtures): the common pattern of asking `history(symbol, 100, Resolution.Minute)` on every bar of a minute day, read as `toArray()`, by `for...of`, as slices (`history([symbol], ...)`) and through `indicatorHistory`. All four give the same mean; the throughput is about 7000 bars a second (14 ms per call of 100 bars, of which the bridge's share, a proxy and a `close` read per bar, is well under a millisecond: the rest is LEAN's history provider in wasm reading the day's zip). The slices form creates three times the handles (a slice and its dictionaries per bar). The test keeps a loose floor of 1500 bars a second. No bug.
+
+## Addendum: round 31 (generated data for other asset classes)
+
+`tests/cli/data.test.mjs` gains an end-to-end case for `quantlean data generate` beyond daily equities: minute crypto on Binance (trades and quotes, three days, two pairs) and minute forex on Oanda (quotes), then a backtest that subscribes both and buys the pair. Two things a user meets, both LEAN's rules rather than bugs: the generator takes only tickers the symbol properties database knows (`BTCUSDT`, not an invented pair; the error names the market), and a Binance cash account funded with `setCash(100000)` in USD cannot buy a USDT-quoted pair, so the order is refused and the strategy must `setCash('USDT', ...)`.

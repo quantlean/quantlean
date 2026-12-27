@@ -159,7 +159,7 @@ The CLI suite (`tests/cli/tools.test.mjs`) also runs `tests/cli/fixtures/researc
 
 - `tests/optimizer/strategies.test.mjs` — the optimizer port without the engine: grids/order/validation, `Target`/`Constraint`, Grid and Euler (convergence to the optimum in a few rounds), orchestration with a fake runner (pool, backtest failure, early end by `target-value`, log format), round-trip of `optimizer-config.json`.
 - `tests/cli/optimize.test.mjs` — `quantlean optimize` on the fixture `tests/cli/fixtures/param-sma` (an SMA trend strategy with `period`/`exit` parameters on SPY sample-data): validation, `--estimate`, a Grid of three backtests two at a time (different Sharpe, optimum = maximum, `logs --optimization`), `--optimizer-config` with Euler and an unsatisfiable constraint.
-- `tests/cli/data.test.mjs` — `data generate` (validation before the engine; Daily Equity ×2 with a seed → zip + map/factor + coarse; a backtest reads the generated ticker) and `data download` (the replay provider with `getHistory` from `lean/upstream/Data` → zips in the workspace are byte-for-byte equal to the source; a backtest of the starter project on them; errors).
+- `tests/cli/data.test.mjs` — `data generate` (validation before the engine; Daily Equity ×2 with a seed → zip + map/factor + coarse; a backtest reads the generated ticker; minute Crypto on Binance and minute Forex on Oanda, a backtest on both pairs funded in USDT) and `data download` (the replay provider with `getHistory` from `lean/upstream/Data` → zips in the workspace are byte-for-byte equal to the source; a backtest of the starter project on them; errors).
 - `tests/cli/build.test.mjs` — `quantlean build`: `--help`, source/SDK checks; the full build only with `QC_BUILD_TEST=1`.
 
 ## Phase 10: distribution

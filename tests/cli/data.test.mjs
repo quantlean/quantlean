@@ -83,6 +83,58 @@ describe('quantlean data generate', () => {
   });
 });
 
+describe('quantlean data generate: other asset classes', () => {
+  test('minute crypto on Binance (trades and quotes) and minute forex on Oanda (quotes); a backtest trades the generated pairs', () => {
+    const crypto = qc(['data', 'generate', '--start', '20240102', '--end', '20240105', '--tickers', 'BTCUSDT,ETHUSDT', '--security-type', 'Crypto', '--market', 'binance', '--resolution', 'Minute', '--random-seed', '11']);
+    expect(crypto.code, crypto.out).toBe(0);
+    expect(crypto.stdout).toMatch(/Successfully generated data for 2 Crypto symbol\(s\) \(binance, Minute, 20240102\.\.20240105\)/);
+    const abc = path.join(workspace, 'data', 'crypto', 'binance', 'minute', 'btcusdt'); // the generator takes tickers the symbol properties database knows
+    const days = fs.readdirSync(abc).sort();
+    expect(days.filter((n) => n.endsWith('_trade.zip'))).toEqual(['20240102_trade.zip', '20240103_trade.zip', '20240104_trade.zip']);
+    expect(days.filter((n) => n.endsWith('_quote.zip'))).toHaveLength(3);
+    const trades = readLeanCsv(path.join(abc, '20240102_trade.zip'));
+    expect(trades.length).toBeGreaterThan(1000); // dense: most of the 1440 minutes of a crypto day
+    expect(trades[0]).toMatch(/^\d+,[\d.]+,[\d.]+,[\d.]+,[\d.]+,[\d.]+$/); // ms of the day, OHLC with decimals, volume
+
+    const forex = qc(['data', 'generate', '--start', '20240102', '--end', '20240104', '--tickers', 'EURUSD', '--security-type', 'Forex', '--market', 'oanda', '--resolution', 'Minute', '--random-seed', '11']);
+    expect(forex.code, forex.out).toBe(0);
+    const eur = path.join(workspace, 'data', 'forex', 'oanda', 'minute', 'eurusd');
+    expect(fs.readdirSync(eur).sort()).toEqual(['20240102_quote.zip', '20240103_quote.zip']);
+
+    const project = path.join(workspace, 'GenPairs');
+    fs.mkdirSync(project);
+    fs.writeFileSync(path.join(project, 'config.json'), JSON.stringify({ 'algorithm-language': 'TypeScript', parameters: {}, 'local-id': 2 }));
+    fs.writeFileSync(path.join(project, 'main.ts'), `export class GenPairs extends QCAlgorithm {
+  private abc!: QCSymbol;
+  private eur!: QCSymbol;
+  counts = { abcTrades: 0, abcQuotes: 0, eurQuotes: 0 };
+  initialize(): void {
+    this.setStartDate(2024, 1, 2); this.setEndDate(2024, 1, 3);
+    this.setBrokerageModel(BrokerageName.Binance, AccountType.Cash);
+    this.setCash('USDT', 100000); // the pair is quoted in USDT: a USD balance cannot buy it on a cash account
+    this.abc = this.addCrypto('BTCUSDT', Resolution.Minute, Market.Binance).symbol;
+    this.eur = this.addForex('EURUSD', Resolution.Minute, Market.Oanda).symbol;
+  }
+  onData(data: Slice): void {
+    if (data.bars.containsKey(this.abc)) this.counts.abcTrades++;
+    if (data.quoteBars.containsKey(this.abc)) this.counts.abcQuotes++;
+    if (data.quoteBars.containsKey(this.eur)) this.counts.eurQuotes++;
+    if (!this.portfolio.invested && data.bars.containsKey(this.abc)) this.setHoldings(this.abc, 0.5);
+  }
+  onEndOfAlgorithm(): void { this.debug(\`counts=\${JSON.stringify(this.counts)} abc=\${this.portfolio.get(this.abc).quantity > 0}\`); }
+}
+`);
+    const b = qc(['backtest', 'GenPairs']);
+    expect(b.code, b.out).toBe(0);
+    const counts = JSON.parse(b.stdout.match(/counts=(\{[^}]+\})/)?.[1] ?? '{}');
+    expect(counts.abcTrades).toBeGreaterThan(2000); // two crypto days of minutes
+    expect(counts.abcQuotes).toBeGreaterThan(2000);
+    expect(counts.eurQuotes).toBeGreaterThan(1000); // forex trades around the clock on weekdays
+    expect(b.stdout, b.out).toMatch(/abc=true/);
+    expect(b.stdout).toMatch(/Total Orders\s+1/);
+  });
+});
+
 describe('quantlean data download', () => {
   test('a JS provider with getHistory writes LEAN zip files identical to the source data', () => {
     fs.mkdirSync(path.join(workspace, 'modules'), { recursive: true });
