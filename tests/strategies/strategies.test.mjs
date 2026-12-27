@@ -788,4 +788,94 @@ describe('strategies written by a user', () => {
     expect(r.errors).toContain('Brokerage Warning: a warning through the default handler');
     expect(r.errors).toContain('OrderID: 3 Warning - Code: NoUpdates - this brokerage does not update orders');
   }, 180_000);
+  test('setup edges workbench: tickers without data, impossible dates, an unknown market, a EUR account, long warm-up, benchmarks and resolutions', async () => {
+    const run = (edge) => runStrategy('SetupEdgesWorkbench', { edge });
+    let r = await run('noData');
+    ok(r); // a ticker the data folder does not know is subscribed and simply never delivers
+    expect(r.find(/^end edge=/)).toBe('end edge=noData slices=780 first=2013-10-07T09:31:00.000Z last=2013-10-08T16:00:00.000Z warmedUp=true securities=SPY,ZZZZ');
+    r = await run('endBeforeStart');
+    expect(String(r.runtimeError?.Message)).toMatch(/Please select an algorithm end date greater than start date/);
+    r = await run('unknownMarket');
+    ok(r);
+    expect(r.find(/^note addEquity=/)).toMatch(/^note addEquity=error:The specified market wasn't found in the markets lookup\. Requested: nyse\./);
+    r = await run('accountCurrency');
+    ok(r);
+    expect(r.find(/^note currency=/)).toBe('note currency=EUR cashBook=EUR,USD total=0'); // the USD leg is worth nothing until EURUSD has a rate
+    expect(r.find(/^note afterOrder /)).toMatch(/^note afterOrder cash=EUR:50000@1 USD:-\d+@0\.73\d+ holdings=\d+$/); // EURUSD was added for the conversion
+    expect(r.field(r.find(/^end edge=/), 'securities')).toBe('EURUSD,SPY');
+    r = await run('longWarmUp');
+    ok(r); // 400 days of daily warm-up from the daily file, then the hourly bars
+    expect(r.find(/^end edge=/)).toBe('end edge=longWarmUp slices=292 first=2012-09-04T16:00:00.000Z last=2013-10-08T16:00:00.000Z warmedUp=true securities=SPY');
+    r = await run('futureStart');
+    ok(r);
+    expect(r.find(/^note setStartDate=/)).toMatch(/^note setStartDate=error:Date Invalid: Please select start date less than today/);
+    r = await run('endPastData');
+    ok(r); // the run goes to the end date through fill-forward of the last bar
+    expect(r.find(/^end edge=/)).toBe('end edge=endPastData slices=7410 first=2013-10-07T09:31:00.000Z last=2013-10-31T16:00:00.000Z warmedUp=true securities=SPY');
+    r = await run('benchmarkTicker');
+    ok(r);
+    expect(r.find(/^Warning: SetBenchmark\(IBM\)/)).toBe('Warning: SetBenchmark(IBM): no existing symbol found, benchmark security will be added with Equity type.');
+    expect(r.find(/^note benchmark=/)).toBe('note benchmark=SecurityBenchmark securities=SPY'); // the benchmark security is internal
+    r = await run('normalizationClash');
+    ok(r);
+    expect(r.find(/^note again=/)).toBe('note again=ok:Raw'); // the second addEquity returns the existing security with its first mode
+    r = await run('badResolution');
+    ok(r);
+    expect(r.all(/^note /)).toEqual(['note forexTick=ok:Tick', 'note cryptoDaily=ok:Daily', 'note equitySecond=ok:Second']);
+    expect(r.find(/^end edge=/)).toBe('end edge=badResolution slices=46800 first=2013-10-07T09:30:01.000Z last=2013-10-08T16:00:00.000Z warmedUp=true securities=BTCUSD,EURUSD,SPY');
+  }, 900_000);
+
+  test('runtime io workbench: parameters in every form; debug, log, error, console and runtime statistics out; quit', async () => {
+    const r = await runStrategy('RuntimeIoWorkbench', { text: 'hello', count: '12', ratio: '0.5', unicode: 'caf\u00e9 \u4e2d\u6587', quitAtHour: '11' });
+    ok(r);
+    expect(r.find(/^params /)).toBe('params text=hello count=12:number ratio=0.5:number missing=null:true missingTyped=3 unicode=caf\u00e9 \u4e2d\u6587 keys=count,quitAtHour,ratio,text,unicode');
+    expect(r.find(/^after setParameters /)).toBe('after setParameters text=replaced added=1 count=-1'); // setParameters replaces the whole dictionary
+    // what debug() makes of non-strings: an integer has its own overload, the rest becomes text (JSON for a plain object)
+    const debugs = r.debug.map((l) => l.replace(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} /, ''));
+    expect(debugs).toContain('42');
+    expect(debugs).toContain('3.5');
+    expect(debugs).toContain('true');
+    expect(debugs).toContain('SPY');
+    expect(debugs).toContain('{"a":1,"when":"now"}');
+    expect(debugs).toContain('[1, 2.5]');
+    expect(debugs).toContain('[x, y]');
+    expect(debugs).toContain('[SPY, SPY]');
+    expect(debugs).toContain('2013-10-07 09:31:00');
+    expect(debugs.filter((l) => l === 'SPY').length).toBe(2); // the symbol and the security (Security.ToString is the symbol)
+    expect(debugs.find((l) => /^SPY: O: \d+\.\d+ H: /.test(l))).toBeDefined(); // a TradeBar
+    expect(debugs.find((l) => l.length >= 5000)).toBeDefined(); // a long line is not cut
+    expect(debugs).toContain('unicode: \u00e9\u00e8 \u4e2d\u6587 \ud83d\ude80');
+    expect(debugs.filter((l) => l === 'same line twice')).toHaveLength(1); // LEAN drops a debug line equal to the previous one
+    expect(r.lines.filter((l) => l === 'a log line')).toHaveLength(1);
+    expect(r.errors).toContain('a handled error line');
+    expect(r.lines.some((l) => l.includes('console.log from the strategy'))).toBe(false); // console.log goes to the process output, not to the log
+    // one line per minute until quit() at 11:00 (9:31 .. 10:59): all arrive, the messaging rate limit is a live-mode feature
+    expect(debugs.filter((l) => /^line \d+$/.test(l))).toHaveLength(89);
+    expect(r.errors.find((e) => /messaging has been rate limited/.test(e))).toBeUndefined();
+    // quit() at 11:00 of the 7th stops the algorithm there
+    const end = r.find(/^end quit=/);
+    expect(end).toMatch(/^end quit=11 time=2013-10-07T1[01]:/);
+    expect(end).toContain(' stats=another,custom stat customStat=2.5');
+    expect(r.summary.status).toBe('Completed');
+  }, 300_000);
+  test('universe lifecycle workbench: per-symbol state, history warm-up on arrival, clean-up and liquidation on departure, the handle budget of a step', async () => {
+    const r = await runStrategy('UniverseLifecycleWorkbench');
+    ok(r);
+    expect(r.all(/^2014-03-\d\d added /)).toEqual([
+      '2014-03-25 added AAPL slices=10 fed=10 ready=true fast=17.13',
+      '2014-03-25 added SPY slices=10 fed=10 ready=true fast=162.29',
+      '2014-03-26 added IBM slices=10 fed=10 ready=true fast=144.31',
+      '2014-03-27 added BAC slices=10 fed=10 ready=true fast=15.28',
+      '2014-03-28 added AAPL slices=10 fed=10 ready=true fast=17.24', // back after a day out: a fresh state
+    ]);
+    expect(r.all(/^2014-03-\d\d removed /)).toEqual([
+      '2014-03-26 removed SPY consolidated=0 bars=1 invested=false',
+      '2014-03-27 removed AAPL consolidated=1 bars=2 invested=true',
+      '2014-03-28 removed IBM consolidated=1 bars=2 invested=true',
+    ]);
+    expect(r.find(/^end states=/)).toBe('end states=AAPL,BAC consolidators=AAPL:0,BAC:1 held= orders=AAPL:2287:entered IBM:272:entered AAPL:-2287:left the universe IBM:-272:left the universe AAPL:2299:entered');
+    // ~7000 Fundamental objects per daily slice: the step ends every 25000 new handles so that the sweep runs within the day
+    expect(r.summary.createdProxies).toBeGreaterThan(50_000);
+    expect(r.summary.liveHandles).toBeLessThan(30_000);
+  }, 180_000);
 });
