@@ -160,6 +160,24 @@ describe('user strategies in a live paper deployment against the backtest', () =
   }, 20 * 60 * 1000);
 });
 
+describe('user code that throws in a live deployment', () => {
+  test('a throw in onData, in a scheduled event and in initialize ends the deployment with the same runtime error as the backtest', async () => {
+    for (const site of ['onData', 'scheduled', 'initialize']) {
+      const { backtest, live } = await runBoth('ErrorMessagesWorkbench', { start: '2013-10-07T00:00:00Z', end: '2013-10-07T00:00:00Z', parameters: { throwIn: site } });
+      for (const [mode, r] of [['backtest', backtest], ['live', live]]) {
+        expect(r.runtimeError, `${mode} ${site}`).not.toBeNull();
+        expect(r.result.hasRuntimeError || r.result.status === 'RuntimeError', `${mode} ${site}: ${r.result.status}`).toBe(true);
+        expect(r.result.status, `${mode} ${site}`).not.toBe('Completed');
+        expect(r.find(/^end site=/), `${mode} ${site}`).toBeUndefined();
+      }
+      // the backtesting result handler joins the stack with ' | ', the live one keeps the newlines: compare the first line
+      const text = (r) => String(r.runtimeError).replace(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} /, '').split('\n')[0].split(' | ')[0].trim();
+      expect(text(live), `${site}\n live: ${live.runtimeError}\n backtest: ${backtest.runtimeError}`).toBe(text(backtest));
+      expect(String(live.runtimeError), site).toMatch(/ErrorMessagesWorkbench\.ts:\d+:\d+/);
+    }
+  }, 15 * 60 * 1000);
+});
+
 describe('a user strategy on a JavaScript brokerage on the real clock', () => {
   test('warm-up with no history, a tick consolidator, a two-second schedule, history() and an order on the simulated exchange', async () => {
     const name = 'LiveSimWorkbench';
