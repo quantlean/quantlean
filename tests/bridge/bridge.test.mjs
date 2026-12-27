@@ -2,13 +2,14 @@
  * Bridge behaviour that the regression statistics do not cover: errors thrown by JS code, handle lifetime, marshaling.
  */
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import { describe, test, expect } from 'vitest';
 import { runBacktest } from '../../lib/engine/backtest.mjs';
 import { buildEngineConfig } from '../../lib/engine/config.mjs';
 import { dataFolder, runsRoot } from '../regression/helpers.mjs';
 
-const fixtures = path.join(path.dirname(new URL(import.meta.url).pathname), 'fixtures');
+const fixtures = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures');
 
 async function run(name, overrides = {}) {
   const outputDir = path.join(runsRoot, 'bridge', name);
@@ -55,6 +56,27 @@ describe('bridge', () => {
     // algorithm.log() goes to the result handler's log file, not to the engine log
     const algorithmLog = fs.readFileSync(path.join(runsRoot, 'bridge', 'MemberNamingAlgorithm', 'MemberNamingAlgorithm-log.txt'), 'utf8');
     expect(algorithmLog).toMatch(/bars \d+, ema updates \d+, ema \d+\.\d+/);
+  }, 120_000);
+
+  test('DateTime kinds survive the bridge: UTC-kind dates come back as UTC, dates made in JS as wall clock', async () => {
+    const { summary, packets } = await run('DateKindAlgorithm');
+    expect(packets.find((p) => p.type === 'RuntimeError')?.packet?.Message ?? '').toBe('');
+    expect(summary.status).toBe('Completed');
+    const dir = path.join(runsRoot, 'bridge', 'DateKindAlgorithm');
+    const log = fs.readFileSync(path.join(dir, 'DateKindAlgorithm-log.txt'), 'utf8');
+    expect(log).toContain('js date kind Unspecified');
+    expect(log).toContain('utcTime kind Utc');
+    expect(log).toContain('time kind Unspecified');
+    expect(log).toMatch(/map .*"key":"u","value":"2013-10-07T\d\d:\d\d:\d\dZ".*"key":"t","value":"2013-10-07T\d\d:\d\d:\d\d"\}/);
+    expect(log).toContain('callback date in Utc out ok targets 0');
+    expect(log).toContain('request time kind Utc');
+    expect(log).toMatch(/event 3 utc kind Utc/); // Filled
+    // the order LEAN stored from the request carries the UTC time (serialized with the Z), as for a C# algorithm
+    const result = JSON.parse(fs.readFileSync(path.join(dir, 'DateKindAlgorithm.json'), 'utf8'));
+    const order = Object.values(result.orders)[0];
+    expect(order.tag).toBe('from request');
+    expect(order.time).toMatch(/^2013-10-07T\d\d:\d\d:\d\dZ$/);
+    expect(order.createdTime).toMatch(/Z$/);
   }, 120_000);
 
   test('consolidators from user code: a LEAN consolidator, a subclass calling protected aggregateBar (ref) and onDataConsolidated, a JsConsolidator from scratch', async () => {

@@ -132,10 +132,13 @@ namespace QuantConnect.Node.Live
             switch (kind)
             {
                 case "orderEvent":
-                    OnOrderEvent(ParseOrderEvent(e, now));
+                {
+                    var orderEvent = ParseOrderEvent(e, now);
+                    if (Accept(orderEvent)) OnOrderEvent(orderEvent);
                     break;
+                }
                 case "orderEvents":
-                    OnOrderEvents((e["events"] as JArray ?? new JArray()).OfType<JObject>().Select(x => ParseOrderEvent(x, now)).ToList());
+                    OnOrderEvents((e["events"] as JArray ?? new JArray()).OfType<JObject>().Select(x => ParseOrderEvent(x, now)).Where(Accept).ToList());
                     break;
                 case "orderIdChanged":
                     OnOrderIdChangedEvent(new BrokerageOrderIdChangedEvent
@@ -176,6 +179,38 @@ namespace QuantConnect.Node.Live
                 default:
                     Log.Trace($"JsBrokerage.HandleEvent(): unknown event '{kind}'");
                     break;
+            }
+        }
+
+        /// <summary>
+        /// Reports a real exchange sends that LEAN's transaction handler would apply as they come: a repeated fill report of
+        /// an order already filled (the holding would double), an acknowledgement that overtakes the fill (the status would go
+        /// back to Submitted). A fill reported for an order already cancelled is applied, since the exchange matched it before
+        /// the cancel, and logged.
+        /// </summary>
+        private bool Accept(OrderEvent orderEvent)
+        {
+            var order = _orderProvider?.GetOrderById(orderEvent.OrderId);
+            if (order == null || !order.Status.IsClosed()) return true;
+            switch (orderEvent.Status)
+            {
+                case OrderStatus.New:
+                case OrderStatus.Submitted:
+                case OrderStatus.UpdateSubmitted:
+                case OrderStatus.CancelPending:
+                    Log.Trace($"JsBrokerage.Accept(): stale {orderEvent.Status} report for order {orderEvent.OrderId}, already {order.Status}, ignored");
+                    return false;
+                case OrderStatus.Filled:
+                case OrderStatus.PartiallyFilled:
+                    if (order.Status == OrderStatus.Filled)
+                    {
+                        Log.Error($"JsBrokerage.Accept(): duplicate fill report for order {orderEvent.OrderId}, already filled, ignored: {orderEvent}");
+                        return false;
+                    }
+                    Log.Error($"JsBrokerage.Accept(): fill reported for order {orderEvent.OrderId} already {order.Status}, applied: the exchange matched it before the cancel: {orderEvent}");
+                    return true;
+                default:
+                    return true;
             }
         }
 

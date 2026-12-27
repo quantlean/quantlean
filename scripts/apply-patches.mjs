@@ -22,6 +22,8 @@ const run = (cmd, args, opts = {}) => execFileSync(cmd, args, { stdio: 'inherit'
 if (!fs.existsSync(path.join(upstream, '.git'))) {
   fs.mkdirSync(upstream, { recursive: true });
   run('git', ['init', '-q', upstream]);
+  // the patches and LEAN's data files (CSV map/factor files, market hours) are LF: no conversion on a Windows git with autocrlf=true
+  run('git', ['-C', upstream, 'config', 'core.autocrlf', 'false']);
   run('git', ['-C', upstream, 'remote', 'add', 'origin', 'https://github.com/QuantConnect/Lean.git']);
   run('git', ['-C', upstream, 'fetch', '--depth', '1', 'origin', commit]);
   run('git', ['-C', upstream, 'checkout', '-q', 'FETCH_HEAD']);

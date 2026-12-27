@@ -39,8 +39,64 @@ namespace QuantConnect.Node.Bridge
 
         private static readonly Dictionary<(Type, string, bool), MemberGroup> Cache = new();
 
-        /// <summary>When true every rejected overload candidate is logged (debug level) with the reason</summary>
+        /// <summary>When true every rejected overload candidate is logged (debug level) with the reason, and the overload bound</summary>
         public static bool Trace { get; set; }
+
+        /// <summary>
+        /// When true a call that two overloads with different parameter lists fit equally well throws instead of taking the
+        /// first one declared (QC_BRIDGE_STRICT=1, and the overload matrix test). Off by default: the first declared overload
+        /// is the documented behaviour for the ties the scoring rules cannot separate.
+        /// </summary>
+        public static bool Strict { get; set; }
+
+        /// <summary>The overload a call binds, as the trace and the matrix test report it: Name(Type name, ...) with full type names</summary>
+        public static string Signature(MethodBase method)
+        {
+            var name = method is ConstructorInfo ? method.DeclaringType?.Name + ".ctor" : method.Name;
+            return $"{name}({string.Join(", ", method.GetParameters().Select(p => TypeName(p.ParameterType) + " " + p.Name))})";
+        }
+
+        private static string TypeName(Type type)
+        {
+            if (type.IsByRef) return TypeName(type.GetElementType()) + "&";
+            if (type.IsArray) return TypeName(type.GetElementType()) + "[]";
+            if (type.IsGenericParameter) return type.Name;
+            if (!type.IsGenericType) return type.FullName ?? type.Name;
+            var definition = type.GetGenericTypeDefinition().FullName ?? type.Name;
+            var tick = definition.IndexOf('`');
+            return $"{(tick < 0 ? definition : definition.Substring(0, tick))}<{string.Join(", ", type.GetGenericArguments().Select(TypeName))}>";
+        }
+
+        /// <summary>
+        /// Dry run of the overload resolution: the signature of the overload a call with these arguments would bind, without
+        /// invoking it. "#ctor" names the constructors. Throws MissingMethodException when nothing binds and, when strict,
+        /// AmbiguousMatchException when two overloads tie.
+        /// </summary>
+        public static string Bind(object target, Type type, string jsName, object[] args, bool isStatic, bool strict)
+        {
+            IEnumerable<MethodBase> candidates;
+            if (jsName == "#ctor")
+            {
+                candidates = type.GetConstructors(BindingFlags.Public | BindingFlags.Instance);
+            }
+            else
+            {
+                var group = Resolve(type, jsName, isStatic);
+                if (group.Methods.Length == 0) throw new MissingMemberException(type.FullName, jsName);
+                candidates = group.Methods;
+            }
+            var previous = Strict;
+            Strict = strict;
+            try
+            {
+                if (!TryBind(candidates, args, out var method, out _, target)) throw new MissingMethodException(Describe(type, jsName, args, candidates));
+                return Signature(method);
+            }
+            finally
+            {
+                Strict = previous;
+            }
+        }
 
         private static void Reject(MethodBase method, string reason)
         {
@@ -207,6 +263,12 @@ namespace QuantConnect.Node.Bridge
             {
                 // interface members are not flattened by reflection
                 members = members.Concat(type.GetInterfaces().SelectMany(i => i.GetMember(name, flags).Where(IsVisible))).ToArray();
+            }
+            else if (members.Length == 0 && (flags & BindingFlags.Instance) != 0)
+            {
+                // an explicit interface implementation (FluentScheduledEventBuilder.Run is IFluentSchedulingRunnable.Run) is a private
+                // method with a qualified name: the interface's member invokes it on the instance
+                members = type.GetInterfaces().SelectMany(i => i.GetMember(name, BindingFlags.Public | BindingFlags.Instance)).ToArray();
             }
             return members;
         }
@@ -408,6 +470,11 @@ namespace QuantConnect.Node.Bridge
             best = null;
             bestArgs = null;
             var bestScore = int.MinValue;
+            // overloads that tie with the best one on a different parameter list: the first declared wins unless Strict
+            List<MethodBase> tied = null;
+            // among equal scores: delegates with more parameters (a JS function ignores extra arguments and sees more) and
+            // overloads that are not obsolete win
+            var bestTieBreak = int.MinValue;
             // trailing undefined arguments count as omitted
             var argCount = args.Length;
             while (argCount > 0 && args[argCount - 1] is Marshal.Missing) argCount--;
@@ -457,7 +524,7 @@ namespace QuantConnect.Node.Bridge
                 }
 
                 var parameters = method.GetParameters();
-                if (parameters.Any(p => p.ParameterType.FullName == "Python.Runtime.PyObject")) { Reject(method, "PyObject parameter"); continue; }
+                if (parameters.Any(p => InvolvesPyObject(p.ParameterType))) { Reject(method, "PyObject parameter"); continue; }
                 if (method is MethodInfo pyReturn && pyReturn.ReturnType.FullName == "Python.Runtime.PyObject") { Reject(method, "PyObject return type (Python-only overload: DynamicSecurityData.Get(Type))"); continue; }
 
                 var isParams = parameters.Length > 0 && parameters[^1].IsDefined(typeof(ParamArrayAttribute), false);
@@ -466,6 +533,7 @@ namespace QuantConnect.Node.Bridge
 
                 var converted = new object[parameters.Length];
                 var score = genericPenalty;
+                var tieBreak = method.IsDefined(typeof(ObsoleteAttribute), false) ? -100 : 0;
                 var ok = true;
                 for (var i = 0; i < fixedCount && ok; i++)
                 {
@@ -484,7 +552,13 @@ namespace QuantConnect.Node.Bridge
                         {
                             converted[i] = value;
                             score += s;
-                            if (callArgs[i] is Marshal.JsFunctionRef) score += HandlerDataTypeScore(parameterType, target, parameters, callArgs);
+                            if (callArgs[i] is Marshal.JsFunctionRef)
+                            {
+                                score += HandlerDataTypeScore(parameterType, target, parameters, callArgs);
+                                // more arguments for the JS function first, then a typed result over `object` (the Python-friendly
+                                // overloads take Func<..., object>; a JS array converts to the typed sequence)
+                                tieBreak += 4 * DelegateArity(parameterType) + (DelegateReturnsObject(parameterType) ? 0 : 1);
+                            }
                         }
                         else
                         {
@@ -546,14 +620,71 @@ namespace QuantConnect.Node.Bridge
 
                 // fewer defaulted parameters and exact arity win ties
                 score = score * 4 - (parameters.Length - callCount);
-                if (score > bestScore)
+                if (score > bestScore || (score == bestScore && tieBreak > bestTieBreak))
                 {
                     bestScore = score;
+                    bestTieBreak = tieBreak;
                     best = method;
                     bestArgs = converted;
+                    tied = null;
+                }
+                else if (score == bestScore && tieBreak == bestTieBreak && best != null && !EquivalentParameters(best, method))
+                {
+                    (tied ??= new List<MethodBase>()).Add(method);
                 }
             }
+            if (best != null && tied != null)
+            {
+                var message = $"{Signature(best)} and {string.Join(" and ", tied.Select(Signature))} fit ({string.Join(", ", args.Take(argCount).Select(Describe))}) equally (score {bestScore})";
+                if (Strict) throw new AmbiguousMatchException($"Ambiguous call to {best.DeclaringType?.Name}.{best.Name}: {message}; the first declared would be taken");
+                if (Trace) Host.Log("debug", $"MemberResolver: tie, {message}; taking the first declared");
+            }
+            if (best != null && Trace) Host.Log("debug", $"MemberResolver: bound {best.DeclaringType?.Name}.{Signature(best)} (score {bestScore})");
             return best != null;
+        }
+
+        /// <summary>
+        /// Two overloads a JS call cannot tell apart and that do the same thing: identical parameter lists, or lists that differ
+        /// only between an array and a sequence interface of the same element type (Symbol[] and IEnumerable&lt;Symbol&gt;).
+        /// </summary>
+        private static bool EquivalentParameters(MethodBase a, MethodBase b)
+        {
+            var pa = a.GetParameters();
+            var pb = b.GetParameters();
+            return pa.Length == pb.Length && pa.Zip(pb, (x, y) => x.ParameterType == y.ParameterType || SequenceElement(x.ParameterType) is { } ex && ex == SequenceElement(y.ParameterType)).All(same => same);
+        }
+
+        private static readonly HashSet<Type> SequenceDefinitions = new()
+        {
+            typeof(IEnumerable<>), typeof(IList<>), typeof(List<>), typeof(ICollection<>), typeof(IReadOnlyList<>), typeof(IReadOnlyCollection<>), typeof(HashSet<>), typeof(ISet<>),
+        };
+
+        private static Type SequenceElement(Type type)
+        {
+            if (type.IsArray && type.GetArrayRank() == 1) return type.GetElementType();
+            if (type.IsGenericType && SequenceDefinitions.Contains(type.GetGenericTypeDefinition())) return type.GetGenericArguments()[0];
+            return null;
+        }
+
+        /// <summary>The parameter count of a delegate type (0 for anything else)</summary>
+        private static int DelegateArity(Type type)
+        {
+            if (!typeof(Delegate).IsAssignableFrom(type)) return 0;
+            return type.GetMethod("Invoke")?.GetParameters().Length ?? 0;
+        }
+
+        private static bool DelegateReturnsObject(Type type)
+        {
+            return typeof(Delegate).IsAssignableFrom(type) && type.GetMethod("Invoke")?.ReturnType == typeof(object);
+        }
+
+        /// <summary>A PyObject parameter in any shape: PyObject, PyObject[], Func&lt;PyObject&gt;, IEnumerable&lt;PyObject&gt;</summary>
+        private static bool InvolvesPyObject(Type type)
+        {
+            if (type == null) return false;
+            if (type.FullName == "Python.Runtime.PyObject") return true;
+            if (type.IsArray || type.IsByRef) return InvolvesPyObject(type.GetElementType());
+            return type.IsGenericType && type.GetGenericArguments().Any(InvolvesPyObject);
         }
 
         /// <summary>

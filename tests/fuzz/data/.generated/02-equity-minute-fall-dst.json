@@ -1,0 +1,21 @@
+{
+ "seed": 2026001,
+ "lean": "b07eecfc0dfcb1cf375acface16fa080288327cb",
+ "id": "02-equity-minute-fall-dst",
+ "securityType": "Equity",
+ "market": "usa",
+ "tickers": [
+  "FZBA",
+  "FZBB",
+  "FZBC"
+ ],
+ "resolution": "Minute",
+ "dataDensity": "VerySparse",
+ "start": "20131014",
+ "end": "20131115",
+ "includeCoarse": false,
+ "ipoPercentage": 0,
+ "renamePercentage": 0,
+ "splitsPercentage": 0,
+ "dividendsPercentage": 0
+}

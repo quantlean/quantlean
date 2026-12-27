@@ -1,0 +1,20 @@
+{
+ "seed": 2026017,
+ "lean": "b07eecfc0dfcb1cf375acface16fa080288327cb",
+ "id": "18-equity-daily-corporate-actions",
+ "securityType": "Equity",
+ "market": "usa",
+ "tickers": [
+  "FZXAB",
+  "FZXBB"
+ ],
+ "resolution": "Daily",
+ "dataDensity": "Dense",
+ "start": "20140907",
+ "end": "20170101",
+ "includeCoarse": false,
+ "ipoPercentage": 0,
+ "renamePercentage": 0,
+ "splitsPercentage": 100,
+ "dividendsPercentage": 100
+}

@@ -36,6 +36,8 @@ namespace QuantConnect.Node.Bridge
             public const int Duck = 8;
             /// <summary>Float64Array of epoch milliseconds: a JS Date[] → DateTime[] (UTC fields = wall clock, as for a single Date)</summary>
             public const int DateArray = 9;
+            /// <summary>A JS Date that came from a UTC DateTime (the bridge marks it): goes back with DateTimeKind.Utc</summary>
+            public const int DateUtc = 10;
         }
 
         /// <summary>Tags of int[] results sent to JS</summary>
@@ -46,6 +48,8 @@ namespace QuantConnect.Node.Bridge
             public const int Type = 3;
             /// <summary>[ [Json], "json" ]: a dynamic/JSON object (LEAN's Command payload of OnCommand) parsed into a plain JS object</summary>
             public const int Json = 4;
+            /// <summary>[DateUtc, high, low]: a DateTime with DateTimeKind.Utc as epoch milliseconds split in two ints (JS marks the Date it builds)</summary>
+            public const int DateUtc = 5;
         }
 
         /// <summary>Marker for a missing (undefined) JS argument, used to apply default parameter values</summary>
@@ -121,10 +125,13 @@ namespace QuantConnect.Node.Bridge
                     var ms = value as double[] ?? Array.Empty<double>();
                     return ms.Select(m => DateTime.SpecifyKind(DateTimeOffset.FromUnixTimeMilliseconds((long)m).UtcDateTime, DateTimeKind.Unspecified)).ToArray();
                 }
+                case ArgKind.DateUtc:
+                    return value is DateTime utc ? DateTime.SpecifyKind(utc.ToUniversalTime(), DateTimeKind.Utc) : value;
                 default:
                     if (value is DateTime dateTime)
                     {
-                        // JS Date → LEAN wall clock: the instant's UTC fields are the clock values
+                        // JS Date → LEAN wall clock: the instant's UTC fields are the clock values (a Date made in JS is Unspecified,
+                        // like a `new DateTime(y, m, d)`; one that came from a UTC DateTime arrives as ArgKind.DateUtc)
                         return DateTime.SpecifyKind(dateTime.ToUniversalTime(), DateTimeKind.Unspecified);
                     }
                     return value;
@@ -158,6 +165,8 @@ namespace QuantConnect.Node.Bridge
                 if (js.HasProperty("$entries")) return JsEntries.Parse(js.GetPropertyAsString("$entries"));
                 if (js.HasProperty("$duck")) return new JsDuck(js.GetPropertyAsJSObject("$duck"));
                 if (js.HasProperty("$tuple")) return Newtonsoft.Json.Linq.JArray.Parse(js.GetPropertyAsString("$tuple")).Select(JsEntries.Scalar).ToArray();
+                // a Date that came from a UTC DateTime, returned as it is (a rebalancing function returning the time it received)
+                if (js.HasProperty("$d")) return DateTime.SpecifyKind(DateTimeOffset.FromUnixTimeMilliseconds((long)js.GetPropertyAsDouble("$d")).UtcDateTime, js.HasProperty("$utc") ? DateTimeKind.Utc : DateTimeKind.Unspecified);
             }
             return DecodeArg(raw, ArgKind.Plain);
         }
@@ -203,7 +212,7 @@ namespace QuantConnect.Node.Bridge
                         var obj = (Newtonsoft.Json.Linq.JObject)token;
                         if (obj.TryGetValue("$h", out var handle)) return ObjectRegistry.Get(handle.ToObject<int>());
                         if (obj.TryGetValue("$t", out var type)) return TypeRegistry.Get(type.ToObject<int>());
-                        if (obj.TryGetValue("$d", out var ms)) return DateTime.SpecifyKind(DateTimeOffset.FromUnixTimeMilliseconds(ms.ToObject<long>()).UtcDateTime, DateTimeKind.Unspecified);
+                        if (obj.TryGetValue("$d", out var ms)) return DateTime.SpecifyKind(DateTimeOffset.FromUnixTimeMilliseconds(ms.ToObject<long>()).UtcDateTime, obj.ContainsKey("$utc") ? DateTimeKind.Utc : DateTimeKind.Unspecified);
                         if (obj.TryGetValue("$entries", out var nested)) return Parse(nested.ToString());
                         return null;
                     }
@@ -259,7 +268,13 @@ namespace QuantConnect.Node.Bridge
                 case char c: return c.ToString();
                 case Enum e: return Convert.ToDouble(e, CultureInfo.InvariantCulture);
                 case DateTime dt:
-                    // LEAN wall clock → JS Date whose UTC fields equal the clock values
+                    // LEAN wall clock → JS Date whose UTC fields equal the clock values; a UTC-kind value (UtcTime, the utcTime of a
+                    // model callback) goes tagged so that the Date keeps the kind when it comes back (order times, trade statistics)
+                    if (dt.Kind == DateTimeKind.Utc)
+                    {
+                        var ms = new DateTimeOffset(dt).ToUnixTimeMilliseconds();
+                        return new[] { Tag.DateUtc, (int)(ms >> 32), unchecked((int)(ms & 0xFFFFFFFF)) };
+                    }
                     return DateTime.SpecifyKind(dt, DateTimeKind.Utc);
                 case byte[] bytes: return bytes;
                 case double[] doubles: return doubles;
@@ -396,10 +411,14 @@ namespace QuantConnect.Node.Bridge
                     {
                         result = JsFunction.CreateDelegate(fn, target);
                         // a JS function fits every delegate; when overloads tie, prefer the one whose result type accepts more
-                        // (IEnumerable<T> over T: a function returning an array must not bind to the scalar overload)
+                        // (IEnumerable<T> over T: a function returning an array must not bind to the scalar overload; Nullable<T> over T:
+                        // a rebalancing function may return null) and, among sequences, one of anything over one of strings
+                        // (IEnumerable<Symbol> over IEnumerable<string>: strings convert to Symbol, not the other way round)
                         var invoke = target.GetMethod("Invoke");
                         var returns = invoke?.ReturnType;
-                        var general = returns != null && (returns == typeof(object) || returns != typeof(string) && typeof(System.Collections.IEnumerable).IsAssignableFrom(returns));
+                        var sequence = returns != null && returns != typeof(string) && typeof(System.Collections.IEnumerable).IsAssignableFrom(returns);
+                        var ofStrings = sequence && returns.IsGenericType && returns.GetGenericArguments().Length == 1 && returns.GetGenericArguments()[0] == typeof(string);
+                        var general = returns != null && (returns == typeof(object) || sequence && !ofStrings || Nullable.GetUnderlyingType(returns) != null);
                         score = general ? 7 : 6;
                         return true;
                     }
@@ -516,6 +535,7 @@ namespace QuantConnect.Node.Bridge
             result = null;
             score = 0;
             Type elementType = null;
+            var asSet = false;
             if (target.IsArray) elementType = target.GetElementType();
             else if (target.IsGenericType)
             {
@@ -523,6 +543,12 @@ namespace QuantConnect.Node.Bridge
                 if (def == typeof(IEnumerable<>) || def == typeof(IList<>) || def == typeof(List<>) || def == typeof(ICollection<>) || def == typeof(IReadOnlyList<>) || def == typeof(IReadOnlyCollection<>))
                 {
                     elementType = target.GetGenericArguments()[0];
+                }
+                else if (def == typeof(HashSet<>) || def == typeof(ISet<>) || def == typeof(IReadOnlySet<>))
+                {
+                    // BaseDataCollection(..., HashSet<Symbol> filteredContracts): a JS array makes the set
+                    elementType = target.GetGenericArguments()[0];
+                    asSet = true;
                 }
             }
             else if (target == typeof(IEnumerable) || target == typeof(IList) || target == typeof(ICollection))
@@ -540,7 +566,11 @@ namespace QuantConnect.Node.Bridge
                 minScore = Math.Min(minScore, itemScore);
             }
 
-            if (target.IsArray || target.IsInterface)
+            if (asSet)
+            {
+                result = Activator.CreateInstance(typeof(HashSet<>).MakeGenericType(elementType), array);
+            }
+            else if (target.IsArray || target.IsInterface)
             {
                 result = array;
             }

@@ -1,0 +1,6 @@
+{
+  "algorithm-language": "TypeScript",
+  "parameters": {},
+  "description": "Live fixture: a JavaScript brokerage that misbehaves on purpose (block 7 of the bug hunt)",
+  "local-id": 3
+}

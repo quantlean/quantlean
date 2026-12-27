@@ -99,6 +99,9 @@ namespace QuantConnect.Node.Providers
                 ["finished"] = _finished,
                 ["steps"] = _steps,
                 ["slices"] = (_engine?.BacktestSynchronizer?.Slices ?? 0),
+                // LEAN's own state: a runtime error in initialization leaves it at Running, one thrown inside the data feed
+                // (universe selection) lets the manager end as Completed; the regression algorithms declare these states
+                // (AlgorithmStatus of CoarseFineAsyncUniverseRegressionAlgorithm is Running), so `hasRuntimeError` is the flag
                 ["status"] = _algorithmManager?.State.ToString(),
                 ["algorithmId"] = _job?.AlgorithmId,
                 ["dataPoints"] = _algorithmManager?.DataPoints ?? 0,

@@ -1,0 +1,19 @@
+{
+ "seed": 2026006,
+ "lean": "b07eecfc0dfcb1cf375acface16fa080288327cb",
+ "id": "07-forex-minute-fall-dst",
+ "securityType": "Forex",
+ "market": "oanda",
+ "tickers": [
+  "USDJPY"
+ ],
+ "resolution": "Minute",
+ "dataDensity": "Dense",
+ "start": "20131014",
+ "end": "20131115",
+ "includeCoarse": false,
+ "ipoPercentage": 0,
+ "renamePercentage": 0,
+ "splitsPercentage": 0,
+ "dividendsPercentage": 0
+}

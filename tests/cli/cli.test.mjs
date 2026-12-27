@@ -11,7 +11,7 @@ import { describe, test, expect, beforeAll, afterAll } from 'vitest';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const bin = path.join(repoRoot, 'bin', 'quantlean.mjs');
-const tsc = path.join(repoRoot, 'node_modules', '.bin', 'tsc');
+const tsc = path.join(repoRoot, 'node_modules', 'typescript', 'bin', 'tsc'); // through node: node_modules/.bin/tsc is a shell script (a .cmd on Windows)
 
 let workspace;
 let home;
@@ -71,7 +71,7 @@ describe('quantlean CLI', () => {
     expect(fs.readFileSync(path.join(dir, 'main.ts'), 'utf8')).toMatch(/^export class MyProject extends QCAlgorithm/m);
     expect(fs.readFileSync(path.join(dir, 'main.ts'), 'utf8')).not.toMatch(/^import /m);
     expect(qc(['create-project', 'My Project']).stderr).toMatch(/already exists/);
-    const t = spawnSync(tsc, ['-p', 'tsconfig.json'], { cwd: dir, encoding: 'utf8' });
+    const t = spawnSync(process.execPath, [tsc, '-p', 'tsconfig.json'], { cwd: dir, encoding: 'utf8' });
     expect(t.status, t.stdout + t.stderr).toBe(0);
   });
 
@@ -79,7 +79,7 @@ describe('quantlean CLI', () => {
     const v = qc(['create-project', 'Verbose Demo', '--verbose']);
     expect(v.code, v.out).toBe(0);
     expect(v.stdout).toMatch(/^Debug: Using the Lean configuration file .*lean\.json/m);
-    expect(v.stdout).toMatch(/^Debug: Wrote .*Verbose Demo\/main\.ts \(\d+ bytes\)/m);
+    expect(v.stdout).toMatch(/^Debug: Wrote .*Verbose Demo[\\/]main\.ts \(\d+ bytes\)/m);
     expect(v.stdout).toMatch(/^Debug: Class name derived from 'Verbose Demo': VerboseDemo$/m);
     expect(v.stdout).toMatch(/^Debug: Typings link node_modules\/quantlean in the workspace: exists$/m);
     const q = qc(['delete-project', 'Verbose Demo', '--verbose']);
@@ -105,10 +105,16 @@ describe('quantlean CLI', () => {
     expect(runs[0]).toMatch(/^\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}$/);
     const runDir = path.join(workspace, 'My Project', 'backtests', runs[0]);
     for (const f of ['MyProject.json', 'MyProject-order-events.json', 'MyProject-summary.json', 'log.txt', 'config']) expect(fs.existsSync(path.join(runDir, f)), f).toBe(true);
+    // the data monitor's report (LEAN writes it at exit; in the single-threaded runtime the monitor has no rate thread,
+    // and its exit used to return before generating the report: found by DataMonitorTests of the NUnit suite)
+    const files = fs.readdirSync(runDir);
+    expect(files.some((f) => /^data-monitor-report-.*\.json$/.test(f)), `data monitor report among ${files.join(', ')}`).toBe(true);
+    expect(files.some((f) => /^failed-data-requests-.*\.txt$/.test(f)), `failed data requests file among ${files.join(', ')}`).toBe(true);
     const config = JSON.parse(fs.readFileSync(path.join(runDir, 'config'), 'utf8'));
     expect(config['backtest-name']).toBe('first');
     expect(JSON.parse(config.parameters)).toEqual({ 'ema-fast': '10', 'ema-slow': '20' });
-    expect(config['data-folder']).toBe(path.join(workspace, 'data') + path.sep);
+    // the CLI resolves the workspace through realpath (macOS: /var/folders is a link to /private/var/folders)
+    expect(config['data-folder']).toBe(path.join(fs.realpathSync(workspace), 'data') + path.sep);
     const result = JSON.parse(fs.readFileSync(path.join(runDir, 'MyProject.json'), 'utf8'));
     expect(result.statistics['Total Orders']).toBe('1');
     expect(fs.readFileSync(path.join(runDir, 'log.txt'), 'utf8')).toMatch(/Launching analysis for MyProject/);
@@ -156,7 +162,7 @@ describe('quantlean CLI', () => {
     const r = qc(['logs']);
     expect(r.code, r.out).toBe(0);
     // the newest run in the workspace is the failed 'Syntax' compile: its log.txt holds the engine trace and the error
-    expect(r.stdout).toMatch(/trace:: Using .*Syntax\/backtests/);
+    expect(r.stdout).toMatch(/trace:: Using .*Syntax[\\/]backtests/);
     expect(r.stdout).toMatch(/Error: .*main\.ts/);
     const p = qc(['logs', '--backtest', '--project', 'My Project']);
     expect(p.stdout).toMatch(/Launching analysis for MyProject/);
@@ -164,7 +170,7 @@ describe('quantlean CLI', () => {
     // --verbose: which projects were scanned, which run was chosen and the log file read
     const v = qc(['logs', '--verbose']);
     expect(v.stdout).toMatch(/^Debug: .*My Project: latest backtest [\d_-]+$/m);
-    expect(v.stdout).toMatch(/^Debug: \d+ project\(s\) scanned, \d+ with runs; newest by timestamp: .*Syntax\/backtests/m);
+    expect(v.stdout).toMatch(/^Debug: \d+ project\(s\) scanned, \d+ with runs; newest by timestamp: .*Syntax[\\/]backtests/m);
     expect(v.stdout).toMatch(/^Debug: Reading .*log\.txt \(\d+ bytes\)$/m);
     const pv = qc(['logs', '--project', 'My Project', '--verbose']);
     expect(pv.stdout).toMatch(/^Debug: Project 'My Project' resolved to .*: latest run .*backtests/m);

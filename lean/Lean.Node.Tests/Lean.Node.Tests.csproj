@@ -1,0 +1,91 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- LEAN's own NUnit tests (Indicators, Securities, Orders, Consolidators, ...) compiled into a browser-wasm app and run under
+       Node by scripts/run-nunit.mjs: the upstream expectations against the wasm build of the same code (docs/03-testing.md).
+       Interpreter only (no AOT): the suite is a diagnostic, not the shipped runtime. Everything in the chosen folders is compiled as is
+       (Python.Runtime is referenced for compilation only: the runner skips the tests whose names contain Python, there is no CPython in wasm). -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <RuntimeIdentifier>browser-wasm</RuntimeIdentifier>
+    <!-- the upstream name: QuantConnect.Common exposes its internals to QuantConnect.Tests (ContingentOrderProcessor, ...) -->
+    <AssemblyName>QuantConnect.Tests</AssemblyName>
+    <RootNamespace>QuantConnect.Tests</RootNamespace>
+    <Nullable>disable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <WasmMainJSPath>main.mjs</WasmMainJSPath>
+    <PublishTrimmed>false</PublishTrimmed>
+    <RunAOTCompilation>false</RunAOTCompilation>
+    <InvariantGlobalization>false</InvariantGlobalization>
+    <WasmEnableSIMD>true</WasmEnableSIMD>
+    <EmccMaximumHeapSize>4294967296</EmccMaximumHeapSize>
+    <WasmBuildNative>true</WasmBuildNative>
+    <EmccExtraLDFlags>-sNODERAWFS=1</EmccExtraLDFlags>
+    <WasmEmitSymbolMap>false</WasmEmitSymbolMap>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <NoWarn>CA1416;CS1591;CA1062;CA2007;CA1303;CA1031;CS0618;CS0612;CS8632;NU1701;CS1998;CS0219;CS0168;CS0414;CS0649;CS0169</NoWarn>
+    <AnalysisMode>None</AnalysisMode>
+    <EnableNETAnalyzers>false</EnableNETAnalyzers>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <IsTestProject>false</IsTestProject>
+    <LeanRoot>$(MSBuildThisFileDirectory)../upstream/</LeanRoot>
+    <LeanTests>$(LeanRoot)Tests/</LeanTests>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="$(LeanRoot)Common/QuantConnect.csproj" />
+    <ProjectReference Include="$(LeanRoot)Algorithm/QuantConnect.Algorithm.csproj" />
+    <ProjectReference Include="$(LeanRoot)Algorithm.Framework/QuantConnect.Algorithm.Framework.csproj" />
+    <ProjectReference Include="$(LeanRoot)Indicators/QuantConnect.Indicators.csproj" />
+    <ProjectReference Include="$(LeanRoot)Engine/QuantConnect.Lean.Engine.csproj" />
+    <ProjectReference Include="$(LeanRoot)AlgorithmFactory/QuantConnect.AlgorithmFactory.csproj" />
+    <ProjectReference Include="$(LeanRoot)Configuration/QuantConnect.Configuration.csproj" />
+    <ProjectReference Include="$(LeanRoot)Logging/QuantConnect.Logging.csproj" />
+    <ProjectReference Include="$(LeanRoot)Compression/QuantConnect.Compression.csproj" />
+    <ProjectReference Include="$(LeanRoot)Queues/QuantConnect.Queues.csproj" />
+    <ProjectReference Include="$(LeanRoot)Brokerages/QuantConnect.Brokerages.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="NUnit" Version="4.2.2" />
+    <PackageReference Include="NUnitLite" Version="4.2.2" />
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.2" />
+    <PackageReference Include="NodaTime" Version="3.0.5" />
+    <PackageReference Include="Moq" Version="4.16.1" />
+    <PackageReference Include="QuantConnect.pythonnet" Version="2.0.72" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- the upstream suite is written against NUnit 3's classic asserts -->
+    <Using Include="NUnit.Framework.Legacy.ClassicAssert" Alias="Assert" />
+    <Using Include="NUnit.Framework.Legacy.CollectionAssert" Alias="CollectionAssert" />
+    <Using Include="NUnit.Framework.Legacy.StringAssert" Alias="StringAssert" />
+    <Using Include="NUnit.Framework.Legacy.DirectoryAssert" Alias="DirectoryAssert" />
+    <Using Include="NUnit.Framework.Legacy.FileAssert" Alias="FileAssert" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- shared helpers of the upstream suite -->
+    <Compile Include="$(LeanTests)Symbols.cs" Link="Upstream/Symbols.cs" />
+    <Compile Include="$(LeanTests)TestGlobals.cs" Link="Upstream/TestGlobals.cs" />
+    <Compile Include="$(LeanTests)TestExtensions.cs" Link="Upstream/TestExtensions.cs" />
+    <Compile Include="$(LeanTests)NUnitLogHandler.cs" Link="Upstream/NUnitLogHandler.cs" />
+    <Compile Include="$(LeanTests)Common/NullTimeKeeper.cs" Link="Upstream/NullTimeKeeper.cs" />
+    <Compile Include="$(LeanTests)Algorithm/AlgorithmLiveTradingTests.cs" Link="Upstream/Algorithm/AlgorithmLiveTradingTests.cs" />
+    <Compile Include="$(LeanTests)Common/Data/Fundamental/NullFundamentalDataProvider.cs" Link="Upstream/Fundamental/NullFundamentalDataProvider.cs" />
+    <Compile Include="$(LeanTests)Common/Data/Fundamental/TestFundamentalDataProvider.cs" Link="Upstream/Fundamental/TestFundamentalDataProvider.cs" />
+    <Compile Include="$(LeanTests)Engine/PartialFillModel.cs" Link="Upstream/Engine/PartialFillModel.cs" />
+    <Compile Include="$(LeanTests)Engine/TestResultHandler.cs" Link="Upstream/Engine/TestResultHandler.cs" />
+    <Compile Include="$(LeanTests)Engine/DataFeeds/AlgorithmStub.cs" Link="Upstream/Engine/AlgorithmStub.cs" />
+    <Compile Include="$(LeanTests)Engine/DataFeeds/CustomMockedFileBaseData.cs" Link="Upstream/Engine/CustomMockedFileBaseData.cs" />
+    <Compile Include="$(LeanTests)Engine/DataFeeds/DataManagerStub.cs" Link="Upstream/Engine/DataManagerStub.cs" />
+    <Compile Include="$(LeanTests)Engine/DataFeeds/FuncDataQueueHandler.cs" Link="Upstream/Engine/FuncDataQueueHandler.cs" />
+    <Compile Include="$(LeanTests)Engine/DataFeeds/FuncDataQueueHandlerUniverseProvider.cs" Link="Upstream/Engine/FuncDataQueueHandlerUniverseProvider.cs" />
+    <Compile Include="$(LeanTests)Engine/DataFeeds/MockDataFeed.cs" Link="Upstream/Engine/MockDataFeed.cs" />
+    <Compile Include="$(LeanTests)Engine/DataFeeds/RestApiBaseData.cs" Link="Upstream/Engine/RestApiBaseData.cs" />
+    <Compile Include="$(LeanTests)Brokerages/*.cs" Link="Upstream/Brokerages/%(Filename)%(Extension)" Exclude="$(LeanTests)Brokerages/*Tests.cs" />
+    <!-- the suites -->
+    <Compile Include="$(LeanTests)Indicators/*.cs" Link="Upstream/Indicators/%(Filename)%(Extension)"
+             Exclude="$(LeanTests)Indicators/Python*.cs" />
+    <Compile Include="$(LeanTests)Common/Data/*.cs" Link="Upstream/Data/%(Filename)%(Extension)" />
+    <Compile Include="$(LeanTests)Common/Data/UniverseSelection/*.cs" Link="Upstream/Data/UniverseSelection/%(Filename)%(Extension)" />
+    <Compile Include="$(LeanTests)Common/Securities/**/*.cs" Link="Upstream/Securities/%(RecursiveDir)%(Filename)%(Extension)" Exclude="$(LeanTests)Common/Securities/SecurityServiceTests.cs" />
+    <Compile Include="$(LeanTests)Common/Orders/**/*.cs" Link="Upstream/Orders/%(RecursiveDir)%(Filename)%(Extension)" Exclude="$(LeanTests)Common/Orders/Fees/InteractiveBrokersFeeModelTests.cs" />
+  </ItemGroup>
+</Project>

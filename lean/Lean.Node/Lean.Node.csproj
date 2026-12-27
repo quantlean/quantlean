@@ -73,6 +73,8 @@
   <ItemGroup>
     <!-- ToolBox sources compiled in for `quantlean data generate` (the console Program is replaced by Data/DataTools.cs) -->
     <Compile Include="$(LeanRoot)ToolBox/RandomDataGenerator/*.cs" Exclude="$(LeanRoot)ToolBox/RandomDataGenerator/RandomDataGeneratorProgram.cs" />
+    <!-- the probe of the differential fuzz (tests/fuzz): internal, so it stays out of the API manifest -->
+    <Compile Include="$(MSBuildThisFileDirectory)../../tests/fuzz/FuzzProbeAlgorithm.cs" Link="Fuzz/FuzzProbeAlgorithm.cs" />
     <Compile Include="$(LeanRoot)ToolBox/CoarseUniverseGenerator/*.cs" />
     <Compile Include="$(LeanRoot)ToolBox/TickAggregator.cs" />
     <!-- QuantBook for `quantlean research` (the Research project itself pulls Plotly.NET/F#, the sources alone do not) -->

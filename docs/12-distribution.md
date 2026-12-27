@@ -14,7 +14,7 @@ Phase goal (PLAN.md §9, Phase 10): `npm pack` → tarball; `npm install -g` pro
 | `sample-data/` | SPY minute/hour/daily 2013-10, map/factor files, market-hours, symbol-properties, US interest rates — copied by `init` into `data/` | 2 MB |
 | `README.md`, `LICENSE` | | |
 
-Tarball `quantlean-1.0.3.tgz`: **32.4 MB** compressed, 113 MB unpacked, 325 files (with the AOT runtime, [ADR-26](02-architecture-decisions.md); the interpreter runtime gave 20.7 / 70 MB). The package does not include `lean/` (the fork and patches), `scripts/`, `tests/`, `docs/`, `runtime/docs/*.xml` (needed only by ApiGen during `quantlean build`).
+Tarball `quantlean-1.0.4.tgz`: **34.0 MB** compressed, 118.7 MB unpacked, 327 files (with the AOT runtime, [ADR-26](02-architecture-decisions.md); the interpreter runtime gave 20.7 / 70 MB). The package does not include `lean/` (the fork and patches), `scripts/`, `tests/`, `docs/`, `runtime/docs/*.xml` (needed only by ApiGen during `quantlean build`).
 
 Runtime dependencies are only `@babel/*` (transpilation of TS strategies) and `dotenv`; the .NET SDK is not required: the wasm runtime is in the package, `dotnet.js` is executed by Node itself (`NODERAWFS`, see the ADR in 02).
 
@@ -35,11 +35,13 @@ npm pack                         # prepack = scripts/check-dist.mjs
 
 ## CI: `.github/workflows/ci.yml` ([ADR-23](02-architecture-decisions.md))
 
-Triggered by: push to `main`, `v*` tags, pull request, manually. Three jobs:
+Triggered by: push to `main`, `v*` tags, pull request, manually (`workflow_dispatch`, with `os_only` to run just the Windows/macOS job after the build, or `probe` to run only the Windows file system probe, `scripts/windows-fs-probe.mjs`: one traced engine run on `windows-latest`, see 07-cli.md "Windows paths"). Six jobs:
 
 1. `build` — `actions/setup-node` 22, `actions/setup-dotnet` by `global.json`, `dotnet workload install wasm-tools`, a cache of `lean/upstream` keyed by the hash of `lean/patches/UPSTREAM` and the patches (on a miss — `node scripts/apply-patches.mjs`), `npm ci`, `npm run build:runtime`, `npm run check:dist`, `npm pack --pack-destination dist` → artifacts `runtime` (without `runtime/docs`) and `npm-tarball`.
 2. `test` — all tests of the repository on every push, 15 parallel jobs: `cli`, `live`, `bridge` (`tests/bridge tests/typings tests/optimizer`), `dist`, `examples` (with `QC_EXAMPLES_NETWORK=1` — the network blocks for Yahoo Finance and Binance Vision too), the full C# regression corpus (`QC_REGRESSION=all`, 768 algorithms) in 6 shards and the full TS corpus (345 ports) in 4 shards — `QC_SHARD=i/n` in `tests/regression/helpers.mjs` splits the name-sorted selection round-robin, each algorithm lands in exactly one shard. Each job restores the `lean/upstream` cache and downloads the `runtime` artifact instead of rebuilding; the junit report `tests/.runs/junit.xml` is uploaded as an artifact. Job timeout is 320 min (GitHub's limit per job is 360 min on any plan); the full corpus took 43 (C#) and 26 (TS) min on 4 cores on a single machine, a shard is a sixth or a quarter of that.
-3. `publish` — only on a `v*` tag, after `build` and `test`: `npm publish --provenance --access public dist/<tarball>` with the `NPM_TOKEN` secret (the `npm` environment). Exactly the tarball built in `build` is published — with the ready wasm; the package user does not need .NET.
+3. `test-os` — the package on the other operating systems users install it on: `windows-latest` and `macos-latest` × `cli`, `bridge`, `live`, `dist`, `examples` and a `regression-smoke` of eight algorithms in both corpora (`QC_REGRESSION=BasicTemplate…`). Every step runs in bash (Git Bash on Windows) so the commands are the same as on Linux; `git config --global core.autocrlf false` precedes the checkout and `scripts/apply-patches.mjs` sets it on the LEAN clone, because the patches and LEAN's CSV data files are LF. The `lean/upstream` cache is keyed by `runner.os` as well.
+4. `nunit` — LEAN's own NUnit suites inside the wasm runtime (`lean/Lean.Node.Tests`, published in interpreter mode on the runner: `scripts/run-nunit.mjs --publish`, then `npx vitest run tests/nunit`, which drives `scripts/nunit-suite.mjs`: one fixture per process with a watchdog, the outcomes compared with `tests/nunit/expectations.json`; see 03-testing.md "LEAN's NUnit suites in wasm"). Does not need the `build` job (its own publish is the interpreter build of a different project). `results.json` and the per-fixture NUnit3 XML files are uploaded as the `nunit-results` artifact.
+5. `publish` — only on a `v*` tag, after `build`, `test`, `test-os` and `nunit`: `npm publish --provenance --access public dist/<tarball>` with the `NPM_TOKEN` secret (the `npm` environment). Exactly the tarball built in `build` is published — with the ready wasm; the package user does not need .NET.
 
 A user installing the package from npm gets `runtime/` in the tarball; they do not need `quantlean build`, which remains a maintainer's tool.
 
@@ -56,8 +58,9 @@ A user installing the package from npm gets `runtime/` in the tarball; they do n
 `tests/dist/pack.test.mjs` (`npm run test:dist`, skipped with `QC_DIST_TEST=0`):
 
 1. `npm pack --json` into a temporary folder: the file list contains `runtime/_framework/dotnet.js`, and does not contain `runtime/docs/`, `lean/`, `scripts/`, `tests/`, `docs/`.
-2. `npm install -g --prefix <tmp>` of the tarball (Babel dependencies are installed from the registry) → `<prefix>/bin/quantlean`.
+2. `npm install -g --prefix <tmp>` of the tarball (Babel dependencies are installed from the registry) → `<prefix>/bin/quantlean` (`<prefix>/quantlean.cmd` on Windows, where the test's clean `PATH` is node's folder and `System32`).
 3. The installed CLI is launched with a `PATH` of a single temporary folder containing only links to `node`, `sh` and `env` (GitHub Actions images keep dotnet in `/usr/bin`, so filtering system folders is not enough), and with empty `QUANTLEAN_DOTNET`/`DOTNET_ROOT` — `command -v dotnet` finds nothing there: `--version`, `init` (lean.json, data/ with sample-data), `create-project`, `backtest` (`Total Orders 1`, `Purchased Stock`, `backtests/<ts>/` with summary and log), `tsc --noEmit` of the project against the types of the installed package, `live deploy --brokerage "Paper Trading" --data-provider-live replay -d` (replay fixture) until the first `Filled` in `live/<ts>/log.txt`, `live stop` removes the pid file.
+4a. No install at all: `npx --yes --package <tarball> -- quantlean init` in an empty folder runs the package from the npm cache; init links `node_modules/quantlean` and the bin entries, so the following `npx quantlean create-project` and `npx quantlean backtest` are served from the workspace (the `sh: quantlean: command not found` report).
 4. The installed package contains `runtime/_framework/dotnet.native.wasm`, `types/globals.d.ts`, `api-manifest.json`, `sample-data/equity`; it does not contain `lean/` and `runtime/docs`.
 
 ## Deviations from the plan and limitations

@@ -144,6 +144,22 @@ namespace QuantConnect.Node.Bridge
         [JSExport]
         public static void SetTrace(bool enabled) => MemberResolver.Trace = enabled;
 
+        /// <summary>Enables/disables strict overload resolution (a tie between overloads throws)</summary>
+        [JSExport]
+        public static void SetStrict(bool enabled) => MemberResolver.Strict = enabled;
+
+        /// <summary>
+        /// Dry run of the overload resolution for the matrix test: the signature of the overload a call would bind, without
+        /// invoking it. handle 0 resolves against the type alone (a static call, or an instance call whose scoring needs no target).
+        /// </summary>
+        [JSExport]
+        public static string Bind(int typeId, int handle, string member, [JSMarshalAs<JSType.Array<JSType.Any>>] object[] args, int[] kinds, bool isStatic, bool strict)
+        {
+            var target = handle == 0 ? null : ObjectRegistry.Get(handle);
+            var type = handle == 0 ? TypeRegistry.Get(typeId) : target.GetType();
+            return MemberResolver.Bind(target, type, member, Marshal.DecodeArgs(args, kinds), isStatic, strict);
+        }
+
         [JSExport]
         public static int LiveHandles() => ObjectRegistry.Count;
 

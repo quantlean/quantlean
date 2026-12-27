@@ -1,0 +1,21 @@
+{
+ "seed": 2026009,
+ "lean": "b07eecfc0dfcb1cf375acface16fa080288327cb",
+ "id": "10-equity-daily-plain",
+ "securityType": "Equity",
+ "market": "usa",
+ "tickers": [
+  "FZJA",
+  "FZJB",
+  "FZJC"
+ ],
+ "resolution": "Daily",
+ "dataDensity": "Dense",
+ "start": "20130310",
+ "end": "20150114",
+ "includeCoarse": false,
+ "ipoPercentage": 0,
+ "renamePercentage": 0,
+ "splitsPercentage": 100,
+ "dividendsPercentage": 100
+}

@@ -1,0 +1,21 @@
+{
+ "seed": 2026005,
+ "lean": "b07eecfc0dfcb1cf375acface16fa080288327cb",
+ "id": "06-equity-minute-spring-dst",
+ "securityType": "Equity",
+ "market": "usa",
+ "tickers": [
+  "FZFA",
+  "FZFB",
+  "FZFC"
+ ],
+ "resolution": "Minute",
+ "dataDensity": "VerySparse",
+ "start": "20130218",
+ "end": "20130322",
+ "includeCoarse": false,
+ "ipoPercentage": 0,
+ "renamePercentage": 0,
+ "splitsPercentage": 100,
+ "dividendsPercentage": 100
+}
