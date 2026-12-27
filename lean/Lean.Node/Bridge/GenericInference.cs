@@ -54,6 +54,8 @@ namespace QuantConnect.Node.Bridge
             Marshal.Missing => null,
             Marshal.JsFunctionRef => null,
             Marshal.HandleArray array => array.Items.Length > 0 && array.Items.All(i => i != null) ? CommonBase(array.Items.Select(i => i.GetType())).MakeArrayType() : null,
+            // a JS object or Map is a dictionary to a generic method (objectStore.saveJson(key, { a: 1 }) serializes the pairs, not the wrapper)
+            Marshal.JsEntries => typeof(Dictionary<string, object>),
             Type => null,
             _ => value.GetType()
         };

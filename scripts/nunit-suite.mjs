@@ -2,6 +2,7 @@
 /**
  * Runs LEAN's NUnit suites in the wasm runtime one fixture per process, several processes at a time, with a watchdog:
  * the runtime has no threads, so a test that waits on one never returns. A fixture whose progress stops for --watchdog
+ * seconds (or for the test's own allowance from expectations.json "slowTests": the market hours database tests take minutes)
  * seconds is killed, the test that was running is recorded as hung, and the fixture runs again without that method,
  * until it completes. Everything is merged into one JSON (--out) that tests/nunit/nunit.test.mjs compares with
  * tests/nunit/expectations.json.
@@ -21,7 +22,7 @@ const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'
 const runner = path.join(repoRoot, 'scripts', 'run-nunit.mjs');
 const runDir = path.join(repoRoot, 'tests', '.runs', 'nunit');
 
-export async function runSuite({ publish = false, jobs = Math.max(1, Math.min(4, os.availableParallelism?.() ?? os.cpus().length)), watchdog = 300, fixtureTimeout = 40 * 60, only = null, out = path.join(runDir, 'results.json'), log = (s) => process.stdout.write(s + '\n') } = {}) {
+export async function runSuite({ publish = false, jobs = Math.max(1, Math.min(4, os.availableParallelism?.() ?? os.cpus().length)), watchdog = 300, slow = defaultSlowTests(), fixtureTimeout = 40 * 60, only = null, out = path.join(runDir, 'results.json'), log = (s) => process.stdout.write(s + '\n') } = {}) {
   fs.mkdirSync(runDir, { recursive: true });
   const started = Date.now();
   const exploreFile = path.join(runDir, 'explore.xml');
@@ -77,11 +78,19 @@ export async function runSuite({ publish = false, jobs = Math.max(1, Math.min(4,
     const begun = Date.now();
     let lastProgress = Date.now();
     let lastSize = -1;
+    let limit = watchdog;
     let killed = null;
     const timer = setInterval(() => {
       const size = fs.existsSync(progressFile) ? fs.statSync(progressFile).size : -1;
-      if (size !== lastSize) { lastSize = size; lastProgress = Date.now(); }
-      if (Date.now() - lastProgress > watchdog * 1000) { killed = `no progress for ${watchdog}s`; child.kill('SIGKILL'); }
+      if (size !== lastSize) {
+        lastSize = size;
+        lastProgress = Date.now();
+        // a test known to take minutes (the market hours database tests walk every symbol) gets its own allowance; a
+        // test that genuinely never returns is still caught at the default
+        const running = size > 0 ? fs.readFileSync(progressFile, 'utf8').trimEnd().split('\n').reverse().find((l) => !l.startsWith('  ')) : null;
+        limit = (running && slow[running]) || watchdog;
+      }
+      if (Date.now() - lastProgress > limit * 1000) { killed = `no progress for ${limit}s`; child.kill('SIGKILL'); }
       else if (Date.now() - begun > fixtureTimeout * 1000) { killed = `the fixture ran for more than ${fixtureTimeout}s`; child.kill('SIGKILL'); }
     }, 2000);
     child.on('exit', (code) => {
@@ -117,6 +126,11 @@ export async function runSuite({ publish = false, jobs = Math.max(1, Math.min(4,
   for (const c of cases) counts[c.result] = (counts[c.result] ?? 0) + 1;
   log(`nunit-suite: ${cases.length} tests in ${seconds}s: ${Object.entries(counts).map(([k, v]) => `${v} ${k.toLowerCase()}`).join(', ')}; ${hung.length} hung method(s); results in ${out}`);
   return result;
+}
+
+/** tests/nunit/expectations.json "slowTests": full test name -> seconds the watchdog allows that test */
+function defaultSlowTests() {
+  try { return JSON.parse(fs.readFileSync(path.join(repoRoot, 'tests', 'nunit', 'expectations.json'), 'utf8')).slowTests ?? {}; } catch { return {}; }
 }
 
 /** the outcomes recorded in a progress file ("name" line followed by "  Status 0.123s") */

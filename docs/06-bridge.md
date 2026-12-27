@@ -89,6 +89,18 @@ Globals are installed by `installGlobals`: all public types of the `QuantConnect
 | `coin["High"] = float(data[2])` (PythonData) | `coin.high = Number(data[2])` (`declare high: number` in a class `extends JsData`) |
 | `datetime.strptime(data[1], "%Y-%m-%d")` | `new Date(Date.UTC(y, m - 1, d))` (UTC fields = data time) |
 
+### What a user's TypeScript hits (from `tests/strategies/`)
+
+- **A class field named like a member of QCAlgorithm hides it.** `private sma!: SimpleMovingAverage` next to `this.sma(symbol, 10)` fails with `this.sma is not a function`: the field is defined (undefined) before `initialize` runs. A field named like a property (`time`, `portfolio`, `alpha`) hides the engine's value. `tsc` reports the clash; the loader also warns on the console when the class is instantiated. Prefix such fields (`_sma`).
+- **Numbers from indicators.** An indicator converts implicitly where C# accepts a decimal (`plot(chart, series, rsi)`, `setHoldings(symbol, weight)`): the typings say `number | IndicatorBase` for decimal parameters. Relational operators are not typed on objects: write `+rsi < 30` or `rsi.current.value < 30` (the runtime `valueOf` makes both work).
+- **Enumerables.** A member that returns `IEnumerable<T>` and may be overridden (`createUniverses`, interface members such as `getOptionContractList`) is typed `Iterable<T>` so an override can return an array: materialize with `[...x]`. Other returns are `Enumerable<T>` (`toArray()`), `ManagedList<T>` (`count`, `get(i)`) or `ManagedCollection<T>` (`count`, `contains`). `GeneratedInsightsCollection.insights` is an `Insight[]`: a JS array, `length`.
+- **Dictionaries.** `get(key)` is the C# indexer and throws for a missing key (LEAN's own message for `optionChains`); test with `containsKey` first, or use `tryGetValue`.
+- **Nested static classes** are reached through the parent: `OptionPriceModels.QuantLib.crankNicolsonFD()`; `OptionPriceModels` itself has `blackScholes`, `binomialCoxRossRubinstein`, `forwardTree`, `null`.
+- **`new RollingWindow<TradeBar>(5)`** is typed (LEAN's non-generic `RollingWindow` closes `RollingWindow<object>`; the typings declare it generic).
+- **Parameter properties** (`constructor(private x: number)`) are refused by the loader's `erasableSyntaxOnly` TypeScript: declare the field and assign it.
+- **Parameters in field initializers** work: the job's parameters are applied when the managed algorithm is constructed, before the class fields initialize (the engine's own `SetParameters` comes later and sets the same values).
+- **Plain objects to generic methods** (`objectStore.saveJson(key, { a: 1 })`) become `Dictionary<string, object>`, nested objects included, so the JSON written is the user's; `readJson<T>` wants a managed type, plain JSON is `JSON.parse(objectStore.read(key))`.
+
 ### Nested types and protected members
 
 Public nested types (`Futures.Indices`, `Futures.Metals`, `OptionPriceModels.QuantLib`) are static members of the declaring type: `MemberResolver.MemberKind` returns `"type"`, `Interop.NestedType(typeId, name)` gives the id of the nested type, and the proxy defines a getter on the class that returns the nested type's class; they do not become globals (in the d.ts — `Futures_Indices`, accessed as `Futures.Indices.SP500EMINI`). Protected (`IsFamily`) members are visible to the resolver — a JS subclass can call `super.shouldEmitInsight(...)` and the engine calls its override; private/internal members, fields and events remain inaccessible.

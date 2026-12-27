@@ -365,6 +365,8 @@ namespace QuantConnect.Node.Bridge
 
             if (target == typeof(object))
             {
+                // a JS object/Map bound to `object` (a nested value of a dictionary, a generic T): a dictionary, not the bridge's wrapper
+                if (value is JsEntries nested) return TryConvertEntries(nested, target, out result, out score);
                 result = value is HandleArray ha ? ha.Items : value;
                 score = 2;
                 return true;
@@ -600,7 +602,8 @@ namespace QuantConnect.Node.Bridge
         {
             var key = (declaring, from, to);
             if (ConversionCache.TryGetValue(key, out var cached)) return cached;
-            var method = declaring.GetMethods(BindingFlags.Public | BindingFlags.Static)
+            // FlattenHierarchy: the operator may be declared on a base (IndicatorBase<T> → decimal for every indicator)
+            var method = declaring.GetMethods(BindingFlags.Public | BindingFlags.Static | BindingFlags.FlattenHierarchy)
                 .FirstOrDefault(m => (m.Name == "op_Implicit" || m.Name == "op_Explicit")
                                      && m.ReturnType == to
                                      && m.GetParameters().Length == 1

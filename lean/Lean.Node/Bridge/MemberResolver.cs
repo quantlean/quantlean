@@ -427,7 +427,9 @@ namespace QuantConnect.Node.Bridge
             {
                 try
                 {
-                    return ((ConstructorInfo)constructor).Invoke(converted);
+                    var created = ((ConstructorInfo)constructor).Invoke(converted);
+                    if (created is QuantConnect.Algorithm.QCAlgorithm algorithm) SeedParameters(algorithm);
+                    return created;
                 }
                 catch (TargetInvocationException e) when (e.InnerException != null)
                 {
@@ -437,6 +439,26 @@ namespace QuantConnect.Node.Bridge
             }
             if (type.IsValueType && args.Length == 0) return Activator.CreateInstance(type);
             throw new MissingMethodException(Describe(type, ".ctor", args, constructors));
+        }
+
+        /// <summary>
+        /// The setup handler applies the job's parameters after the algorithm exists; a TypeScript class reads them earlier,
+        /// in its field initializers (`private readonly period = this.getParameter('period', 10)`), which run inside `new`.
+        /// The same values are applied here, as soon as the managed object is constructed.
+        /// </summary>
+        private static void SeedParameters(QuantConnect.Algorithm.QCAlgorithm algorithm)
+        {
+            try
+            {
+                // as JobQueue reads them for the job
+                var json = QuantConnect.Configuration.Config.Get("parameters");
+                var parameters = string.IsNullOrEmpty(json) ? null : Newtonsoft.Json.JsonConvert.DeserializeObject<Dictionary<string, string>>(json);
+                if (parameters != null && parameters.Count > 0) algorithm.SetParameters(parameters);
+            }
+            catch (Exception e)
+            {
+                QuantConnect.Logging.Log.Trace($"MemberResolver.Construct(): parameters not applied at construction: {e.Message}");
+            }
         }
 
         private static object Call(MethodBase method, object target, object[] args)
