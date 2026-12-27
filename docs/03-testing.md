@@ -142,6 +142,8 @@ Forty-nine strategies in `tests/strategies/fixtures/` written the way a user wri
 
 What this suite found and fixed: an indicator passed where a decimal is expected (`plot(chart, series, rsi)`) failed because the implicit conversion is declared on `IndicatorBase` and the bridge looked only at the derived type; the typings declared `ICollection`/`IReadOnlyCollection` returns without `count`, the non-generic `RollingWindow` without a type argument, and decimal parameters without the indicator alternative; a class field named like a QCAlgorithm member (`private sma`, `private alpha`) silently hid it (now a warning at load). Checked against native LEAN and kept: the continuous ES contract has no daily history on the sample data and the regular-hours minute history reaches one bar back on the first day.
 
+The CLI suite (`tests/cli/tools.test.mjs`) also runs `tests/cli/fixtures/research-workbench.ts` through `quantlean research --script` on the full data folder: the QuantBook surface a notebook uses (history in every form, indicator history, option and future chains, fundamentals, universe history, the object store).
+
 ## Live loop tests (`npm run test:live`, `tests/live/`)
 
 - `replay.test.mjs`, fixture `tests/live/fixtures/replay-project` (`main.ts` — `ReplayParity`, `modules/replay.data.ts` — a replay provider on a manual clock). Two parts:
