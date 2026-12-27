@@ -115,9 +115,9 @@ export class IndicatorWorkbench extends QCAlgorithm {
       this.setRuntimeStatistic('updates', String(this.updates));
     }
 
-    if (!this.portfolio.invested && this._rsi.isReady && this._rsi < 40 && this._sma.isReady && bar.close > this._sma) {
+    if (!this.portfolio.invested && this._rsi.isReady && +this._rsi < 40 && this._sma.isReady && bar.close > +this._sma) { // relational operators need a number: unary plus reads the indicator's value
       this.setHoldings(this.spy, 0.5);
-    } else if (this.portfolio.invested && this._rsi > 70) {
+    } else if (this.portfolio.invested && +this._rsi > 70) {
       this.liquidate(this.spy);
     }
   }

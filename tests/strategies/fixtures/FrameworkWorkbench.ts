@@ -4,13 +4,13 @@
 
 class WeeklyUniverse extends UniverseSelectionModel {
   private calls = 0;
-  constructor(private readonly algorithm: QCAlgorithm) { super(); }
+  constructor() { super(); }
 
   createUniverses(algorithm: QCAlgorithm): Universe[] {
     this.calls++;
     const symbols = ['SPY', 'IBM', 'BAC'].map((t) => QCSymbol.create(t, SecurityType.Equity, Market.USA));
     // LEAN's manual model builds the universe object; this model decides what goes in
-    return new ManualUniverseSelectionModel(symbols).createUniverses(algorithm).toArray();
+    return [...new ManualUniverseSelectionModel(symbols).createUniverses(algorithm)];
   }
 }
 
@@ -18,9 +18,11 @@ class MomentumAlpha extends AlphaModel {
   private readonly state = new Map<string, { symbol: QCSymbol; mom: Momentum; emitted: number }>();
   public updates = 0;
   public insightsEmitted = 0;
+  private readonly period: number;
 
-  constructor(private readonly period: number) {
+  constructor(period: number) {
     super();
+    this.period = period;
     this.name = `MomentumAlpha(${period})`;
   }
 
@@ -53,7 +55,8 @@ class MomentumAlpha extends AlphaModel {
 
 class CappedEqualWeight extends PortfolioConstructionModel {
   public calls = 0;
-  constructor(private readonly maxWeight: number) { super(); }
+  private readonly maxWeight: number;
+  constructor(maxWeight: number) { super(); this.maxWeight = maxWeight; }
 
   createTargets(algorithm: QCAlgorithm, insights: Insight[]): IPortfolioTarget[] {
     this.calls++;
@@ -80,7 +83,8 @@ class CappedEqualWeight extends PortfolioConstructionModel {
 
 class DrawdownGuard extends RiskManagementModel {
   public triggered = 0;
-  constructor(private readonly maxLoss: number) { super(); }
+  private readonly maxLoss: number;
+  constructor(maxLoss: number) { super(); this.maxLoss = maxLoss; }
 
   manageRisk(algorithm: QCAlgorithm, targets: IPortfolioTarget[]): IPortfolioTarget[] {
     const out: IPortfolioTarget[] = [];
@@ -121,10 +125,10 @@ class ThrottledExecution extends ExecutionModel {
 }
 
 export class FrameworkWorkbench extends QCAlgorithm {
-  private alpha!: MomentumAlpha;
+  private alphaModel!: MomentumAlpha; // `alpha` is a QCAlgorithm property
   private pcm!: CappedEqualWeight;
   private risk!: DrawdownGuard;
-  private execution!: ThrottledExecution;
+  private executionModel!: ThrottledExecution; // `execution` is a QCAlgorithm property
   private insightsSeen = 0;
 
   initialize(): void {
@@ -135,15 +139,15 @@ export class FrameworkWorkbench extends QCAlgorithm {
     this.settings.rebalancePortfolioOnInsightChanges = true;
     this.settings.rebalancePortfolioOnSecurityChanges = false;
 
-    this.alpha = new MomentumAlpha(30);
+    this.alphaModel = new MomentumAlpha(30);
     this.pcm = new CappedEqualWeight(0.4);
     this.risk = new DrawdownGuard(0.02);
-    this.execution = new ThrottledExecution();
-    this.setUniverseSelection(new WeeklyUniverse(this));
-    this.setAlpha(this.alpha);
+    this.executionModel = new ThrottledExecution();
+    this.setUniverseSelection(new WeeklyUniverse());
+    this.setAlpha(this.alphaModel);
     this.setPortfolioConstruction(this.pcm);
     this.addRiskManagement(this.risk);
-    this.setExecution(this.execution);
+    this.setExecution(this.executionModel);
     this.setWarmUp(TimeSpan.fromMinutes(60));
 
     // Insights is an Insight[]: a JS array on this side
@@ -152,6 +156,6 @@ export class FrameworkWorkbench extends QCAlgorithm {
 
   onEndOfAlgorithm(): void {
     const active = this.insights.getActiveInsights(this.utcTime).count;
-    this.debug(`end alphaUpdates=${this.alpha.updates} emitted=${this.alpha.insightsEmitted} seen=${this.insightsSeen} total=${this.insights.totalCount} active=${active} pcmCalls=${this.pcm.calls} riskTriggered=${this.risk.triggered} executionOrders=${this.execution.orders} orders=${this.transactions.ordersCount} securities=${this.securities.count} invested=${this.portfolio.invested}`);
+    this.debug(`end alphaUpdates=${this.alphaModel.updates} emitted=${this.alphaModel.insightsEmitted} seen=${this.insightsSeen} total=${this.insights.totalCount} active=${active} pcmCalls=${this.pcm.calls} riskTriggered=${this.risk.triggered} executionOrders=${this.executionModel.orders} orders=${this.transactions.ordersCount} securities=${this.securities.count} invested=${this.portfolio.invested}`);
   }
 }

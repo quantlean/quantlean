@@ -148,4 +148,100 @@ describe('strategies written by a user', () => {
     expect(r.field(end, 'benchmark')).toBe('1009');
     expect(r.field(end, 'spyFeeModel')).toBe('TieredFeeModel');
   }, 180_000);
+
+  test('schedule workbench: date and time rules, named events, warm-up, training, the algorithm time zone', async () => {
+    const r = await runStrategy('ScheduleWorkbench');
+    ok(r);
+    const end = r.find(/^end warmupBars=/);
+    // Chicago clock: five hours behind UTC in October; the warm-up covered Friday 2013-10-04 (390 minute bars)
+    expect(r.field(end, 'offsetHours')).toBe('5');
+    expect(r.field(end, 'warmupBars')).toBe('390');
+    expect(r.field(end, 'bars')).toBe('1950');
+    expect(r.field(end, 'warmupFinishedAt')).toBe('2013-10-07T00:00:00.000Z|2013-10-07T05:00:00.000Z');
+    // scheduled events and training also run during the warm-up day (Friday 2013-10-04)
+    expect(end).toContain('removedAfter=removable 2013-10-07T08:35:00.000Z');
+    expect(r.field(end, 'trained')).toBe('7');
+    expect(r.field(end, 'firstTrain')).toBe('immediate');
+    const fired = Object.fromEntries(r.all(/^fired /).map((l) => { const m = /^fired (.+): (\d+) first=(\S+) last=(\S+)$/.exec(l); return [m[1], { count: Number(m[2]), first: m[3], last: m[4] }]; }));
+    // exchange rules fire at New York times shown on the Chicago clock; UTC alongside
+    expect(fired['open+1']).toEqual({ count: 6, first: '2013-10-04T08:31:00.000Z|2013-10-04T13:31:00.000Z', last: '2013-10-11T08:31:00.000Z|2013-10-11T13:31:00.000Z' });
+    expect(fired['close-30']).toEqual({ count: 6, first: '2013-10-04T14:30:00.000Z|2013-10-04T19:30:00.000Z', last: '2013-10-11T14:30:00.000Z|2013-10-11T19:30:00.000Z' });
+    expect(fired['weekStart 10:30']).toEqual({ count: 1, first: '2013-10-07T10:30:00.000Z|2013-10-07T15:30:00.000Z', last: '2013-10-07T10:30:00.000Z|2013-10-07T15:30:00.000Z' });
+    // at(10, 30, New York) is 09:30 on the Chicago clock
+    expect(fired['weekEnd 10:30 NY']).toEqual({ count: 2, first: '2013-10-04T09:30:00.000Z|2013-10-04T14:30:00.000Z', last: '2013-10-11T09:30:00.000Z|2013-10-11T14:30:00.000Z' });
+    expect(fired['mon/wed 14:00']).toEqual({ count: 2, first: '2013-10-07T14:00:00.000Z|2013-10-07T19:00:00.000Z', last: '2013-10-09T14:00:00.000Z|2013-10-09T19:00:00.000Z' });
+    expect(fired['every 90m (open)'].count).toBe(24);
+    expect(fired['on 2013-10-09 15:45']).toEqual({ count: 1, first: '2013-10-09T15:45:00.000Z|2013-10-09T20:45:00.000Z', last: '2013-10-09T15:45:00.000Z|2013-10-09T20:45:00.000Z' });
+    expect(fired['noon'].count).toBe(6);
+    expect(fired['midnight'].count).toBe(6);
+    expect(fired['removable']).toEqual({ count: 2, first: '2013-10-04T08:35:00.000Z|2013-10-04T13:35:00.000Z', last: '2013-10-07T08:35:00.000Z|2013-10-07T13:35:00.000Z' });
+    expect(fired['eod SPY'].count).toBe(6);
+    expect(fired['monthStart']).toBeUndefined(); // no month start in the window
+  }, 180_000);
+
+  test('custom data workbench: a JsData type from the object store, dynamic columns, linked data, consolidation, history', async () => {
+    const r = await runStrategy('CustomDataWorkbench');
+    ok(r);
+    expect(r.find(/^symbols/)).toBe('symbols score=SCORE type=Base linked=SPY hasUnderlying=true underlying=SPY');
+    expect(r.find(/^history/)).toBe('history 2 points: 2013-10-04:calm 2013-10-05:bullish');
+    const end = r.find(/^end points=/);
+    // every row of the file arrived once, with its columns, and set the security price
+    expect(r.field(end, 'points')).toBe('2013-10-07:-0.3:bearish:-0.3');
+    expect(end).toContain('points=2013-10-07:-0.3:bearish:-0.3 2013-10-08:0.1:calm:0.1 2013-10-09:0.8:bullish:0.8 2013-10-10:0.7:bullish:0.7 2013-10-11:-0.5:bearish:-0.5 ');
+    expect(r.field(end, 'linked')).toBe('5');
+    expect(end).toContain('consolidated=2013-10-07=0.1 2013-10-09=0.7 ');
+    expect(r.field(end, 'orders')).toBe('2');
+  }, 180_000);
+
+  test('options workbench: chain filter, Greeks, a straddle, a single contract, the chain provider, exercise', async () => {
+    const r = await runStrategy('OptionsWorkbench');
+    ok(r);
+    expect(r.find(/^chain provider/)).toBe('chain provider: 118 contracts, expiries=2015-12-24');
+    const straddle = r.find(/^straddle /);
+    expect(straddle).toMatch(/^straddle 2015-12-23T09:31:00\.000Z underlying=752\.33 strike=752\.5 expiry=2015-12-24 /);
+    for (const key of ['iv', 'delta', 'gamma', 'vega', 'theta', 'rho', 'theo', 'putDelta']) expect(Number.isFinite(Number(r.field(straddle, key))), key).toBe(true);
+    expect(Number(r.field(straddle, 'delta'))).toBeGreaterThan(0.3);
+    expect(Number(r.field(straddle, 'delta'))).toBeLessThan(0.7);
+    expect(Number(r.field(straddle, 'putDelta'))).toBeLessThan(0);
+    expect(r.field(straddle, 'symbol')).toBe('GOOG');
+    expect(straddle).toContain('symbol=GOOG  151224C00752500 id=GOOCV W6NBLKKVFQBQ|GOOCV VP83T1ZUHROL');
+    const fills = r.all(/^fill /);
+    expect(fills[0]).toMatch(/^fill GOOG  151224C00752500 2 @ \d/);
+    expect(fills[1]).toMatch(/^fill GOOG  151224P00752500 2 @ \d/);
+    // the second day's chain lists the following expiry: one contract subscribed on its own
+    expect(r.find(/^extra contract/)).toBe('extra contract GOOG  151231C00755000 right=Call strike=755 expiry=2015-12-31 multiplier=100 underlying=GOOG');
+    // exercising one out-of-the-money call: the engine reports the loss, no shares are delivered
+    expect(r.find(/^exercise/)).toMatch(/^exercise GOOG  151224C00752500: ticket 3 status=Filled type=OptionExercise$/);
+    expect(fills.find((l) => /OTM/.test(l))).toMatch(/^fill GOOG  151224C00752500 -1 @ 0 OTM\. Underlying: 749\.6200\. Loss: -400$/);
+    const end = r.find(/^end chains=/);
+    expect(r.field(end, 'call')).toBe('1');
+    expect(r.field(end, 'put')).toBe('2');
+    expect(r.field(end, 'shares')).toBe('0');
+    expect(Number(r.field(end, 'extraPrice'))).toBeGreaterThan(0);
+    expect(r.field(end, 'orders')).toBe('3');
+    expect(Number(r.field(end, 'chains'))).toBeGreaterThan(500);
+  }, 180_000);
+
+  test('futures workbench: chain and filter, front contract, continuous contract, properties, margin, history', async () => {
+    const r = await runStrategy('FuturesWorkbench');
+    ok(r);
+    expect(r.find(/^future /)).toBe('future /ES canonical=true mapped=none multiplier=50 minTick=0.25 margin=FutureMarginModel exchange=America/New_York');
+    // the same numbers as native LEAN on this data (scripts/native-reference.mjs checkout): the continuous contract has
+    // no daily history here and the regular-hours minute history reaches one bar back on the first day
+    expect(r.find(/^continuous history in initialize/)).toBe('continuous history in initialize: periods=0 span=0 slices');
+    expect(r.find(/^history continuous/)).toBe('history continuous daily=0 minute=1 mappedMinute=1 mappedSpan=1 firstDaily=-');
+    const front = r.find(/^front /);
+    expect(front).toMatch(/^front ES20Z13 expiry=2013-12-20 last=\d+(\.\d+)? bid\/ask=\d+(\.\d+)?\/\d+(\.\d+)? oi=\d+ volume=\d+ contracts=ES20Z13,ES21H14 multiplier=50 leverage=1$/);
+    const fills = r.all(/^fill /);
+    expect(fills).toHaveLength(2);
+    expect(fills[0]).toMatch(/^fill ES20Z13 2 @ \d+(\.\d+)? fee=4\.3$/);
+    expect(fills[1]).toMatch(/^fill ES20Z13 -1 @ \d+(\.\d+)? fee=2\.15$/);
+    const end = r.find(/^end chains=/);
+    expect(r.field(end, 'chains')).toBe(r.field(end, 'continuousBars'));
+    expect(r.field(end, 'mapped')).toBe('ES20Z13');
+    expect(r.field(end, 'changes')).toBe('0');
+    expect(r.field(end, 'qty')).toBe('1');
+    expect(r.field(end, 'orders')).toBe('2');
+    expect(Number(r.field(end, 'marginUsed'))).toBeGreaterThan(1000);
+  }, 180_000);
 });

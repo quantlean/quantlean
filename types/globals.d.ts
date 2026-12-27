@@ -45,6 +45,12 @@ declare global {
     interface Enumerable<T> extends Iterable<T> {
       toArray(): T[];
     }
+    /** A managed ICollection<T> / IReadOnlyCollection<T> / HashSet<T>: a count and membership, no indexer */
+    interface ManagedCollection<T> extends Enumerable<T> {
+      readonly count: number;
+      readonly length: number;
+      contains(item: T): boolean;
+    }
     /** A managed List<T> / IList<T> */
     interface ManagedList<T> extends Enumerable<T> {
       readonly count: number;
@@ -130,7 +136,7 @@ declare global {
        * @param value The value to use to update this indicator
        * @returns True if this indicator is ready, false otherwise
        */
-      update(time: Date | IBaseData, value: number): boolean;
+      update(time: Date | IBaseData, value: number | IndicatorBase): boolean;
       constructor();
       constructor(name: string);
     }
@@ -194,7 +200,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns The pattern indicator for the requested symbol.
        */
-      abandonedBaby(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, penetration?: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => IBaseDataBar): AbandonedBaby;
+      abandonedBaby(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, penetration?: number | IndicatorBase, resolution?: Resolution | null, selector?: (arg0: IBaseData) => IBaseDataBar): AbandonedBaby;
       /**
        * Creates a new `AdvanceBlock` pattern indicator.
        * The indicator will be automatically updated on the given resolution.
@@ -258,7 +264,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns The pattern indicator for the requested symbol.
        */
-      darkCloudCover(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, penetration?: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => IBaseDataBar): DarkCloudCover;
+      darkCloudCover(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, penetration?: number | IndicatorBase, resolution?: Resolution | null, selector?: (arg0: IBaseData) => IBaseDataBar): DarkCloudCover;
       /**
        * Creates a new `Doji` pattern indicator.
        * The indicator will be automatically updated on the given resolution.
@@ -304,7 +310,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns The pattern indicator for the requested symbol.
        */
-      eveningDojiStar(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, penetration?: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => IBaseDataBar): EveningDojiStar;
+      eveningDojiStar(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, penetration?: number | IndicatorBase, resolution?: Resolution | null, selector?: (arg0: IBaseData) => IBaseDataBar): EveningDojiStar;
       /**
        * Creates a new `EveningStar` pattern indicator.
        * The indicator will be automatically updated on the given resolution.
@@ -314,7 +320,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns The pattern indicator for the requested symbol.
        */
-      eveningStar(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, penetration?: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => IBaseDataBar): EveningStar;
+      eveningStar(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, penetration?: number | IndicatorBase, resolution?: Resolution | null, selector?: (arg0: IBaseData) => IBaseDataBar): EveningStar;
       /**
        * Creates a new `GapSideBySideWhite` pattern indicator.
        * The indicator will be automatically updated on the given resolution.
@@ -495,7 +501,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns The pattern indicator for the requested symbol.
        */
-      matHold(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, penetration?: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => IBaseDataBar): MatHold;
+      matHold(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, penetration?: number | IndicatorBase, resolution?: Resolution | null, selector?: (arg0: IBaseData) => IBaseDataBar): MatHold;
       /**
        * Creates a new `MatchingLow` pattern indicator.
        * The indicator will be automatically updated on the given resolution.
@@ -514,7 +520,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns The pattern indicator for the requested symbol.
        */
-      morningDojiStar(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, penetration?: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => IBaseDataBar): MorningDojiStar;
+      morningDojiStar(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, penetration?: number | IndicatorBase, resolution?: Resolution | null, selector?: (arg0: IBaseData) => IBaseDataBar): MorningDojiStar;
       /**
        * Creates a new `MorningStar` pattern indicator.
        * The indicator will be automatically updated on the given resolution.
@@ -524,7 +530,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns The pattern indicator for the requested symbol.
        */
-      morningStar(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, penetration?: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => IBaseDataBar): MorningStar;
+      morningStar(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, penetration?: number | IndicatorBase, resolution?: Resolution | null, selector?: (arg0: IBaseData) => IBaseDataBar): MorningStar;
       /**
        * Creates a new `OnNeck` pattern indicator.
        * The indicator will be automatically updated on the given resolution.
@@ -2102,7 +2108,7 @@ declare global {
       /**
        * A list of tags associated with the algorithm or the backtest, useful for categorization
        */
-      tags: Enumerable<string>;
+      tags: ManagedCollection<string>;
       /**
        * Read-only value for current time frontier of the algorithm in terms of the `TimeZone`
        * During backtesting this is primarily sourced from the data feed. During live trading the time is updated from the system clock.
@@ -2172,7 +2178,7 @@ declare global {
       /**
        * Event fired when the tag collection is updated
        */
-      readonly tagsUpdated: ManagedEvent<AlgorithmEvent<Enumerable<string>>>;
+      readonly tagsUpdated: ManagedEvent<AlgorithmEvent<ManagedCollection<string>>>;
       /**
        * Creates an Alpha indicator for the given target symbol in relation with the reference used.
        * The indicator will be automatically updated on the given resolution.
@@ -2185,7 +2191,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns The Alpha indicator for the given parameters
        */
-      a(target: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, reference: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, alphaPeriod?: number, betaPeriod?: number, resolution?: Resolution | null, riskFreeRate?: number | null, selector?: (arg0: IBaseData) => IBaseDataBar): Alpha;
+      a(target: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, reference: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, alphaPeriod?: number, betaPeriod?: number, resolution?: Resolution | null, riskFreeRate?: number | IndicatorBase | null, selector?: (arg0: IBaseData) => IBaseDataBar): Alpha;
       /**
        * Creates a new Acceleration Bands indicator.
        * @param symbol The symbol whose Acceleration Bands we want.
@@ -2195,7 +2201,7 @@ declare global {
        * @param resolution The resolution.
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar.
        */
-      abands(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, width?: number, movingAverageType?: MovingAverageType, resolution?: Resolution | null, selector?: (arg0: IBaseData) => TradeBar): AccelerationBands;
+      abands(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, width?: number | IndicatorBase, movingAverageType?: MovingAverageType, resolution?: Resolution | null, selector?: (arg0: IBaseData) => TradeBar): AccelerationBands;
       /**
        * Creates a new AccumulationDistribution indicator.
        * @param symbol The symbol whose AD we want
@@ -2267,7 +2273,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        * @returns The ArnaudLegouxMovingAverage indicator for the requested symbol over the specified period
        */
-      alma(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, sigma?: number, offset?: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number): ArnaudLegouxMovingAverage;
+      alma(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, sigma?: number, offset?: number | IndicatorBase, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number | IndicatorBase): ArnaudLegouxMovingAverage;
       /**
        * Creates a new Awesome Oscillator from the specified periods.
        * @param symbol The symbol whose Awesome Oscillator we seek
@@ -2288,7 +2294,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        * @returns The AbsolutePriceOscillator indicator for the requested symbol over the specified period
        */
-      apo(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, fastPeriod: number, slowPeriod: number, movingAverageType: MovingAverageType, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number): AbsolutePriceOscillator;
+      apo(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, fastPeriod: number, slowPeriod: number, movingAverageType: MovingAverageType, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number | IndicatorBase): AbsolutePriceOscillator;
       /**
        * Creates an AugenPriceSpike indicator for the symbol. The indicator will be automatically
        * updated on the given resolution.
@@ -2298,7 +2304,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        * @returns The AugenPriceSpike indicator for the given parameters
        */
-      aps(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period?: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number): AugenPriceSpike;
+      aps(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period?: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number | IndicatorBase): AugenPriceSpike;
       /**
        * Creates a new Average Range (AR) indicator.
        * @param symbol The symbol whose Average Range we want to calculate
@@ -2319,7 +2325,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        * @returns The ARIMA indicator for the requested symbol over the specified period
        */
-      arima(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, arOrder: number, diffOrder: number, maOrder: number, period: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number): AutoRegressiveIntegratedMovingAverage;
+      arima(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, arOrder: number, diffOrder: number, maOrder: number, period: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number | IndicatorBase): AutoRegressiveIntegratedMovingAverage;
       /**
        * Creates a new ARIMA indicator.
        * @param symbol The symbol whose ARIMA indicator we want
@@ -2332,7 +2338,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        * @returns The ARIMA indicator for the requested symbol over the specified period
        */
-      arima(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, arOrder: number, diffOrder: number, maOrder: number, period: number, intercept: boolean, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number): AutoRegressiveIntegratedMovingAverage;
+      arima(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, arOrder: number, diffOrder: number, maOrder: number, period: number, intercept: boolean, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number | IndicatorBase): AutoRegressiveIntegratedMovingAverage;
       /**
        * Creates a new AroonOscillator indicator which will compute the AroonUp and AroonDown (as well as the delta)
        * @param symbol The symbol whose Aroon we seek
@@ -2362,7 +2368,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns The WilderAccumulativeSwingIndex for the given parameters
        */
-      asi(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, limitMove: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => TradeBar): WilderAccumulativeSwingIndex;
+      asi(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, limitMove: number | IndicatorBase, resolution?: Resolution | null, selector?: (arg0: IBaseData) => TradeBar): WilderAccumulativeSwingIndex;
       /**
        * Creates a new AverageTrueRange indicator for the symbol. The indicator will be automatically
        * updated on the given resolution.
@@ -2388,7 +2394,7 @@ declare global {
        * @param leverage The requested leverage for this CFD. Default is set by `SecurityInitializer`
        * @returns The new `Cfd` security
        */
-      addCfd(ticker: string, resolution?: Resolution | null, market?: string, fillForward?: boolean, leverage?: number): Cfd;
+      addCfd(ticker: string, resolution?: Resolution | null, market?: string, fillForward?: boolean, leverage?: number | IndicatorBase): Cfd;
       /**
        * Add a Chart object to algorithm collection
        * @param chart Chart object to add to collection.
@@ -2398,7 +2404,7 @@ declare global {
        * Register a command type to be used
        */
       addCommand<T extends Command>(tType: ManagedType<T>): void;
-      addCrypto(ticker: string, resolution?: Resolution | null, market?: string, fillForward?: boolean, leverage?: number): Crypto;
+      addCrypto(ticker: string, resolution?: Resolution | null, market?: string, fillForward?: boolean, leverage?: number | IndicatorBase): Crypto;
       /**
        * Creates and adds a new `CryptoFuture` security to the algorithm
        * @param ticker The crypto future ticker symbol
@@ -2408,7 +2414,7 @@ declare global {
        * @param leverage The requested leverage for this crypto future. Default is set by `SecurityInitializer`
        * @returns The new `CryptoFuture` security
        */
-      addCryptoFuture(ticker: string, resolution?: Resolution | null, market?: string, fillForward?: boolean, leverage?: number): CryptoFuture;
+      addCryptoFuture(ticker: string, resolution?: Resolution | null, market?: string, fillForward?: boolean, leverage?: number | IndicatorBase): CryptoFuture;
       /**
        * AddData a new user defined data source, requiring only the minimum config options.
        * The data is added with a default time zone of NewYork (Eastern Daylight Savings Time)
@@ -2437,7 +2443,7 @@ declare global {
        * @param leverage Custom leverage per security
        * @returns The new `Security`
        */
-      addData<T extends IBaseData>(tType: ManagedType<T>, ticker: string, resolution: Resolution | null, fillForward: boolean, leverage?: number): Security;
+      addData<T extends IBaseData>(tType: ManagedType<T>, ticker: string, resolution: Resolution | null, fillForward: boolean, leverage?: number | IndicatorBase): Security;
       /**
        * AddData a new user defined data source, requiring only the minimum config options.
        * The data is added with a default time zone of NewYork (Eastern Daylight Savings Time)
@@ -2448,7 +2454,7 @@ declare global {
        * @param leverage Custom leverage per security
        * @returns The new `Security`
        */
-      addData<T extends IBaseData>(tType: ManagedType<T>, underlying: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution: Resolution | null, fillForward: boolean, leverage?: number): Security;
+      addData<T extends IBaseData>(tType: ManagedType<T>, underlying: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution: Resolution | null, fillForward: boolean, leverage?: number | IndicatorBase): Security;
       /**
        * AddData a new user defined data source, requiring only the minimum config options.
        * Generic type T must implement base data
@@ -2459,7 +2465,7 @@ declare global {
        * @param leverage Custom leverage per security
        * @returns The new `Security`
        */
-      addData<T extends IBaseData>(tType: ManagedType<T>, ticker: string, resolution: Resolution | null, timeZone: DateTimeZone, fillForward?: boolean, leverage?: number): Security;
+      addData<T extends IBaseData>(tType: ManagedType<T>, ticker: string, resolution: Resolution | null, timeZone: DateTimeZone, fillForward?: boolean, leverage?: number | IndicatorBase): Security;
       /**
        * AddData a new user defined data source, requiring only the minimum config options.
        * Generic type T must implement base data
@@ -2470,7 +2476,7 @@ declare global {
        * @param leverage Custom leverage per security
        * @returns The new `Security`
        */
-      addData<T extends IBaseData>(tType: ManagedType<T>, underlying: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution: Resolution | null, timeZone: DateTimeZone, fillForward?: boolean, leverage?: number): Security;
+      addData<T extends IBaseData>(tType: ManagedType<T>, underlying: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution: Resolution | null, timeZone: DateTimeZone, fillForward?: boolean, leverage?: number | IndicatorBase): Security;
       /**
        * AddData a new user defined data source including symbol properties and exchange hours,
        * all other vars are not required and will use defaults.
@@ -2482,7 +2488,7 @@ declare global {
        * @param leverage Custom leverage per security
        * @returns The new `Security`
        */
-      addData<T extends IBaseData>(tType: ManagedType<T>, ticker: string, properties: SymbolProperties, exchangeHours: SecurityExchangeHours, resolution?: Resolution | null, fillForward?: boolean, leverage?: number): Security;
+      addData<T extends IBaseData>(tType: ManagedType<T>, ticker: string, properties: SymbolProperties, exchangeHours: SecurityExchangeHours, resolution?: Resolution | null, fillForward?: boolean, leverage?: number | IndicatorBase): Security;
       /**
        * AddData a new user defined data source, requiring only the minimum config options.
        * This method is meant for custom data types that require a ticker, but have no underlying Symbol.
@@ -2495,7 +2501,7 @@ declare global {
        * @param leverage Custom leverage per security
        * @returns The new `Security`
        */
-      addData(dataType: ManagedType, ticker: string, resolution: Resolution | null, timeZone: DateTimeZone, fillForward?: boolean, leverage?: number): Security;
+      addData(dataType: ManagedType, ticker: string, resolution: Resolution | null, timeZone: DateTimeZone, fillForward?: boolean, leverage?: number | IndicatorBase): Security;
       /**
        * AddData a new user defined data source, requiring only the minimum config options.
        * This adds a Symbol to the `Underlying` property in the custom data Symbol object.
@@ -2513,7 +2519,7 @@ declare global {
        * @param leverage Custom leverage per security
        * @returns The new `Security`
        */
-      addData(dataType: ManagedType, underlying: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, timeZone?: DateTimeZone, fillForward?: boolean, leverage?: number): Security;
+      addData(dataType: ManagedType, underlying: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, timeZone?: DateTimeZone, fillForward?: boolean, leverage?: number | IndicatorBase): Security;
       /**
        * Creates and adds a new `Equity` security to the algorithm
        * @param ticker The equity ticker symbol
@@ -2525,7 +2531,7 @@ declare global {
        * @param dataNormalizationMode The price scaling mode to use for the equity
        * @returns The new `Equity` security
        */
-      addEquity(ticker: string, resolution?: Resolution | null, market?: string, fillForward?: boolean, leverage?: number, extendedMarketHours?: boolean, dataNormalizationMode?: DataNormalizationMode | null): Equity;
+      addEquity(ticker: string, resolution?: Resolution | null, market?: string, fillForward?: boolean, leverage?: number | IndicatorBase, extendedMarketHours?: boolean, dataNormalizationMode?: DataNormalizationMode | null): Equity;
       /**
        * Creates and adds a new `Forex` security to the algorithm
        * @param ticker The currency pair
@@ -2535,8 +2541,8 @@ declare global {
        * @param leverage The requested leverage for this forex security. Default is set by `SecurityInitializer`
        * @returns The new `Forex` security
        */
-      addForex(ticker: string, resolution?: Resolution | null, market?: string, fillForward?: boolean, leverage?: number): Forex;
-      addFuture(ticker: string, resolution?: Resolution | null, market?: string, fillForward?: boolean | null, leverage?: number, extendedMarketHours?: boolean | null, dataMappingMode?: DataMappingMode | null, dataNormalizationMode?: DataNormalizationMode | null, contractDepthOffset?: number): Future;
+      addForex(ticker: string, resolution?: Resolution | null, market?: string, fillForward?: boolean, leverage?: number | IndicatorBase): Forex;
+      addFuture(ticker: string, resolution?: Resolution | null, market?: string, fillForward?: boolean | null, leverage?: number | IndicatorBase, extendedMarketHours?: boolean | null, dataMappingMode?: DataMappingMode | null, dataNormalizationMode?: DataNormalizationMode | null, contractDepthOffset?: number): Future;
       /**
        * Creates and adds a new single `Future` contract to the algorithm
        * @param symbol The futures contract symbol
@@ -2546,7 +2552,7 @@ declare global {
        * @param extendedMarketHours Use extended market hours data
        * @returns The new `Future` security
        */
-      addFutureContract(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, fillForward?: boolean, leverage?: number, extendedMarketHours?: boolean): Future;
+      addFutureContract(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, fillForward?: boolean, leverage?: number | IndicatorBase, extendedMarketHours?: boolean): Future;
       /**
        * Creates and adds a new Future Option contract to the algorithm.
        * @param symbol The `Future` canonical symbol (i.e. Symbol returned from `AddFuture`)
@@ -2563,7 +2569,7 @@ declare global {
        * @param extendedMarketHours Use extended market hours data
        * @returns Option security
        */
-      addFutureOptionContract(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, fillForward?: boolean, leverage?: number, extendedMarketHours?: boolean): Option;
+      addFutureOptionContract(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, fillForward?: boolean, leverage?: number | IndicatorBase, extendedMarketHours?: boolean): Option;
       addIndex(ticker: string, resolution?: Resolution | null, market?: string, fillForward?: boolean): Index;
       /**
        * Creates and adds index options to the algorithm.
@@ -2609,7 +2615,7 @@ declare global {
        * @param leverage The requested leverage for this equity. Default is set by `SecurityInitializer`
        * @returns The new `Option` security
        */
-      addOption(underlying: string, resolution?: Resolution | null, market?: string, fillForward?: boolean | null, leverage?: number): Option;
+      addOption(underlying: string, resolution?: Resolution | null, market?: string, fillForward?: boolean | null, leverage?: number | IndicatorBase): Option;
       /**
        * Creates and adds a new `Option` security to the algorithm.
        * This method can be used to add options with non-equity asset classes
@@ -2621,7 +2627,7 @@ declare global {
        * @param leverage The requested leverage for the option
        * @returns The new option security instance
        */
-      addOption(underlying: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, market?: string, fillForward?: boolean | null, leverage?: number): Option;
+      addOption(underlying: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, market?: string, fillForward?: boolean | null, leverage?: number | IndicatorBase): Option;
       /**
        * Creates and adds a new `Option` security to the algorithm.
        * This method can be used to add options with non-equity asset classes
@@ -2634,7 +2640,7 @@ declare global {
        * @param leverage The requested leverage for the option
        * @returns The new option security instance
        */
-      addOption(underlying: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, targetOption: string, resolution?: Resolution | null, market?: string, fillForward?: boolean | null, leverage?: number): Option;
+      addOption(underlying: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, targetOption: string, resolution?: Resolution | null, market?: string, fillForward?: boolean | null, leverage?: number | IndicatorBase): Option;
       /**
        * Creates and adds a new single `Option` contract to the algorithm
        * @param symbol The option contract symbol
@@ -2644,7 +2650,7 @@ declare global {
        * @param extendedMarketHours Use extended market hours data
        * @returns The new `Option` security
        */
-      addOptionContract(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, fillForward?: boolean, leverage?: number, extendedMarketHours?: boolean): Option;
+      addOptionContract(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, fillForward?: boolean, leverage?: number | IndicatorBase, extendedMarketHours?: boolean): Option;
       /**
        * Adds a new risk management model
        * @param riskManagement Model defining how risk is managed to add
@@ -2673,7 +2679,7 @@ declare global {
        * @param dataMappingMode The contract mapping mode to use for the security
        * @param dataNormalizationMode The price scaling mode to use for the security
        */
-      addSecurity(securityType: SecurityType, ticker: string, resolution: Resolution | null, fillForward: boolean | null, leverage: number, extendedMarketHours: boolean | null, dataMappingMode?: DataMappingMode | null, dataNormalizationMode?: DataNormalizationMode | null): Security;
+      addSecurity(securityType: SecurityType, ticker: string, resolution: Resolution | null, fillForward: boolean | null, leverage: number | IndicatorBase, extendedMarketHours: boolean | null, dataMappingMode?: DataMappingMode | null, dataNormalizationMode?: DataNormalizationMode | null): Security;
       /**
        * Set a required SecurityType-symbol and resolution for algorithm
        * @param securityType MarketType Type: Equity, Commodity, Future, FOREX or Crypto
@@ -2686,7 +2692,7 @@ declare global {
        * @param dataMappingMode The contract mapping mode to use for the security
        * @param dataNormalizationMode The price scaling mode to use for the security
        */
-      addSecurity(securityType: SecurityType, ticker: string, resolution: Resolution | null, market: string, fillForward: boolean | null, leverage: number, extendedMarketHours: boolean | null, dataMappingMode?: DataMappingMode | null, dataNormalizationMode?: DataNormalizationMode | null): Security;
+      addSecurity(securityType: SecurityType, ticker: string, resolution: Resolution | null, market: string, fillForward: boolean | null, leverage: number | IndicatorBase, extendedMarketHours: boolean | null, dataMappingMode?: DataMappingMode | null, dataNormalizationMode?: DataNormalizationMode | null): Security;
       /**
        * Set a required SecurityType-symbol and resolution for algorithm
        * @param symbol The security Symbol
@@ -2699,7 +2705,7 @@ declare global {
        * @param contractDepthOffset The continuous contract desired offset from the current front month. For example, 0 (default) will use the front month, 1 will use the back month contract
        * @returns The new Security that was added to the algorithm
        */
-      addSecurity(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, fillForward?: boolean | null, leverage?: number, extendedMarketHours?: boolean | null, dataMappingMode?: DataMappingMode | null, dataNormalizationMode?: DataNormalizationMode | null, contractDepthOffset?: number): Security;
+      addSecurity(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, fillForward?: boolean | null, leverage?: number | IndicatorBase, extendedMarketHours?: boolean | null, dataMappingMode?: DataMappingMode | null, dataNormalizationMode?: DataNormalizationMode | null, contractDepthOffset?: number): Security;
       /**
        * Adds a security initializer, used to initialize/configure securities after creation.
        * The initializer will be appended to the default initializer and others that might have been
@@ -2949,7 +2955,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        * @returns A BollingerBands configured with the specified period
        */
-      bb(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, k: number, movingAverageType?: MovingAverageType, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number): BollingerBands;
+      bb(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, k: number | IndicatorBase, movingAverageType?: MovingAverageType, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number | IndicatorBase): BollingerBands;
       /**
        * Creates a new Balance Of Power indicator.
        * The indicator will be automatically updated on the given resolution.
@@ -2973,7 +2979,7 @@ declare global {
        * @param orderProperties The order properties to use. Defaults to `DefaultOrderProperties`
        * @returns The tickets of the entry, take profit and stop loss orders, in that order
        */
-      bracketOrder(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, quantity: number, takeProfitPrice: number, stopLossPrice: number, limitPrice?: number | null, asynchronous?: boolean, tag?: string, orderProperties?: IOrderProperties): ManagedList<OrderTicket>;
+      bracketOrder(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, quantity: number | IndicatorBase, takeProfitPrice: number | IndicatorBase, stopLossPrice: number | IndicatorBase, limitPrice?: number | IndicatorBase | null, asynchronous?: boolean, tag?: string, orderProperties?: IOrderProperties): ManagedList<OrderTicket>;
       /**
        * Broadcast a live command
        * @param command The target command
@@ -2987,6 +2993,13 @@ declare global {
        * @returns The order ticket instance.
        */
       buy(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, quantity: number): OrderTicket;
+      /**
+       * Buy Stock (Alias of Order)
+       * @param symbol string Symbol of the asset to trade
+       * @param quantity decimal Quantity of the asset to trade
+       * @returns The order ticket instance.
+       */
+      buy(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, quantity: number | IndicatorBase): OrderTicket;
       /**
        * Buy Option Strategy (Alias of Order)
        * @param strategy Specification of the strategy to trade
@@ -3019,7 +3032,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns The Coppock Curve indicator for the requested symbol over the specified period
        */
-      cc(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, shortRocPeriod?: number, longRocPeriod?: number, lwmaPeriod?: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number): CoppockCurve;
+      cc(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, shortRocPeriod?: number, longRocPeriod?: number, lwmaPeriod?: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number | IndicatorBase): CoppockCurve;
       /**
        * Creates a new CommodityChannelIndex indicator. The indicator will be automatically
        * updated on the given resolution.
@@ -3066,7 +3079,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns The Chande Kroll Stop indicator for the requested symbol.
        */
-      cks(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, atrPeriod: number, atrMult: number, period: number, movingAverageType?: MovingAverageType, resolution?: Resolution | null, selector?: (arg0: IBaseData) => IBaseDataBar): ChandeKrollStop;
+      cks(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, atrPeriod: number, atrMult: number | IndicatorBase, period: number, movingAverageType?: MovingAverageType, resolution?: Resolution | null, selector?: (arg0: IBaseData) => IBaseDataBar): ChandeKrollStop;
       /**
        * Creates a new ChaikinMoneyFlow indicator.
        * @param symbol The symbol whose CMF we want
@@ -3084,7 +3097,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        * @returns The ChandeMomentumOscillator indicator for the requested symbol over the specified period
        */
-      cmo(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number): ChandeMomentumOscillator;
+      cmo(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number | IndicatorBase): ChandeMomentumOscillator;
       /**
        * Creates a new Chaikin Oscillator indicator.
        * @param symbol The symbol whose CO we want
@@ -3118,7 +3131,7 @@ declare global {
        * @param selector Function to select a value from the BaseData to input into the indicator. Defaults to using the 'Value' property of BaseData if null.
        * @returns The Connors Relative Strength Index (CRSI) for the specified symbol and periods.
        */
-      crsi(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, rsiPeriod: number, rsiPeriodStreak: number, lookBackPeriod: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number): ConnorsRelativeStrengthIndex;
+      crsi(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, rsiPeriod: number, rsiPeriodStreak: number, lookBackPeriod: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number | IndicatorBase): ConnorsRelativeStrengthIndex;
       /**
        * Creates a new Cross-Sectional Information Coefficient (CSIC) indicator: each period, the Spearman correlation across
        * the assets between their signal values at the end of the previous period and their returns over this period.
@@ -3151,6 +3164,13 @@ declare global {
        */
       calculateOrderQuantity(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, target: number): number;
       /**
+       * Calculate the order quantity to achieve target-percent holdings.
+       * @param symbol Security object we're asking for
+       * @param target Target percentage holdings, this is an unleveraged value, so if you have 2x leverage and request 100% holdings, it will utilize half of the available margin
+       * @returns Order quantity to achieve this percentage
+       */
+      calculateOrderQuantity(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, target: number | IndicatorBase): number;
+      /**
        * Issue a combo leg limit order/trade for multiple assets, each having its own limit price.
        * @param legs The list of legs the order consists of
        * @param quantity The total quantity for the order
@@ -3171,7 +3191,7 @@ declare global {
        * @param orderProperties The order properties to use. Defaults to `DefaultOrderProperties`
        * @returns Sequence of order tickets, one for each leg
        */
-      comboLimitOrder(legs: Iterable<Leg>, quantity: number, limitPrice: number, asynchronous?: boolean, tag?: string, orderProperties?: IOrderProperties): ManagedList<OrderTicket>;
+      comboLimitOrder(legs: Iterable<Leg>, quantity: number, limitPrice: number | IndicatorBase, asynchronous?: boolean, tag?: string, orderProperties?: IOrderProperties): ManagedList<OrderTicket>;
       /**
        * Issue a combo market order/trade for multiple assets
        * @param legs The list of legs the order consists of
@@ -3307,8 +3327,8 @@ declare global {
        * @param handler Handler to receive consolidated data
        * @returns A new Renko-based consolidator with the handler registered
        */
-      consolidate<T extends IBaseData>(tType: ManagedType<T>, symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, size: number, tickType: TickType | null, handler: (arg0: T) => void): IDataConsolidator;
-      consolidate<T extends IBaseData>(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, size: number, tickType: TickType | null, handler: (arg0: T) => void): IDataConsolidator;
+      consolidate<T extends IBaseData>(tType: ManagedType<T>, symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, size: number | IndicatorBase, tickType: TickType | null, handler: (arg0: T) => void): IDataConsolidator;
+      consolidate<T extends IBaseData>(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, size: number | IndicatorBase, tickType: TickType | null, handler: (arg0: T) => void): IDataConsolidator;
       /**
        * Creates a new consolidator for the specified period, generating the requested output type.
        * @param period The consolidation period
@@ -3353,7 +3373,7 @@ declare global {
        * @param resolution The desired resolution of the data
        * @returns A new Delta indicator for the specified symbol
        */
-      d(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, mirrorOption?: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, riskFreeRate?: number | null, dividendYield?: number | null, optionModel?: OptionPricingModelType | null, ivModel?: OptionPricingModelType | null, resolution?: Resolution | null): Delta;
+      d(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, mirrorOption?: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, riskFreeRate?: number | IndicatorBase | null, dividendYield?: number | IndicatorBase | null, optionModel?: OptionPricingModelType | null, ivModel?: OptionPricingModelType | null, resolution?: Resolution | null): Delta;
       /**
        * Creates a new Donchian Channel indicator which will compute the Upper Band and Lower Band.
        * The indicator will be automatically updated on the given resolution.
@@ -3394,7 +3414,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        * @returns The DoubleExponentialMovingAverage indicator for the requested symbol over the specified period
        */
-      dema(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number): DoubleExponentialMovingAverage;
+      dema(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number | IndicatorBase): DoubleExponentialMovingAverage;
       /**
        * Creates a new DerivativeOscillator indicator.
        * @param symbol The symbol whose DO we want
@@ -3406,7 +3426,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        * @returns The DerivativeOscillator indicator for the requested symbol over the specified period
        */
-      do(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, rsiPeriod: number, smoothingRsiPeriod: number, doubleSmoothingRsiPeriod: number, signalLinePeriod: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number): DerivativeOscillator;
+      do(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, rsiPeriod: number, smoothingRsiPeriod: number, doubleSmoothingRsiPeriod: number, signalLinePeriod: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number | IndicatorBase): DerivativeOscillator;
       /**
        * Creates a new `DetrendedPriceOscillator` indicator.
        * @param symbol The symbol whose DPO we want
@@ -3415,7 +3435,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        * @returns A new registered DetrendedPriceOscillator indicator for the requested symbol over the specified period
        */
-      dpo(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number): DetrendedPriceOscillator;
+      dpo(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number | IndicatorBase): DetrendedPriceOscillator;
       /**
        * Send a debug message to the web console:
        * @param message Message to send to debug console
@@ -3426,6 +3446,11 @@ declare global {
        * @param message Message to send to debug console
        */
       debug(message: number): void;
+      /**
+       * Send a debug message to the web console:
+       * @param message Message to send to debug console
+       */
+      debug(message: number | IndicatorBase): void;
       /**
        * Will deregister an indicator and its associated consolidator instance so they stop receiving data updates
        * @param indicator The indicator instance to deregister
@@ -3465,7 +3490,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        * @returns The ExponentialMovingAverage for the given parameters
        */
-      ema(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number): ExponentialMovingAverage;
+      ema(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number | IndicatorBase): ExponentialMovingAverage;
       /**
        * Creates an ExponentialMovingAverage indicator for the symbol. The indicator will be automatically
        * updated on the given resolution.
@@ -3476,7 +3501,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        * @returns The ExponentialMovingAverage for the given parameters
        */
-      ema(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, smoothingFactor: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number): ExponentialMovingAverage;
+      ema(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, smoothingFactor: number | IndicatorBase, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number | IndicatorBase): ExponentialMovingAverage;
       /**
        * Creates an EaseOfMovementValue indicator for the symbol. The indicator will be automatically
        * updated on the given resolution.
@@ -3512,6 +3537,11 @@ declare global {
        * @param message Message to display in errors grid
        */
       error(message: number): void;
+      /**
+       * Send a decimal error message to the Console.
+       * @param message Message to display in errors grid
+       */
+      error(message: number | IndicatorBase): void;
       /**
        * Send a string error message to the Console.
        * @param error Exception object captured from a try catch loop
@@ -3648,7 +3678,7 @@ declare global {
        * @param resolution The desired resolution of the data
        * @returns A new Gamma indicator for the specified symbol
        */
-      g(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, mirrorOption?: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, riskFreeRate?: number | null, dividendYield?: number | null, optionModel?: OptionPricingModelType | null, ivModel?: OptionPricingModelType | null, resolution?: Resolution | null): Gamma;
+      g(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, mirrorOption?: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, riskFreeRate?: number | IndicatorBase | null, dividendYield?: number | IndicatorBase | null, optionModel?: OptionPricingModelType | null, ivModel?: OptionPricingModelType | null, resolution?: Resolution | null): Gamma;
       /**
        * Get the chart updates by fetching the recent points added and return for dynamic Charting.
        * GetChartUpdates returns the latest updates since previous request.
@@ -3721,6 +3751,14 @@ declare global {
        */
       getParameter(name: string, defaultValue: number): number;
       /**
+       * Gets the parameter with the specified name parsed as a decimal. If a parameter with the specified name does not exist,
+       * or the conversion is not possible, the given default value is returned
+       * @param name The name of the parameter to get
+       * @param defaultValue The default value to return
+       * @returns The value of the specified parameter, or defaultValue if not found or null if there's no default value
+       */
+      getParameter(name: string, defaultValue: number | IndicatorBase): number;
+      /**
        * Gets a read-only dictionary with all current parameters
        */
       getParameters(): ReadOnlyExtendedDictionary<string, string>;
@@ -3735,7 +3773,7 @@ declare global {
        * @param selector Function to select a value from the BaseData to input into the indicator. Defaults to using the 'Value' property of BaseData if null.
        * @returns The Hurst Exponent indicator for the specified symbol.
        */
-      he(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, maxLag?: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number): HurstExponent;
+      he(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, maxLag?: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number | IndicatorBase): HurstExponent;
       /**
        * Creates a new HullMovingAverage indicator. The Hull moving average is a series of nested weighted moving averages, and is fast and smooth.
        * @param symbol The symbol whose Hull moving average we want
@@ -3743,7 +3781,7 @@ declare global {
        * @param resolution The resolution
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        */
-      hma(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number): HullMovingAverage;
+      hma(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number | IndicatorBase): HullMovingAverage;
       /**
        * Creates a new Hilbert Transform indicator
        * @param symbol The symbol whose Hilbert transform we want
@@ -3753,7 +3791,7 @@ declare global {
        * @param resolution The resolution
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        */
-      ht(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, length: number, inPhaseMultiplicationFactor: number, quadratureMultiplicationFactor: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number): HilbertTransform;
+      ht(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, length: number, inPhaseMultiplicationFactor: number | IndicatorBase, quadratureMultiplicationFactor: number | IndicatorBase, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number | IndicatorBase): HilbertTransform;
       /**
        * Creates a new Heikin-Ashi indicator.
        * @param symbol The symbol whose Heikin-Ashi we want
@@ -4077,7 +4115,7 @@ declare global {
        * @param resolution The desired resolution of the data
        * @returns A new ImpliedVolatility indicator for the specified symbol
        */
-      iv(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, mirrorOption?: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, riskFreeRate?: number | null, dividendYield?: number | null, optionModel?: OptionPricingModelType | null, resolution?: Resolution | null): ImpliedVolatility;
+      iv(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, mirrorOption?: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, riskFreeRate?: number | IndicatorBase | null, dividendYield?: number | IndicatorBase | null, optionModel?: OptionPricingModelType | null, resolution?: Resolution | null): ImpliedVolatility;
       /**
        * Creates a new Identity indicator for the symbol The indicator will be automatically
        * updated on the symbol's subscription resolution
@@ -4086,17 +4124,7 @@ declare global {
        * @param fieldName The name of the field being selected
        * @returns A new Identity indicator for the specified symbol and selector
        */
-      identity(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, selector?: (arg0: IBaseData) => number, fieldName?: string): Identity;
-      /**
-       * Creates a new Identity indicator for the symbol The indicator will be automatically
-       * updated on the symbol's subscription resolution
-       * @param symbol The symbol whose values we want as an indicator
-       * @param resolution The desired resolution of the data
-       * @param selector Selects a value from the BaseData, if null defaults to the .Value property (x => x.Value)
-       * @param fieldName The name of the field being selected
-       * @returns A new Identity indicator for the specified symbol and selector
-       */
-      identity(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution: Resolution, selector?: (arg0: IBaseData) => number, fieldName?: string): Identity;
+      identity(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, selector?: (arg0: IBaseData) => number | IndicatorBase, fieldName?: string): Identity;
       /**
        * Creates a new Identity indicator for the symbol The indicator will be automatically
        * updated on the symbol's subscription resolution
@@ -4106,7 +4134,17 @@ declare global {
        * @param fieldName The name of the field being selected
        * @returns A new Identity indicator for the specified symbol and selector
        */
-      identity(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution: TimeSpan, selector?: (arg0: IBaseData) => number, fieldName?: string): Identity;
+      identity(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution: Resolution, selector?: (arg0: IBaseData) => number | IndicatorBase, fieldName?: string): Identity;
+      /**
+       * Creates a new Identity indicator for the symbol The indicator will be automatically
+       * updated on the symbol's subscription resolution
+       * @param symbol The symbol whose values we want as an indicator
+       * @param resolution The desired resolution of the data
+       * @param selector Selects a value from the BaseData, if null defaults to the .Value property (x => x.Value)
+       * @param fieldName The name of the field being selected
+       * @returns A new Identity indicator for the specified symbol and selector
+       */
+      identity(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution: TimeSpan, selector?: (arg0: IBaseData) => number | IndicatorBase, fieldName?: string): Identity;
       /**
        * Gets the historical data of an indicator for the specified symbol. The exact number of bars will be returned.
        * The symbol must exist in the Securities collection.
@@ -4117,7 +4155,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        * @returns pandas.DataFrame of historical data of an indicator
        */
-      indicatorHistory(indicator: IndicatorsIndicatorBase<IndicatorDataPoint>, symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number): IndicatorHistory;
+      indicatorHistory(indicator: IndicatorsIndicatorBase<IndicatorDataPoint>, symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number | IndicatorBase): IndicatorHistory;
       /**
        * Gets the historical data of a bar indicator for the specified symbol. The exact number of bars will be returned.
        * The symbol must exist in the Securities collection.
@@ -4140,7 +4178,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        * @returns pandas.DataFrame of historical data of an indicator
        */
-      indicatorHistory(indicator: IndicatorsIndicatorBase<IndicatorDataPoint>, symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, span: TimeSpan, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number): IndicatorHistory;
+      indicatorHistory(indicator: IndicatorsIndicatorBase<IndicatorDataPoint>, symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, span: TimeSpan, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number | IndicatorBase): IndicatorHistory;
       /**
        * Gets the historical data of a bar indicator for the specified symbol. The exact number of bars will be returned.
        * The symbol must exist in the Securities collection.
@@ -4164,7 +4202,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        * @returns pandas.DataFrame of historical data of an indicator
        */
-      indicatorHistory(indicator: IndicatorsIndicatorBase<IndicatorDataPoint>, symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, start: Date, end: Date, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number): IndicatorHistory;
+      indicatorHistory(indicator: IndicatorsIndicatorBase<IndicatorDataPoint>, symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, start: Date, end: Date, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number | IndicatorBase): IndicatorHistory;
       /**
        * Gets the historical data of a bar indicator for the specified symbol. The exact number of bars will be returned.
        * The symbol must exist in the Securities collection.
@@ -4188,7 +4226,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        * @returns pandas.DataFrame of historical data of an indicator
        */
-      indicatorHistory(indicator: IndicatorsIndicatorBase<IndicatorDataPoint>, symbols: Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>, period: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number): IndicatorHistory;
+      indicatorHistory(indicator: IndicatorsIndicatorBase<IndicatorDataPoint>, symbols: Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>, period: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number | IndicatorBase): IndicatorHistory;
       /**
        * Gets the historical data of a bar indicator for the specified symbols. The exact number of bars will be returned.
        * The symbol must exist in the Securities collection.
@@ -4211,7 +4249,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        * @returns pandas.DataFrame of historical data of an indicator
        */
-      indicatorHistory(indicator: IndicatorsIndicatorBase<IndicatorDataPoint>, symbols: Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>, span: TimeSpan, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number): IndicatorHistory;
+      indicatorHistory(indicator: IndicatorsIndicatorBase<IndicatorDataPoint>, symbols: Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>, span: TimeSpan, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number | IndicatorBase): IndicatorHistory;
       /**
        * Gets the historical data of a bar indicator for the specified symbol. The exact number of bars will be returned.
        * The symbol must exist in the Securities collection.
@@ -4235,7 +4273,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        * @returns pandas.DataFrame of historical data of an indicator
        */
-      indicatorHistory(indicator: IndicatorsIndicatorBase<IndicatorDataPoint>, symbols: Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>, start: Date, end: Date, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number): IndicatorHistory;
+      indicatorHistory(indicator: IndicatorsIndicatorBase<IndicatorDataPoint>, symbols: Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>, start: Date, end: Date, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number | IndicatorBase): IndicatorHistory;
       /**
        * Gets the historical data of a bar indicator for the specified symbols. The exact number of bars will be returned.
        * The symbol must exist in the Securities collection.
@@ -4256,7 +4294,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        * @returns pandas.DataFrame containing the historical data of `indicator`
        */
-      indicatorHistory(indicator: IndicatorsIndicatorBase<IndicatorDataPoint>, history: Iterable<Slice>, selector?: (arg0: IBaseData) => number): IndicatorHistory;
+      indicatorHistory(indicator: IndicatorsIndicatorBase<IndicatorDataPoint>, history: Iterable<Slice>, selector?: (arg0: IBaseData) => number | IndicatorBase): IndicatorHistory;
       /**
        * Gets the historical data of a bar indicator and converts it into pandas.DataFrame
        * @param indicator Bar indicator
@@ -4284,7 +4322,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        * @returns The KaufmanAdaptiveMovingAverage indicator for the requested symbol over the specified period
        */
-      kama(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number): KaufmanAdaptiveMovingAverage;
+      kama(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number | IndicatorBase): KaufmanAdaptiveMovingAverage;
       /**
        * Creates a new KaufmanAdaptiveMovingAverage indicator.
        * @param symbol The symbol whose KAMA we want
@@ -4295,7 +4333,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        * @returns The KaufmanAdaptiveMovingAverage indicator for the requested symbol over the specified period
        */
-      kama(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, fastEmaPeriod: number, slowEmaPeriod: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number): KaufmanAdaptiveMovingAverage;
+      kama(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, fastEmaPeriod: number, slowEmaPeriod: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number | IndicatorBase): KaufmanAdaptiveMovingAverage;
       /**
        * Creates a new Keltner Channels indicator.
        * The indicator will be automatically updated on the given resolution.
@@ -4307,7 +4345,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns The Keltner Channel indicator for the requested symbol.
        */
-      kch(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, k: number, movingAverageType?: MovingAverageType, resolution?: Resolution | null, selector?: (arg0: IBaseData) => IBaseDataBar): KeltnerChannels;
+      kch(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, k: number | IndicatorBase, movingAverageType?: MovingAverageType, resolution?: Resolution | null, selector?: (arg0: IBaseData) => IBaseDataBar): KeltnerChannels;
       /**
        * Creates a KaufmanEfficiencyRatio indicator for the symbol. The indicator will be automatically
        * updated on the given resolution.
@@ -4317,7 +4355,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        * @returns The KaufmanEfficiencyRatio indicator for the given parameters
        */
-      ker(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period?: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number): KaufmanEfficiencyRatio;
+      ker(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period?: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number | IndicatorBase): KaufmanEfficiencyRatio;
       /**
        * Creates a new KnowSureThing indicator for the symbol. The indicator will be automatically
        * updated on the given resolution.
@@ -4336,7 +4374,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns A new KnowSureThing indicator with the specified smoothing type and period
        */
-      kst(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, roc1Period?: number, roc1MaPeriod?: number, roc2Period?: number, roc2MaPeriod?: number, roc3Period?: number, roc3MaPeriod?: number, roc4Period?: number, roc4MaPeriod?: number, signalPeriod?: number, movingAverageType?: MovingAverageType, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number): KnowSureThing;
+      kst(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, roc1Period?: number, roc1MaPeriod?: number, roc2Period?: number, roc2MaPeriod?: number, roc3Period?: number, roc3MaPeriod?: number, roc4Period?: number, roc4MaPeriod?: number, signalPeriod?: number, movingAverageType?: MovingAverageType, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number | IndicatorBase): KnowSureThing;
       /**
        * Creates a new Klinger Volume Oscillator (KVO) indicator
        * @param symbol The symbol whose KVO we want
@@ -4356,7 +4394,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar.
        * @returns log return indicator for the requested symbol.
        */
-      logr(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number): LogReturn;
+      logr(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number | IndicatorBase): LogReturn;
       /**
        * Creates and registers a new Least Squares Moving Average instance.
        * @param symbol The symbol whose LSMA we seek.
@@ -4365,7 +4403,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar.
        * @returns A LeastSquaredMovingAverage configured with the specified period
        */
-      lsma(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number): LeastSquaresMovingAverage;
+      lsma(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number | IndicatorBase): LeastSquaresMovingAverage;
       /**
        * Creates a Least Squares Moving Average indicator for the given target symbol in relation with
        * the reference used, that is, the regression line of the target prices on the reference prices.
@@ -4386,7 +4424,7 @@ declare global {
        * @param resolution The resolution
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        */
-      lwma(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number): LinearWeightedMovingAverage;
+      lwma(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number | IndicatorBase): LinearWeightedMovingAverage;
       /**
        * Send a limit if touched order to the transaction handler:
        * @param symbol String symbol for the asset
@@ -4398,7 +4436,19 @@ declare global {
        * @param orderProperties The order properties to use. Defaults to `DefaultOrderProperties`
        * @returns The order ticket instance.
        */
-      limitIfTouchedOrder(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, quantity: number, triggerPrice: number, limitPrice: number, asynchronous?: boolean, tag?: string, orderProperties?: IOrderProperties): OrderTicket;
+      limitIfTouchedOrder(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, quantity: number, triggerPrice: number | IndicatorBase, limitPrice: number | IndicatorBase, asynchronous?: boolean, tag?: string, orderProperties?: IOrderProperties): OrderTicket;
+      /**
+       * Send a limit if touched order to the transaction handler:
+       * @param symbol String symbol for the asset
+       * @param quantity Quantity of shares for limit order
+       * @param triggerPrice Trigger price for this order
+       * @param limitPrice Limit price to fill this order
+       * @param asynchronous Send the order asynchronously (false). Otherwise we'll block until it is fully submitted
+       * @param tag String tag for the order (optional)
+       * @param orderProperties The order properties to use. Defaults to `DefaultOrderProperties`
+       * @returns The order ticket instance.
+       */
+      limitIfTouchedOrder(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, quantity: number | IndicatorBase, triggerPrice: number | IndicatorBase, limitPrice: number | IndicatorBase, asynchronous?: boolean, tag?: string, orderProperties?: IOrderProperties): OrderTicket;
       /**
        * Send a limit order to the transaction handler:
        * @param symbol String symbol for the asset
@@ -4409,7 +4459,18 @@ declare global {
        * @param orderProperties The order properties to use. Defaults to `DefaultOrderProperties`
        * @returns The order ticket instance.
        */
-      limitOrder(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, quantity: number, limitPrice: number, asynchronous?: boolean, tag?: string, orderProperties?: IOrderProperties): OrderTicket;
+      limitOrder(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, quantity: number, limitPrice: number | IndicatorBase, asynchronous?: boolean, tag?: string, orderProperties?: IOrderProperties): OrderTicket;
+      /**
+       * Send a limit order to the transaction handler:
+       * @param symbol String symbol for the asset
+       * @param quantity Quantity of shares for limit order
+       * @param limitPrice Limit price to fill this order
+       * @param asynchronous Send the order asynchronously (false). Otherwise we'll block until it is fully submitted
+       * @param tag String tag for the order (optional)
+       * @param orderProperties The order properties to use. Defaults to `DefaultOrderProperties`
+       * @returns The order ticket instance.
+       */
+      limitOrder(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, quantity: number | IndicatorBase, limitPrice: number | IndicatorBase, asynchronous?: boolean, tag?: string, orderProperties?: IOrderProperties): OrderTicket;
       /**
        * Get an authenticated link to execute the given command instance
        * @param command The target command
@@ -4451,6 +4512,11 @@ declare global {
        */
       log(message: number): void;
       /**
+       * Added another method for logging if user guessed.
+       * @param message Decimal message to log.
+       */
+      log(message: number | IndicatorBase): void;
+      /**
        * Creates a MACD indicator for the symbol. The indicator will be automatically updated on the given resolution.
        * @param symbol The symbol whose MACD we want
        * @param fastPeriod The period for the fast moving average
@@ -4461,7 +4527,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        * @returns The moving average convergence divergence between the fast and slow averages
        */
-      macd(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, fastPeriod: number, slowPeriod: number, signalPeriod: number, type?: MovingAverageType, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number): MovingAverageConvergenceDivergence;
+      macd(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, fastPeriod: number, slowPeriod: number, signalPeriod: number, type?: MovingAverageType, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number | IndicatorBase): MovingAverageConvergenceDivergence;
       /**
        * Creates a new MeanAbsoluteDeviation indicator.
        * @param symbol The symbol whose MeanAbsoluteDeviation we want
@@ -4470,7 +4536,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        * @returns The MeanAbsoluteDeviation indicator for the requested symbol over the specified period
        */
-      mad(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number): MeanAbsoluteDeviation;
+      mad(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number | IndicatorBase): MeanAbsoluteDeviation;
       /**
        * Creates a new Mesa Adaptive Moving Average (MAMA) indicator.
        * The MAMA adjusts its smoothing factor based on the market's volatility, making it more adaptive than a simple moving average.
@@ -4481,7 +4547,7 @@ declare global {
        * @param selector Optional function to select a value from the BaseData. Defaults to casting the input to a TradeBar.
        * @returns The Mesa Adaptive Moving Average (MAMA) indicator for the requested symbol with the specified limits.
        */
-      mama(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, fastLimit?: number, slowLimit?: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => IBaseDataBar): MesaAdaptiveMovingAverage;
+      mama(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, fastLimit?: number | IndicatorBase, slowLimit?: number | IndicatorBase, resolution?: Resolution | null, selector?: (arg0: IBaseData) => IBaseDataBar): MesaAdaptiveMovingAverage;
       /**
        * Creates a new Mass Index indicator. The indicator will be automatically
        * updated on the given resolution.
@@ -4501,7 +4567,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null and the symbol is of type TradeBar defaults to the High property, otherwise it defaults to Value property of BaseData (x => x.Value)
        * @returns A Maximum indicator that computes the max value and the periods since the max value
        */
-      max(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number): Maximum;
+      max(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number | IndicatorBase): Maximum;
       /**
        * Creates a new MoneyFlowIndex indicator. The indicator will be automatically
        * updated on the given resolution.
@@ -4520,7 +4586,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns The McGinley Dynamic indicator for the requested symbol over the specified period
        */
-      mgd(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number): McGinleyDynamic;
+      mgd(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number | IndicatorBase): McGinleyDynamic;
       /**
        * Creates a new MidPoint indicator.
        * @param symbol The symbol whose MIDPOINT we want
@@ -4529,7 +4595,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        * @returns The MidPoint indicator for the requested symbol over the specified period
        */
-      midpoint(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number): MidPoint;
+      midpoint(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number | IndicatorBase): MidPoint;
       /**
        * Creates a new MidPrice indicator.
        * @param symbol The symbol whose MIDPRICE we want
@@ -4547,7 +4613,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null and the symbol is of type TradeBar defaults to the Low property, otherwise it defaults to Value property of BaseData (x => x.Value)
        * @returns A Minimum indicator that computes the min value and the periods since the min value
        */
-      min(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number): Minimum;
+      min(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number | IndicatorBase): Minimum;
       /**
        * Creates a new Momentum indicator. This will compute the absolute n-period change in the security.
        * The indicator will be automatically updated on the given resolution.
@@ -4557,7 +4623,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        * @returns The momentum indicator for the requested symbol over the specified period
        */
-      mom(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number): Momentum;
+      mom(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number | IndicatorBase): Momentum;
       /**
        * Creates a new Momersion indicator.
        * @param symbol The symbol whose Momersion we want
@@ -4567,7 +4633,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        * @returns The Momersion indicator for the requested symbol over the specified period
        */
-      momersion(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, minPeriod: number | null, fullPeriod: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number): Momersion;
+      momersion(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, minPeriod: number | null, fullPeriod: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number | IndicatorBase): Momersion;
       /**
        * Creates a new MomentumPercent indicator. This will compute the n-period percent change in the security.
        * The indicator will be automatically updated on the given resolution.
@@ -4577,7 +4643,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        * @returns The momentum indicator for the requested symbol over the specified period
        */
-      momp(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number): MomentumPercent;
+      momp(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number | IndicatorBase): MomentumPercent;
       /**
        * Creates a new McClellan Oscillator indicator
        * @param symbols The symbols whose McClellan Oscillator we want
@@ -4600,6 +4666,16 @@ declare global {
       msi(symbols: Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>, fastPeriod?: number, slowPeriod?: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => TradeBar): McClellanSummationIndex;
       marketOnCloseOrder(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, quantity: number, asynchronous?: boolean, tag?: string, orderProperties?: IOrderProperties): OrderTicket;
       /**
+       * Market on close order implementation: Send a market order when the exchange closes
+       * @param symbol The symbol to be ordered
+       * @param quantity The number of shares required
+       * @param asynchronous Send the order asynchronously (false). Otherwise we'll block until it is fully submitted
+       * @param tag Place a custom order property or tag (e.g. indicator data).
+       * @param orderProperties The order properties to use. Defaults to `DefaultOrderProperties`
+       * @returns The order ticket instance.
+       */
+      marketOnCloseOrder(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, quantity: number | IndicatorBase, asynchronous?: boolean, tag?: string, orderProperties?: IOrderProperties): OrderTicket;
+      /**
        * Market on open order implementation: Send a market order when the exchange opens
        * @param symbol The symbol to be ordered
        * @param quantity The number of shares required
@@ -4610,6 +4686,16 @@ declare global {
        */
       marketOnOpenOrder(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, quantity: number, asynchronous?: boolean, tag?: string, orderProperties?: IOrderProperties): OrderTicket;
       /**
+       * Market on open order implementation: Send a market order when the exchange opens
+       * @param symbol The symbol to be ordered
+       * @param quantity The number of shares required
+       * @param asynchronous Send the order asynchronously (false). Otherwise we'll block until it is fully submitted
+       * @param tag Place a custom order property or tag (e.g. indicator data).
+       * @param orderProperties The order properties to use. Defaults to `DefaultOrderProperties`
+       * @returns The order ticket instance.
+       */
+      marketOnOpenOrder(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, quantity: number | IndicatorBase, asynchronous?: boolean, tag?: string, orderProperties?: IOrderProperties): OrderTicket;
+      /**
        * Market order implementation: Send a market order and wait for it to be filled.
        * @param symbol Symbol of the MarketType Required.
        * @param quantity Number of shares to request.
@@ -4619,6 +4705,16 @@ declare global {
        * @returns The order ticket instance.
        */
       marketOrder(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, quantity: number, asynchronous?: boolean, tag?: string, orderProperties?: IOrderProperties): OrderTicket;
+      /**
+       * Market order implementation: Send a market order and wait for it to be filled.
+       * @param symbol Symbol of the MarketType Required.
+       * @param quantity Number of shares to request.
+       * @param asynchronous Send the order asynchronously (false). Otherwise we'll block until it fills
+       * @param tag Place a custom order property or tag (e.g. indicator data).
+       * @param orderProperties The order properties to use. Defaults to `DefaultOrderProperties`
+       * @returns The order ticket instance.
+       */
+      marketOrder(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, quantity: number | IndicatorBase, asynchronous?: boolean, tag?: string, orderProperties?: IOrderProperties): OrderTicket;
       /**
        * Creates a new NormalizedAverageTrueRange indicator.
        * @param symbol The symbol whose NATR we want
@@ -4814,6 +4910,13 @@ declare global {
        */
       order(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, quantity: number): OrderTicket;
       /**
+       * Issue an order/trade for asset
+       * @param symbol Symbol to order
+       * @param quantity Quantity to order
+       * @returns The order ticket instance.
+       */
+      order(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, quantity: number | IndicatorBase): OrderTicket;
+      /**
        * Wrapper for market order method: submit a new order for quantity of symbol using type order.
        * @param symbol Symbol of the MarketType Required.
        * @param quantity Number of shares to request.
@@ -4822,7 +4925,7 @@ declare global {
        * @param orderProperties The order properties to use. Defaults to `DefaultOrderProperties`
        * @returns The order ticket instance.
        */
-      order(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, quantity: number, asynchronous?: boolean, tag?: string, orderProperties?: IOrderProperties): OrderTicket;
+      order(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, quantity: number | IndicatorBase, asynchronous?: boolean, tag?: string, orderProperties?: IOrderProperties): OrderTicket;
       /**
        * Issue an order/trade for buying/selling an option strategy
        * @param strategy Specification of the strategy to trade
@@ -4846,6 +4949,15 @@ declare global {
        * @deprecated This Order method has been made obsolete, use Order(string, int, bool, string) method instead. Calls to the obsolete method will only generate market orders.
        */
       order(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, quantity: number, type: OrderType, asynchronous?: boolean, tag?: string, orderProperties?: IOrderProperties): OrderTicket;
+      /**
+       * Obsolete method for placing orders.
+       * @param symbol Symbol we want to order
+       * @param quantity The quantity to order
+       * @param type The order type
+       * @returns The order ticket instance.
+       * @deprecated This Order method has been made obsolete, use the specialized Order helper methods instead. Calls to the obsolete method will only generate market orders.
+       */
+      order(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, quantity: number | IndicatorBase, type: OrderType): OrderTicket;
       /**
        * Obsolete method for placing orders.
        * @param symbol Symbol we want to order
@@ -4895,7 +5007,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        * @returns The PercentagePriceOscillator indicator for the requested symbol over the specified period
        */
-      ppo(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, fastPeriod: number, slowPeriod: number, movingAverageType: MovingAverageType, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number): PercentagePriceOscillator;
+      ppo(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, fastPeriod: number, slowPeriod: number, movingAverageType: MovingAverageType, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number | IndicatorBase): PercentagePriceOscillator;
       /**
        * Creates a new Parabolic SAR indicator
        * @param symbol The symbol whose PSAR we seek
@@ -4906,7 +5018,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns A ParabolicStopAndReverse configured with the specified periods
        */
-      psar(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, afStart?: number, afIncrement?: number, afMax?: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => IBaseDataBar): ParabolicStopAndReverse;
+      psar(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, afStart?: number | IndicatorBase, afIncrement?: number | IndicatorBase, afMax?: number | IndicatorBase, resolution?: Resolution | null, selector?: (arg0: IBaseData) => IBaseDataBar): ParabolicStopAndReverse;
       /**
        * Creates a new instance of the Premier Stochastic Oscillator for the specified symbol.
        * @param symbol The symbol for which the stochastic indicator is being calculated.
@@ -4922,11 +5034,22 @@ declare global {
        * @param series Name of the plot series
        * @param value Value to plot
        */
+      plot(series: string, value: number | IndicatorBase): void;
+      /**
+       * Plot a chart using string series name, with double value.
+       */
       plot(series: string, value: number): void;
       /**
        * Plot a chart to string chart name, using string series name, with double value.
        */
       plot(chart: string, series: string, value: number): void;
+      /**
+       * Plot a value to a chart of string-chart name, with string series name, and decimal value. If chart does not exist, create it.
+       * @param chart Chart name
+       * @param series Series name
+       * @param value Value of the point
+       */
+      plot(chart: string, series: string, value: number | IndicatorBase): void;
       /**
        * Plot a candlestick to the default/primary chart series by the given series name.
        * @param series Series name
@@ -4937,6 +5060,15 @@ declare global {
        */
       plot(series: string, open: number, high: number, low: number, close: number): void;
       /**
+       * Plot a candlestick to the default/primary chart series by the given series name.
+       * @param series Name of the plot series
+       * @param open The candlestick open value
+       * @param high The candlestick high value
+       * @param low The candlestick low value
+       * @param close The candlestick close value
+       */
+      plot(series: string, open: number | IndicatorBase, high: number | IndicatorBase, low: number | IndicatorBase, close: number | IndicatorBase): void;
+      /**
        * Plot a candlestick to the given series of the given chart.
        * @param chart Chart name
        * @param series Series name
@@ -4946,6 +5078,16 @@ declare global {
        * @param close The candlestick close value
        */
       plot(chart: string, series: string, open: number, high: number, low: number, close: number): void;
+      /**
+       * Plot a candlestick to a chart of string-chart name, with string series name, and decimal value. If chart does not exist, create it.
+       * @param chart Chart name
+       * @param series Series name
+       * @param open The candlestick open value
+       * @param high The candlestick high value
+       * @param low The candlestick low value
+       * @param close The candlestick close value
+       */
+      plot(chart: string, series: string, open: number | IndicatorBase, high: number | IndicatorBase, low: number | IndicatorBase, close: number | IndicatorBase): void;
       /**
        * Plot a candlestick to the given series of the given chart.
        * @param series Name of the plot series
@@ -5022,7 +5164,7 @@ declare global {
        * @param resolution The desired resolution of the data
        * @returns A new Rho indicator for the specified symbol
        */
-      r(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, mirrorOption?: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, riskFreeRate?: number | null, dividendYield?: number | null, optionModel?: OptionPricingModelType | null, ivModel?: OptionPricingModelType | null, resolution?: Resolution | null): Rho;
+      r(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, mirrorOption?: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, riskFreeRate?: number | IndicatorBase | null, dividendYield?: number | IndicatorBase | null, optionModel?: OptionPricingModelType | null, ivModel?: OptionPricingModelType | null, resolution?: Resolution | null): Rho;
       /**
        * Creates a new RegressionChannel indicator which will compute the LinearRegression, UpperChannel and LowerChannel lines, the intercept and slope
        * @param symbol The symbol whose RegressionChannel we seek
@@ -5032,7 +5174,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        * @returns A Regression Channel configured with the specified period and number of standard deviations
        */
-      rc(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, k: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number): RegressionChannel;
+      rc(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, k: number | IndicatorBase, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number | IndicatorBase): RegressionChannel;
       /**
        * Creates a RelativeDailyVolume indicator for the symbol. The indicator will be automatically
        * updated on the given resolution.
@@ -5051,7 +5193,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        * @returns A relative moving average configured with the specified period and number of standard deviations
        */
-      rma(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number): RelativeMovingAverage;
+      rma(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number | IndicatorBase): RelativeMovingAverage;
       /**
        * Creates a new RateOfChange indicator. This will compute the n-period rate of change in the security.
        * The indicator will be automatically updated on the given resolution.
@@ -5061,7 +5203,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        * @returns The RateOfChange indicator for the requested symbol over the specified period
        */
-      roc(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number): RateOfChange;
+      roc(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number | IndicatorBase): RateOfChange;
       /**
        * Creates a new RateOfChangePercent indicator. This will compute the n-period percentage rate of change in the security.
        * The indicator will be automatically updated on the given resolution.
@@ -5071,7 +5213,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        * @returns The RateOfChangePercent indicator for the requested symbol over the specified period
        */
-      rocp(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number): RateOfChangePercent;
+      rocp(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number | IndicatorBase): RateOfChangePercent;
       /**
        * Creates a new RateOfChangeRatio indicator.
        * @param symbol The symbol whose ROCR we want
@@ -5080,7 +5222,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        * @returns The RateOfChangeRatio indicator for the requested symbol over the specified period
        */
-      rocr(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number): RateOfChangeRatio;
+      rocr(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number | IndicatorBase): RateOfChangeRatio;
       /**
        * Creates a new RelativeStrengthIndex indicator. This will produce an oscillator that ranges from 0 to 100 based
        * on the ratio of average gains to average losses over the specified period.
@@ -5091,7 +5233,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        * @returns The RelativeStrengthIndex indicator for the requested symbol over the specified period
        */
-      rsi(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, movingAverageType?: MovingAverageType, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number): RelativeStrengthIndex;
+      rsi(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, movingAverageType?: MovingAverageType, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number | IndicatorBase): RelativeStrengthIndex;
       /**
        * Creates a new RogersSatchellVolatility indicator for the symbol. The indicator will be automatically
        * updated on the given resolution.
@@ -5118,14 +5260,9 @@ declare global {
        */
       record(series: string, value: number): void;
       /**
-       * Creates and registers a new consolidator to receive automatic updates at the specified resolution as well as configures
-       * the indicator to receive updates from the consolidator.
-       * @param symbol The symbol to register against
-       * @param indicator The indicator to receive data from the consolidator
-       * @param resolution The resolution at which to send data to the indicator, null to use the same resolution as the subscription
-       * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
+       * Plot a chart using string series name, with decimal value. Alias of Plot();
        */
-      registerIndicator(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, indicator: IndicatorsIndicatorBase<IndicatorDataPoint>, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number): void;
+      record(series: string, value: number | IndicatorBase): void;
       /**
        * Creates and registers a new consolidator to receive automatic updates at the specified resolution as well as configures
        * the indicator to receive updates from the consolidator.
@@ -5134,7 +5271,16 @@ declare global {
        * @param resolution The resolution at which to send data to the indicator, null to use the same resolution as the subscription
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        */
-      registerIndicator(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, indicator: IndicatorsIndicatorBase<IndicatorDataPoint>, resolution?: TimeSpan | null, selector?: (arg0: IBaseData) => number): void;
+      registerIndicator(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, indicator: IndicatorsIndicatorBase<IndicatorDataPoint>, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number | IndicatorBase): void;
+      /**
+       * Creates and registers a new consolidator to receive automatic updates at the specified resolution as well as configures
+       * the indicator to receive updates from the consolidator.
+       * @param symbol The symbol to register against
+       * @param indicator The indicator to receive data from the consolidator
+       * @param resolution The resolution at which to send data to the indicator, null to use the same resolution as the subscription
+       * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
+       */
+      registerIndicator(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, indicator: IndicatorsIndicatorBase<IndicatorDataPoint>, resolution?: TimeSpan | null, selector?: (arg0: IBaseData) => number | IndicatorBase): void;
       /**
        * Registers the consolidator to receive automatic updates as well as configures the indicator to receive updates
        * from the consolidator.
@@ -5143,7 +5289,7 @@ declare global {
        * @param consolidator The consolidator to receive raw subscription data
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        */
-      registerIndicator(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, indicator: IndicatorsIndicatorBase<IndicatorDataPoint>, consolidator: IDataConsolidator, selector?: (arg0: IBaseData) => number): void;
+      registerIndicator(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, indicator: IndicatorsIndicatorBase<IndicatorDataPoint>, consolidator: IDataConsolidator, selector?: (arg0: IBaseData) => number | IndicatorBase): void;
       /**
        * Registers the consolidator to receive automatic updates as well as configures the indicator to receive updates
        * from the consolidator.
@@ -5235,7 +5381,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns A ParabolicStopAndReverseExtended configured with the specified periods
        */
-      sarext(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, sarStart?: number, offsetOnReverse?: number, afStartShort?: number, afIncrementShort?: number, afMaxShort?: number, afStartLong?: number, afIncrementLong?: number, afMaxLong?: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => IBaseDataBar): ParabolicStopAndReverseExtended;
+      sarext(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, sarStart?: number | IndicatorBase, offsetOnReverse?: number | IndicatorBase, afStartShort?: number | IndicatorBase, afIncrementShort?: number | IndicatorBase, afMaxShort?: number | IndicatorBase, afStartLong?: number | IndicatorBase, afIncrementLong?: number | IndicatorBase, afMaxLong?: number | IndicatorBase, resolution?: Resolution | null, selector?: (arg0: IBaseData) => IBaseDataBar): ParabolicStopAndReverseExtended;
       /**
        * Converts a SEDOL identifier into a `Symbol`
        * @param sedol The SEDOL identifier of an asset
@@ -5259,7 +5405,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns The WilderSwingIndex for the given parameters
        */
-      si(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, limitMove: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => TradeBar): WilderSwingIndex;
+      si(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, limitMove: number | IndicatorBase, resolution?: Resolution | null, selector?: (arg0: IBaseData) => TradeBar): WilderSwingIndex;
       /**
        * Creates a Squeeze Momentum indicator to identify market squeezes and potential breakouts.
        * Compares Bollinger Bands and Keltner Channels to signal low or high volatility periods.
@@ -5272,7 +5418,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator. If null, defaults to the Value property of BaseData (x => x.Value).
        * @returns The configured Squeeze Momentum indicator.
        */
-      sm(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, bollingerPeriod?: number, bollingerMultiplier?: number, keltnerPeriod?: number, keltnerMultiplier?: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => IBaseDataBar): SqueezeMomentum;
+      sm(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, bollingerPeriod?: number, bollingerMultiplier?: number | IndicatorBase, keltnerPeriod?: number, keltnerMultiplier?: number | IndicatorBase, resolution?: Resolution | null, selector?: (arg0: IBaseData) => IBaseDataBar): SqueezeMomentum;
       /**
        * Creates a SimpleMovingAverage indicator for the symbol. The indicator will be automatically
        * updated on the given resolution.
@@ -5282,7 +5428,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        * @returns The SimpleMovingAverage for the given parameters
        */
-      sma(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number): SimpleMovingAverage;
+      sma(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number | IndicatorBase): SimpleMovingAverage;
       /**
        * Creates a new SmoothedOnBalanceVolume indicator for the symbol. The indicator will be automatically
        * updated on the given resolution.
@@ -5303,7 +5449,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        * @returns The SortinoRatio indicator for the requested symbol over the specified period
        */
-      sortino(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, sortinoPeriod: number, minimumAcceptableReturn?: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number): SortinoRatio;
+      sortino(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, sortinoPeriod: number, minimumAcceptableReturn?: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number | IndicatorBase): SortinoRatio;
       /**
        * Creates a new SharpeRatio indicator.
        * @param symbol The symbol whose RSR we want
@@ -5313,7 +5459,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        * @returns The SharpeRatio indicator for the requested symbol over the specified period
        */
-      sr(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, sharpePeriod: number, riskFreeRate?: number | null, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number): SharpeRatio;
+      sr(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, sharpePeriod: number, riskFreeRate?: number | IndicatorBase | null, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number | IndicatorBase): SharpeRatio;
       /**
        * Creates a new Stochastic RSI indicator which will compute the %K and %D
        * @param symbol The symbol whose Stochastic RSI we seek
@@ -5326,7 +5472,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        * @returns A StochasticRelativeStrengthIndex configured with the specified periods and moving average type
        */
-      srsi(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, rsiPeriod: number, stochPeriod: number, kSmoothingPeriod: number, dSmoothingPeriod: number, movingAverageType?: MovingAverageType, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number): StochasticRelativeStrengthIndex;
+      srsi(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, rsiPeriod: number, stochPeriod: number, kSmoothingPeriod: number, dSmoothingPeriod: number, movingAverageType?: MovingAverageType, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number | IndicatorBase): StochasticRelativeStrengthIndex;
       /**
        * Creates a new Schaff Trend Cycle indicator
        * @param symbol The symbol for the indicator to track
@@ -5338,7 +5484,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        * @returns The SchaffTrendCycle indicator for the requested symbol over the specified period
        */
-      stc(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, cyclePeriod: number, fastPeriod: number, slowPeriod: number, movingAverageType?: MovingAverageType, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number): SchaffTrendCycle;
+      stc(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, cyclePeriod: number, fastPeriod: number, slowPeriod: number, movingAverageType?: MovingAverageType, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number | IndicatorBase): SchaffTrendCycle;
       /**
        * Creates a new StandardDeviation indicator. This will return the population standard
        * deviation of samples over the specified period. By default, it consumes the security's
@@ -5351,7 +5497,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        * @returns The StandardDeviation indicator for the requested symbol over the specified period
        */
-      std(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number): StandardDeviation;
+      std(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number | IndicatorBase): StandardDeviation;
       /**
        * Creates a new Stochastic indicator.
        * @param symbol The symbol whose stochastic we seek
@@ -5381,7 +5527,7 @@ declare global {
        * @param resolution The resolution.
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        */
-      str(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, multiplier: number, movingAverageType?: MovingAverageType, resolution?: Resolution | null, selector?: (arg0: IBaseData) => IBaseDataBar): SuperTrend;
+      str(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, multiplier: number | IndicatorBase, movingAverageType?: MovingAverageType, resolution?: Resolution | null, selector?: (arg0: IBaseData) => IBaseDataBar): SuperTrend;
       /**
        * Creates a new Sum indicator.
        * @param symbol The symbol whose Sum we want
@@ -5390,7 +5536,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        * @returns The Sum indicator for the requested symbol over the specified period
        */
-      sum(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number): Sum;
+      sum(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number | IndicatorBase): Sum;
       /**
        * Creates Swiss Army Knife transformation for the symbol. The indicator will be automatically
        * updated on the given resolution.
@@ -5402,7 +5548,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        * @returns The calculation using the given tool
        */
-      swiss(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, delta: number, tool: SwissArmyKnifeTool, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number): SwissArmyKnife;
+      swiss(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, delta: number, tool: SwissArmyKnifeTool, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number | IndicatorBase): SwissArmyKnife;
       /**
        * Sell stock (alias of Order)
        * @param symbol string Symbol of the asset to trade
@@ -5410,6 +5556,13 @@ declare global {
        * @returns The order ticket instance.
        */
       sell(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, quantity: number): OrderTicket;
+      /**
+       * Sell stock (alias of Order)
+       * @param symbol String symbol to sell
+       * @param quantity Quantity to sell
+       * @returns The order ticket instance.
+       */
+      sell(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, quantity: number | IndicatorBase): OrderTicket;
       /**
        * Sell Option Strategy (alias of Order)
        * @param strategy Specification of the strategy to trade
@@ -5428,7 +5581,7 @@ declare global {
        * @param accountCurrency The account currency cash symbol to set
        * @param startingCash The account currency starting cash to set
        */
-      setAccountCurrency(accountCurrency: string, startingCash?: number | null): void;
+      setAccountCurrency(accountCurrency: string, startingCash?: number | IndicatorBase | null): void;
       /**
        * Set the algorithm id (backtestId or live deployId for the algorithm).
        * Intended for internal QC Lean Engine use only as a setter for AlgorithmId
@@ -5480,7 +5633,7 @@ declare global {
        * the benchmark at each date/time requested
        * @param benchmark The benchmark producing function
        */
-      setBenchmark(benchmark: (arg0: Date) => number): void;
+      setBenchmark(benchmark: (arg0: Date) => number | IndicatorBase): void;
       /**
        * Sets the implementation used to handle messages from the brokerage.
        * The default implementation will forward messages to debug or error
@@ -5510,12 +5663,18 @@ declare global {
        */
       setCash(startingCash: number): void;
       /**
+       * Set initial cash for the strategy while backtesting. During live mode this value is ignored
+       * and replaced with the actual cash of your brokerage account.
+       * @param startingCash Starting cash for the strategy backtest
+       */
+      setCash(startingCash: number | IndicatorBase): void;
+      /**
        * Set the cash for the specified symbol
        * @param symbol The cash symbol to set
        * @param startingCash Decimal cash value of portfolio
        * @param conversionRate The current conversion rate for the
        */
-      setCash(symbol: string, startingCash: number, conversionRate?: number): void;
+      setCash(symbol: string, startingCash: number | IndicatorBase, conversionRate?: number | IndicatorBase): void;
       /**
        * Sets the current slice
        * @param slice The Slice object
@@ -5581,6 +5740,20 @@ declare global {
        * @returns A list of order tickets.
        */
       setHoldings(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, percentage: number, liquidateExistingHoldings?: boolean, asynchronous?: boolean, tag?: string, orderProperties?: IOrderProperties): ManagedList<OrderTicket>;
+      /**
+       * Automatically place a market order which will set the holdings to between 100% and -100% of *PORTFOLIO VALUE*.
+       * E.g. SetHoldings("AAPL", 0.1); SetHoldings("IBM", -0.2); -> Sets portfolio as long 10% APPL and short 20% IBM
+       * E.g. SetHoldings("AAPL", 2); -> Sets apple to 2x leveraged with all our cash.
+       * If the market is closed, place a market on open order.
+       * @param symbol Symbol indexer
+       * @param percentage decimal fraction of portfolio to set stock
+       * @param liquidateExistingHoldings bool flag to clean all existing holdings before setting new fraction.
+       * @param asynchronous Send the orders asynchronously (false). Otherwise we'll block until they are fully submitted (or filled for market orders)
+       * @param tag Tag the order with a short string.
+       * @param orderProperties The order properties to use. Defaults to `DefaultOrderProperties`
+       * @returns A list of order tickets.
+       */
+      setHoldings(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, percentage: number | IndicatorBase, liquidateExistingHoldings?: boolean, asynchronous?: boolean, tag?: string, orderProperties?: IOrderProperties): ManagedList<OrderTicket>;
       /**
        * Sets holdings for a collection of targets.
        * The implementation will order the provided targets executing first those that
@@ -5667,6 +5840,12 @@ declare global {
        * @param name Name of your runtime statistic
        * @param value Decimal value of your runtime statistic
        */
+      setRuntimeStatistic(name: string, value: number | IndicatorBase): void;
+      /**
+       * Set a runtime statistic for the algorithm. Runtime statistics are shown in the top banner of a live algorithm GUI.
+       * @param name Name of your runtime statistic
+       * @param value Int value of your runtime statistic
+       */
       setRuntimeStatistic(name: string, value: number): void;
       /**
        * Sets the security initializer, used to initialize/configure securities after creation.
@@ -5725,6 +5904,12 @@ declare global {
        * @param value Value of the custom summary statistic
        */
       setSummaryStatistic(name: string, value: number): void;
+      /**
+       * Set a custom summary statistic for the algorithm.
+       * @param name Name of the custom summary statistic
+       * @param value Value of the custom summary statistic
+       */
+      setSummaryStatistic(name: string, value: number | IndicatorBase): void;
       /**
        * Sets the tags for the algorithm
        * @param tags The tags
@@ -5814,7 +5999,7 @@ declare global {
        * @param updateOrderId Optionally the id of the order being updated. When updating an order we want to ignore its submitted short quantity and use the newly provided quantity to determine if we can perform the update
        * @returns True if the symbol can be shorted by the requested quantity
        */
-      shortable(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, shortQuantity: number, updateOrderId?: number | null): boolean;
+      shortable(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, shortQuantity: number | IndicatorBase, updateOrderId?: number | null): boolean;
       /**
        * Gets the quantity shortable for the given asset
        * @returns Quantity shortable for the given asset. Zero if not shortable, or a number greater than zero if shortable.
@@ -5831,7 +6016,19 @@ declare global {
        * @param orderProperties The order properties to use. Defaults to `DefaultOrderProperties`
        * @returns The order ticket instance.
        */
-      stopLimitOrder(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, quantity: number, stopPrice: number, limitPrice: number, asynchronous?: boolean, tag?: string, orderProperties?: IOrderProperties): OrderTicket;
+      stopLimitOrder(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, quantity: number, stopPrice: number | IndicatorBase, limitPrice: number | IndicatorBase, asynchronous?: boolean, tag?: string, orderProperties?: IOrderProperties): OrderTicket;
+      /**
+       * Send a stop limit order to the transaction handler:
+       * @param symbol String symbol for the asset
+       * @param quantity Quantity of shares for limit order
+       * @param stopPrice Stop price for this order
+       * @param limitPrice Limit price to fill this order
+       * @param asynchronous Send the order asynchronously (false). Otherwise we'll block until it is fully submitted
+       * @param tag String tag for the order (optional)
+       * @param orderProperties The order properties to use. Defaults to `DefaultOrderProperties`
+       * @returns The order ticket instance.
+       */
+      stopLimitOrder(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, quantity: number | IndicatorBase, stopPrice: number | IndicatorBase, limitPrice: number | IndicatorBase, asynchronous?: boolean, tag?: string, orderProperties?: IOrderProperties): OrderTicket;
       /**
        * Create a stop market order and return the newly created order id; or negative if the order is invalid
        * @param symbol String symbol for the asset we're trading
@@ -5842,7 +6039,18 @@ declare global {
        * @param orderProperties The order properties to use. Defaults to `DefaultOrderProperties`
        * @returns The order ticket instance.
        */
-      stopMarketOrder(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, quantity: number, stopPrice: number, asynchronous?: boolean, tag?: string, orderProperties?: IOrderProperties): OrderTicket;
+      stopMarketOrder(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, quantity: number, stopPrice: number | IndicatorBase, asynchronous?: boolean, tag?: string, orderProperties?: IOrderProperties): OrderTicket;
+      /**
+       * Create a stop market order and return the newly created order id; or negative if the order is invalid
+       * @param symbol String symbol for the asset we're trading
+       * @param quantity Quantity to be traded
+       * @param stopPrice Price to fill the stop order
+       * @param asynchronous Send the order asynchronously (false). Otherwise we'll block until it is fully submitted
+       * @param tag Optional string data tag for the order
+       * @param orderProperties The order properties to use. Defaults to `DefaultOrderProperties`
+       * @returns The order ticket instance.
+       */
+      stopMarketOrder(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, quantity: number | IndicatorBase, stopPrice: number | IndicatorBase, asynchronous?: boolean, tag?: string, orderProperties?: IOrderProperties): OrderTicket;
       /**
        * Will submit an order request to the algorithm
        * Will run order prechecks, which include making sure the algorithm is not warming up, security is added and has data among others
@@ -5869,7 +6077,7 @@ declare global {
        * @param resolution The desired resolution of the data
        * @returns A new Theta indicator for the specified symbol
        */
-      t(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, mirrorOption?: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, riskFreeRate?: number | null, dividendYield?: number | null, optionModel?: OptionPricingModelType | null, ivModel?: OptionPricingModelType | null, resolution?: Resolution | null): Theta;
+      t(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, mirrorOption?: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, riskFreeRate?: number | IndicatorBase | null, dividendYield?: number | IndicatorBase | null, optionModel?: OptionPricingModelType | null, ivModel?: OptionPricingModelType | null, resolution?: Resolution | null): Theta;
       /**
        * Creates a new T3MovingAverage indicator.
        * @param symbol The symbol whose T3 we want
@@ -5879,7 +6087,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        * @returns The T3MovingAverage indicator for the requested symbol over the specified period
        */
-      t3(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, volumeFactor?: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number): T3MovingAverage;
+      t3(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, volumeFactor?: number | IndicatorBase, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number | IndicatorBase): T3MovingAverage;
       /**
        * Creates a new TargetDownsideDeviation indicator. The target downside deviation is defined as the root-mean-square, or RMS, of the deviations of the
        * realized return’s underperformance from the target return where all returns above the target return are treated as underperformance of 0.
@@ -5890,7 +6098,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        * @returns The TargetDownsideDeviation indicator for the requested symbol over the specified period
        */
-      tdd(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, minimumAcceptableReturn?: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number): TargetDownsideDeviation;
+      tdd(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, minimumAcceptableReturn?: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number | IndicatorBase): TargetDownsideDeviation;
       /**
        * Creates a new TomDemark Sequential candlestick indicator for the symbol. The indicator will be automatically
        * updated on the symbol's subscription resolution.
@@ -5908,7 +6116,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        * @returns The TripleExponentialMovingAverage indicator for the requested symbol over the specified period
        */
-      tema(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number): TripleExponentialMovingAverage;
+      tema(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number | IndicatorBase): TripleExponentialMovingAverage;
       /**
        * Creates a Market Profile indicator for the symbol with Time Price Opportunity (TPO) mode. The indicator will be automatically
        * updated on the given resolution.
@@ -5920,7 +6128,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns The Time Profile indicator for the given parameters
        */
-      tp(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period?: number, valueAreaVolumePercentage?: number, priceRangeRoundOff?: number, resolution?: Resolution, selector?: (arg0: IBaseData) => TradeBar): TimeProfile;
+      tp(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period?: number, valueAreaVolumePercentage?: number | IndicatorBase, priceRangeRoundOff?: number | IndicatorBase, resolution?: Resolution, selector?: (arg0: IBaseData) => TradeBar): TimeProfile;
       /**
        * Creates a new TrueRange indicator.
        * @param symbol The symbol whose TR we want
@@ -5937,7 +6145,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        * @returns The TriangularMovingAverage indicator for the requested symbol over the specified period
        */
-      trima(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number): TriangularMovingAverage;
+      trima(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number | IndicatorBase): TriangularMovingAverage;
       /**
        * Creates a new Arms Index indicator
        * @param symbols The symbols whose Arms Index we want
@@ -5954,7 +6162,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        * @returns The Trix indicator for the requested symbol over the specified period
        */
-      trix(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number): Trix;
+      trix(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number | IndicatorBase): Trix;
       /**
        * Creates a new Time Series Forecast indicator
        * @param symbol The symbol whose TSF we want
@@ -5963,7 +6171,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to Value property of BaseData (x => x.Value)
        * @returns The TimeSeriesForecast indicator for the requested symbol over the specified period
        */
-      tsf(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number): TimeSeriesForecast;
+      tsf(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number | IndicatorBase): TimeSeriesForecast;
       /**
        * Creates a TrueStrengthIndex indicator for the symbol. The indicator will be automatically
        * updated on the given resolution.
@@ -5976,7 +6184,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        * @returns The TrueStrengthIndex indicator for the given parameters
        */
-      tsi(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, longTermPeriod?: number, shortTermPeriod?: number, signalPeriod?: number, signalType?: MovingAverageType, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number): TrueStrengthIndex;
+      tsi(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, longTermPeriod?: number, shortTermPeriod?: number, signalPeriod?: number, signalType?: MovingAverageType, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number | IndicatorBase): TrueStrengthIndex;
       /**
        * Creates a new Time-Series Information Coefficient (TSIC) indicator: the Spearman correlation, over a window of periods,
        * between the signal's value at the end of each period and the asset's return over the next period.
@@ -6007,7 +6215,20 @@ declare global {
        * @param orderProperties The order properties to use. Defaults to `DefaultOrderProperties`
        * @returns The order ticket instance.
        */
-      trailingStopOrder(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, quantity: number, trailingAmount: number, trailingAsPercentage: boolean, asynchronous?: boolean, tag?: string, orderProperties?: IOrderProperties): OrderTicket;
+      trailingStopOrder(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, quantity: number, trailingAmount: number | IndicatorBase, trailingAsPercentage: boolean, asynchronous?: boolean, tag?: string, orderProperties?: IOrderProperties): OrderTicket;
+      /**
+       * Create a trailing stop order and return the newly created order id; or negative if the order is invalid.
+       * It will calculate the stop price using the trailing amount and the current market price.
+       * @param symbol Trading asset symbol
+       * @param quantity Quantity to be traded
+       * @param trailingAmount The trailing amount to be used to update the stop price
+       * @param trailingAsPercentage Whether the `trailingAmount` is a percentage or an absolute currency value
+       * @param asynchronous Send the order asynchronously (false). Otherwise we'll block until it is fully submitted
+       * @param tag Optional string data tag for the order
+       * @param orderProperties The order properties to use. Defaults to `DefaultOrderProperties`
+       * @returns The order ticket instance.
+       */
+      trailingStopOrder(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, quantity: number | IndicatorBase, trailingAmount: number | IndicatorBase, trailingAsPercentage: boolean, asynchronous?: boolean, tag?: string, orderProperties?: IOrderProperties): OrderTicket;
       /**
        * Create a trailing stop order and return the newly created order id; or negative if the order is invalid
        * @param symbol Trading asset symbol
@@ -6020,7 +6241,20 @@ declare global {
        * @param orderProperties The order properties to use. Defaults to `DefaultOrderProperties`
        * @returns The order ticket instance.
        */
-      trailingStopOrder(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, quantity: number, stopPrice: number, trailingAmount: number, trailingAsPercentage: boolean, asynchronous?: boolean, tag?: string, orderProperties?: IOrderProperties): OrderTicket;
+      trailingStopOrder(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, quantity: number, stopPrice: number | IndicatorBase, trailingAmount: number | IndicatorBase, trailingAsPercentage: boolean, asynchronous?: boolean, tag?: string, orderProperties?: IOrderProperties): OrderTicket;
+      /**
+       * Create a trailing stop order and return the newly created order id; or negative if the order is invalid
+       * @param symbol Trading asset symbol
+       * @param quantity Quantity to be traded
+       * @param stopPrice Initial stop price at which the order should be triggered
+       * @param trailingAmount The trailing amount to be used to update the stop price
+       * @param trailingAsPercentage Whether the `trailingAmount` is a percentage or an absolute currency value
+       * @param asynchronous Send the order asynchronously (false). Otherwise we'll block until it is fully submitted
+       * @param tag Optional string data tag for the order
+       * @param orderProperties The order properties to use. Defaults to `DefaultOrderProperties`
+       * @returns The order ticket instance.
+       */
+      trailingStopOrder(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, quantity: number | IndicatorBase, stopPrice: number | IndicatorBase, trailingAmount: number | IndicatorBase, trailingAsPercentage: boolean, asynchronous?: boolean, tag?: string, orderProperties?: IOrderProperties): OrderTicket;
       /**
        * Schedules the provided training code to execute immediately
        * @param trainingCode The training code to be invoked
@@ -6061,7 +6295,7 @@ declare global {
        * @param resolution The desired resolution of the data
        * @returns A new Vega indicator for the specified symbol
        */
-      v(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, mirrorOption?: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, riskFreeRate?: number | null, dividendYield?: number | null, optionModel?: OptionPricingModelType | null, ivModel?: OptionPricingModelType | null, resolution?: Resolution | null): Vega;
+      v(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, mirrorOption?: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, riskFreeRate?: number | IndicatorBase | null, dividendYield?: number | IndicatorBase | null, optionModel?: OptionPricingModelType | null, ivModel?: OptionPricingModelType | null, resolution?: Resolution | null): Vega;
       /**
        * Creates a new Variance indicator. This will return the population variance of samples over the specified period.
        * @param symbol The symbol whose variance we want
@@ -6070,7 +6304,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        * @returns The Variance indicator for the requested symbol over the specified period
        */
-      v(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number): Variance;
+      v(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number | IndicatorBase): Variance;
       /**
        * Creates a new Variance indicator. This will return the population variance of samples over the specified period.
        * @param symbol The symbol whose VAR we want
@@ -6080,7 +6314,7 @@ declare global {
        * @returns The Variance indicator for the requested symbol over the specified period
        * @deprecated 'VAR' is obsolete please use 'V' instead
        */
-      var(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number): Variance;
+      var(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number | IndicatorBase): Variance;
       /**
        * Creates a new ValueAtRisk indicator.
        * @param symbol The symbol whose VAR we want
@@ -6090,7 +6324,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        * @returns The ValueAtRisk indicator for the requested Symbol, lookback period, and confidence level
        */
-      var(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, confidenceLevel: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number): ValueAtRisk;
+      var(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, confidenceLevel: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number | IndicatorBase): ValueAtRisk;
       /**
        * Creates a new Chande's Variable Index Dynamic Average indicator.
        * @param symbol The symbol whose VIDYA we want
@@ -6099,7 +6333,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        * @returns The VariableIndexDynamicAverage indicator for the requested symbol over the specified period
        */
-      vidya(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number): VariableIndexDynamicAverage;
+      vidya(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number | IndicatorBase): VariableIndexDynamicAverage;
       /**
        * Creates a Market Profile indicator for the symbol with Volume Profile (VOL) mode. The indicator will be automatically
        * updated on the given resolution.
@@ -6111,7 +6345,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns The Volume Profile indicator for the given parameters
        */
-      vp(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period?: number, valueAreaVolumePercentage?: number, priceRangeRoundOff?: number, resolution?: Resolution, selector?: (arg0: IBaseData) => TradeBar): VolumeProfile;
+      vp(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period?: number, valueAreaVolumePercentage?: number | IndicatorBase, priceRangeRoundOff?: number | IndicatorBase, resolution?: Resolution, selector?: (arg0: IBaseData) => TradeBar): VolumeProfile;
       /**
        * Creates a new Vortex indicator for the symbol. The indicator will be automatically
        * updated on the given resolution.
@@ -6182,7 +6416,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        * @returns The WilderMovingAverage for the given parameters
        */
-      wwma(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number): WilderMovingAverage;
+      wwma(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number | IndicatorBase): WilderMovingAverage;
       /**
        * Warms up a given indicator with historical data
        * @param symbol The symbol whose indicator we want
@@ -6190,7 +6424,7 @@ declare global {
        * @param resolution The resolution
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        */
-      warmUpIndicator(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, indicator: IndicatorsIndicatorBase<IndicatorDataPoint>, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number): void;
+      warmUpIndicator(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, indicator: IndicatorsIndicatorBase<IndicatorDataPoint>, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number | IndicatorBase): void;
       /**
        * Warms up a given indicator with historical data
        * @param symbol The symbol whose indicator we want
@@ -6198,7 +6432,7 @@ declare global {
        * @param period The necessary period to warm up the indicator
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        */
-      warmUpIndicator(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, indicator: IndicatorsIndicatorBase<IndicatorDataPoint>, period: TimeSpan, selector?: (arg0: IBaseData) => number): void;
+      warmUpIndicator(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, indicator: IndicatorsIndicatorBase<IndicatorDataPoint>, period: TimeSpan, selector?: (arg0: IBaseData) => number | IndicatorBase): void;
       /**
        * Warms up a given indicator with historical data
        * @param symbol The symbol whose indicator we want
@@ -6224,7 +6458,7 @@ declare global {
        * @param resolution The resolution
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        */
-      warmUpIndicator(symbols: Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>, indicator: IndicatorsIndicatorBase<IndicatorDataPoint>, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number): void;
+      warmUpIndicator(symbols: Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>, indicator: IndicatorsIndicatorBase<IndicatorDataPoint>, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number | IndicatorBase): void;
       /**
        * Warms up a given indicator with historical data
        * @param symbols The symbols whose indicator we want
@@ -6232,7 +6466,7 @@ declare global {
        * @param period The necessary period to warm up the indicator
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        */
-      warmUpIndicator(symbols: Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>, indicator: IndicatorsIndicatorBase<IndicatorDataPoint>, period: TimeSpan, selector?: (arg0: IBaseData) => number): void;
+      warmUpIndicator(symbols: Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>, indicator: IndicatorsIndicatorBase<IndicatorDataPoint>, period: TimeSpan, selector?: (arg0: IBaseData) => number | IndicatorBase): void;
       /**
        * Warms up a given indicator with historical data
        * @param symbols The symbols whose indicator we want
@@ -6260,7 +6494,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        * @returns The ZeroLagExponentialMovingAverage for the given parameters
        */
-      zlema(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number): ZeroLagExponentialMovingAverage;
+      zlema(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number | IndicatorBase): ZeroLagExponentialMovingAverage;
       /**
        * Creates a ZigZag indicator for the specified symbol, with adjustable sensitivity and minimum trend length.
        * @param symbol The symbol for which to create the ZigZag indicator.
@@ -6270,7 +6504,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        * @returns The configured ZigZag indicator.
        */
-      zz(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, sensitivity?: number, minTrendLength?: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => IBaseDataBar): ZigZag;
+      zz(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, sensitivity?: number | IndicatorBase, minTrendLength?: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => IBaseDataBar): ZigZag;
       /**
        * Creates a new Gamma indicator for the symbol The indicator will be automatically
        * updated on the symbol's subscription resolution
@@ -6283,7 +6517,7 @@ declare global {
        * @param resolution The desired resolution of the data
        * @returns A new Gamma indicator for the specified symbol
        */
-      γ(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, mirrorOption?: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, riskFreeRate?: number | null, dividendYield?: number | null, optionModel?: OptionPricingModelType, ivModel?: OptionPricingModelType | null, resolution?: Resolution | null): Gamma;
+      γ(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, mirrorOption?: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, riskFreeRate?: number | IndicatorBase | null, dividendYield?: number | IndicatorBase | null, optionModel?: OptionPricingModelType, ivModel?: OptionPricingModelType | null, resolution?: Resolution | null): Gamma;
       /**
        * Creates a new Delta indicator for the symbol The indicator will be automatically
        * updated on the symbol's subscription resolution
@@ -6296,7 +6530,7 @@ declare global {
        * @param resolution The desired resolution of the data
        * @returns A new Delta indicator for the specified symbol
        */
-      δ(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, mirrorOption?: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, riskFreeRate?: number | null, dividendYield?: number | null, optionModel?: OptionPricingModelType, ivModel?: OptionPricingModelType | null, resolution?: Resolution | null): Delta;
+      δ(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, mirrorOption?: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, riskFreeRate?: number | IndicatorBase | null, dividendYield?: number | IndicatorBase | null, optionModel?: OptionPricingModelType, ivModel?: OptionPricingModelType | null, resolution?: Resolution | null): Delta;
       /**
        * Creates a new Theta indicator for the symbol The indicator will be automatically
        * updated on the symbol's subscription resolution
@@ -6309,7 +6543,7 @@ declare global {
        * @param resolution The desired resolution of the data
        * @returns A new Theta indicator for the specified symbol
        */
-      θ(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, mirrorOption?: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, riskFreeRate?: number | null, dividendYield?: number | null, optionModel?: OptionPricingModelType, ivModel?: OptionPricingModelType | null, resolution?: Resolution | null): Theta;
+      θ(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, mirrorOption?: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, riskFreeRate?: number | IndicatorBase | null, dividendYield?: number | IndicatorBase | null, optionModel?: OptionPricingModelType, ivModel?: OptionPricingModelType | null, resolution?: Resolution | null): Theta;
       /**
        * Creates a new Rho indicator for the symbol The indicator will be automatically
        * updated on the symbol's subscription resolution
@@ -6322,7 +6556,7 @@ declare global {
        * @param resolution The desired resolution of the data
        * @returns A new Rho indicator for the specified symbol
        */
-      ρ(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, mirrorOption?: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, riskFreeRate?: number | null, dividendYield?: number | null, optionModel?: OptionPricingModelType, ivModel?: OptionPricingModelType | null, resolution?: Resolution | null): Rho;
+      ρ(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, mirrorOption?: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, riskFreeRate?: number | IndicatorBase | null, dividendYield?: number | IndicatorBase | null, optionModel?: OptionPricingModelType, ivModel?: OptionPricingModelType | null, resolution?: Resolution | null): Rho;
       /**
        * QCAlgorithm Base Class Constructor - Initialize the underlying QCAlgorithm components.
        * QCAlgorithm manages the transactions, portfolio, charting and security subscriptions for the user's algorithms.
@@ -6561,7 +6795,7 @@ declare global {
       /**
        * List of security objects present in the universe
        */
-      readonly securities: Enumerable<Security>;
+      readonly securities: ManagedCollection<Security>;
       /**
        * Check whether the assets pass a pairs trading test
        * @param algorithm The algorithm instance that experienced the change in securities
@@ -6590,7 +6824,7 @@ declare global {
        * @param resolution Analysis resolution
        * @param threshold The percent [0, 100] deviation of the ratio from the mean before emitting an insight
        */
-      constructor(lookback?: number, resolution?: Resolution, threshold?: number);
+      constructor(lookback?: number, resolution?: Resolution, threshold?: number | IndicatorBase);
     }
     /**
      * Provides an implementation of `IAlphaModel` that always returns the same insight for each security
@@ -6803,7 +7037,7 @@ declare global {
        * @param threshold The percent [0, 100] deviation of the ratio from the mean before emitting an insight
        * @param minimumCorrelation The minimum correlation to consider a tradable pair
        */
-      constructor(lookback?: number, resolution?: Resolution, threshold?: number, minimumCorrelation?: number);
+      constructor(lookback?: number, resolution?: Resolution, threshold?: number | IndicatorBase, minimumCorrelation?: number);
     }
     /**
      * Uses Wilder's RSI to create insights. Using default settings, a cross over below 30 or above 70 will
@@ -6853,7 +7087,7 @@ declare global {
        * @param acceptingSpreadPercent Maximum spread accepted compared to current price in percentage.
        * @param asynchronous If true, orders will be submitted asynchronously
        */
-      constructor(acceptingSpreadPercent?: number, asynchronous?: boolean);
+      constructor(acceptingSpreadPercent?: number | IndicatorBase, asynchronous?: boolean);
     }
     /**
      * Execution model that submits orders while the current market price is at least the configured number of standard
@@ -6887,7 +7121,7 @@ declare global {
        * Determines if the current price is more than the configured number of standard deviations
        * away from the mean in the favorable direction.
        */
-      protected priceIsFavorable(data: any, unorderedQuantity: number): boolean;
+      protected priceIsFavorable(data: any, unorderedQuantity: number | IndicatorBase): boolean;
       /**
        * Initializes a new instance of the `StandardDeviationExecutionModel` class
        * @param period Period of the standard deviation indicator
@@ -6895,7 +7129,7 @@ declare global {
        * @param resolution The resolution of the STD and SMA indicators
        * @param asynchronous If true, orders should be submitted asynchronously
        */
-      constructor(period?: number, deviations?: number, resolution?: Resolution, asynchronous?: boolean);
+      constructor(period?: number, deviations?: number | IndicatorBase, resolution?: Resolution, asynchronous?: boolean);
     }
     /**
      * Execution model that submits orders while the current market price is more favorable than the current volume weighted average price.
@@ -6927,7 +7161,7 @@ declare global {
       /**
        * Determines if the current price is better than VWAP
        */
-      protected priceIsFavorable(data: any, unorderedQuantity: number): boolean;
+      protected priceIsFavorable(data: any, unorderedQuantity: number | IndicatorBase): boolean;
       /**
        * Initializes a new instance of the `VolumeWeightedAveragePriceExecutionModel` class.
        * @param asynchronous If true, orders will be submitted asynchronously
@@ -7421,7 +7655,7 @@ declare global {
        * @param windowSize Window size of mean price
        * @param resolution The resolution of the history price and rebalancing
        */
-      constructor(rebalancingDateRules: IDateRule, portfolioBias?: PortfolioBias, reversionThreshold?: number, windowSize?: number, resolution?: Resolution);
+      constructor(rebalancingDateRules: IDateRule, portfolioBias?: PortfolioBias, reversionThreshold?: number | IndicatorBase, windowSize?: number, resolution?: Resolution);
       /**
        * Initializes a new instance of the `MeanReversionPortfolioConstructionModel` class
        * @param rebalanceResolution Rebalancing frequency
@@ -7430,7 +7664,7 @@ declare global {
        * @param windowSize Window size of mean price
        * @param resolution The resolution of the history price and rebalancing
        */
-      constructor(rebalanceResolution?: Resolution, portfolioBias?: PortfolioBias, reversionThreshold?: number, windowSize?: number, resolution?: Resolution);
+      constructor(rebalanceResolution?: Resolution, portfolioBias?: PortfolioBias, reversionThreshold?: number | IndicatorBase, windowSize?: number, resolution?: Resolution);
       /**
        * Initializes a new instance of the `MeanReversionPortfolioConstructionModel` class
        * @param timeSpan Rebalancing frequency
@@ -7439,7 +7673,7 @@ declare global {
        * @param windowSize Window size of mean price
        * @param resolution The resolution of the history price and rebalancing
        */
-      constructor(timeSpan: TimeSpan, portfolioBias?: PortfolioBias, reversionThreshold?: number, windowSize?: number, resolution?: Resolution);
+      constructor(timeSpan: TimeSpan, portfolioBias?: PortfolioBias, reversionThreshold?: number | IndicatorBase, windowSize?: number, resolution?: Resolution);
       /**
        * Initializes a new instance of the `MeanReversionPortfolioConstructionModel` class
        * @param rebalancingFunc For a given algorithm UTC DateTime returns the next expected rebalance time or null if unknown, in which case the function will be called again in the next loop. Returning current time will trigger rebalance. If null will be ignored.
@@ -7448,7 +7682,7 @@ declare global {
        * @param windowSize Window size of mean price
        * @param resolution The resolution of the history price and rebalancing
        */
-      constructor(rebalancingFunc: (arg0: Date) => Date, portfolioBias?: PortfolioBias, reversionThreshold?: number, windowSize?: number, resolution?: Resolution);
+      constructor(rebalancingFunc: (arg0: Date) => Date, portfolioBias?: PortfolioBias, reversionThreshold?: number | IndicatorBase, windowSize?: number, resolution?: Resolution);
       /**
        * Initializes a new instance of the `MeanReversionPortfolioConstructionModel` class
        * @param rebalancingFunc For a given algorithm UTC DateTime returns the next expected rebalance time or null if unknown, in which case the function will be called again in the next loop. Returning current time will trigger rebalance.
@@ -7457,7 +7691,7 @@ declare global {
        * @param windowSize Window size of mean price
        * @param resolution The resolution of the history price and rebalancing
        */
-      constructor(rebalancingFunc: (arg0: Date) => Date | null, portfolioBias?: PortfolioBias, reversionThreshold?: number, windowSize?: number, resolution?: Resolution);
+      constructor(rebalancingFunc: (arg0: Date) => Date | null, portfolioBias?: PortfolioBias, reversionThreshold?: number | IndicatorBase, windowSize?: number, resolution?: Resolution);
     }
     /**
      * Provides an implementation of Mean-Variance portfolio optimization based on modern portfolio theory.
@@ -7605,7 +7839,7 @@ declare global {
        * @param time The time associated with the value
        * @param value The value to use to update this window
        */
-      add(time: Date, value: number): void;
+      add(time: Date, value: number | IndicatorBase): void;
       /**
        * Resets all indicators of this object to their initial state
        */
@@ -7617,7 +7851,7 @@ declare global {
        * @param value The value to use to update this indicator
        * @returns True if this indicator is ready, false otherwise
        */
-      update(time: Date, value: number): boolean;
+      update(time: Date, value: number | IndicatorBase): boolean;
       /**
        * Initializes a new instance of the `ReturnsSymbolData` class
        * @param symbol The symbol of the data that updates the indicators
@@ -7827,7 +8061,7 @@ declare global {
        * Initializes a new instance of the `MaximumDrawdownPercentPerSecurity` class
        * @param maximumDrawdownPercent The maximum percentage drawdown allowed for any single security holding, defaults to 5% drawdown per security
        */
-      constructor(maximumDrawdownPercent?: number);
+      constructor(maximumDrawdownPercent?: number | IndicatorBase);
     }
     /**
      * Provides an implementation of `IRiskManagementModel` that limits the drawdown of the portfolio
@@ -7845,7 +8079,7 @@ declare global {
        * @param maximumDrawdownPercent The maximum percentage drawdown allowed for algorithm portfolio compared with starting value, defaults to 5% drawdown
        * @param isTrailing If "false", the drawdown will be relative to the starting value of the portfolio. If "true", the drawdown will be relative to the last maximum portfolio value
        */
-      constructor(maximumDrawdownPercent?: number, isTrailing?: boolean);
+      constructor(maximumDrawdownPercent?: number | IndicatorBase, isTrailing?: boolean);
     }
     /**
      * Provides an implementation of `IRiskManagementModel` that limits
@@ -7868,7 +8102,7 @@ declare global {
        * Initializes a new instance of the `MaximumSectorExposureRiskManagementModel` class
        * @param maximumSectorExposure The maximum exposure for any sector, defaults to 20% sector exposure.
        */
-      constructor(maximumSectorExposure?: number);
+      constructor(maximumSectorExposure?: number | IndicatorBase);
     }
     /**
      * Provides an implementation of `IRiskManagementModel` that limits the unrealized profit
@@ -7885,7 +8119,7 @@ declare global {
        * Initializes a new instance of the `MaximumUnrealizedProfitPercentPerSecurity` class
        * @param maximumUnrealizedProfitPercent The maximum percentage unrealized profit allowed for any single security holding, defaults to 5% drawdown per security
        */
-      constructor(maximumUnrealizedProfitPercent?: number);
+      constructor(maximumUnrealizedProfitPercent?: number | IndicatorBase);
     }
     /**
      * Provides an implementation of `IRiskManagementModel` that limits the maximum possible loss
@@ -7902,7 +8136,7 @@ declare global {
        * Initializes a new instance of the `TrailingStopRiskManagementModel` class
        * @param maximumDrawdownPercent The maximum percentage relative drawdown allowed for algorithm portfolio compared with the highest unrealized profit, defaults to 5% drawdown per security
        */
-      constructor(maximumDrawdownPercent?: number);
+      constructor(maximumDrawdownPercent?: number | IndicatorBase);
     }
     /**
      * Portfolio selection model that uses coarse selectors. For US equities only.
@@ -8715,7 +8949,7 @@ declare global {
       /**
        * A list of tags associated with the algorithm or the backtest, useful for categorization
        */
-      tags: Enumerable<string>;
+      tags: ManagedCollection<string>;
       /**
        * Current date/time in the algorithm's local time zone
        */
@@ -8760,7 +8994,7 @@ declare global {
       /**
        * Event fired when the tag collection is updated
        */
-      readonly tagsUpdated: ManagedEvent<AlgorithmEvent<Enumerable<string>>>;
+      readonly tagsUpdated: ManagedEvent<AlgorithmEvent<ManagedCollection<string>>>;
       /**
        * Add a Chart object to algorithm collection
        * @param chart Chart object to add to collection.
@@ -8775,7 +9009,7 @@ declare global {
        * @param extendedMarketHours Use extended market hours data
        * @returns The new `Future` security
        */
-      addFutureContract(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, fillForward?: boolean, leverage?: number, extendedMarketHours?: boolean): Future;
+      addFutureContract(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, fillForward?: boolean, leverage?: number | IndicatorBase, extendedMarketHours?: boolean): Future;
       /**
        * Creates and adds a new single `Option` contract to the algorithm
        * @param symbol The option contract symbol
@@ -8785,7 +9019,7 @@ declare global {
        * @param extendedMarketHours Use extended market hours data
        * @returns The new `Option` security
        */
-      addOptionContract(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, fillForward?: boolean, leverage?: number, extendedMarketHours?: boolean): Option;
+      addOptionContract(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, fillForward?: boolean, leverage?: number | IndicatorBase, extendedMarketHours?: boolean): Option;
       /**
        * Set a required SecurityType-symbol and resolution for algorithm
        * @param securityType SecurityType Enum: Equity, Commodity, FOREX or Future
@@ -8798,7 +9032,7 @@ declare global {
        * @param dataMappingMode The contract mapping mode to use for the security
        * @param dataNormalizationMode The price scaling mode to use for the security
        */
-      addSecurity(securityType: SecurityType, symbol: string, resolution: Resolution | null, market: string, fillForward: boolean | null, leverage: number, extendedMarketHours: boolean | null, dataMappingMode?: DataMappingMode | null, dataNormalizationMode?: DataNormalizationMode | null): Security;
+      addSecurity(securityType: SecurityType, symbol: string, resolution: Resolution | null, market: string, fillForward: boolean | null, leverage: number | IndicatorBase, extendedMarketHours: boolean | null, dataMappingMode?: DataMappingMode | null, dataNormalizationMode?: DataNormalizationMode | null): Security;
       /**
        * Set a required SecurityType-symbol and resolution for algorithm
        * @param symbol The security Symbol
@@ -8811,7 +9045,7 @@ declare global {
        * @param contractDepthOffset The continuous contract desired offset from the current front month. For example, 0 (default) will use the front month, 1 will use the back month contract
        * @returns The new Security that was added to the algorithm
        */
-      addSecurity(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, fillForward?: boolean | null, leverage?: number, extendedMarketHours?: boolean | null, dataMappingMode?: DataMappingMode | null, dataNormalizationMode?: DataNormalizationMode | null, contractDepthOffset?: number): Security;
+      addSecurity(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, fillForward?: boolean | null, leverage?: number | IndicatorBase, extendedMarketHours?: boolean | null, dataMappingMode?: DataMappingMode | null, dataNormalizationMode?: DataNormalizationMode | null, contractDepthOffset?: number): Security;
       /**
        * Adds a tag to the algorithm
        * @param tag The tag to add
@@ -8875,6 +9109,14 @@ declare global {
        * @returns The value of the specified parameter, or defaultValue if not found or null if there's no default value
        */
       getParameter(name: string, defaultValue: number): number;
+      /**
+       * Gets the parameter with the specified name parsed as a decimal. If a parameter with the specified name does not exist,
+       * or the conversion is not possible, the given default value is returned
+       * @param name The name of the parameter to get
+       * @param defaultValue The default value to return
+       * @returns The value of the specified parameter, or defaultValue if not found or null if there's no default value
+       */
+      getParameter(name: string, defaultValue: number | IndicatorBase): number;
       /**
        * Gets a read-only dictionary with all current parameters
        */
@@ -9021,7 +9263,7 @@ declare global {
        * @param accountCurrency The account currency cash symbol to set
        * @param startingCash The account currency starting cash to set
        */
-      setAccountCurrency(accountCurrency: string, startingCash?: number | null): void;
+      setAccountCurrency(accountCurrency: string, startingCash?: number | IndicatorBase | null): void;
       /**
        * Set the algorithm Id for this backtest or live run. This can be used to identify the order and equity records.
        * @param algorithmId unique 32 character identifier for backtest or live server
@@ -9060,14 +9302,14 @@ declare global {
        * Set the starting capital for the strategy
        * @param startingCash decimal starting capital, default $100,000
        */
-      setCash(startingCash: number): void;
+      setCash(startingCash: number | IndicatorBase): void;
       /**
        * Set the cash for the specified symbol
        * @param symbol The cash symbol to set
        * @param startingCash Decimal cash value of portfolio
        * @param conversionRate The current conversion rate for the
        */
-      setCash(symbol: string, startingCash: number, conversionRate?: number): void;
+      setCash(symbol: string, startingCash: number | IndicatorBase, conversionRate?: number | IndicatorBase): void;
       /**
        * Sets the current slice
        * @param slice The Slice object
@@ -9174,7 +9416,7 @@ declare global {
        * @param updateOrderId Optionally the id of the order being updated. When updating an order we want to ignore its submitted short quantity and use the newly provided quantity to determine if we can perform the update
        * @returns True if the symbol can be shorted by the requested quantity
        */
-      shortable(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, shortQuantity: number, updateOrderId?: number | null): boolean;
+      shortable(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, shortQuantity: number | IndicatorBase, updateOrderId?: number | null): boolean;
       /**
        * Gets the quantity shortable for the given asset
        * @returns Quantity shortable for the given asset. Zero if not shortable, or a number greater than zero if shortable.
@@ -9302,7 +9544,7 @@ declare global {
        * @param parallelNodes Number of parallel nodes for optimization
        * @returns BaseOptimization object from the API.
        */
-      createOptimization(projectId: number, name: string, target: string, targetTo: string, targetValue: number | null, strategy: string, compileId: string, parameters: Iterable<OptimizationParameter>, constraints: Iterable<Constraint>, estimatedCost: number, nodeType: string, parallelNodes: number): OptimizationSummary;
+      createOptimization(projectId: number, name: string, target: string, targetTo: string, targetValue: number | IndicatorBase | null, strategy: string, compileId: string, parameters: Iterable<OptimizationParameter>, constraints: Iterable<Constraint>, estimatedCost: number | IndicatorBase, nodeType: string, parallelNodes: number): OptimizationSummary;
       /**
        * Create a project with the specified name and language via QuantConnect.com API
        * @param name Project name
@@ -9391,7 +9633,7 @@ declare global {
        * @param constraints Optimization constraints
        * @returns Estimate object from the API.
        */
-      estimateOptimization(projectId: number, name: string, target: string, targetTo: string, targetValue: number | null, strategy: string, compileId: string, parameters: Iterable<OptimizationParameter>, constraints: Iterable<Constraint>): Estimate;
+      estimateOptimization(projectId: number, name: string, target: string, targetTo: string, targetValue: number | IndicatorBase | null, strategy: string, compileId: string, parameters: Iterable<OptimizationParameter>, constraints: Iterable<Constraint>): Estimate;
       /**
        * Helper method to normalize path for api data requests
        * @param filePath Filepath to format
@@ -9667,7 +9909,7 @@ declare global {
        * @param trades Total trades since inception
        * @param sharpe Sharpe ratio since inception
        */
-      sendStatistics(algorithmId: string, unrealized: number, fees: number, netProfit: number, holdings: number, equity: number, netReturn: number, volume: number, trades: number, sharpe: number): void;
+      sendStatistics(algorithmId: string, unrealized: number | IndicatorBase, fees: number | IndicatorBase, netProfit: number | IndicatorBase, holdings: number | IndicatorBase, equity: number | IndicatorBase, netReturn: number | IndicatorBase, volume: number | IndicatorBase, trades: number, sharpe: number): void;
       /**
        * Algorithm passes back its current status to the UX.
        * @param algorithmId String algorithm id we're setting.
@@ -10268,7 +10510,7 @@ declare global {
        * @param bestAskPrice The newly updated best ask price
        * @param bestAskSize The newly updated best ask size
        */
-      constructor(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, bestBidPrice: number, bestBidSize: number, bestAskPrice: number, bestAskSize: number);
+      constructor(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, bestBidPrice: number | IndicatorBase, bestBidSize: number | IndicatorBase, bestAskPrice: number | IndicatorBase, bestAskSize: number | IndicatorBase);
     }
     /**
      * Represents the base Brokerage implementation. This provides logging on brokerage events.
@@ -10430,7 +10672,7 @@ declare global {
        * @param holdingsQuantity The current holdings quantity
        * @returns The order position
        */
-      protected static getOrderPosition(orderDirection: OrderDirection, holdingsQuantity: number): OrderPosition;
+      protected static getOrderPosition(orderDirection: OrderDirection, holdingsQuantity: number | IndicatorBase): OrderPosition;
       /**
        * Event invocator for the AccountChanged event
        * @param e The AccountEvent
@@ -10534,7 +10776,7 @@ declare global {
        * @param holdingQuantity The current holding quantity of the order's symbol.
        * @returns `true` if the order crosses zero and the first part was successfully placed;  `false` if the first part of the order could not be placed;  `null` if the order does not cross zero.
        */
-      protected tryCrossZeroPositionOrder(order: Order, holdingQuantity: number): boolean | null;
+      protected tryCrossZeroPositionOrder(order: Order, holdingQuantity: number | IndicatorBase): boolean | null;
       /**
        * Attempts to retrieve or remove a cross-zero order based on the brokerage order ID and its filled status.
        * The method locks on a private object to ensure thread safety while accessing the collection of orders.
@@ -10552,7 +10794,7 @@ declare global {
        * @param quantity The quantity to be updated based on whether the order crosses zero.
        * @returns `true` if the Lean order does not cross zero quantity; otherwise, `false`.
        */
-      protected tryGetUpdateCrossZeroOrderQuantity(leanOrder: Order, quantity: number | null): [boolean, number | null];
+      protected tryGetUpdateCrossZeroOrderQuantity(leanOrder: Order, quantity: number | IndicatorBase | null): [boolean, number | null];
       /**
        * Attempts to handle any remaining orders that cross the zero boundary.
        * @param leanOrder The order object that needs to be processed.
@@ -10661,7 +10903,7 @@ declare global {
       /**
        * Returns the list of subscribed symbols
        */
-      readonly symbols: Enumerable<QCSymbol>;
+      readonly symbols: ManagedCollection<QCSymbol>;
       /**
        * Gets the sum of symbol weights for this web socket
        */
@@ -10777,7 +11019,7 @@ declare global {
        * @param orderQuantityHolding The current holding quantity of the order's symbol.
        * @param orderPosition The position of the order, which depends on the `orderQuantityHolding`.
        */
-      constructor(leanOrder: Order, orderType: OrderType, orderQuantity: number, orderQuantityHolding: number, orderPosition: OrderPosition);
+      constructor(leanOrder: Order, orderType: OrderType, orderQuantity: number | IndicatorBase, orderQuantityHolding: number | IndicatorBase, orderPosition: OrderPosition);
     }
     /**
      * Represents a response for a cross zero order request.
@@ -10820,7 +11062,7 @@ declare global {
        * @param orderPosition The position of the order, which depends on the `orderQuantityHolding`.
        * @param crossZeroFirstOrder The first part of the cross zero order.
        */
-      constructor(leanOrder: Order, orderType: OrderType, orderQuantity: number, orderQuantityHolding: number, orderPosition: OrderPosition, crossZeroFirstOrder: CrossZeroFirstOrderRequest);
+      constructor(leanOrder: Order, orderType: OrderType, orderQuantity: number | IndicatorBase, orderQuantityHolding: number | IndicatorBase, orderPosition: OrderPosition, crossZeroFirstOrder: CrossZeroFirstOrderRequest);
     }
     /**
      * A default implementation of `IConnectionHandler`
@@ -10939,28 +11181,28 @@ declare global {
        * Removes an ask price level from the order book
        * @param price The ask price level to be removed
        */
-      removeAskRow(price: number): void;
+      removeAskRow(price: number | IndicatorBase): void;
       /**
        * Removes a bid price level from the order book
        * @param price The bid price level to be removed
        */
-      removeBidRow(price: number): void;
+      removeBidRow(price: number | IndicatorBase): void;
       /**
        * Common price level removal method
        */
-      removePriceLevel(priceLevel: number): void;
+      removePriceLevel(priceLevel: number | IndicatorBase): void;
       /**
        * Updates or inserts an ask price level in the order book
        * @param price The ask price level to be inserted or updated
        * @param size The new size at the ask price level
        */
-      updateAskRow(price: number, size: number): void;
+      updateAskRow(price: number | IndicatorBase, size: number | IndicatorBase): void;
       /**
        * Updates or inserts a bid price level in the order book
        * @param price The bid price level to be inserted or updated
        * @param size The new size at the bid price level
        */
-      updateBidRow(price: number, size: number): void;
+      updateBidRow(price: number | IndicatorBase, size: number | IndicatorBase): void;
       /**
        * Initializes a new instance of the `DefaultOrderBook` class
        * @param symbol The symbol for the order book
@@ -11055,7 +11297,7 @@ declare global {
        * @param optionRight The option right of the security (if applicable)
        * @returns A new Lean Symbol instance
        */
-      getLeanSymbol(brokerageSymbol: string, securityType: SecurityType, market: string, expirationDate?: Date, strike?: number, optionRight?: OptionRight): QCSymbol;
+      getLeanSymbol(brokerageSymbol: string, securityType: SecurityType, market: string, expirationDate?: Date, strike?: number | IndicatorBase, optionRight?: OptionRight): QCSymbol;
     }
     /**
      * Wrapper for WebSocket4Net to enhance testability
@@ -11179,13 +11421,13 @@ declare global {
        * @param saleCondition Optional sale condition string.
        * @param exchange Optional exchange identifier.
        */
-      updateLastTrade(tradeDateTimeUtc: Date | null, lastQuantity: number | null, lastPrice: number | null, saleCondition?: string, exchange?: string): void;
+      updateLastTrade(tradeDateTimeUtc: Date | null, lastQuantity: number | IndicatorBase | null, lastPrice: number | IndicatorBase | null, saleCondition?: string, exchange?: string): void;
       /**
        * Updates the open interest value and publishes a corresponding `Tick`.
        * @param openInterestDateTimeUtc The UTC timestamp of the open interest update.
        * @param openInterest The reported open interest value.
        */
-      updateOpenInterest(openInterestDateTimeUtc: Date | null, openInterest: number | null): void;
+      updateOpenInterest(openInterestDateTimeUtc: Date | null, openInterest: number | IndicatorBase | null): void;
       /**
        * Updates the best bid and ask prices and sizes.
        * Constructs and publishes a quote `Tick` to the .
@@ -11197,7 +11439,7 @@ declare global {
        * @param saleCondition The sale condition string.
        * @param exchange The exchange identifier.
        */
-      updateQuote(quoteDateTimeUtc: Date | null, bidPrice: number | null, bidSize: number | null, askPrice: number | null, askSize: number | null, saleCondition: string, exchange: string): void;
+      updateQuote(quoteDateTimeUtc: Date | null, bidPrice: number | IndicatorBase | null, bidSize: number | IndicatorBase | null, askPrice: number | IndicatorBase | null, askSize: number | IndicatorBase | null, saleCondition: string, exchange: string): void;
       /**
        * Updates the best bid and ask prices and sizes.
        * Constructs and publishes a quote `Tick` to the .
@@ -11207,7 +11449,7 @@ declare global {
        * @param askPrice The best ask price.
        * @param askSize The size available at the best ask.
        */
-      updateQuote(quoteDateTimeUtc: Date | null, bidPrice: number | null, bidSize: number | null, askPrice: number | null, askSize: number | null): void;
+      updateQuote(quoteDateTimeUtc: Date | null, bidPrice: number | IndicatorBase | null, bidSize: number | IndicatorBase | null, askPrice: number | IndicatorBase | null, askSize: number | IndicatorBase | null): void;
       /**
        * Initializes a new instance of the `LevelOneMarketData` class for a given symbol.
        * @param symbol The trading symbol to monitor.
@@ -11245,7 +11487,7 @@ declare global {
        * @param saleCondition Optional sale condition string.
        * @param exchange Optional exchange identifier.
        */
-      handleLastTrade(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, tradeDateTimeUtc: Date | null, lastQuantity: number | null, lastPrice: number | null, saleCondition?: string, exchange?: string): void;
+      handleLastTrade(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, tradeDateTimeUtc: Date | null, lastQuantity: number | IndicatorBase | null, lastPrice: number | IndicatorBase | null, saleCondition?: string, exchange?: string): void;
       /**
        * Handles open interest updates for the specified symbol.
        * If the symbol is subscribed, forwards the open interest data to the corresponding
@@ -11254,7 +11496,7 @@ declare global {
        * @param openInterestDateTimeUtc The UTC timestamp when the open interest value was observed.
        * @param openInterest The reported open interest value.
        */
-      handleOpenInterest(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, openInterestDateTimeUtc: Date | null, openInterest: number | null): void;
+      handleOpenInterest(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, openInterestDateTimeUtc: Date | null, openInterest: number | IndicatorBase | null): void;
       /**
        * Handles incoming quote data for a symbol.
        * Deduplicates updates and routes changes to the relevant `LevelOneMarketData` instance.
@@ -11265,7 +11507,7 @@ declare global {
        * @param askPrice The ask price.
        * @param askSize The size at the ask price.
        */
-      handleQuote(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, quoteDateTimeUtc: Date | null, bidPrice: number | null, bidSize: number | null, askPrice: number | null, askSize: number | null): void;
+      handleQuote(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, quoteDateTimeUtc: Date | null, bidPrice: number | IndicatorBase | null, bidSize: number | IndicatorBase | null, askPrice: number | IndicatorBase | null, askSize: number | IndicatorBase | null): void;
       /**
        * Sets the `IgnoreZeroSizeUpdates` flag for the specified symbol,
        * controlling how zero-sized quote updates are handled for that symbol's market data stream.
@@ -11392,7 +11634,7 @@ declare global {
        * @param optionRight The option right of the security (if applicable)
        * @returns A new Lean Symbol instance
        */
-      getLeanSymbol(brokerageSymbol: string, securityType: SecurityType, market: string, expirationDate?: Date, strike?: number, optionRight?: OptionRight): QCSymbol;
+      getLeanSymbol(brokerageSymbol: string, securityType: SecurityType, market: string, expirationDate?: Date, strike?: number | IndicatorBase, optionRight?: OptionRight): QCSymbol;
       /**
        * Checks if the symbol is supported by the brokerage
        * @param brokerageSymbol The brokerage symbol
@@ -11973,7 +12215,7 @@ declare global {
        * Gets the last generated active insight
        * @returns Collection of insights that are active
        */
-      getActiveInsights(utcTime: Date): Enumerable<Insight>;
+      getActiveInsights(utcTime: Date): ManagedCollection<Insight>;
       /**
        * Returns an enumerator that iterates through the collection.
        * @returns An `IEnumerator`1` that can be used to iterate through the collection.
@@ -12006,7 +12248,7 @@ declare global {
        * @param utcTime Time that determines whether the insight has expired
        * @returns Expired insights that were removed
        */
-      removeExpiredInsights(utcTime: Date): Enumerable<Insight>;
+      removeExpiredInsights(utcTime: Date): ManagedCollection<Insight>;
       /**
        * Will remove insights from the complete insight collection
        * @param filter The function that will determine which insight to remove
@@ -12309,7 +12551,7 @@ declare global {
        * @param tag The target tag with additional information
        * @returns A portfolio target for the specified symbol/percent
        */
-      static percent(algorithm: IAlgorithm, symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, percent: number, returnDeltaQuantity?: boolean, tag?: string): IPortfolioTarget;
+      static percent(algorithm: IAlgorithm, symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, percent: number | IndicatorBase, returnDeltaQuantity?: boolean, tag?: string): IPortfolioTarget;
       /**
        * Returns a string that represents the current object.
        * @returns A string that represents the current object.
@@ -12321,7 +12563,7 @@ declare global {
        * @param quantity The target quantity
        * @param tag The target tag with additional information
        */
-      constructor(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, quantity: number, tag?: string);
+      constructor(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, quantity: number | IndicatorBase, tag?: string);
       /**
        * Initializes a new instance of the `PortfolioTarget` class
        * @param symbol The symbol this target is for
@@ -12358,12 +12600,12 @@ declare global {
       /**
        * Gets the symbol keys for this collection
        */
-      readonly keys: Enumerable<QCSymbol>;
+      readonly keys: ManagedCollection<QCSymbol>;
       /**
        * Gets all portfolio targets in this collection
        * Careful, will return targets for securities that might have no data yet.
        */
-      readonly values: Enumerable<IPortfolioTarget>;
+      readonly values: ManagedCollection<IPortfolioTarget>;
       /**
        * Adds the specified target to the collection. If a target for the same symbol
        * already exists it will be overwritten.
@@ -12479,7 +12721,7 @@ declare global {
       /**
        * Default hashset of allowed Security types
        */
-      protected readonly allowedSecurityTypes: Enumerable<SecurityType>;
+      protected readonly allowedSecurityTypes: ManagedCollection<SecurityType>;
       /**
        * Property to access an HttpClient
        */
@@ -12556,7 +12798,7 @@ declare global {
       /**
        * HashSet property of allowed SecurityTypes for CrunchDAO
        */
-      protected readonly allowedSecurityTypes: Enumerable<SecurityType>;
+      protected readonly allowedSecurityTypes: ManagedCollection<SecurityType>;
       /**
        * The name of this signal export
        */
@@ -12598,7 +12840,7 @@ declare global {
       /**
        * Hashset property of Numerai allowed SecurityTypes
        */
-      protected readonly allowedSecurityTypes: Enumerable<SecurityType>;
+      protected readonly allowedSecurityTypes: ManagedCollection<SecurityType>;
       /**
        * The name of this signal export
        */
@@ -12778,7 +13020,7 @@ declare global {
       /**
        * List of tags associated with the algorithm
        */
-      tags: Enumerable<string>;
+      tags: ManagedCollection<string>;
       /**
        * Number of trading days per year for Algorithm's portfolio statistics.
        */
@@ -14495,7 +14737,7 @@ declare global {
       /**
        * The associated data paths
        */
-      paths: Enumerable<string>;
+      paths: ManagedCollection<string>;
       /**
        * The price for this entry in QCC
        */
@@ -15018,7 +15260,7 @@ declare global {
        * @param time The time of the data point
        * @param values The values of the data point
        */
-      addPoint(time: Date, values: Iterable<number>): void;
+      addPoint(time: Date, values: Iterable<number | IndicatorBase>): void;
       /**
        * Return a new instance clone of this object
        */
@@ -15070,7 +15312,7 @@ declare global {
        * Initializes a new instance of the `FuncBenchmark` class
        * @param benchmark The functional benchmark implementation
        */
-      constructor(benchmark: (arg0: Date) => number);
+      constructor(benchmark: (arg0: Date) => number | IndicatorBase);
     }
     /**
      * Specifies how to compute a benchmark for an algorithm
@@ -15182,8 +15424,8 @@ declare global {
        * used as the RIGHT side of the binary comparison. Consider the binary comparison is LessThan and
        * we call Filter(values, 42). We're looking for keys that are less than 42.
        */
-      static filter<T, TCollection extends Enumerable<T>>(tType: ManagedType<T>, tCollectionType: ManagedType<TCollection>, comparison: BinaryComparison, values: Arg<TCollection>, reference: Arg<T>): TCollection;
-      static filter<T, TCollection extends Enumerable<T>>(comparison: BinaryComparison, values: Arg<TCollection>, reference: Arg<T>): TCollection;
+      static filter<T, TCollection extends ManagedCollection<T>>(tType: ManagedType<T>, tCollectionType: ManagedType<TCollection>, comparison: BinaryComparison, values: Arg<TCollection>, reference: Arg<T>): TCollection;
+      static filter<T, TCollection extends ManagedCollection<T>>(comparison: BinaryComparison, values: Arg<TCollection>, reference: Arg<T>): TCollection;
       /**
        * Filters the provided `values` according to this `BinaryComparison`
        * and the specified `reference` value. The `reference` value is
@@ -15595,7 +15837,7 @@ declare global {
        * @param holdingsQuantity The current holdings quantity
        * @returns The order position
        */
-      static getOrderPosition(orderDirection: OrderDirection, holdingsQuantity: number): OrderPosition;
+      static getOrderPosition(orderDirection: OrderDirection, holdingsQuantity: number | IndicatorBase): OrderPosition;
       /**
        * Determines if executing the specified order will cross the zero holdings threshold.
        * This method checks if the order will result in a position change from positive to negative holdings or from negative to positive holdings.
@@ -15603,7 +15845,7 @@ declare global {
        * @param orderQuantity The quantity of the order to be evaluated.
        * @returns `true` if the order will change the holdings from positive to negative or vice versa; otherwise, `false`.
        */
-      static orderCrossesZero(holdingQuantity: number, orderQuantity: number): boolean;
+      static orderCrossesZero(holdingQuantity: number | IndicatorBase, orderQuantity: number | IndicatorBase): boolean;
       /**
        * Removes the locate from an order that does not open a short position.
        * A locate belongs only on short sells; brokers reject it on any other order.
@@ -15614,7 +15856,7 @@ declare global {
        * @param holdingsQuantity The current holdings quantity
        * @returns A copy of the properties without the locate; null when there is nothing to remove
        */
-      static removeLocateFromNonShortOrder(properties: IOrderProperties, quantity: number, holdingsQuantity: number): IOrderProperties;
+      static removeLocateFromNonShortOrder(properties: IOrderProperties, quantity: number | IndicatorBase, holdingsQuantity: number | IndicatorBase): IOrderProperties;
       /**
        * Helper to create the message of a set of contingent orders with a shape not supported by the brokerage
        */
@@ -15859,7 +16101,7 @@ declare global {
        * @param orderQuantity The order quantity
        * @returns True if the order size is large enough, false otherwise
        */
-      protected isOrderSizeLargeEnough(security: Security, orderQuantity: number): boolean;
+      protected isOrderSizeLargeEnough(security: Security, orderQuantity: number | IndicatorBase): boolean;
       /**
        * Initializes a new instance of the `BybitBrokerageModel` class
        * @param accountType The type of account to be modeled, defaults to `Cash`
@@ -15993,7 +16235,7 @@ declare global {
        * @param orderQuantity The order quantity
        * @returns True if the order size is large enough, false otherwise
        */
-      protected isOrderSizeLargeEnough(security: Security, orderQuantity: number): boolean;
+      protected isOrderSizeLargeEnough(security: Security, orderQuantity: number | IndicatorBase): boolean;
       /**
        * Initializes a new instance of the `CoinbaseBrokerageModel` class
        * @param accountType The type of account to be modelled, defaults to `Cash`
@@ -16170,7 +16412,7 @@ declare global {
        * @param message If this function returns false, a brokerage message detailing why the order may be invalid
        * @returns True if the order quantity is bigger than the minimum allowed, false otherwise
        */
-      static isValidOrderSize(security: Security, orderQuantity: number, message: BrokerageMessageEvent | null): [boolean, BrokerageMessageEvent | null];
+      static isValidOrderSize(security: Security, orderQuantity: number | IndicatorBase, message: BrokerageMessageEvent | null): [boolean, BrokerageMessageEvent | null];
       /**
        * Initializes a new instance of the `DefaultBrokerageModel` class
        * @param accountType The type of account to be modelled, defaults to `Margin`
@@ -16649,11 +16891,11 @@ declare global {
       /**
        * Supported contingency types
        */
-      protected readonly supportedContingencyTypes: Enumerable<ContingencyType>;
+      protected readonly supportedContingencyTypes: ManagedCollection<ContingencyType>;
       /**
        * Supported order types
        */
-      protected readonly supportedOrderTypes: Enumerable<OrderType>;
+      protected readonly supportedOrderTypes: ManagedCollection<OrderType>;
       /**
        * Supported time in force
        */
@@ -16722,7 +16964,7 @@ declare global {
       /**
        * Supported order types
        */
-      protected readonly supportedOrderTypes: Enumerable<OrderType>;
+      protected readonly supportedOrderTypes: ManagedCollection<OrderType>;
       /**
        * Supported time in force
        */
@@ -16891,14 +17133,14 @@ declare global {
        * @param symbol The symbol
        * @param position The new option position
        */
-      constructor(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, position: number);
+      constructor(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, position: number | IndicatorBase);
       /**
        * Initializes a new instance of the `OptionNotificationEventArgs` class
        * @param symbol The symbol
        * @param position The new option position
        * @param tag The tag to be used for the order
        */
-      constructor(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, position: number, tag: string);
+      constructor(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, position: number | IndicatorBase, tag: string);
     }
     /**
      * Represents a brokerage model specific to Public.com.
@@ -17479,12 +17721,12 @@ declare global {
        * Updates the candlestick with a new value. This will aggregate the OHLC bar
        * @param value The new value
        */
-      update(value: number | null): void;
+      update(value: number | IndicatorBase | null): void;
       /**
        * Updates the candlestick with a new value. This will aggregate the OHLC bar
        * @param value The new value
        */
-      update(value: number): void;
+      update(value: number | IndicatorBase): void;
       /**
        * Default constructor
        */
@@ -17497,7 +17739,7 @@ declare global {
        * @param low Candlestick low price
        * @param close Candlestick close price
        */
-      constructor(time: number, open: number | null, high: number | null, low: number | null, close: number | null);
+      constructor(time: number, open: number | IndicatorBase | null, high: number | IndicatorBase | null, low: number | IndicatorBase | null, close: number | IndicatorBase | null);
       /**
        * Constructor taking candlestick values and time in DateTime format
        * @param time Candlestick time in seconds
@@ -17506,7 +17748,7 @@ declare global {
        * @param low Candlestick low price
        * @param close Candlestick close price
        */
-      constructor(time: Date, open: number | null, high: number | null, low: number | null, close: number | null);
+      constructor(time: Date, open: number | IndicatorBase | null, high: number | IndicatorBase | null, low: number | IndicatorBase | null, close: number | IndicatorBase | null);
       /**
        * Constructor taking candlestick values and time in DateTime format
        * @param bar Bar whose data will be used to create the candlestick
@@ -17536,11 +17778,11 @@ declare global {
        * @param low Candlestick low price
        * @param close Candlestick close price
        */
-      addPoint(time: Date | ISeriesPoint, open: number | Iterable<number>, high: number, low: number, close: number): void;
+      addPoint(time: Date | ISeriesPoint, open: number | IndicatorBase | Iterable<number | IndicatorBase>, high: number | IndicatorBase, low: number | IndicatorBase, close: number | IndicatorBase): void;
       /**
        * Add a new point to this series
        */
-      addPoint(bar: TradeBar | ISeriesPoint | Date, arg1?: Iterable<number>): void;
+      addPoint(bar: TradeBar | ISeriesPoint | Date, arg1?: Iterable<number | IndicatorBase>): void;
       /**
        * Add a new point to this series
        * @param point The data point to add
@@ -17551,7 +17793,7 @@ declare global {
        * @param time The time of the data point
        * @param values The values of the data point
        */
-      addPoint(time: Date, values: Iterable<number>): void;
+      addPoint(time: Date, values: Iterable<number | IndicatorBase>): void;
       /**
        * Return a new instance clone of this object
        */
@@ -17762,13 +18004,13 @@ declare global {
        * @param xValue X value often representing a time in seconds
        * @param yValue Y value
        */
-      constructor(xValue: number, yValue: number | null);
+      constructor(xValue: number, yValue: number | IndicatorBase | null);
       /**
        * Constructor that takes both x, y value pairs
        * @param time This point's time
        * @param value Y value
        */
-      constructor(time: Date, value: number | null);
+      constructor(time: Date, value: number | IndicatorBase | null);
       constructor(point: ChartPoint);
     }
     /**
@@ -17993,7 +18235,7 @@ declare global {
       /**
        * Initializes a new instance of the `Result` class
        */
-      constructor(command: ICommand, success: boolean, quantityFilled: number);
+      constructor(command: ICommand, success: boolean, quantityFilled: number | IndicatorBase);
     }
     /**
      * Base generic dynamic command class
@@ -19283,12 +19525,12 @@ declare global {
       /**
        * Stable pairs in Coinbase. We defined them because they have different fees in Coinbase market
        */
-      static readonly StablePairsCoinbase: Enumerable<string>;
+      static readonly StablePairsCoinbase: ManagedCollection<string>;
       /**
        * Stable pairs in GDAX. We defined them because they have different fees in GDAX market
        * @deprecated StablePairsGDAX is deprecated. Use StablePairsCoinbase instead.
        */
-      static readonly StablePairsGDAX: Enumerable<string>;
+      static readonly StablePairsGDAX: ManagedCollection<string>;
       /**
        * USD (United States Dollar) currency string
        */
@@ -19327,7 +19569,7 @@ declare global {
        * @param parsedValue The decimal equivalent to the string value after conversion
        * @returns True if the value was successfully converted
        */
-      static tryParse(value: string, parsedValue: number | null): [boolean, number | null];
+      static tryParse(value: string, parsedValue: number | IndicatorBase | null): [boolean, number | null];
     }
     /**
      * Unique definition key for a collection of auxiliary data for a Market and SecurityType
@@ -19412,7 +19654,7 @@ declare global {
        * @param priceFactorRatio When this function returns true, this value will be populated with the price factor ratio required to scale the closing value (pf_i/pf_i+1)
        * @param referencePrice When this function returns true, this value will be populated with the reference raw price, which is the close of the provided date
        */
-      hasDividendEventOnNextTradingDay(date: Date, priceFactorRatio: number | null, referencePrice: number | null): [boolean, number | null, number | null];
+      hasDividendEventOnNextTradingDay(date: Date, priceFactorRatio: number | IndicatorBase | null, referencePrice: number | IndicatorBase | null): [boolean, number | null, number | null];
       /**
        * Returns true if the specified date is the last trading day before a split event
        * is to be fired
@@ -19424,7 +19666,7 @@ declare global {
        * @param splitFactor When this function returns true, this value will be populated with the split factor ratio required to scale the closing value
        * @param referencePrice When this function returns true, this value will be populated with the reference raw price, which is the close of the provided date
        */
-      hasSplitEventOnNextTradingDay(date: Date, splitFactor: number | null, referencePrice: number | null): [boolean, number | null, number | null];
+      hasSplitEventOnNextTradingDay(date: Date, splitFactor: number | IndicatorBase | null, referencePrice: number | IndicatorBase | null): [boolean, number | null, number | null];
       /**
        * Creates a new instance
        */
@@ -19512,7 +19754,7 @@ declare global {
       /**
        * Initializes a new instance of the `CorporateFactorRow` class
        */
-      constructor(date: Date, priceFactor: number, splitFactor: number, referencePrice?: number);
+      constructor(date: Date, priceFactor: number | IndicatorBase, splitFactor: number | IndicatorBase, referencePrice?: number | IndicatorBase);
     }
     /**
      * Provides methods for reading factor file zips
@@ -20310,19 +20552,19 @@ declare global {
        * @param bidSize The size of the current bid, if available
        * @param askSize The size of the current ask, if available
        */
-      update(lastTrade: number, bidPrice: number, askPrice: number, volume: number, bidSize: number, askSize: number): void;
+      update(lastTrade: number | IndicatorBase, bidPrice: number | IndicatorBase, askPrice: number | IndicatorBase, volume: number | IndicatorBase, bidSize: number | IndicatorBase, askSize: number | IndicatorBase): void;
       /**
        * Updates this base data with the new quote ask information
        * @param askPrice The current ask price
        * @param askSize The current ask size
        */
-      updateAsk(askPrice: number, askSize: number): void;
+      updateAsk(askPrice: number | IndicatorBase, askSize: number | IndicatorBase): void;
       /**
        * Updates this base data with the new quote bid information
        * @param bidPrice The current bid price
        * @param bidSize The current bid size
        */
-      updateBid(bidPrice: number, bidSize: number): void;
+      updateBid(bidPrice: number | IndicatorBase, bidSize: number | IndicatorBase): void;
       /**
        * Updates this base data with new quote information
        * @param bidPrice The current bid price
@@ -20330,13 +20572,13 @@ declare global {
        * @param askPrice The current ask price
        * @param askSize The current ask size
        */
-      updateQuote(bidPrice: number, bidSize: number, askPrice: number, askSize: number): void;
+      updateQuote(bidPrice: number | IndicatorBase, bidSize: number | IndicatorBase, askPrice: number | IndicatorBase, askSize: number | IndicatorBase): void;
       /**
        * Updates this base data with a new trade
        * @param lastTrade The price of the last trade
        * @param tradeSize The quantity traded
        */
-      updateTrade(lastTrade: number, tradeSize: number): void;
+      updateTrade(lastTrade: number | IndicatorBase, tradeSize: number | IndicatorBase): void;
     }
     /**
      * Abstract sharing logic for data requests
@@ -20482,12 +20724,12 @@ declare global {
       /**
        * Extracts the value from a data instance to be formed into a .
        */
-      protected selector: (arg0: IBaseData) => number;
+      protected selector: (arg0: IBaseData) => number | IndicatorBase;
       /**
        * Extracts the volume from a data instance. The default value is null which does
        * not aggregate volume per bar.
        */
-      protected volumeSelector: (arg0: IBaseData) => number;
+      protected volumeSelector: (arg0: IBaseData) => number | IndicatorBase;
       /**
        * Gets a clone of the data being currently consolidated
        */
@@ -20502,7 +20744,7 @@ declare global {
        * @param currentValue The new value for the bar
        * @param volume The new volume for the bar
        */
-      protected createNewBar(data: IBaseData, currentValue: number, volume: number): void;
+      protected createNewBar(data: IBaseData, currentValue: number | IndicatorBase, volume: number | IndicatorBase): void;
       /**
        * Performs application-defined tasks associated with freeing, releasing, or resetting unmanaged resources.
        */
@@ -20533,7 +20775,7 @@ declare global {
        * @param currentValue Value of the given data
        * @param volume Volume of the given data
        */
-      protected updateBar(time: Date, currentValue: number, volume: number): void;
+      protected updateBar(time: Date, currentValue: number | IndicatorBase, volume: number | IndicatorBase): void;
     }
     interface BaseTimelessConsolidator<T> extends Iterable<IBaseData> { toArray(): IBaseData[]; }
     /**
@@ -20623,14 +20865,14 @@ declare global {
        * @param currentValue Value of the given data
        * @param volume Volume of the given data
        */
-      protected updateBar(time: Date, currentValue: number, volume: number): void;
+      protected updateBar(time: Date, currentValue: number | IndicatorBase, volume: number | IndicatorBase): void;
       /**
        * Initializes a new instance of the `ClassicRangeConsolidator` class.
        * @param range The Range interval sets the range in which the price moves, which in turn initiates the formation of a new bar. One range equals one minimum price change, where this last value is defined depending on the RangeBar's symbol
        * @param selector Extracts the value from a data instance to be formed into a `RangeBar`. The default value is (x => x.Value) the `Value` property on `IBaseData`
        * @param volumeSelector Extracts the volume from a data instance. The default value is null which does not aggregate volume per bar, except if the input is a TradeBar.
        */
-      constructor(range: number, selector?: (arg0: IBaseData) => number, volumeSelector?: (arg0: IBaseData) => number);
+      constructor(range: number, selector?: (arg0: IBaseData) => number | IndicatorBase, volumeSelector?: (arg0: IBaseData) => number | IndicatorBase);
     }
     interface ClassicRangeConsolidator extends Iterable<IBaseData> { toArray(): IBaseData[]; }
     /**
@@ -20655,7 +20897,7 @@ declare global {
        * @param currentValue The new value for the bar
        * @param volume The new volume for the bar
        */
-      protected createNewBar(data: IBaseData, currentValue: number, volume: number): void;
+      protected createNewBar(data: IBaseData, currentValue: number | IndicatorBase, volume: number | IndicatorBase): void;
       /**
        * Resets the ClassicRenkoConsolidator
        */
@@ -20667,7 +20909,7 @@ declare global {
        * @param currentValue Value of the given data
        * @param volume Volume of the given data
        */
-      protected updateBar(time: Date, currentValue: number, volume: number): void;
+      protected updateBar(time: Date, currentValue: number | IndicatorBase, volume: number | IndicatorBase): void;
       /**
        * Initializes a new instance of the `ClassicRenkoConsolidator` class using the specified `barSize`.
        * The value selector will by default select `Value`
@@ -20675,7 +20917,7 @@ declare global {
        * @param barSize The constant value size of each bar
        * @param evenBars When true bar open/close will be a multiple of the barSize
        */
-      constructor(barSize: number, evenBars?: boolean);
+      constructor(barSize: number | IndicatorBase, evenBars?: boolean);
       /**
        * Initializes a new instance of the `ClassicRenkoConsolidator` class.
        * @param barSize The size of each bar in units of the value produced by `selector`
@@ -20683,13 +20925,13 @@ declare global {
        * @param volumeSelector Extracts the volume from a data instance. The default value is null which does not aggregate volume per bar.
        * @param evenBars When true bar open/close will be a multiple of the barSize
        */
-      constructor(barSize: number, selector: (arg0: IBaseData) => number, volumeSelector?: (arg0: IBaseData) => number, evenBars?: boolean);
+      constructor(barSize: number | IndicatorBase, selector: (arg0: IBaseData) => number | IndicatorBase, volumeSelector?: (arg0: IBaseData) => number | IndicatorBase, evenBars?: boolean);
       /**
        * Initializes a new instance of the `ClassicRenkoConsolidator` class.
        * @param barSize The constant value size of each bar
        * @param type The RenkoType of the bar
        */
-      constructor(barSize: number, type: RenkoType);
+      constructor(barSize: number | IndicatorBase, type: RenkoType);
     }
     interface ClassicRenkoConsolidator extends Iterable<IBaseData> { toArray(): IBaseData[]; }
     /**
@@ -20714,7 +20956,7 @@ declare global {
        * @param volumeSelector Extracts the volume from a data instance. The default value is null which does not aggregate volume per bar.
        * @param evenBars When true bar open/close will be a multiple of the barSize
        */
-      constructor(barSize: number, selector: (arg0: TInput) => number, volumeSelector?: (arg0: TInput) => number, evenBars?: boolean);
+      constructor(barSize: number | IndicatorBase, selector: (arg0: TInput) => number | IndicatorBase, volumeSelector?: (arg0: TInput) => number | IndicatorBase, evenBars?: boolean);
       /**
        * Initializes a new instance of the `ClassicRenkoConsolidator` class using the specified `barSize`.
        * The value selector will by default select `Value`
@@ -20722,7 +20964,7 @@ declare global {
        * @param barSize The constant value size of each bar
        * @param evenBars When true bar open/close will be a multiple of the barSize
        */
-      constructor(barSize: number, evenBars?: boolean);
+      constructor(barSize: number | IndicatorBase, evenBars?: boolean);
       /**
        * Initializes a new instance of the `ClassicRenkoConsolidator` class using the specified `barSize`.
        * The value selector will by default select `Value`
@@ -20730,7 +20972,7 @@ declare global {
        * @param barSize The constant value size of each bar
        * @param type The RenkoType of the bar
        */
-      constructor(barSize: number, type: RenkoType);
+      constructor(barSize: number | IndicatorBase, type: RenkoType);
     }
     interface DataConsolidatorsClassicRenkoConsolidator<TInput> extends Iterable<IBaseData> { toArray(): IBaseData[]; }
     /**
@@ -20844,12 +21086,12 @@ declare global {
        * @param price The trade price
        * @returns The dollar volume
        */
-      protected adjustVolume(volume: number, price: number): number;
+      protected adjustVolume(volume: number | IndicatorBase, price: number | IndicatorBase): number;
       /**
        * Initializes a new instance of the `DollarVolumeRenkoConsolidator` class using the specified `barSize`.
        * @param barSize The constant dollar volume size of each bar
        */
-      constructor(barSize: number);
+      constructor(barSize: number | IndicatorBase);
     }
     interface DollarVolumeRenkoConsolidator extends Iterable<IBaseData> { toArray(): IBaseData[]; }
     /**
@@ -21371,7 +21613,7 @@ declare global {
        * @param currentValue The new value for the bar
        * @param volume The new volume for the bar
        */
-      protected createNewBar(data: IBaseData, currentValue: number, volume: number): void;
+      protected createNewBar(data: IBaseData, currentValue: number | IndicatorBase, volume: number | IndicatorBase): void;
       /**
        * Resets the consolidator
        */
@@ -21383,14 +21625,14 @@ declare global {
        * @param currentValue Value of the given data
        * @param volume Volume of the given data
        */
-      protected updateBar(time: Date, currentValue: number, volume: number): void;
+      protected updateBar(time: Date, currentValue: number | IndicatorBase, volume: number | IndicatorBase): void;
       /**
        * Initializes a new instance of the `RangeConsolidator` class.
        * @param range The Range interval sets the range in which the price moves, which in turn initiates the formation of a new bar. One range equals one minimum price change, where this last value is defined depending on the RangeBar's symbol
        * @param selector Extracts the value from a data instance to be formed into a `RangeBar`. The default value is (x => x.Value) the `Value` property on `IBaseData`
        * @param volumeSelector Extracts the volume from a data instance. The default value is null which does not aggregate volume per bar, except if the input is a TradeBar.
        */
-      constructor(range: number, selector?: (arg0: IBaseData) => number, volumeSelector?: (arg0: IBaseData) => number);
+      constructor(range: number, selector?: (arg0: IBaseData) => number | IndicatorBase, volumeSelector?: (arg0: IBaseData) => number | IndicatorBase);
     }
     interface RangeConsolidator extends Iterable<IBaseData> { toArray(): IBaseData[]; }
     /**
@@ -21471,7 +21713,7 @@ declare global {
        * @param barSize The size of the Renko bar
        * @returns The closest BarSize-Multiple to the price
        */
-      static getClosestMultiple(price: number, barSize: number): number;
+      static getClosestMultiple(price: number | IndicatorBase, barSize: number | IndicatorBase): number;
       /**
        * Resets the consolidator
        */
@@ -21490,7 +21732,7 @@ declare global {
        * Initializes a new instance of the `RenkoConsolidator` class using the specified `barSize`.
        * @param barSize The constant value size of each bar
        */
-      constructor(barSize: number);
+      constructor(barSize: number | IndicatorBase);
     }
     interface RenkoConsolidator extends Iterable<IBaseData> { toArray(): IBaseData[]; }
     /**
@@ -21512,7 +21754,7 @@ declare global {
        * Initializes a new instance of the `RenkoConsolidator` class using the specified `barSize`.
        * @param barSize The constant value size of each bar
        */
-      constructor(barSize: number);
+      constructor(barSize: number | IndicatorBase);
     }
     interface DataConsolidatorsRenkoConsolidator<TInput> extends Iterable<IBaseData> { toArray(): IBaseData[]; }
     /**
@@ -21817,7 +22059,7 @@ declare global {
        * @param price The price
        * @returns The unmodified volume
        */
-      protected adjustVolume(volume: number, price: number): number;
+      protected adjustVolume(volume: number | IndicatorBase, price: number | IndicatorBase): number;
       /**
        * Event invocator for the DataConsolidated event. This should be invoked
        * by derived classes when they have consolidated a new piece of data.
@@ -21858,7 +22100,7 @@ declare global {
        * Initializes a new instance of the `VolumeRenkoConsolidator` class using the specified `barSize`.
        * @param barSize The constant volume size of each bar
        */
-      constructor(barSize: number);
+      constructor(barSize: number | IndicatorBase);
     }
     interface VolumeRenkoConsolidator extends Iterable<IBaseData> { toArray(): IBaseData[]; }
     /**
@@ -21872,7 +22114,7 @@ declare global {
        * Initializes a new instance of the `RenkoConsolidator` class using the specified `barSize`.
        * @param barSize The constant value size of each bar
        */
-      constructor(barSize: number);
+      constructor(barSize: number | IndicatorBase);
     }
     interface WickedRenkoConsolidator extends Iterable<IBaseData> { toArray(): IBaseData[]; }
     /**
@@ -21887,7 +22129,7 @@ declare global {
        * Initializes a new instance of the `RenkoConsolidator` class using the specified `barSize`.
        * @param barSize The constant value size of each bar
        */
-      constructor(barSize: number);
+      constructor(barSize: number | IndicatorBase);
     }
     interface DataConsolidatorsWickedRenkoConsolidator<T> extends Iterable<IBaseData> { toArray(): IBaseData[]; }
     /**
@@ -21906,11 +22148,11 @@ declare global {
        * @param securityPrice The security price at the given date
        * @returns Dividend yield on the given date of the given symbol
        */
-      getDividendYield(date: Date, securityPrice: number): number;
+      getDividendYield(date: Date, securityPrice: number | IndicatorBase): number;
       /**
        * Instantiates a `ConstantDividendYieldModel` with the specified dividend yield
        */
-      constructor(dividendYield: number);
+      constructor(dividendYield: number | IndicatorBase);
     }
     /**
      * Constant risk free rate interest rate model
@@ -21925,7 +22167,7 @@ declare global {
       /**
        * Instantiates a `ConstantRiskFreeRateInterestRateModel` with the specified risk free rate
        */
-      constructor(riskFreeRate: number);
+      constructor(riskFreeRate: number | IndicatorBase);
     }
     /**
      * Static class for place holder
@@ -23038,7 +23280,7 @@ declare global {
        * @param securityPrice The security price at the given date
        * @returns Dividend yield on the given date of the given symbol
        */
-      getDividendYield(date: Date, securityPrice: number): number;
+      getDividendYield(date: Date, securityPrice: number | IndicatorBase): number;
       /**
        * Generate the corporate events from the corporate factor file for the specified symbol
        * Exposed for testing
@@ -23189,7 +23431,7 @@ declare global {
       /**
        * Create class instance of interest rate provider
        */
-      constructor(getInterestRateFunc: (arg0: Date) => number);
+      constructor(getInterestRateFunc: (arg0: Date) => number | IndicatorBase);
     }
     /**
      * This is the simple average of the company's ROIC over the last 5 years. Return on invested capital is calculated by taking net operating profit after taxes and dividends and dividing by the total amount of capital invested and expressing the result as a percentage.
@@ -82510,7 +82752,7 @@ declare global {
        * @param securityPrice The security price at the given date
        * @returns Dividend yield on the given date of the given symbol
        */
-      getDividendYield(date: Date, securityPrice: number): number;
+      getDividendYield(date: Date, securityPrice: number | IndicatorBase): number;
     }
     /**
      * Represents a model that provides risk free interest rate data
@@ -82593,7 +82835,7 @@ declare global {
        * @param firstInterestRate The first interest rate on file
        * @returns Dictionary of historical credit rate change events
        */
-      static fromCsvFile(file: string, firstInterestRate: number | null): [ManagedDictionary<Date, number>, number | null];
+      static fromCsvFile(file: string, firstInterestRate: number | IndicatorBase | null): [ManagedDictionary<Date, number>, number | null];
       /**
        * Get interest rate by a given date
        * @param date The date
@@ -82610,7 +82852,7 @@ declare global {
        * @param date Parsed interest rate date
        * @param interestRate Parsed interest rate value
        */
-      static tryParse(csvLine: string, date: Date | null, interestRate: number | null): [boolean, Date | null, number | null];
+      static tryParse(csvLine: string, date: Date | null, interestRate: number | IndicatorBase | null): [boolean, Date | null, number | null];
       constructor();
     }
     /**
@@ -82690,7 +82932,7 @@ declare global {
        * Updates the bar with a new value. This will aggregate the OHLC bar
        * @param value The new value
        */
-      update(value: number): void;
+      update(value: number | IndicatorBase): void;
       /**
        * Default initializer to setup an empty bar.
        */
@@ -82702,7 +82944,7 @@ declare global {
        * @param low Decimal Low Price of this bar
        * @param close Decimal Close price of this bar
        */
-      constructor(open: number, high: number, low: number, close: number);
+      constructor(open: number | IndicatorBase, high: number | IndicatorBase, low: number | IndicatorBase, close: number | IndicatorBase);
     }
     /**
      * Enum for Bar Direction
@@ -82728,7 +82970,7 @@ declare global {
       /**
        * Gets the set of symbols that passed the `ContractFilter`
        */
-      filteredContracts: Enumerable<QCSymbol>;
+      filteredContracts: ManagedCollection<QCSymbol>;
       /**
        * Gets all quote bars for every option contract in this chain, keyed by option symbol
        */
@@ -83198,7 +83440,7 @@ declare global {
        * @param price The final price before delisting
        * @param type The type of delisting event
        */
-      constructor(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, date: Date, price: number, type: DelistingType);
+      constructor(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, date: Date, price: number | IndicatorBase, type: DelistingType);
     }
     /**
      * Collections of `Delisting` keyed by `Symbol`
@@ -83248,7 +83490,7 @@ declare global {
        * @param decimalPlaces The number of decimal places to round the result to, defaulting to 2
        * @returns The distribution rounded to the specified number of decimal places, defaulting to 2
        */
-      static computeDistribution(close: number, priceFactorRatio: number, decimalPlaces: number): number;
+      static computeDistribution(close: number | IndicatorBase, priceFactorRatio: number | IndicatorBase, decimalPlaces: number): number;
       /**
        * Initializes a new instance of the Dividend class
        * @param symbol The symbol
@@ -83257,7 +83499,7 @@ declare global {
        * @param priceFactorRatio The ratio of the price factors, pf_i/pf_i+1
        * @param decimalPlaces The number of decimal places to round the dividend's distribution to, defaulting to 2
        */
-      static create(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, date: Date, referencePrice: number, priceFactorRatio: number, decimalPlaces?: number): Dividend;
+      static create(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, date: Date, referencePrice: number | IndicatorBase, priceFactorRatio: number | IndicatorBase, decimalPlaces?: number): Dividend;
       /**
        * Return the URL string source of the file. This will be converted to a stream
        * @param config Configuration object
@@ -83292,7 +83534,7 @@ declare global {
        * @param distribution The dividend amount
        * @param referencePrice The previous day's closing price
        */
-      constructor(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, date: Date, distribution: number, referencePrice: number);
+      constructor(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, date: Date, distribution: number | IndicatorBase, referencePrice: number | IndicatorBase);
     }
     /**
      * Collection of dividends keyed by `Symbol`
@@ -83520,7 +83762,7 @@ declare global {
        * @param thetaPerDay The theta value per day to be annualized.
        * @returns The annualized theta value, calculated as the daily theta multiplied by 365. Returns decimal.MaxValue or decimal.MinValue if the result overflows.
        */
-      static getSafeTheta(thetaPerDay: number): number;
+      static getSafeTheta(thetaPerDay: number | IndicatorBase): number;
       /**
        * Initializes a new instance of the `Greeks` class.
        */
@@ -83528,7 +83770,7 @@ declare global {
       /**
        * Initializes a new instance of the `Greeks` class with specified values.
        */
-      constructor(delta: number, gamma: number, vega: number, theta: number, rho: number, lambda: number);
+      constructor(delta: number | IndicatorBase, gamma: number | IndicatorBase, vega: number | IndicatorBase, theta: number | IndicatorBase, rho: number | IndicatorBase, lambda: number | IndicatorBase);
     }
     /**
      * Generic bar interface with Open, High, Low and Close.
@@ -83650,7 +83892,7 @@ declare global {
        * @param symbol Underlying equity security symbol
        * @param openInterest Open Interest value
        */
-      constructor(time: Date, symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, openInterest: number);
+      constructor(time: Date, symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, openInterest: number | IndicatorBase);
       /**
        * Constructor for QuantConnect open interest data
        * @param config Subscription configuration
@@ -83680,28 +83922,28 @@ declare global {
        * @param maxStrikeDistance The largest distance between a strike and the underlying price for its contracts to be at the money, in units of the underlying price. Zero selects only a strike equal to the price. Null, the default, selects the strikes on either side of the price, the highest at or below it and the lowest at or above it, each only when it is within the percentage of the price given by `DefaultAtTheMoneyStrikeDistance`
        * @returns A new chain with the filter applied
        */
-      atm(maxStrikeDistance?: number | null): OptionChain;
+      atm(maxStrikeDistance?: number | IndicatorBase | null): OptionChain;
       /**
        * Selects the contracts at the money: the ones with strikes within the given distance of the underlying price, or by default
        * the ones at the strikes on either side of it. Same as `AtTheMoney`
        * @param maxStrikeDistance The largest distance between a strike and the underlying price for its contracts to be at the money, in units of the underlying price. Zero selects only a strike equal to the price. Null, the default, selects the strikes on either side of the price, the highest at or below it and the lowest at or above it, each only when it is within the percentage of the price given by `DefaultAtTheMoneyStrikeDistance`
        * @returns A new chain with the filter applied, empty when the underlying price is unknown
        */
-      atTheMoney(maxStrikeDistance?: number | null): OptionChain;
+      atTheMoney(maxStrikeDistance?: number | IndicatorBase | null): OptionChain;
       /**
        * Selects an OTM call, an ITM call, an OTM put and an ITM put with the same expiry closest to the criteria given, for a box spread. Same as `BoxSpread`
        * @param minDaysTillExpiry The minimum days till expiry from the current time, closest expiry will be selected
        * @param strikeSpread The desired strike price distance of the OTM call and the OTM put from the current underlying price
        * @returns A new chain with the selected contracts, empty if there is no match
        */
-      boxSpread(minDaysTillExpiry?: number, strikeSpread?: number): OptionChain;
+      boxSpread(minDaysTillExpiry?: number, strikeSpread?: number | IndicatorBase): OptionChain;
       /**
        * Selects an ITM, an ATM and an OTM call with the same expiry and equal strike distance closest to the criteria given, for a call butterfly. Same as `CallButterfly`
        * @param minDaysTillExpiry The minimum days till expiry from the current time, closest expiry will be selected
        * @param strikeSpread The desired strike price distance of the ITM and OTM calls from the current underlying price
        * @returns A new chain with the selected contracts, empty if there is no match
        */
-      callButterfly(minDaysTillExpiry?: number, strikeSpread?: number): OptionChain;
+      callButterfly(minDaysTillExpiry?: number, strikeSpread?: number | IndicatorBase): OptionChain;
       /**
        * Selects the 2 call contracts with the same strike and different expiries closest to the criteria given, for a call calendar spread. Same as `CallCalendarSpread`
        * @param strikeFromAtm The desired strike price distance from the current underlying price
@@ -83709,7 +83951,7 @@ declare global {
        * @param minFarDaysTillExpiry The minimum days till expiry of the further contract from the current time, closest expiry will be selected
        * @returns A new chain with the selected contracts, empty if there is no match
        */
-      callCalendarSpread(strikeFromAtm?: number, minNearDaysTillExpiry?: number, minFarDaysTillExpiry?: number): OptionChain;
+      callCalendarSpread(strikeFromAtm?: number | IndicatorBase, minNearDaysTillExpiry?: number, minFarDaysTillExpiry?: number): OptionChain;
       /**
        * Selects 3 calls with the same expiry and different strikes closest to the criteria given, for a bull or bear call ladder. Same as `CallLadder`
        * @param minDaysTillExpiry The minimum days till expiry from the current time, closest expiry will be selected
@@ -83718,7 +83960,7 @@ declare global {
        * @param lowerStrikeFromAtm The desired strike price distance from the current underlying price of the lower strike price
        * @returns A new chain with the selected contracts, empty if there is no match
        */
-      callLadder(minDaysTillExpiry: number, higherStrikeFromAtm: number, middleStrikeFromAtm: number, lowerStrikeFromAtm: number): OptionChain;
+      callLadder(minDaysTillExpiry: number, higherStrikeFromAtm: number | IndicatorBase, middleStrikeFromAtm: number | IndicatorBase, lowerStrikeFromAtm: number | IndicatorBase): OptionChain;
       /**
        * Selects the 2 call contracts with the same expiry and different strikes closest to the criteria given, for a bull or bear call spread. Same as `CallSpread`
        * @param minDaysTillExpiry The minimum days till expiry from the current time, closest expiry will be selected
@@ -83726,7 +83968,7 @@ declare global {
        * @param lowerStrikeFromAtm The desired strike price distance from the current underlying price of the lower strike price
        * @returns A new chain with the selected contracts, empty if there is no match
        */
-      callSpread(minDaysTillExpiry?: number, higherStrikeFromAtm?: number, lowerStrikeFromAtm?: number | null): OptionChain;
+      callSpread(minDaysTillExpiry?: number, higherStrikeFromAtm?: number | IndicatorBase, lowerStrikeFromAtm?: number | IndicatorBase | null): OptionChain;
       /**
        * Selects the call contracts. Same as `CallsOnly`
        * @returns A new chain with the filter applied
@@ -83750,7 +83992,7 @@ declare global {
        * @param strikeFromAtm The desired strike price distance from the current underlying price
        * @returns A new chain with the selected contracts, empty if there is no match
        */
-      conversion(minDaysTillExpiry?: number, strikeFromAtm?: number): OptionChain;
+      conversion(minDaysTillExpiry?: number, strikeFromAtm?: number | IndicatorBase): OptionChain;
       /**
        * Creates a copy of this chain with only the given contracts
        * @param contracts The contracts to keep
@@ -83771,28 +84013,28 @@ declare global {
        * @param max The maximum delta value
        * @returns A new chain with the filter applied
        */
-      d(min: number, max: number): OptionChain;
+      d(min: number | IndicatorBase, max: number | IndicatorBase): OptionChain;
       /**
        * Selects the contracts with delta in the given range. Same as `Delta`
        * @param min The minimum delta value
        * @param max The maximum delta value
        * @returns A new chain with the filter applied
        */
-      delta(min: number, max: number): OptionChain;
+      delta(min: number | IndicatorBase, max: number | IndicatorBase): OptionChain;
       /**
        * Selects the contracts with gamma in the given range. Alias for `Gamma`
        * @param min The minimum gamma value
        * @param max The maximum gamma value
        * @returns A new chain with the filter applied
        */
-      g(min: number, max: number): OptionChain;
+      g(min: number | IndicatorBase, max: number | IndicatorBase): OptionChain;
       /**
        * Selects the contracts with gamma in the given range. Same as `Gamma`
        * @param min The minimum gamma value
        * @param max The maximum gamma value
        * @returns A new chain with the filter applied
        */
-      gamma(min: number, max: number): OptionChain;
+      gamma(min: number | IndicatorBase, max: number | IndicatorBase): OptionChain;
       /**
        * Selects the in the money contracts. Alias for `InTheMoney`
        * @returns A new chain with the filter applied
@@ -83804,14 +84046,14 @@ declare global {
        * @param max The maximum implied volatility value
        * @returns A new chain with the filter applied
        */
-      iv(min: number, max: number): OptionChain;
+      iv(min: number | IndicatorBase, max: number | IndicatorBase): OptionChain;
       /**
        * Selects the contracts with implied volatility in the given range. Same as `ImpliedVolatility`
        * @param min The minimum implied volatility value
        * @param max The maximum implied volatility value
        * @returns A new chain with the filter applied
        */
-      impliedVolatility(min: number, max: number): OptionChain;
+      impliedVolatility(min: number | IndicatorBase, max: number | IndicatorBase): OptionChain;
       /**
        * Selects the in the money contracts: calls with strikes below the underlying price and puts with strikes above it.
        * Same as `InTheMoney`
@@ -83824,7 +84066,7 @@ declare global {
        * @param strikeSpread The desired strike price distance of the OTM call and the OTM put from the current underlying price
        * @returns A new chain with the selected contracts, empty if there is no match
        */
-      ironButterfly(minDaysTillExpiry?: number, strikeSpread?: number): OptionChain;
+      ironButterfly(minDaysTillExpiry?: number, strikeSpread?: number | IndicatorBase): OptionChain;
       /**
        * Selects a far OTM call, a near OTM call, a near OTM put and a far OTM put with the same expiry closest to the criteria given, for an iron condor. Same as `IronCondor`
        * @param minDaysTillExpiry The minimum days till expiry from the current time, closest expiry will be selected
@@ -83832,7 +84074,7 @@ declare global {
        * @param farStrikeSpread The desired strike price distance of the far call and far put from the current underlying price
        * @returns A new chain with the selected contracts, empty if there is no match
        */
-      ironCondor(minDaysTillExpiry?: number, nearStrikeSpread?: number, farStrikeSpread?: number): OptionChain;
+      ironCondor(minDaysTillExpiry?: number, nearStrikeSpread?: number | IndicatorBase, farStrikeSpread?: number | IndicatorBase): OptionChain;
       /**
        * Selects 2 calls and 2 puts with the same strike and 2 expiries closest to the criteria given, for a jelly roll. Same as `JellyRoll`
        * @param strikeFromAtm The desired strike price distance from the current underlying price
@@ -83840,21 +84082,21 @@ declare global {
        * @param minFarDaysTillExpiry The minimum days till expiry of the further contract from the current time, closest expiry will be selected
        * @returns A new chain with the selected contracts, empty if there is no match
        */
-      jellyRoll(strikeFromAtm?: number, minNearDaysTillExpiry?: number, minFarDaysTillExpiry?: number): OptionChain;
+      jellyRoll(strikeFromAtm?: number | IndicatorBase, minNearDaysTillExpiry?: number, minFarDaysTillExpiry?: number): OptionChain;
       /**
        * Selects the single call contract with the closest match to the criteria given, for a naked, covered or protective call. Same as `NakedCall`
        * @param minDaysTillExpiry The minimum days till expiry from the current time, closest expiry will be selected
        * @param strikeFromAtm The desired strike price distance from the current underlying price
        * @returns A new chain with the selected contracts, empty if there is no match
        */
-      nakedCall(minDaysTillExpiry?: number, strikeFromAtm?: number): OptionChain;
+      nakedCall(minDaysTillExpiry?: number, strikeFromAtm?: number | IndicatorBase): OptionChain;
       /**
        * Selects the single put contract with the closest match to the criteria given, for a naked, covered or protective put. Same as `NakedPut`
        * @param minDaysTillExpiry The minimum days till expiry from the current time, closest expiry will be selected
        * @param strikeFromAtm The desired strike price distance from the current underlying price
        * @returns A new chain with the selected contracts, empty if there is no match
        */
-      nakedPut(minDaysTillExpiry?: number, strikeFromAtm?: number): OptionChain;
+      nakedPut(minDaysTillExpiry?: number, strikeFromAtm?: number | IndicatorBase): OptionChain;
       /**
        * Selects the out of the money contracts. Alias for `OutOfTheMoney`
        * @returns A new chain with the filter applied
@@ -83873,14 +84115,14 @@ declare global {
        * @param putStrikeFromAtm The desired strike price distance from the current underlying price of the put
        * @returns A new chain with the selected contracts, empty if there is no match
        */
-      protectiveCollar(minDaysTillExpiry?: number, callStrikeFromAtm?: number, putStrikeFromAtm?: number): OptionChain;
+      protectiveCollar(minDaysTillExpiry?: number, callStrikeFromAtm?: number | IndicatorBase, putStrikeFromAtm?: number | IndicatorBase): OptionChain;
       /**
        * Selects an ITM, an ATM and an OTM put with the same expiry and equal strike distance closest to the criteria given, for a put butterfly. Same as `PutButterfly`
        * @param minDaysTillExpiry The minimum days till expiry from the current time, closest expiry will be selected
        * @param strikeSpread The desired strike price distance of the ITM and OTM puts from the current underlying price
        * @returns A new chain with the selected contracts, empty if there is no match
        */
-      putButterfly(minDaysTillExpiry?: number, strikeSpread?: number): OptionChain;
+      putButterfly(minDaysTillExpiry?: number, strikeSpread?: number | IndicatorBase): OptionChain;
       /**
        * Selects the 2 put contracts with the same strike and different expiries closest to the criteria given, for a put calendar spread. Same as `PutCalendarSpread`
        * @param strikeFromAtm The desired strike price distance from the current underlying price
@@ -83888,7 +84130,7 @@ declare global {
        * @param minFarDaysTillExpiry The minimum days till expiry of the further contract from the current time, closest expiry will be selected
        * @returns A new chain with the selected contracts, empty if there is no match
        */
-      putCalendarSpread(strikeFromAtm?: number, minNearDaysTillExpiry?: number, minFarDaysTillExpiry?: number): OptionChain;
+      putCalendarSpread(strikeFromAtm?: number | IndicatorBase, minNearDaysTillExpiry?: number, minFarDaysTillExpiry?: number): OptionChain;
       /**
        * Selects 3 puts with the same expiry and different strikes closest to the criteria given, for a bull or bear put ladder. Same as `PutLadder`
        * @param minDaysTillExpiry The minimum days till expiry from the current time, closest expiry will be selected
@@ -83897,7 +84139,7 @@ declare global {
        * @param lowerStrikeFromAtm The desired strike price distance from the current underlying price of the lower strike price
        * @returns A new chain with the selected contracts, empty if there is no match
        */
-      putLadder(minDaysTillExpiry: number, higherStrikeFromAtm: number, middleStrikeFromAtm: number, lowerStrikeFromAtm: number): OptionChain;
+      putLadder(minDaysTillExpiry: number, higherStrikeFromAtm: number | IndicatorBase, middleStrikeFromAtm: number | IndicatorBase, lowerStrikeFromAtm: number | IndicatorBase): OptionChain;
       /**
        * Selects the 2 put contracts with the same expiry and different strikes closest to the criteria given, for a bull or bear put spread. Same as `PutSpread`
        * @param minDaysTillExpiry The minimum days till expiry from the current time, closest expiry will be selected
@@ -83905,7 +84147,7 @@ declare global {
        * @param lowerStrikeFromAtm The desired strike price distance from the current underlying price of the lower strike price
        * @returns A new chain with the selected contracts, empty if there is no match
        */
-      putSpread(minDaysTillExpiry?: number, higherStrikeFromAtm?: number, lowerStrikeFromAtm?: number | null): OptionChain;
+      putSpread(minDaysTillExpiry?: number, higherStrikeFromAtm?: number | IndicatorBase, lowerStrikeFromAtm?: number | IndicatorBase | null): OptionChain;
       /**
        * Selects the put contracts. Same as `PutsOnly`
        * @returns A new chain with the filter applied
@@ -83917,14 +84159,14 @@ declare global {
        * @param max The maximum rho value
        * @returns A new chain with the filter applied
        */
-      r(min: number, max: number): OptionChain;
+      r(min: number | IndicatorBase, max: number | IndicatorBase): OptionChain;
       /**
        * Selects the contracts with rho in the given range. Same as `Rho`
        * @param min The minimum rho value
        * @param max The maximum rho value
        * @returns A new chain with the filter applied
        */
-      rho(min: number, max: number): OptionChain;
+      rho(min: number | IndicatorBase, max: number | IndicatorBase): OptionChain;
       /**
        * Selects the ATM call and the ATM put with the same expiry closest to the criteria given, for a straddle. Same as `Straddle`
        * @param minDaysTillExpiry The minimum days till expiry from the current time, closest expiry will be selected
@@ -83938,7 +84180,7 @@ declare global {
        * @param putStrikeFromAtm The desired strike price distance from the current underlying price of the OTM put, must be negative
        * @returns A new chain with the selected contracts, empty if there is no match
        */
-      strangle(minDaysTillExpiry?: number, callStrikeFromAtm?: number, putStrikeFromAtm?: number): OptionChain;
+      strangle(minDaysTillExpiry?: number, callStrikeFromAtm?: number | IndicatorBase, putStrikeFromAtm?: number | IndicatorBase): OptionChain;
       /**
        * Selects the contracts with strikes in the given range relative to the underlying price, in number of strikes.
        * Same as `Strikes`
@@ -83953,49 +84195,49 @@ declare global {
        * @param strikes The strike prices
        * @returns A new chain with the filter applied
        */
-      strikes(strikes: Iterable<number>): OptionChain;
+      strikes(strikes: Iterable<number | IndicatorBase>): OptionChain;
       /**
        * Selects the contracts with strikes above the given price, excluding it.
        * Same as `StrikesAbove`
        * @param price The price the strikes must be above
        * @returns A new chain with the filter applied
        */
-      strikesAbove(price: number): OptionChain;
+      strikesAbove(price: number | IndicatorBase): OptionChain;
       /**
        * Selects the contracts with strikes below the given price, excluding it.
        * Same as `StrikesBelow`
        * @param price The price the strikes must be below
        * @returns A new chain with the filter applied
        */
-      strikesBelow(price: number): OptionChain;
+      strikesBelow(price: number | IndicatorBase): OptionChain;
       /**
        * Selects the contracts with theta in the given range. Alias for `Theta`
        * @param min The minimum theta value
        * @param max The maximum theta value
        * @returns A new chain with the filter applied
        */
-      t(min: number, max: number): OptionChain;
+      t(min: number | IndicatorBase, max: number | IndicatorBase): OptionChain;
       /**
        * Selects the contracts with theta in the given range. Same as `Theta`
        * @param min The minimum theta value
        * @param max The maximum theta value
        * @returns A new chain with the filter applied
        */
-      theta(min: number, max: number): OptionChain;
+      theta(min: number | IndicatorBase, max: number | IndicatorBase): OptionChain;
       /**
        * Selects the contracts with vega in the given range. Alias for `Vega`
        * @param min The minimum vega value
        * @param max The maximum vega value
        * @returns A new chain with the filter applied
        */
-      v(min: number, max: number): OptionChain;
+      v(min: number | IndicatorBase, max: number | IndicatorBase): OptionChain;
       /**
        * Selects the contracts with vega in the given range. Same as `Vega`
        * @param min The minimum vega value
        * @param max The maximum vega value
        * @returns A new chain with the filter applied
        */
-      vega(min: number, max: number): OptionChain;
+      vega(min: number | IndicatorBase, max: number | IndicatorBase): OptionChain;
       /**
        * Initializes a new instance of the `OptionChain` class
        * @param canonicalOptionSymbol The symbol for this chain.
@@ -84415,7 +84657,7 @@ declare global {
        * @param bidSize The size of the current bid, if available, if not, pass 0
        * @param askSize The size of the current ask, if available, if not, pass 0
        */
-      update(lastTrade: number, bidPrice: number, askPrice: number, volume: number, bidSize: number, askSize: number): void;
+      update(lastTrade: number | IndicatorBase, bidPrice: number | IndicatorBase, askPrice: number | IndicatorBase, volume: number | IndicatorBase, bidSize: number | IndicatorBase, askSize: number | IndicatorBase): void;
       /**
        * Default initializer to setup an empty quotebar.
        */
@@ -84434,7 +84676,7 @@ declare global {
        * @param lastAskSize Last ask size of the period
        * @param period The period of this bar, specify null for default of 1 minute
        */
-      constructor(time: Date, symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, bid: IBar, lastBidSize: number, ask: IBar, lastAskSize: number, period?: TimeSpan | null);
+      constructor(time: Date, symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, bid: IBar, lastBidSize: number | IndicatorBase, ask: IBar, lastAskSize: number | IndicatorBase, period?: TimeSpan | null);
     }
     /**
      * Collection of `QuoteBar` keyed by symbol
@@ -84480,7 +84722,7 @@ declare global {
        * @param currentValue The current value
        * @param volumeSinceLastUpdate The volume since the last update call on this instance
        */
-      update(time: Date | number, currentValue: number, volumeSinceLastUpdate: number, arg3?: number, arg4?: number, arg5?: number): void;
+      update(time: Date | number | IndicatorBase, currentValue: number | IndicatorBase, volumeSinceLastUpdate: number | IndicatorBase, arg3?: number | IndicatorBase, arg4?: number | IndicatorBase, arg5?: number | IndicatorBase): void;
       /**
        * Update the tradebar - build the bar from this pricing information:
        * @param lastTrade This trade price
@@ -84490,7 +84732,7 @@ declare global {
        * @param bidSize The size of the current bid, if available
        * @param askSize The size of the current ask, if available
        */
-      update(lastTrade: number, bidPrice: number, askPrice: number, volume: number, bidSize: number, askSize: number): void;
+      update(lastTrade: number | IndicatorBase, bidPrice: number | IndicatorBase, askPrice: number | IndicatorBase, volume: number | IndicatorBase, bidSize: number | IndicatorBase, askSize: number | IndicatorBase): void;
       /**
        * Initialize a new default instance of `RangeBar` class.
        */
@@ -84506,7 +84748,7 @@ declare global {
        * @param close The closing price for the new bar
        * @param volume The volume value for the new bar
        */
-      constructor(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, endTime: Date, rangeSize: number, open: number, high?: number | null, low?: number | null, close?: number | null, volume?: number);
+      constructor(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, endTime: Date, rangeSize: number | IndicatorBase, open: number | IndicatorBase, high?: number | IndicatorBase | null, low?: number | IndicatorBase | null, close?: number | IndicatorBase | null, volume?: number | IndicatorBase);
     }
     /**
      * Represents a bar sectioned not by time, but by some amount of movement in a value (for example, Closing price moving in $10 bar sizes)
@@ -84544,7 +84786,7 @@ declare global {
        * @param volumeSinceLastUpdate The volume since the last update call on this instance
        * @returns True if this bar `IsClosed`
        */
-      update(time: Date | number, currentValue: number, volumeSinceLastUpdate: number, arg3?: number, arg4?: number, arg5?: number): boolean;
+      update(time: Date | number | IndicatorBase, currentValue: number | IndicatorBase, volumeSinceLastUpdate: number | IndicatorBase, arg3?: number | IndicatorBase, arg4?: number | IndicatorBase, arg5?: number | IndicatorBase): boolean;
       /**
        * Update the tradebar - build the bar from this pricing information:
        * @param lastTrade This trade price
@@ -84554,7 +84796,7 @@ declare global {
        * @param bidSize The size of the current bid, if available
        * @param askSize The size of the current ask, if available
        */
-      update(lastTrade: number, bidPrice: number, askPrice: number, volume: number, bidSize: number, askSize: number): void;
+      update(lastTrade: number | IndicatorBase, bidPrice: number | IndicatorBase, askPrice: number | IndicatorBase, volume: number | IndicatorBase, bidSize: number | IndicatorBase, askSize: number | IndicatorBase): void;
       /**
        * Initializes a new default instance of the `RenkoBar` class.
        */
@@ -84567,7 +84809,7 @@ declare global {
        * @param open The opening price for the new bar
        * @param volume Any initial volume associated with the data
        */
-      constructor(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, time: Date, brickSize: number, open: number, volume: number);
+      constructor(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, time: Date, brickSize: number | IndicatorBase, open: number | IndicatorBase, volume: number | IndicatorBase);
       /**
        * Initializes a new instance of the `RenkoBar` class with the specified values
        * @param symbol The symbol of this data
@@ -84579,7 +84821,7 @@ declare global {
        * @param low The low price for the new bar
        * @param close The closing price for the new bar
        */
-      constructor(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, start: Date, endTime: Date, brickSize: number, open: number, high: number, low: number, close: number);
+      constructor(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, start: Date, endTime: Date, brickSize: number | IndicatorBase, open: number | IndicatorBase, high: number | IndicatorBase, low: number | IndicatorBase, close: number | IndicatorBase);
     }
     /**
      * The type of the RenkoBar being created.
@@ -84704,7 +84946,7 @@ declare global {
        * @param data The new data to update the session with
        * @param consolidated The current consolidated session bar
        */
-      update(data: BaseData | number, consolidated: IBaseData | number, arg2?: number, arg3?: number, arg4?: number, arg5?: number): void;
+      update(data: BaseData | number | IndicatorBase, consolidated: IBaseData | number | IndicatorBase, arg2?: number | IndicatorBase, arg3?: number | IndicatorBase, arg4?: number | IndicatorBase, arg5?: number | IndicatorBase): void;
       /**
        * Update the tradebar - build the bar from this pricing information:
        * @param lastTrade This trade price
@@ -84714,7 +84956,7 @@ declare global {
        * @param bidSize The size of the current bid, if available
        * @param askSize The size of the current ask, if available
        */
-      update(lastTrade: number, bidPrice: number, askPrice: number, volume: number, bidSize: number, askSize: number): void;
+      update(lastTrade: number | IndicatorBase, bidPrice: number | IndicatorBase, askPrice: number | IndicatorBase, volume: number | IndicatorBase, bidSize: number | IndicatorBase, askSize: number | IndicatorBase): void;
       /**
        * Initializes a new instance of SessionBar with default values
        */
@@ -84789,7 +85031,7 @@ declare global {
        * @param splitFactor The split factor to be applied to current holdings
        * @param type The type of split event, warning or split occurred
        */
-      constructor(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, date: Date, price: number, splitFactor: number, type: SplitType);
+      constructor(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, date: Date, price: number | IndicatorBase, splitFactor: number | IndicatorBase, type: SplitType);
     }
     /**
      * Collection of splits keyed by `Symbol`
@@ -84976,7 +85218,7 @@ declare global {
        * @param bidSize The size of the current bid, if available
        * @param askSize The size of the current ask, if available
        */
-      update(lastTrade: number, bidPrice: number, askPrice: number, volume: number, bidSize: number, askSize: number): void;
+      update(lastTrade: number | IndicatorBase, bidPrice: number | IndicatorBase, askPrice: number | IndicatorBase, volume: number | IndicatorBase, bidSize: number | IndicatorBase, askSize: number | IndicatorBase): void;
       /**
        * Initialize tick class with a default constructor.
        */
@@ -84994,14 +85236,14 @@ declare global {
        * @param bid FX tick bid value
        * @param ask FX tick ask value
        */
-      constructor(time: Date, symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, bid: number, ask: number);
+      constructor(time: Date, symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, bid: number | IndicatorBase, ask: number | IndicatorBase);
       /**
        * Initializes a new instance of the `Tick` class to `OpenInterest`.
        * @param time The time at which the open interest tick occurred.
        * @param symbol The symbol associated with the open interest tick.
        * @param openInterest The value of the open interest for the specified symbol.
        */
-      constructor(time: Date, symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, openInterest: number);
+      constructor(time: Date, symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, openInterest: number | IndicatorBase);
       /**
        * Initializer for a last-trade equity tick with bid or ask prices.
        * @param time Full date and time
@@ -85010,7 +85252,7 @@ declare global {
        * @param bid Bid value
        * @param ask Ask value
        */
-      constructor(time: Date, symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, last: number, bid: number, ask: number);
+      constructor(time: Date, symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, last: number | IndicatorBase, bid: number | IndicatorBase, ask: number | IndicatorBase);
       /**
        * Trade tick type constructor
        * @param time Full date and time
@@ -85020,7 +85262,7 @@ declare global {
        * @param quantity The quantity traded
        * @param price The price of the trade
        */
-      constructor(time: Date, symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, saleCondition: string, exchange: string, quantity: number, price: number);
+      constructor(time: Date, symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, saleCondition: string, exchange: string, quantity: number | IndicatorBase, price: number | IndicatorBase);
       /**
        * Trade tick type constructor
        * @param time Full date and time
@@ -85030,7 +85272,7 @@ declare global {
        * @param quantity The quantity traded
        * @param price The price of the trade
        */
-      constructor(time: Date, symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, saleCondition: string, exchange: Exchange, quantity: number, price: number);
+      constructor(time: Date, symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, saleCondition: string, exchange: Exchange, quantity: number | IndicatorBase, price: number | IndicatorBase);
       /**
        * Quote tick type constructor
        * @param time Full date and time
@@ -85042,7 +85284,7 @@ declare global {
        * @param askSize The ask size
        * @param askPrice The ask price
        */
-      constructor(time: Date, symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, saleCondition: string, exchange: string, bidSize: number, bidPrice: number, askSize: number, askPrice: number);
+      constructor(time: Date, symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, saleCondition: string, exchange: string, bidSize: number | IndicatorBase, bidPrice: number | IndicatorBase, askSize: number | IndicatorBase, askPrice: number | IndicatorBase);
       /**
        * Quote tick type constructor
        * @param time Full date and time
@@ -85052,7 +85294,7 @@ declare global {
        * @param askSize The ask size
        * @param askPrice The ask price
        */
-      constructor(time: Date, symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, bidSize: number, bidPrice: number, askSize: number, askPrice: number);
+      constructor(time: Date, symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, bidSize: number | IndicatorBase, bidPrice: number | IndicatorBase, askSize: number | IndicatorBase, askPrice: number | IndicatorBase);
       /**
        * Quote tick type constructor
        * @param time Full date and time
@@ -85064,7 +85306,7 @@ declare global {
        * @param askSize The ask size
        * @param askPrice The ask price
        */
-      constructor(time: Date, symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, saleCondition: string, exchange: Exchange, bidSize: number, bidPrice: number, askSize: number, askPrice: number);
+      constructor(time: Date, symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, saleCondition: string, exchange: Exchange, bidSize: number | IndicatorBase, bidPrice: number | IndicatorBase, askSize: number | IndicatorBase, askPrice: number | IndicatorBase);
       /**
        * Constructor for QuantConnect FXCM Data source:
        * @param symbol Symbol for underlying asset
@@ -85337,7 +85579,7 @@ declare global {
        * @param bidSize The size of the current bid, if available
        * @param askSize The size of the current ask, if available
        */
-      update(lastTrade: number, bidPrice: number, askPrice: number, volume: number, bidSize: number, askSize: number): void;
+      update(lastTrade: number | IndicatorBase, bidPrice: number | IndicatorBase, askPrice: number | IndicatorBase, volume: number | IndicatorBase, bidSize: number | IndicatorBase, askSize: number | IndicatorBase): void;
       /**
        * Default initializer to setup an empty tradebar.
        */
@@ -85359,7 +85601,7 @@ declare global {
        * @param volume Volume sum over day
        * @param period The period of this bar, specify null for default of 1 minute
        */
-      constructor(time: Date, symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, open: number, high: number, low: number, close: number, volume: number, period?: TimeSpan | null);
+      constructor(time: Date, symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, open: number | IndicatorBase, high: number | IndicatorBase, low: number | IndicatorBase, close: number | IndicatorBase, volume: number | IndicatorBase, period?: TimeSpan | null);
     }
     /**
      * Collection of TradeBars to create a data type for generic data handler:
@@ -85397,7 +85639,7 @@ declare global {
        * @param volume The current data volume
        * @returns The excess volume that the current bar cannot absorb
        */
-      update(time: Date | number, high: number, low: number, close: number, volume: number, arg5?: number): number;
+      update(time: Date | number | IndicatorBase, high: number | IndicatorBase, low: number | IndicatorBase, close: number | IndicatorBase, volume: number | IndicatorBase, arg5?: number | IndicatorBase): number;
       /**
        * Update the tradebar - build the bar from this pricing information:
        * @param lastTrade This trade price
@@ -85407,7 +85649,7 @@ declare global {
        * @param bidSize The size of the current bid, if available
        * @param askSize The size of the current ask, if available
        */
-      update(lastTrade: number, bidPrice: number, askPrice: number, volume: number, bidSize: number, askSize: number): void;
+      update(lastTrade: number | IndicatorBase, bidPrice: number | IndicatorBase, askPrice: number | IndicatorBase, volume: number | IndicatorBase, bidSize: number | IndicatorBase, askSize: number | IndicatorBase): void;
       /**
        * Initializes a new default instance of the `RenkoBar` class.
        */
@@ -85424,7 +85666,7 @@ declare global {
        * @param close The current data close value
        * @param volume The current data volume
        */
-      constructor(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, start: Date, endTime: Date, brickSize: number, open: number, high: number, low: number, close: number, volume: number);
+      constructor(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, start: Date, endTime: Date, brickSize: number | IndicatorBase, open: number | IndicatorBase, high: number | IndicatorBase, low: number | IndicatorBase, close: number | IndicatorBase, volume: number | IndicatorBase);
     }
     /**
      * Provide extension and static methods for `IRiskFreeInterestRateModel`
@@ -85805,7 +86047,7 @@ declare global {
        * @param field The field selector used to access the data
        * @returns An enumerable of decimal
        */
-      static get(slices: Iterable<Slice>, symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, field: (arg0: BaseData) => number): Enumerable<number>;
+      static get(slices: Iterable<Slice>, symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, field: (arg0: BaseData) => number | IndicatorBase): Enumerable<number>;
       /**
        * Gets the data dictionaries or points of the requested type in each slice
        * @param slices The enumerable of slice
@@ -85851,7 +86093,7 @@ declare global {
        * @param decimals The enumerable of decimal
        * @returns Double array representing the enumerable of decimal
        */
-      static toDoubleArray(decimals: Iterable<number>): number[];
+      static toDoubleArray(decimals: Iterable<number | IndicatorBase>): number[];
       /**
        * Selects into the slice and returns the TradeBars that have data in order
        * @param slices The enumerable of slice
@@ -85884,7 +86126,7 @@ declare global {
       /**
        * Consolidators that are registered with this subscription
        */
-      readonly consolidators: Enumerable<IDataConsolidator>;
+      readonly consolidators: ManagedCollection<IDataConsolidator>;
       /**
        * The continuous contract desired offset from the current front month.
        * For example, 0 (default) will use the front month, 1 will use the back month contract
@@ -86319,7 +86561,7 @@ declare global {
        * @param symbol The symbol whose consolidators will be removed
        * @returns The removed consolidators
        */
-      removeConsolidators(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string): Enumerable<IDataConsolidator>;
+      removeConsolidators(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string): ManagedCollection<IDataConsolidator>;
       /**
        * Will trigger past consolidator scans
        * @param newUtcTime The new utc time
@@ -86451,7 +86693,7 @@ declare global {
       /**
        * Gets or sets the contracts selected by the universe
        */
-      filteredContracts: Enumerable<QCSymbol>;
+      filteredContracts: ManagedCollection<QCSymbol>;
       /**
        * The associated underlying price data if any
        */
@@ -87219,7 +87461,7 @@ declare global {
       /**
        * Gets the CSV string representation of this universe entry
        */
-      static toCsv(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, open: number, high: number, low: number, close: number, volume: number, openInterest: number | null): string;
+      static toCsv(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, open: number | IndicatorBase, high: number | IndicatorBase, low: number | IndicatorBase, close: number | IndicatorBase, volume: number | IndicatorBase, openInterest: number | IndicatorBase | null): string;
       /**
        * Tries to get a symbol from the cache
        */
@@ -87414,7 +87656,7 @@ declare global {
       /**
        * Gets the CSV string representation of this universe entry
        */
-      static toCsv(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, open: number, high: number, low: number, close: number, volume: number, openInterest: number | null, impliedVolatility: number | null, greeks: Greeks): string;
+      static toCsv(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, open: number | IndicatorBase, high: number | IndicatorBase, low: number | IndicatorBase, close: number | IndicatorBase, volume: number | IndicatorBase, openInterest: number | IndicatorBase | null, impliedVolatility: number | IndicatorBase | null, greeks: Greeks): string;
       /**
        * Tries to get a symbol from the cache
        */
@@ -87670,7 +87912,7 @@ declare global {
        * This set might be different than `Securities` which might hold members that are no longer selected
        * but have not been removed yet, this can be because they have some open position, orders, haven't completed the minimum time in universe
        */
-      selected: Enumerable<QCSymbol>;
+      selected: ManagedCollection<QCSymbol>;
       /**
        * Gets the symbol of this universe
        */
@@ -87789,7 +88031,7 @@ declare global {
       /**
        * The current universe selection
        */
-      readonly currentSelection: Enumerable<QCSymbol>;
+      readonly currentSelection: ManagedCollection<QCSymbol>;
       /**
        * Creates a new instance
        */
@@ -88045,7 +88287,7 @@ declare global {
        * @param asynchronous True if universe selection can run asynchronously
        * @param selectionDateRule If provided, will be used to determine universe selection schedule
        */
-      constructor(resolution: Resolution, leverage: number, fillForward: boolean, extendedMarketHours: boolean, minimumTimeInUniverse: TimeSpan, dataNormalizationMode?: DataNormalizationMode, dataMappingMode?: DataMappingMode, contractDepthOffset?: number, asynchronous?: boolean | null, selectionDateRule?: IDateRule);
+      constructor(resolution: Resolution, leverage: number | IndicatorBase, fillForward: boolean, extendedMarketHours: boolean, minimumTimeInUniverse: TimeSpan, dataNormalizationMode?: DataNormalizationMode, dataMappingMode?: DataMappingMode, contractDepthOffset?: number, asynchronous?: boolean | null, selectionDateRule?: IDateRule);
       /**
        * Initializes a new instance of the `UniverseSettings` class
        */
@@ -89229,8 +89471,8 @@ declare global {
        * @param key The key
        * @param element The element to be added
        */
-      static add<TKey, TElement, TCollection extends Enumerable<TElement>>(tKeyType: ManagedType<TKey>, tElementType: ManagedType<TElement>, tCollectionType: ManagedType<TCollection>, dictionary: ManagedDictionary<TKey, TCollection> | Map<TKey, TCollection>, key: Arg<TKey>, element: Arg<TElement>): void;
-      static add<TKey, TElement, TCollection extends Enumerable<TElement>>(dictionary: ManagedDictionary<TKey, TCollection> | Map<TKey, TCollection>, key: Arg<TKey>, element: Arg<TElement>): void;
+      static add<TKey, TElement, TCollection extends ManagedCollection<TElement>>(tKeyType: ManagedType<TKey>, tElementType: ManagedType<TElement>, tCollectionType: ManagedType<TCollection>, dictionary: ManagedDictionary<TKey, TCollection> | Map<TKey, TCollection>, key: Arg<TKey>, element: Arg<TElement>): void;
+      static add<TKey, TElement, TCollection extends ManagedCollection<TElement>>(dictionary: ManagedDictionary<TKey, TCollection> | Map<TKey, TCollection>, key: Arg<TKey>, element: Arg<TElement>): void;
       /**
        * Adds the specified element to the collection with the specified key. If an entry does not exist for the
        * specified key then one will be created.
@@ -89443,7 +89685,7 @@ declare global {
        * @param quanta The maximum precision allowed by the value
        * @param mode Specifies how to handle the rounding of half value, defaulting to away from zero.
        */
-      static discretelyRoundBy(value: number, quanta: number, mode?: any): number;
+      static discretelyRoundBy(value: number | IndicatorBase, quanta: number | IndicatorBase, mode?: any): number;
       /**
        * Helper method to download a provided url as a byte array
        * @param url The url to download data from
@@ -89572,7 +89814,7 @@ declare global {
        * @param input The value to get the decimal count from
        * @returns The quantity of decimal places
        */
-      static getDecimalPlaces(input: number): number;
+      static getDecimalPlaces(input: number | IndicatorBase): number;
       /**
        * Gets the delisting date for the provided Symbol
        * @param symbol The symbol to lookup the last trading date for
@@ -89631,7 +89873,7 @@ declare global {
        * @param quantity Quantity of the security we are seeking to trade
        * @param time Time the order was placed
        */
-      static getMarketOrderFees(security: Security, quantity: number, time: Date): CashAmount;
+      static getMarketOrderFees(security: Security, quantity: number | IndicatorBase, time: Date): CashAmount;
       /**
        * Will return a memory stream using the `RecyclableMemoryStreamManager` instance.
        * @param guid Unique guid
@@ -89654,11 +89896,11 @@ declare global {
        * @param onError Callback to invoke in case of unsupported security type
        * @returns True if the security was found or added
        */
-      static getOrAddUnrequestedSecurity(algorithm: IAlgorithm, symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, security: Security | null, onError?: (arg0: Enumerable<SecurityType>) => void): [boolean, Security | null];
+      static getOrAddUnrequestedSecurity(algorithm: IAlgorithm, symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, security: Security | null, onError?: (arg0: ManagedCollection<SecurityType>) => void): [boolean, Security | null];
       /**
        * Gets the `OrderDirection` for the specified `quantity`
        */
-      static getOrderDirection(quantity: number): OrderDirection;
+      static getOrderDirection(quantity: number | IndicatorBase): OrderDirection;
       /**
        * Extension method to convert a byte array into a string.
        * @param bytes Byte array to convert.
@@ -89696,6 +89938,12 @@ declare global {
        * @param values List of numbers whose greatest common divisor is requested
        * @returns The greatest common divisor for the given list of numbers
        */
+      static greatestCommonDivisor(values: Iterable<number | IndicatorBase>): number;
+      /**
+       * Gets the greatest common divisor of a list of numbers
+       * @param values List of numbers whose greatest common divisor is requested
+       * @returns The greatest common divisor for the given list of numbers
+       */
       static greatestCommonDivisor(values: Iterable<number>): number;
       /**
        * Determines if the provided SecurityType has a matching option SecurityType, used to represent
@@ -89715,7 +89963,7 @@ declare global {
        * @param quantity The quantity
        * @returns The ITM amount for the absolute quantity
        */
-      static inTheMoneyAmount(option: Option, quantity: number): ConvertibleCashAmount;
+      static inTheMoneyAmount(option: Option, quantity: number | IndicatorBase): ConvertibleCashAmount;
       /**
        * Inverts the specified `right`
        */
@@ -89817,7 +90065,7 @@ declare global {
        * @param profitLoss The profit-loss for the closed trade
        * @returns Whether the trade is a win. For options assignments this depends on whether the option is ITM or OTM and the position side. See `IsWin` for more information.
        */
-      static isWin(fill: OrderEvent, security: Security, profitLoss: number): boolean;
+      static isWin(fill: OrderEvent, security: Security, profitLoss: number | IndicatorBase): boolean;
       /**
        * Lazy string to lower implementation.
        * Will first verify the string is not already lower and avoid
@@ -89871,7 +90119,7 @@ declare global {
        * @param input The `Decimal` to remove trailing zeros from
        * @returns Provided input with no trailing zeros
        */
-      static normalize(input: number): number;
+      static normalize(input: number | IndicatorBase): number;
       /**
        * Normalize prices based on configuration
        * @param data Data to be normalized
@@ -89880,14 +90128,14 @@ declare global {
        * @param sumOfDividends The current dividend sum
        * @returns The provided data point adjusted
        */
-      static normalize(data: BaseData, factor: number, normalizationMode: DataNormalizationMode, sumOfDividends: number): BaseData;
+      static normalize(data: BaseData, factor: number | IndicatorBase, normalizationMode: DataNormalizationMode, sumOfDividends: number | IndicatorBase): BaseData;
       /**
        * Will remove any trailing zeros for the provided decimal and convert to string.
        * Uses `Normalize`.
        * @param input The `Decimal` to convert to `String`
        * @returns Input converted to `String` with no trailing zeros
        */
-      static normalizeToStr(input: number): string;
+      static normalizeToStr(input: number | IndicatorBase): string;
       /**
        * Converts the specified `optionRight` value to its corresponding lower-case string representation
        * This method provides faster performance than `ToLower`
@@ -90075,7 +90323,7 @@ declare global {
        * @param digits Number of significant figures
        * @returns New double rounded to digits-significant figures
        */
-      static roundToSignificantDigits(d: number, digits: number): number;
+      static roundToSignificantDigits(d: number | IndicatorBase, digits: number): number;
       /**
        * Extension method to explicitly round up to the nearest timespan interval.
        * Using this with timespans greater than 1 day may have unintended
@@ -90098,7 +90346,7 @@ declare global {
        * @param failValue Value to be returned if the denominator is zero
        * @returns The numerator divided by the denominator if the denominator is not zero. Otherwise, the default failValue or the provided one
        */
-      static safeDivision(numerator: number, denominator: number, failValue?: number): number;
+      static safeDivision(numerator: number | IndicatorBase, denominator: number | IndicatorBase, failValue?: number | IndicatorBase): number;
       /**
        * Force concurrent dictionary enumeration using a thread safe implementation
        * See https://stackoverflow.com/questions/47630824/is-c-sharp-linq-orderby-threadsafe-when-used-with-concurrentdictionarytkey-tva
@@ -90110,7 +90358,7 @@ declare global {
        * @param value The decimal to multiply
        * @returns The result, maxed out at decimal.MaxValue
        */
-      static safeMultiply100(value: number): number;
+      static safeMultiply100(value: number | IndicatorBase): number;
       /**
        * Scale data based on factor function
        * Volume values are rounded to the nearest integer, lot size purposefully not considered
@@ -90121,7 +90369,7 @@ declare global {
        * @param factor Price scale
        * @param sumOfDividends The current dividend sum
        */
-      static scale(data: BaseData, factorFunc: (arg0: number, arg1: number, arg2: number) => number, volumeFactor: number, factor: number, sumOfDividends: number): BaseData;
+      static scale(data: BaseData, factorFunc: (arg0: number, arg1: number, arg2: number) => number | IndicatorBase, volumeFactor: number | IndicatorBase, factor: number | IndicatorBase, sumOfDividends: number | IndicatorBase): BaseData;
       /**
        * Converts the specified `securityType` value to its corresponding lower-case string representation
        * This method provides faster performance than `ToLower`
@@ -90172,16 +90420,16 @@ declare global {
        * Provides global smart rounding, numbers larger than 1000 will round to 4 decimal places,
        * while numbers smaller will round to 7 significant digits
        */
-      static smartRounding(input: number | null): number | null;
+      static smartRounding(input: number | IndicatorBase | null): number | null;
       /**
        * Provides global smart rounding, numbers larger than 1000 will round to 4 decimal places,
        * while numbers smaller will round to 7 significant digits
        */
-      static smartRounding(input: number): number;
+      static smartRounding(input: number | IndicatorBase): number;
       /**
        * Provides global smart rounding to a shorter version
        */
-      static smartRoundingShort(input: number): number;
+      static smartRoundingShort(input: number | IndicatorBase): number;
       /**
        * Helper method to safely stop a running thread
        * @param thread The thread to stop
@@ -90257,7 +90505,7 @@ declare global {
        * @param number Number to convert
        * @returns Formatted number with figures written in shorthand form
        */
-      static toFinancialFigures(number: number): string;
+      static toFinancialFigures(number: number | IndicatorBase): string;
       /**
        * Converts a date rule into a function that receives current time
        * and returns the next date.
@@ -90367,7 +90615,7 @@ declare global {
        * @param value The value to truncate
        * @returns New instance with just 3 decimal places
        */
-      static truncateTo3DecimalPlaces(value: number): number;
+      static truncateTo3DecimalPlaces(value: number | IndicatorBase): number;
       /**
        * Helper method to download a provided url as a string
        * @param client The http client to use
@@ -90396,7 +90644,7 @@ declare global {
        * @param value The decimal value at the given index
        * @returns Whether there was a value at the given index and it could be extracted and converted into a decimal
        */
-      static tryGetDecimalFromCsv(csvLine: string, index: number, value: number | null): [boolean, number | null];
+      static tryGetDecimalFromCsv(csvLine: string, index: number, value: number | IndicatorBase | null): [boolean, number | null];
       /**
        * Gets the value at the specified index from a CSV line.
        * @param csvLine The CSV line
@@ -90466,83 +90714,83 @@ declare global {
       /**
        * Gets a selector that selects the Ask close price
        */
-      static readonly AskClose: (arg0: IBaseData) => number;
+      static readonly AskClose: (arg0: IBaseData) => number | IndicatorBase;
       /**
        * Gets a selector that selects the Ask high price
        */
-      static readonly AskHigh: (arg0: IBaseData) => number;
+      static readonly AskHigh: (arg0: IBaseData) => number | IndicatorBase;
       /**
        * Gets a selector that selects the Ask low price
        */
-      static readonly AskLow: (arg0: IBaseData) => number;
+      static readonly AskLow: (arg0: IBaseData) => number | IndicatorBase;
       /**
        * Gets a selector that selects the Ask open price
        */
-      static readonly AskOpen: (arg0: IBaseData) => number;
+      static readonly AskOpen: (arg0: IBaseData) => number | IndicatorBase;
       /**
        * Gets a selector that selects the Ask price
        */
-      static readonly AskPrice: (arg0: IBaseData) => number;
+      static readonly AskPrice: (arg0: IBaseData) => number | IndicatorBase;
       /**
        * Defines an average price that is equal to (O + H + L + C) / 4
        */
-      static readonly Average: (arg0: IBaseData) => number;
+      static readonly Average: (arg0: IBaseData) => number | IndicatorBase;
       /**
        * Gets a selector that selects the Bid close price
        */
-      static readonly BidClose: (arg0: IBaseData) => number;
+      static readonly BidClose: (arg0: IBaseData) => number | IndicatorBase;
       /**
        * Gets a selector that selects the Bid high price
        */
-      static readonly BidHigh: (arg0: IBaseData) => number;
+      static readonly BidHigh: (arg0: IBaseData) => number | IndicatorBase;
       /**
        * Gets a selector that selects the Bid low price
        */
-      static readonly BidLow: (arg0: IBaseData) => number;
+      static readonly BidLow: (arg0: IBaseData) => number | IndicatorBase;
       /**
        * Gets a selector that selects the Bid open price
        */
-      static readonly BidOpen: (arg0: IBaseData) => number;
+      static readonly BidOpen: (arg0: IBaseData) => number | IndicatorBase;
       /**
        * Gets a selector that selects the Bid price
        */
-      static readonly BidPrice: (arg0: IBaseData) => number;
+      static readonly BidPrice: (arg0: IBaseData) => number | IndicatorBase;
       /**
        * Gets a selector that selects the Close value
        */
-      static readonly Close: (arg0: IBaseData) => number;
+      static readonly Close: (arg0: IBaseData) => number | IndicatorBase;
       /**
        * Gets a selector that selects the High value
        */
-      static readonly High: (arg0: IBaseData) => number;
+      static readonly High: (arg0: IBaseData) => number | IndicatorBase;
       /**
        * Gets a selector that selects the Low value
        */
-      static readonly Low: (arg0: IBaseData) => number;
+      static readonly Low: (arg0: IBaseData) => number | IndicatorBase;
       /**
        * Defines an average price that is equal to (H + L) / 2
        */
-      static readonly Median: (arg0: IBaseData) => number;
+      static readonly Median: (arg0: IBaseData) => number | IndicatorBase;
       /**
        * Gets a selector that selects the Open value
        */
-      static readonly Open: (arg0: IBaseData) => number;
+      static readonly Open: (arg0: IBaseData) => number | IndicatorBase;
       /**
        * Defines an average price that is equal to (2*O + H + L + 3*C)/7
        */
-      static readonly SevenBar: (arg0: IBaseData) => number;
+      static readonly SevenBar: (arg0: IBaseData) => number | IndicatorBase;
       /**
        * Defines an average price that is equal to (H + L + C) / 3
        */
-      static readonly Typical: (arg0: IBaseData) => number;
+      static readonly Typical: (arg0: IBaseData) => number | IndicatorBase;
       /**
        * Gets a selector that selects the Volume value
        */
-      static readonly Volume: (arg0: IBaseData) => number;
+      static readonly Volume: (arg0: IBaseData) => number | IndicatorBase;
       /**
        * Defines an average price that is equal to (H + L + 2*C) / 4
        */
-      static readonly Weighted: (arg0: IBaseData) => number;
+      static readonly Weighted: (arg0: IBaseData) => number | IndicatorBase;
     }
     /**
      * Helper methods for file management
@@ -90859,14 +91107,14 @@ declare global {
        * @param time The time this data was produced
        * @param value The data
        */
-      constructor(time: Date, value: number);
+      constructor(time: Date, value: number | IndicatorBase);
       /**
        * Initializes a new instance of the DataPoint type using the specified time/data
        * @param symbol The symbol associated with this data
        * @param time The time this data was produced
        * @param value The data
        */
-      constructor(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, time: Date, value: number);
+      constructor(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, time: Date, value: number | IndicatorBase);
     }
     /**
      * Collection of indicator data points for a given time
@@ -90948,14 +91196,14 @@ declare global {
     /**
      * This is a generic rolling window.
      */
-    class RollingWindow extends IndicatorsRollingWindow<any> {
+    class RollingWindow<T = any> extends IndicatorsRollingWindow<T> {
       /**
        * Initializes a new RollingWindow with the specified size.
        * @param size The number of elements to store in the window
        */
       constructor(size: number);
     }
-    interface RollingWindow extends Iterable<any> { toArray(): any[]; }
+    interface RollingWindow<T = any> extends Iterable<any> { toArray(): any[]; }
     /**
      * This is a window that allows for list access semantics,
      * where this[0] refers to the most recent item in the
@@ -91234,7 +91482,7 @@ declare global {
       /**
        * A list of tags associated with the algorithm or the backtest, useful for categorization
        */
-      tags: Enumerable<string>;
+      tags: ManagedCollection<string>;
       /**
        * Current date/time in the algorithm's local time zone
        */
@@ -91279,7 +91527,7 @@ declare global {
       /**
        * Event fired when the tag collection is updated
        */
-      readonly tagsUpdated: ManagedEvent<AlgorithmEvent<Enumerable<string>>>;
+      readonly tagsUpdated: ManagedEvent<AlgorithmEvent<ManagedCollection<string>>>;
       /**
        * Add a Chart object to algorithm collection
        * @param chart Chart object to add to collection.
@@ -91294,7 +91542,7 @@ declare global {
        * @param extendedMarketHours Show the after market data as well
        * @returns The new `Future` security
        */
-      addFutureContract(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, fillForward?: boolean, leverage?: number, extendedMarketHours?: boolean): Future;
+      addFutureContract(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, fillForward?: boolean, leverage?: number | IndicatorBase, extendedMarketHours?: boolean): Future;
       /**
        * Creates and adds a new single `Option` contract to the algorithm
        * @param symbol The option contract symbol
@@ -91304,7 +91552,7 @@ declare global {
        * @param extendedMarketHours Show the after market data as well
        * @returns The new `Option` security
        */
-      addOptionContract(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, fillForward?: boolean, leverage?: number, extendedMarketHours?: boolean): Option;
+      addOptionContract(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, fillForward?: boolean, leverage?: number | IndicatorBase, extendedMarketHours?: boolean): Option;
       /**
        * Set a required SecurityType-symbol and resolution for algorithm
        * @param securityType SecurityType Enum: Equity, Commodity, FOREX or Future
@@ -91317,7 +91565,7 @@ declare global {
        * @param dataMappingMode The contract mapping mode to use for the security
        * @param dataNormalizationMode The price scaling mode to use for the security
        */
-      addSecurity(securityType: SecurityType, symbol: string, resolution: Resolution | null, market: string, fillForward: boolean | null, leverage: number, extendedMarketHours: boolean | null, dataMappingMode?: DataMappingMode | null, dataNormalizationMode?: DataNormalizationMode | null): Security;
+      addSecurity(securityType: SecurityType, symbol: string, resolution: Resolution | null, market: string, fillForward: boolean | null, leverage: number | IndicatorBase, extendedMarketHours: boolean | null, dataMappingMode?: DataMappingMode | null, dataNormalizationMode?: DataNormalizationMode | null): Security;
       /**
        * Set a required SecurityType-symbol and resolution for algorithm
        * @param symbol The security Symbol
@@ -91330,7 +91578,7 @@ declare global {
        * @param contractDepthOffset The continuous contract desired offset from the current front month. For example, 0 (default) will use the front month, 1 will use the back month contract
        * @returns The new Security that was added to the algorithm
        */
-      addSecurity(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, fillForward?: boolean | null, leverage?: number, extendedMarketHours?: boolean | null, dataMappingMode?: DataMappingMode | null, dataNormalizationMode?: DataNormalizationMode | null, contractDepthOffset?: number): Security;
+      addSecurity(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, fillForward?: boolean | null, leverage?: number | IndicatorBase, extendedMarketHours?: boolean | null, dataMappingMode?: DataMappingMode | null, dataNormalizationMode?: DataNormalizationMode | null, contractDepthOffset?: number): Security;
       /**
        * Adds a tag to the algorithm
        * @param tag The tag to add
@@ -91389,6 +91637,14 @@ declare global {
        * @returns The value of the specified parameter, or defaultValue if not found or null if there's no default value
        */
       getParameter(name: string, defaultValue: number): number;
+      /**
+       * Gets the parameter with the specified name parsed as a decimal. If a parameter with the specified name does not exist,
+       * or the conversion is not possible, the given default value is returned
+       * @param name The name of the parameter to get
+       * @param defaultValue The default value to return
+       * @returns The value of the specified parameter, or defaultValue if not found or null if there's no default value
+       */
+      getParameter(name: string, defaultValue: number | IndicatorBase): number;
       /**
        * Gets a read-only dictionary with all current parameters
        */
@@ -91532,7 +91788,7 @@ declare global {
        * @param accountCurrency The account currency cash symbol to set
        * @param startingCash The account currency starting cash to set
        */
-      setAccountCurrency(accountCurrency: string, startingCash?: number | null): void;
+      setAccountCurrency(accountCurrency: string, startingCash?: number | IndicatorBase | null): void;
       /**
        * Set the algorithm Id for this backtest or live run. This can be used to identify the order and equity records.
        * @param algorithmId unique 32 character identifier for backtest or live server
@@ -91571,14 +91827,14 @@ declare global {
        * Set the starting capital for the strategy
        * @param startingCash decimal starting capital, default $100,000
        */
-      setCash(startingCash: number): void;
+      setCash(startingCash: number | IndicatorBase): void;
       /**
        * Set the cash for the specified symbol
        * @param symbol The cash symbol to set
        * @param startingCash Decimal cash value of portfolio
        * @param conversionRate The current conversion rate for the
        */
-      setCash(symbol: string, startingCash: number, conversionRate?: number): void;
+      setCash(symbol: string, startingCash: number | IndicatorBase, conversionRate?: number | IndicatorBase): void;
       /**
        * Sets the current slice
        * @param slice The Slice object
@@ -91685,7 +91941,7 @@ declare global {
        * @param updateOrderId Optionally the id of the order being updated. When updating an order we want to ignore its submitted short quantity and use the newly provided quantity to determine if we can perform the update
        * @returns True if the symbol can be shorted by the requested quantity
        */
-      shortable(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, shortQuantity: number, updateOrderId?: number | null): boolean;
+      shortable(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, shortQuantity: number | IndicatorBase, updateOrderId?: number | null): boolean;
       /**
        * Gets the quantity shortable for the given asset
        * @returns Quantity shortable for the given asset. Zero if not shortable, or a number greater than zero if shortable.
@@ -91913,7 +92169,7 @@ declare global {
        * @param parallelNodes Number of parallel nodes for optimization
        * @returns BaseOptimization object from the API.
        */
-      createOptimization(projectId: number, name: string, target: string, targetTo: string, targetValue: number | null, strategy: string, compileId: string, parameters: Iterable<OptimizationParameter>, constraints: Iterable<Constraint>, estimatedCost: number, nodeType: string, parallelNodes: number): OptimizationSummary;
+      createOptimization(projectId: number, name: string, target: string, targetTo: string, targetValue: number | IndicatorBase | null, strategy: string, compileId: string, parameters: Iterable<OptimizationParameter>, constraints: Iterable<Constraint>, estimatedCost: number | IndicatorBase, nodeType: string, parallelNodes: number): OptimizationSummary;
       /**
        * Create a project with the specified name and language via QuantConnect.com API
        * @param name Project name
@@ -91990,7 +92246,7 @@ declare global {
        * @param constraints Optimization constraints
        * @returns Estimate object from the API.
        */
-      estimateOptimization(projectId: number, name: string, target: string, targetTo: string, targetValue: number | null, strategy: string, compileId: string, parameters: Iterable<OptimizationParameter>, constraints: Iterable<Constraint>): Estimate;
+      estimateOptimization(projectId: number, name: string, target: string, targetTo: string, targetValue: number | IndicatorBase | null, strategy: string, compileId: string, parameters: Iterable<OptimizationParameter>, constraints: Iterable<Constraint>): Estimate;
       /**
        * Get the algorithm's current status, active or cancelled from the user
        */
@@ -92252,7 +92508,7 @@ declare global {
        * @param trades Total trades since inception
        * @param sharpe Sharpe ratio since inception
        */
-      sendStatistics(algorithmId: string, unrealized: number, fees: number, netProfit: number, holdings: number, equity: number, netReturn: number, volume: number, trades: number, sharpe: number): void;
+      sendStatistics(algorithmId: string, unrealized: number | IndicatorBase, fees: number | IndicatorBase, netProfit: number | IndicatorBase, holdings: number | IndicatorBase, equity: number | IndicatorBase, netReturn: number | IndicatorBase, volume: number | IndicatorBase, trades: number, sharpe: number): void;
       /**
        * Set the algorithm status from the worker to update the UX e.g. if there was an error.
        * @param algorithmId Algorithm id we're setting.
@@ -92901,7 +93157,7 @@ declare global {
       /**
        * Returns the file paths present in the object store. This is especially useful not to load the object store into memory
        */
-      readonly keys: Enumerable<string>;
+      readonly keys: ManagedCollection<string>;
       /**
        * Gets the maximum number of files allowed
        */
@@ -93149,13 +93405,13 @@ declare global {
        * Following the obsoletion of Security.Subscriptions,
        * both overloads will be merged removing `SubscriptionDataConfig` arguments
        */
-      createSecurity(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, subscriptionDataConfig: SubscriptionDataConfig, leverage?: number, addToSymbolCache?: boolean, underlying?: Security, seedSecurity?: boolean): Security;
+      createSecurity(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, subscriptionDataConfig: SubscriptionDataConfig, leverage?: number | IndicatorBase, addToSymbolCache?: boolean, underlying?: Security, seedSecurity?: boolean): Security;
       /**
        * Creates a new security
        * Following the obsoletion of Security.Subscriptions,
        * both overloads will be merged removing `SubscriptionDataConfig` arguments
        */
-      createSecurity(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, subscriptionDataConfigList: Iterable<SubscriptionDataConfig>, leverage?: number, addToSymbolCache?: boolean, underlying?: Security, seedSecurity?: boolean): Security;
+      createSecurity(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, subscriptionDataConfigList: Iterable<SubscriptionDataConfig>, leverage?: number | IndicatorBase, addToSymbolCache?: boolean, underlying?: Security, seedSecurity?: boolean): Security;
     }
     /**
      * Defines a short list/easy-to-borrow provider
@@ -93327,7 +93583,7 @@ declare global {
        * @param feeInAccountCurrency The current order fee in the account currency
        * @param multiplier The contract multiplier
        */
-      processFill(fill: OrderEvent, securityConversionRate: number, feeInAccountCurrency: number, multiplier?: number): void;
+      processFill(fill: OrderEvent, securityConversionRate: number | IndicatorBase, feeInAccountCurrency: number | IndicatorBase, multiplier?: number | IndicatorBase): void;
       /**
        * Sets the live mode flag
        * @param live The live mode flag
@@ -93336,7 +93592,7 @@ declare global {
       /**
        * Sets the current market price for the symbol
        */
-      setMarketPrice(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, price: number): void;
+      setMarketPrice(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, price: number | IndicatorBase): void;
       /**
        * Sets the security manager instance
        * @param securities The security manager
@@ -94040,7 +94296,7 @@ declare global {
        * Returns a string message saying GetMaximumOrderQuantityForTargetBuyingPower failed to converge on the target margin.
        * It also contains useful information to reproduce the issue
        */
-      static failedToConvergeOnTheTargetMargin(parameters: GetMaximumOrderQuantityForTargetBuyingPowerParameters, signedTargetFinalMarginValue: number, orderFees: number): string;
+      static failedToConvergeOnTheTargetMargin(parameters: GetMaximumOrderQuantityForTargetBuyingPowerParameters, signedTargetFinalMarginValue: number | IndicatorBase, orderFees: number | IndicatorBase): string;
       /**
        * Returns a string message containing basic information related to the underlying security such as the price,
        * the holdings and the average price of them
@@ -94054,12 +94310,12 @@ declare global {
        * Returns a string message containing information about the order ID, the initial margin and
        * the free margin
        */
-      static insufficientBuyingPowerDueToUnsufficientMargin(order: Order, initialMarginRequiredForRemainderOfOrder: number, freeMargin: number): string;
+      static insufficientBuyingPowerDueToUnsufficientMargin(order: Order, initialMarginRequiredForRemainderOfOrder: number | IndicatorBase, freeMargin: number | IndicatorBase): string;
       /**
        * Returns a string message saying the margin is being adjusted in the wrong direction. It also provides useful information to
        * reproduce the issue
        */
-      static marginBeingAdjustedInTheWrongDirection(targetMargin: number, marginForOneUnit: number, security: Security): string;
+      static marginBeingAdjustedInTheWrongDirection(targetMargin: number | IndicatorBase, marginForOneUnit: number | IndicatorBase, security: Security): string;
       /**
        * Returns a string message containing basic information related to the underlying security such as the price,
        * the holdings and the average price of them
@@ -94069,11 +94325,11 @@ declare global {
        * Returns a string message saying that the order quantity is less than the lot size of the given security
        * and that it has been rounded to zero
        */
-      static orderQuantityLessThanLotSize(security: Security, targetOrderMargin: number): string;
+      static orderQuantityLessThanLotSize(security: Security, targetOrderMargin: number | IndicatorBase): string;
       /**
        * Returns a string message saying the given target order margin is less than the given minimum value
        */
-      static targetOrderMarginNotAboveMinimum(absDifferenceOfMargin: number, minimumValue: number): string;
+      static targetOrderMarginNotAboveMinimum(absDifferenceOfMargin: number | IndicatorBase, minimumValue: number | IndicatorBase): string;
       /**
        * Returns a string message warning the user that the Portfolio rebalance result was ignored as it resulted in
        * a single share trade recommendation which can generate high fees.
@@ -94170,12 +94426,12 @@ declare global {
       /**
        * Returns a string message containing the portfolio holdings, the buy order and the maximum buying power
        */
-      static buyOrderQuantityGreaterThanMaxForBuyingPower(totalQuantity: number, maximumQuantity: number, openOrdersReservedQuantity: number, orderQuantity: number, baseCurrency: IBaseCurrencySymbol, security: Security, order: Order): string;
+      static buyOrderQuantityGreaterThanMaxForBuyingPower(totalQuantity: number | IndicatorBase, maximumQuantity: number | IndicatorBase, openOrdersReservedQuantity: number | IndicatorBase, orderQuantity: number | IndicatorBase, baseCurrency: IBaseCurrencySymbol, security: Security, order: Order): string;
       /**
        * Returns a string message saying GetMaximumOrderQuantityForTargetBuyingPower failed to converge to
        * the given target order value
        */
-      static failedToConvergeOnTargetOrderValue(targetOrderValue: number, currentOrderValue: number, orderQuantity: number, orderFees: number, security: Security): string;
+      static failedToConvergeOnTargetOrderValue(targetOrderValue: number | IndicatorBase, currentOrderValue: number | IndicatorBase, orderQuantity: number | IndicatorBase, orderFees: number | IndicatorBase, security: Security): string;
       /**
        * Returns a string message saying the internal cash feed required for converting the quote currency, from the given security,
        * to the target account currency, from the given portfolio, does not have any data
@@ -94189,12 +94445,12 @@ declare global {
        * Returns a string message containing information about the target order value, the order fees and
        * the order quantity
        */
-      static orderQuantityLessThanLotSizeOrderDetails(targetOrderValue: number, orderQuantity: number, orderFees: number): string;
+      static orderQuantityLessThanLotSizeOrderDetails(targetOrderValue: number | IndicatorBase, orderQuantity: number | IndicatorBase, orderFees: number | IndicatorBase): string;
       /**
        * Returns a string message saying Cash Modeling trading does not permit short holdings as well as portfolio
        * holdings and advice to ensure the user is selling only what it has
        */
-      static sellOrderShortHoldingsNotSupported(totalQuantity: number, openOrdersReservedQuantity: number, orderQuantity: number, baseCurrency: IBaseCurrencySymbol): string;
+      static sellOrderShortHoldingsNotSupported(totalQuantity: number | IndicatorBase, openOrdersReservedQuantity: number | IndicatorBase, orderQuantity: number | IndicatorBase, baseCurrency: IBaseCurrencySymbol): string;
       /**
        * Returns a string message saying: The security is not supported by this cash model. It also mentions that
        * currently just crypto and forex securities are supported
@@ -94339,11 +94595,11 @@ declare global {
       /**
        * Returns a string message saying the quantity given was invalid for the given security
        */
-      static invalidOrderQuantity(security: Security, quantity: number): string;
+      static invalidOrderQuantity(security: Security, quantity: number | IndicatorBase): string;
       /**
        * Returns a string message saying the given order size (quantity * price) was invalid for the given security
        */
-      static invalidOrderSize(security: Security, quantity: number, price: number): string;
+      static invalidOrderSize(security: Security, quantity: number | IndicatorBase, price: number | IndicatorBase): string;
       /**
        * Returns a string message saying the type of the given security is invalid
        */
@@ -94541,11 +94797,11 @@ declare global {
       /**
        * Returns a message explaining that a crypto stop loss has to be at least a given percent away from the price.
        */
-      static cryptoStopLossTooClose(order: Order, price: number, minimumPercent: number): string;
+      static cryptoStopLossTooClose(order: Order, price: number | IndicatorBase, minimumPercent: number): string;
       /**
        * Returns a message explaining that a position with leverage above 1 needs a stop loss: a stop market order the entry triggers.
        */
-      static leverageRequiresStopLoss(order: Order, leverage: number): string;
+      static leverageRequiresStopLoss(order: Order, leverage: number | IndicatorBase): string;
       /**
        * Returns a message explaining that a short sale needs a stop loss: a stop market order it triggers.
        */
@@ -94553,11 +94809,11 @@ declare global {
       /**
        * Returns a message explaining that a stop loss has to be below the price of a long position and above the price of a short one.
        */
-      static stopLossOnTheWrongSide(order: Order, stopPrice: number, price: number): string;
+      static stopLossOnTheWrongSide(order: Order, stopPrice: number | IndicatorBase, price: number | IndicatorBase): string;
       /**
        * Returns a message explaining that a take profit has to be above the price of a long position and below the price of a short one.
        */
-      static takeProfitOnTheWrongSide(order: Order, limitPrice: number, price: number): string;
+      static takeProfitOnTheWrongSide(order: Order, limitPrice: number | IndicatorBase, price: number | IndicatorBase): string;
     }
     /**
      * Provides user-facing messages for the `ExanteBrokerageModel` class and its consumers or related classes
@@ -94878,7 +95134,7 @@ declare global {
       /**
        * Returns a string message saying the order price is too far from the current market price
        */
-      static priceOutOfRange(orderType: OrderType, orderDirection: OrderDirection, orderPrice: number, currentPrice: number): string;
+      static priceOutOfRange(orderType: OrderType, orderDirection: OrderDirection, orderPrice: number | IndicatorBase, currentPrice: number | IndicatorBase): string;
     }
     /**
      * Provides user-facing messages for the `GroupOrderExtensions` class and its consumers or related classes
@@ -95000,7 +95256,7 @@ declare global {
       /**
        * Returns a string message containing the minimum and maximum limits for the allowable order size as well as the currency
        */
-      static invalidForexOrderSize(min: number, max: number, currency: string): string;
+      static invalidForexOrderSize(min: number | IndicatorBase, max: number | IndicatorBase, currency: string): string;
       /**
        * Returns a string message saying the given brokerage model does not support order exercises
        * for index and cash-settled options
@@ -95361,11 +95617,11 @@ declare global {
       /**
        * Returns a string message saying the step range is invalid
        */
-      static invalidStepRange(min: number, max: number): string;
+      static invalidStepRange(min: number | IndicatorBase, max: number | IndicatorBase): string;
       /**
        * Returns a string message saying the step should be a positive value
        */
-      static nonPositiveStepValue(stepVarName: string, value: number): string;
+      static nonPositiveStepValue(stepVarName: string, value: number | IndicatorBase): string;
     }
     /**
      * Provides user-facing common messages for the `Objectives` namespace classes
@@ -95393,7 +95649,7 @@ declare global {
        * Returns a string message with basic information about a command, such as:
        * order type, symbol, quantity and response
        */
-      static commandInfo(orderType: OrderType, symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, quantity: number, response: OrderResponse): string;
+      static commandInfo(orderType: OrderType, symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, quantity: number | IndicatorBase, response: OrderResponse): string;
     }
     /**
      * Provides user-facing messages for the `OrderEvent` class and its consumers or related classes
@@ -95532,7 +95788,7 @@ declare global {
       /**
        * Returns a string message saying the portfolio target percent is invalid
        */
-      static invalidTargetPercent(algorithm: IAlgorithm, percent: number): string;
+      static invalidTargetPercent(algorithm: IAlgorithm, percent: number | IndicatorBase): string;
       /**
        * Returns a string message saying the given symbol was not found in the portfolio
        */
@@ -95555,7 +95811,7 @@ declare global {
        * Returns a string message saying the given quantity is invalid. It also contains the quantities from the
        * given positions as well as the unit quantities
        */
-      static invalidQuantity(quantity: number, positions: Iterable<IPosition>): string;
+      static invalidQuantity(quantity: number | IndicatorBase, positions: Iterable<IPosition>): string;
     }
     /**
      * Provides user-facing messages for the `PositionGroupBuyingPowerModel` class and its consumers or related classes
@@ -95573,11 +95829,11 @@ declare global {
       /**
        * Returns a string message saying the process to converge on the given target margin failed
        */
-      static failedToConvergeOnTargetMargin(targetMargin: number, positionGroupQuantity: number, orderFees: number, parameters: GetMaximumLotsForTargetBuyingPowerParameters): string;
+      static failedToConvergeOnTargetMargin(targetMargin: number | IndicatorBase, positionGroupQuantity: number | IndicatorBase, orderFees: number | IndicatorBase, parameters: GetMaximumLotsForTargetBuyingPowerParameters): string;
       /**
        * Returns a string message saying the position group order quantity has been rounded to zero
        */
-      static positionGroupQuantityRoundedToZero(targetOrderMargin: number): string;
+      static positionGroupQuantityRoundedToZero(targetOrderMargin: number | IndicatorBase): string;
     }
     /**
      * Provides user-facing messages for the `PublicBrokerageModel` class and its consumers or related classes
@@ -95884,7 +96140,7 @@ declare global {
       /**
        * Returns a string message saying the specified strike price's precision is too high
        */
-      static invalidStrikePrice(strikePrice: number): string;
+      static invalidStrikePrice(strikePrice: number | IndicatorBase): string;
       /**
        * Returns a string message saying the given market could not be found in the markets lookup
        */
@@ -95929,7 +96185,7 @@ declare global {
       /**
        * Returns a string message saying the account currency starting cash has been updated from a previous amount to a new one
        */
-      static accountCurrencyCashUpdated(accountCurrency: string, previousAmount: number, newAmount: number): string;
+      static accountCurrencyCashUpdated(accountCurrency: string, previousAmount: number | IndicatorBase, newAmount: number | IndicatorBase): string;
       /**
        * Returns a string message saying the AccountCurrency has been changed after setting cash, reporting the
        * remaining amount held in the previous account currency
@@ -95943,7 +96199,7 @@ declare global {
       /**
        * Returns a string message saying the order request margin information, that is, the margin used and the margin remaining
        */
-      static orderRequestMarginInformation(marginUsed: number, marginRemaining: number): string;
+      static orderRequestMarginInformation(marginUsed: number | IndicatorBase, marginRemaining: number | IndicatorBase): string;
       /**
        * Returns a string message saying the AccountCurrency is being set to the given account currency
        */
@@ -95952,7 +96208,7 @@ declare global {
        * Returns a string message saying the total margin information, that is, the total margin used as well as the
        * margin remaining
        */
-      static totalMarginInformation(totalMarginUsed: number, marginRemaining: number): string;
+      static totalMarginInformation(totalMarginUsed: number | IndicatorBase, marginRemaining: number | IndicatorBase): string;
     }
     /**
      * Provides user-facing messages for the `SecurityService` class and its consumers or related classes
@@ -96270,7 +96526,7 @@ declare global {
       /**
        * Returns a message for the given TrailingAmount and PriceCurrency values taking into account if the trailing is a percentage
        */
-      static trailingAmount(trailingAmount: number, trailingAsPercentage: boolean, priceCurrency: string): string;
+      static trailingAmount(trailingAmount: number | IndicatorBase, trailingAsPercentage: boolean, priceCurrency: string): string;
     }
     /**
      * Provides user-facing messages for the `UnsupportedOperandPythonExceptionInterpreter` class and its consumers or related classes
@@ -96309,7 +96565,7 @@ declare global {
       /**
        * Returns a message for a negative or zero bar volume in Volume Share Slippage Model
        */
-      static negativeOrZeroBarVolume(barVolume: number, slippagePercent: number): string;
+      static negativeOrZeroBarVolume(barVolume: number | IndicatorBase, slippagePercent: number | IndicatorBase): string;
       /**
        * Returns a message for a volume not reported for market data type in Volume Share Slippage Model
        */
@@ -96365,7 +96621,7 @@ declare global {
        * @param symbol The `Symbol` of the new tradable date
        * @param lastRawPrice The last raw security price we have
        */
-      constructor(date: Date, lastBaseData: BaseData, symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, lastRawPrice: number | null);
+      constructor(date: Date, lastBaseData: BaseData, symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, lastRawPrice: number | IndicatorBase | null);
     }
     /**
      * Local/desktop implementation of messaging system for Lean Engine.
@@ -96792,7 +97048,7 @@ declare global {
       /**
        * The optimization parameter grid spec.
        */
-      readonly optimizationParameters: Enumerable<OptimizationParameter>;
+      readonly optimizationParameters: ManagedCollection<OptimizationParameter>;
       /**
        * Initializes a new instance of the `OptimizationAnalysisRunParameters` class.
        * @param completedBacktests The completed backtest metrics.
@@ -96922,7 +97178,7 @@ declare global {
       /**
        * Creates a new instance
        */
-      constructor(target: string, operator: ComparisonOperatorTypes, targetValue: number | null);
+      constructor(target: string, operator: ComparisonOperatorTypes, targetValue: number | IndicatorBase | null);
     }
     /**
      * Define the way to compare current real-values and the new ones (candidates).
@@ -96935,7 +97191,7 @@ declare global {
        * @param candidate Right operand
        * @returns Returns the result of comparer with these arguments
        */
-      better(current: number, candidate: number): boolean;
+      better(current: number | IndicatorBase, candidate: number | IndicatorBase): boolean;
       /**
        * Create an instance of `Extremum` to compare values.
        * @param comparer The way old and new values should be compared
@@ -97037,7 +97293,7 @@ declare global {
       /**
        * Creates a new instance
        */
-      constructor(target: string, extremum: Extremum, targetValue: number | null);
+      constructor(target: string, extremum: Extremum, targetValue: number | IndicatorBase | null);
       /**
        * Creates a new instance
        */
@@ -97238,7 +97494,7 @@ declare global {
        * @param min minimal value
        * @param max maximal value
        */
-      constructor(name: string, min: number, max: number);
+      constructor(name: string, min: number | IndicatorBase, max: number | IndicatorBase);
       /**
        * Create an instance of `OptimizationParameter` based on configuration
        * @param name parameter name
@@ -97246,7 +97502,7 @@ declare global {
        * @param max maximal value
        * @param step movement
        */
-      constructor(name: string, min: number, max: number, step: number);
+      constructor(name: string, min: number | IndicatorBase, max: number | IndicatorBase, step: number | IndicatorBase);
       /**
        * Create an instance of `OptimizationParameter` based on configuration
        * @param name parameter name
@@ -97255,7 +97511,7 @@ declare global {
        * @param step movement
        * @param minStep minimal possible movement
        */
-      constructor(name: string, min: number, max: number, step: number, minStep: number);
+      constructor(name: string, min: number | IndicatorBase, max: number | IndicatorBase, step: number | IndicatorBase, minStep: number | IndicatorBase);
     }
     /**
      * Represents a single combination of optimization parameters
@@ -97606,7 +97862,7 @@ declare global {
        * @param tag User defined data tag for this order
        * @param properties The order properties for this order
        */
-      constructor(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, quantity: number, limitPrice: number, time: Date, groupOrderManager: GroupOrderManager, tag?: string, properties?: IOrderProperties);
+      constructor(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, quantity: number | IndicatorBase, limitPrice: number | IndicatorBase, time: Date, groupOrderManager: GroupOrderManager, tag?: string, properties?: IOrderProperties);
     }
     /**
      * Combo limit order type
@@ -97646,7 +97902,7 @@ declare global {
        * @param tag User defined data tag for this order
        * @param properties The order properties for this order
        */
-      constructor(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, quantity: number, limitPrice: number, time: Date, groupOrderManager: GroupOrderManager, tag?: string, properties?: IOrderProperties);
+      constructor(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, quantity: number | IndicatorBase, limitPrice: number | IndicatorBase, time: Date, groupOrderManager: GroupOrderManager, tag?: string, properties?: IOrderProperties);
     }
     /**
      * Combo market order type
@@ -97679,7 +97935,7 @@ declare global {
        * @param tag User defined data tag for this order
        * @param properties The order properties for this order
        */
-      constructor(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, quantity: number, time: Date, groupOrderManager: GroupOrderManager, tag?: string, properties?: IOrderProperties);
+      constructor(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, quantity: number | IndicatorBase, time: Date, groupOrderManager: GroupOrderManager, tag?: string, properties?: IOrderProperties);
     }
     /**
      * Combo order type
@@ -97964,7 +98220,7 @@ declare global {
        * Default value is $0.0015 per share
        * @param feesPerShare The fees per share to apply
        */
-      constructor(feesPerShare?: number | null);
+      constructor(feesPerShare?: number | IndicatorBase | null);
     }
     /**
      * Provides an implementation of `FeeModel` that models Binance Coin Futures order fees
@@ -97985,7 +98241,7 @@ declare global {
        * @param mFee Maker fee value
        * @param tFee Taker fee value
        */
-      constructor(mFee?: number, tFee?: number);
+      constructor(mFee?: number | IndicatorBase, tFee?: number | IndicatorBase);
     }
     /**
      * Provides an implementation of `FeeModel` that models Binance order fees
@@ -98010,7 +98266,7 @@ declare global {
       /**
        * Gets the fee factor for the given order taking into account the maker and the taker fee
        */
-      protected static getFee(order: Order, makerFee: number, takerFee: number): number;
+      protected static getFee(order: Order, makerFee: number | IndicatorBase, takerFee: number | IndicatorBase): number;
       /**
        * Get the fee for this order in quote currency
        * @param parameters An `OrderFeeParameters` object containing the security and order
@@ -98022,7 +98278,7 @@ declare global {
        * @param mFee Maker fee value
        * @param tFee Taker fee value
        */
-      constructor(mFee?: number, tFee?: number);
+      constructor(mFee?: number | IndicatorBase, tFee?: number | IndicatorBase);
     }
     /**
      * Provides an implementation of `FeeModel` that models Binance Futures order fees
@@ -98059,7 +98315,7 @@ declare global {
        * @param mBusdFee Maker fee value for BUSD pair contracts
        * @param tBusdFee Taker fee value for BUSD pair contracts
        */
-      constructor(mUsdtFee?: number, tUsdtFee?: number, mBusdFee?: number, tBusdFee?: number);
+      constructor(mUsdtFee?: number | IndicatorBase, tUsdtFee?: number | IndicatorBase, mBusdFee?: number | IndicatorBase, tBusdFee?: number | IndicatorBase);
     }
     /**
      * Provides an implementation of `FeeModel` that models Bitfinex order fees
@@ -98117,7 +98373,7 @@ declare global {
        * @param mFee Maker fee value
        * @param tFee Taker fee value
        */
-      constructor(mFee?: number, tFee?: number);
+      constructor(mFee?: number | IndicatorBase, tFee?: number | IndicatorBase);
     }
     /**
      * Bybit futures fee model implementation
@@ -98138,7 +98394,7 @@ declare global {
        * @param makerFee The account's maker fee
        * @param takerFee The account's taker fee
        */
-      constructor(makerFee?: number, takerFee?: number);
+      constructor(makerFee?: number | IndicatorBase, takerFee?: number | IndicatorBase);
     }
     /**
      * Represents a fee model specific to Charles Schwab.
@@ -98203,7 +98459,7 @@ declare global {
        * @param takerFee taker fee amount
        * @returns The fee percentage
        */
-      protected static getFeePercentage(utcTime: Date, isMaker: boolean, isStableCoin: boolean, makerFee: number, takerFee: number): number;
+      protected static getFeePercentage(utcTime: Date, isMaker: boolean, isStableCoin: boolean, makerFee: number | IndicatorBase, takerFee: number | IndicatorBase): number;
       /**
        * Get the fee for this order in quote currency
        * @param parameters An `OrderFeeParameters` object containing the security and order
@@ -98216,7 +98472,7 @@ declare global {
        * @param makerFee Maker fee value
        * @param takerFee Taker fee value
        */
-      constructor(makerFee?: number, takerFee?: number);
+      constructor(makerFee?: number | IndicatorBase, takerFee?: number | IndicatorBase);
     }
     /**
      * Provides an order fee model that always returns the same order fee.
@@ -98233,7 +98489,7 @@ declare global {
        * @param fee The constant order fee used by the model
        * @param currency The currency of the order fee
        */
-      constructor(fee: number, currency?: string);
+      constructor(fee: number | IndicatorBase, currency?: string);
     }
     /**
      * Represents a fee model specific to eToro.
@@ -98276,7 +98532,7 @@ declare global {
        * Creates a new instance
        * @param forexCommissionRate Commission rate for FX operations
        */
-      constructor(forexCommissionRate?: number);
+      constructor(forexCommissionRate?: number | IndicatorBase);
     }
     /**
      * Eze fee model implementation
@@ -98448,7 +98704,7 @@ declare global {
        * @param monthlyForexTradeAmountInUSDollars Monthly FX dollar volume traded
        * @param monthlyOptionsTradeAmountInContracts Monthly options contracts traded
        */
-      constructor(monthlyForexTradeAmountInUSDollars?: number, monthlyOptionsTradeAmountInContracts?: number);
+      constructor(monthlyForexTradeAmountInUSDollars?: number | IndicatorBase, monthlyOptionsTradeAmountInContracts?: number | IndicatorBase);
     }
     /**
      * Provides an implementation of `FeeModel` that models Kraken order fees
@@ -98503,7 +98759,7 @@ declare global {
        * @param quoteCurrency The associated security quote currency
        * @param contractMultiplier The associated security contract multiplier
        */
-      constructor(orderFee: CashAmount | ConvertibleCashAmount, quoteCurrency: string, contractMultiplier: number);
+      constructor(orderFee: CashAmount | ConvertibleCashAmount, quoteCurrency: string, contractMultiplier: number | IndicatorBase);
     }
     /**
      * Defines the result for `GetOrderFee`
@@ -98569,7 +98825,7 @@ declare global {
        * @param order The order
        * @param fillPrice The price the order filled at, in the security's quote currency
        */
-      constructor(security: Security, order: Order, fillPrice: number);
+      constructor(security: Security, order: Order, fillPrice: number | IndicatorBase);
     }
     /**
      * Represents a fee model specific to Public.com.
@@ -98602,7 +98858,7 @@ declare global {
        * Default value is $0.005 per share
        * @param feesPerShare The fees per share to apply
        */
-      constructor(feesPerShare?: number | null);
+      constructor(feesPerShare?: number | IndicatorBase | null);
     }
     /**
      * Provides the default implementation of `IFeeModel` Refer to https://www.samco.in/technology/brokerage_calculator
@@ -98714,7 +98970,7 @@ declare global {
        * Default value is $0.005 per share
        * @param feesPerShare The fees per share to apply
        */
-      constructor(feesPerShare?: number | null);
+      constructor(feesPerShare?: number | IndicatorBase | null);
     }
     /**
      * Provides the default implementation of `IFeeModel` Refer to https://www.samco.in/technology/brokerage_calculator
@@ -98775,7 +99031,7 @@ declare global {
        * @param mFee Maker fee value
        * @param tFee Taker fee value
        */
-      constructor(mFee?: number, tFee?: number);
+      constructor(mFee?: number | IndicatorBase, tFee?: number | IndicatorBase);
     }
     /**
      * Represents the fill model used to simulate order fills for equities
@@ -99269,7 +99525,7 @@ declare global {
        * @param low Low price
        * @param close Close price
        */
-      constructor(time: Date, endTime: Date, current: number, open: number, high: number, low: number, close: number);
+      constructor(time: Date, endTime: Date, current: number | IndicatorBase, open: number | IndicatorBase, high: number | IndicatorBase, low: number | IndicatorBase, close: number | IndicatorBase);
     }
     /**
      * FIX (Financial Information Exchange) order properties
@@ -99358,7 +99614,7 @@ declare global {
        * @param orderDirection Determines the sign of the returned quantity: `Buy` returns a positive quantity, `Sell` returns a negative quantity.
        * @returns The greatest common divisor of the leg quantities, signed according to `orderDirection`.
        */
-      static getGroupQuantityByEachLegQuantity(legQuantity: Iterable<number>, orderDirection: OrderDirection): number;
+      static getGroupQuantityByEachLegQuantity(legQuantity: Iterable<number | IndicatorBase>, orderDirection: OrderDirection): number;
       /**
        * Gets the combo order leg group quantity, that is, the total number of shares to be bought/sold from this leg,
        * from its ratio and the group order quantity
@@ -99366,14 +99622,14 @@ declare global {
        * @param groupOrderManager The group order manager
        * @returns The total number of shares to be bought/sold from this leg
        */
-      static getOrderLegGroupQuantity(legRatio: number, groupOrderManager: GroupOrderManager): number;
+      static getOrderLegGroupQuantity(legRatio: number | IndicatorBase, groupOrderManager: GroupOrderManager): number;
       /**
        * Gets the combo order leg ratio from its group quantity and the group order quantity
        * @param legGroupQuantity The total number of shares to be bought/sold from this leg, that is, the result of the leg ratio times the group quantity
        * @param groupOrderManager The group order manager
        * @returns The ratio of this combo order leg
        */
-      static getOrderLegRatio(legGroupQuantity: number, groupOrderManager: GroupOrderManager): number;
+      static getOrderLegRatio(legGroupQuantity: number | IndicatorBase, groupOrderManager: GroupOrderManager): number;
       /**
        * Determines whether every one of the given combo order leg tickets is filled
        * @param tickets The combo order leg tickets
@@ -99426,7 +99682,7 @@ declare global {
        * The order Ids in this group
        * In live trading we process orders in a dedicated thread so we need to be thread safe
        */
-      readonly orderIds: Enumerable<number>;
+      readonly orderIds: ManagedCollection<number>;
       /**
        * The group order quantity
        */
@@ -99442,14 +99698,14 @@ declare global {
        * @param quantity The group order quantity
        * @param limitPrice The limit price associated with this order group if any
        */
-      constructor(id: number, legCount: number, quantity: number, limitPrice?: number);
+      constructor(id: number, legCount: number, quantity: number | IndicatorBase, limitPrice?: number | IndicatorBase);
       /**
        * Creates a new instance of `GroupOrderManager`
        * @param legCount The order leg count
        * @param quantity The group order quantity
        * @param limitPrice The limit price associated with this order group if any
        */
-      constructor(legCount: number, quantity: number, limitPrice?: number);
+      constructor(legCount: number, quantity: number | IndicatorBase, limitPrice?: number | IndicatorBase);
     }
     /**
      * Contains additional properties and settings for an order submitted to Indian Brokerages
@@ -99578,7 +99834,7 @@ declare global {
        * @param quantity The quantity
        * @param limitPrice Associated limit price if any
        */
-      static create(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, quantity: number, limitPrice?: number | null): Leg;
+      static create(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, quantity: number, limitPrice?: number | IndicatorBase | null): Leg;
       constructor();
     }
     /**
@@ -99641,7 +99897,7 @@ declare global {
        * @param tag User defined data tag for this order
        * @param properties The order properties for this order
        */
-      constructor(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, quantity: number, triggerPrice: number | null, limitPrice: number, time: Date, tag?: string, properties?: IOrderProperties);
+      constructor(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, quantity: number | IndicatorBase, triggerPrice: number | IndicatorBase | null, limitPrice: number | IndicatorBase, time: Date, tag?: string, properties?: IOrderProperties);
       /**
        * Default constructor for JSON Deserialization:
        */
@@ -99697,7 +99953,7 @@ declare global {
        * @param tag User defined data tag for this order
        * @param properties The order properties for this order
        */
-      constructor(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, quantity: number, limitPrice: number, time: Date, tag?: string, properties?: IOrderProperties);
+      constructor(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, quantity: number | IndicatorBase, limitPrice: number | IndicatorBase, time: Date, tag?: string, properties?: IOrderProperties);
     }
     /**
      * Market on close order type - submits a market order on exchange close
@@ -99744,7 +100000,7 @@ declare global {
        * @param tag A user defined tag for the order
        * @param properties The order properties for this order
        */
-      constructor(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, quantity: number, time: Date, tag?: string, properties?: IOrderProperties);
+      constructor(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, quantity: number | IndicatorBase, time: Date, tag?: string, properties?: IOrderProperties);
     }
     /**
      * Market on Open order type, submits a market order when the exchange opens
@@ -99776,7 +100032,7 @@ declare global {
        * @param tag A user defined tag for the order
        * @param properties The order properties for this order
        */
-      constructor(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, quantity: number, time: Date, tag?: string, properties?: IOrderProperties);
+      constructor(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, quantity: number | IndicatorBase, time: Date, tag?: string, properties?: IOrderProperties);
     }
     /**
      * Market order type definition
@@ -99809,7 +100065,7 @@ declare global {
        * @param tag User defined data tag for this order
        * @param properties The order properties for this order
        */
-      constructor(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, quantity: number, time: Date, price: number, tag?: string, properties?: IOrderProperties);
+      constructor(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, quantity: number | IndicatorBase, time: Date, price: number | IndicatorBase, tag?: string, properties?: IOrderProperties);
       /**
        * New market order constructor
        * @param symbol Symbol asset we're seeking to trade
@@ -99818,7 +100074,7 @@ declare global {
        * @param tag User defined data tag for this order
        * @param properties The order properties for this order
        */
-      constructor(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, quantity: number, time: Date, tag?: string, properties?: IOrderProperties);
+      constructor(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, quantity: number | IndicatorBase, time: Date, tag?: string, properties?: IOrderProperties);
     }
     /**
      * Represents the default option exercise model (physical, cash settlement)
@@ -99886,7 +100142,7 @@ declare global {
        * @param tag User defined data tag for this order
        * @param properties The order properties for this order
        */
-      constructor(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, quantity: number, time: Date, tag?: string, properties?: IOrderProperties);
+      constructor(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, quantity: number | IndicatorBase, time: Date, tag?: string, properties?: IOrderProperties);
     }
     /**
      * Order struct for placing new trade
@@ -100073,7 +100329,7 @@ declare global {
        * The different directions of the orders in the set. Allows a brokerage model to validate a single order
        * knowing about the rest of the set. Only available at submission time
        */
-      readonly directions: Enumerable<OrderDirection>;
+      readonly directions: ManagedCollection<OrderDirection>;
       /**
        * The unique id of the set of contingent orders this order belongs to
        */
@@ -100090,12 +100346,12 @@ declare global {
        * The ids of the orders in the set
        * In live trading we process orders in dedicated threads so we need to be thread safe, access is synchronized locking this collection
        */
-      readonly orderIds: Enumerable<number>;
+      readonly orderIds: ManagedCollection<number>;
       /**
        * The different order types of the orders in the set. Allows a brokerage model to validate a single order
        * knowing about the rest of the set. Only available at submission time
        */
-      readonly orderTypes: Enumerable<OrderType>;
+      readonly orderTypes: ManagedCollection<OrderType>;
       /**
        * The quantities of the orders in the set, one per order, signed. Allows a brokerage model to validate a single
        * order against the side and the size of each other order of the set. Only available at submission time
@@ -100105,7 +100361,7 @@ declare global {
        * The different symbols of the orders in the set. Allows a brokerage model to validate a single order
        * knowing about the rest of the set. Only available at submission time
        */
-      readonly symbols: Enumerable<QCSymbol>;
+      readonly symbols: ManagedCollection<QCSymbol>;
       /**
        * Creates a copy of this instance: the set is shared, the links are cloned
        */
@@ -100315,7 +100571,7 @@ declare global {
        * @param orderFee The order fee
        * @param message Message from the exchange
        */
-      constructor(orderId: number, symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, utcTime: Date, status: OrderStatus, direction: OrderDirection, fillPrice: number, fillQuantity: number, orderFee: OrderFee, message?: string);
+      constructor(orderId: number, symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, utcTime: Date, status: OrderStatus, direction: OrderDirection, fillPrice: number | IndicatorBase, fillQuantity: number | IndicatorBase, orderFee: OrderFee, message?: string);
       /**
        * Helper Constructor using Order to Initialize.
        * @param order Order for this order status
@@ -100375,7 +100631,7 @@ declare global {
       /**
        * Combo limit order requests, one per leg, with a single limit price for the combo
        */
-      comboLimitOrder(legs: Iterable<Leg>, quantity: number, limitPrice: number, asynchronous?: boolean, tag?: string, orderProperties?: IOrderProperties): ManagedList<SubmitOrderRequest>;
+      comboLimitOrder(legs: Iterable<Leg>, quantity: number, limitPrice: number | IndicatorBase, asynchronous?: boolean, tag?: string, orderProperties?: IOrderProperties): ManagedList<SubmitOrderRequest>;
       /**
        * Combo market order requests, one per leg. The legs are a single unit: composed and submitted together
        */
@@ -100383,27 +100639,27 @@ declare global {
       /**
        * Option exercise order request
        */
-      exerciseOption(optionSymbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, quantity: number, asynchronous?: boolean, tag?: string, orderProperties?: IOrderProperties): SubmitOrderRequest;
+      exerciseOption(optionSymbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, quantity: number | IndicatorBase, asynchronous?: boolean, tag?: string, orderProperties?: IOrderProperties): SubmitOrderRequest;
       /**
        * Limit if touched order request
        */
-      limitIfTouchedOrder(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, quantity: number, triggerPrice: number, limitPrice: number, asynchronous?: boolean, tag?: string, orderProperties?: IOrderProperties): SubmitOrderRequest;
+      limitIfTouchedOrder(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, quantity: number | IndicatorBase, triggerPrice: number | IndicatorBase, limitPrice: number | IndicatorBase, asynchronous?: boolean, tag?: string, orderProperties?: IOrderProperties): SubmitOrderRequest;
       /**
        * Limit order request
        */
-      limitOrder(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, quantity: number, limitPrice: number, asynchronous?: boolean, tag?: string, orderProperties?: IOrderProperties): SubmitOrderRequest;
+      limitOrder(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, quantity: number | IndicatorBase, limitPrice: number | IndicatorBase, asynchronous?: boolean, tag?: string, orderProperties?: IOrderProperties): SubmitOrderRequest;
       /**
        * Market on close order request
        */
-      marketOnCloseOrder(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, quantity: number, asynchronous?: boolean, tag?: string, orderProperties?: IOrderProperties): SubmitOrderRequest;
+      marketOnCloseOrder(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, quantity: number | IndicatorBase, asynchronous?: boolean, tag?: string, orderProperties?: IOrderProperties): SubmitOrderRequest;
       /**
        * Market on open order request
        */
-      marketOnOpenOrder(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, quantity: number, asynchronous?: boolean, tag?: string, orderProperties?: IOrderProperties): SubmitOrderRequest;
+      marketOnOpenOrder(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, quantity: number | IndicatorBase, asynchronous?: boolean, tag?: string, orderProperties?: IOrderProperties): SubmitOrderRequest;
       /**
        * Market order request
        */
-      marketOrder(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, quantity: number, asynchronous?: boolean, tag?: string, orderProperties?: IOrderProperties): SubmitOrderRequest;
+      marketOrder(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, quantity: number | IndicatorBase, asynchronous?: boolean, tag?: string, orderProperties?: IOrderProperties): SubmitOrderRequest;
       /**
        * Relates the orders so that once one of them fills, even partially, the rest are canceled (One Cancels Other/All)
        * @param orders The orders to relate
@@ -100437,20 +100693,20 @@ declare global {
       /**
        * Stop limit order request
        */
-      stopLimitOrder(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, quantity: number, stopPrice: number, limitPrice: number, asynchronous?: boolean, tag?: string, orderProperties?: IOrderProperties): SubmitOrderRequest;
+      stopLimitOrder(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, quantity: number | IndicatorBase, stopPrice: number | IndicatorBase, limitPrice: number | IndicatorBase, asynchronous?: boolean, tag?: string, orderProperties?: IOrderProperties): SubmitOrderRequest;
       /**
        * Stop market order request
        */
-      stopMarketOrder(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, quantity: number, stopPrice: number, asynchronous?: boolean, tag?: string, orderProperties?: IOrderProperties): SubmitOrderRequest;
+      stopMarketOrder(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, quantity: number | IndicatorBase, stopPrice: number | IndicatorBase, asynchronous?: boolean, tag?: string, orderProperties?: IOrderProperties): SubmitOrderRequest;
       /**
        * Trailing stop order request. The initial stop price is calculated based on the market price at the
        * time the order starts working: once submitted, or once triggered for an order triggered by another
        */
-      trailingStopOrder(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, quantity: number, trailingAmount: number, trailingAsPercentage: boolean, asynchronous?: boolean, tag?: string, orderProperties?: IOrderProperties): SubmitOrderRequest;
+      trailingStopOrder(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, quantity: number | IndicatorBase, trailingAmount: number | IndicatorBase, trailingAsPercentage: boolean, asynchronous?: boolean, tag?: string, orderProperties?: IOrderProperties): SubmitOrderRequest;
       /**
        * Trailing stop order request with an initial stop price
        */
-      trailingStopOrder(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, quantity: number, stopPrice: number, trailingAmount: number, trailingAsPercentage: boolean, asynchronous?: boolean, tag?: string, orderProperties?: IOrderProperties): SubmitOrderRequest;
+      trailingStopOrder(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, quantity: number | IndicatorBase, stopPrice: number | IndicatorBase, trailingAmount: number | IndicatorBase, trailingAsPercentage: boolean, asynchronous?: boolean, tag?: string, orderProperties?: IOrderProperties): SubmitOrderRequest;
       /**
        * Creates a new instance for the given algorithm, which provides the time and default order properties of the requests
        * @param algorithm The algorithm instance
@@ -100729,7 +100985,7 @@ declare global {
        * @param quantity The desired quantity to adjust, can be signed
        * @returns The signed adjusted quantity
        */
-      static adjustByLotSize(security: Security, quantity: number): number;
+      static adjustByLotSize(security: Security, quantity: number | IndicatorBase): number;
       /**
        * Adjust the provided order size to respect the maximum total order value
        * @param security The security object
@@ -100737,7 +100993,7 @@ declare global {
        * @param desiredOrderSize The desired order size to adjust
        * @returns The signed adjusted order size
        */
-      static getOrderSizeForMaximumValue(security: Security, maximumOrderValueInAccountCurrency: number, desiredOrderSize: number): number;
+      static getOrderSizeForMaximumValue(security: Security, maximumOrderValueInAccountCurrency: number | IndicatorBase, desiredOrderSize: number | IndicatorBase): number;
       /**
        * Adjust the provided order size to respect maximum order size based on a percentage of current volume.
        * @param security The security object
@@ -100745,7 +101001,7 @@ declare global {
        * @param desiredOrderSize The desired order size to adjust
        * @returns The signed adjusted order size
        */
-      static getOrderSizeForPercentVolume(security: Security, maximumPercentCurrentVolume: number, desiredOrderSize: number): number;
+      static getOrderSizeForPercentVolume(security: Security, maximumPercentCurrentVolume: number | IndicatorBase, desiredOrderSize: number | IndicatorBase): number;
       /**
        * Gets the remaining quantity to be ordered to reach the specified target quantity.
        * @param algorithm The algorithm instance
@@ -100802,7 +101058,7 @@ declare global {
        * Initializes a new instance of the `OrderSubmissionData` class
        * This method is currently only used for testing.
        */
-      constructor(bidPrice: number, askPrice: number, lastPrice: number);
+      constructor(bidPrice: number | IndicatorBase, askPrice: number | IndicatorBase, lastPrice: number | IndicatorBase);
     }
     /**
      * Provides a single reference to an order for the algorithm to maintain. As the order gets
@@ -100948,7 +101204,7 @@ declare global {
        * @param tag The new tag for this order ticket
        * @returns `OrderResponse` from updating the order
        */
-      updateLimitPrice(limitPrice: number, tag?: string): OrderResponse;
+      updateLimitPrice(limitPrice: number | IndicatorBase, tag?: string): OrderResponse;
       /**
        * Submits an `UpdateOrderRequest` with the `SecurityTransactionManager` to update
        * the ticket with quantity specified in `quantity` and with tag specified in `quantity`
@@ -100956,7 +101212,7 @@ declare global {
        * @param tag The new tag for this order ticket
        * @returns `OrderResponse` from updating the order
        */
-      updateQuantity(quantity: number, tag?: string): OrderResponse;
+      updateQuantity(quantity: number | IndicatorBase, tag?: string): OrderResponse;
       /**
        * Submits an `UpdateOrderRequest` with the `SecurityTransactionManager` to update
        * the ticket with stop price specified in `stopPrice` and with tag specified in `tag`
@@ -100964,7 +101220,7 @@ declare global {
        * @param tag The new tag for this order ticket
        * @returns `OrderResponse` from updating the order
        */
-      updateStopPrice(stopPrice: number, tag?: string): OrderResponse;
+      updateStopPrice(stopPrice: number | IndicatorBase, tag?: string): OrderResponse;
       /**
        * Submits an `UpdateOrderRequest` with the `SecurityTransactionManager` to update
        * the ticket with stop trailing amount specified in `trailingAmount` and with tag specified in `tag`
@@ -100972,7 +101228,7 @@ declare global {
        * @param tag The new tag for this order ticket
        * @returns `OrderResponse` from updating the order
        */
-      updateStopTrailingAmount(trailingAmount: number, tag?: string): OrderResponse;
+      updateStopTrailingAmount(trailingAmount: number | IndicatorBase, tag?: string): OrderResponse;
       /**
        * Submits an `UpdateOrderRequest` with the `SecurityTransactionManager` to update
        * the ticket with tag specified in `tag`
@@ -100987,7 +101243,7 @@ declare global {
        * @param tag The new tag for this order ticket
        * @returns `OrderResponse` from updating the order
        */
-      updateTriggerPrice(triggerPrice: number, tag?: string): OrderResponse;
+      updateTriggerPrice(triggerPrice: number | IndicatorBase, tag?: string): OrderResponse;
       /**
        * Initializes a new instance of the `OrderTicket` class
        * @param transactionManager The transaction manager used for submitting updates and cancels for this ticket
@@ -101408,7 +101664,7 @@ declare global {
        * Initializes a new instance of the `ConstantSlippageModel` class
        * @param slippagePercent The slippage percent for each order. Percent is ranged 0 to 1.
        */
-      constructor(slippagePercent: number);
+      constructor(slippagePercent: number | IndicatorBase);
     }
     /**
      * Represents a model that simulates market order slippage
@@ -101470,7 +101726,7 @@ declare global {
        * Initializes a new instance of the `VolumeShareSlippageModel` class
        * @param priceImpact Defines how large of an impact the order will have on the price calculation
        */
-      constructor(volumeLimit?: number, priceImpact?: number);
+      constructor(volumeLimit?: number | IndicatorBase, priceImpact?: number | IndicatorBase);
     }
     /**
      * Stop Market Order Type Definition
@@ -101535,7 +101791,7 @@ declare global {
        * @param tag User defined data tag for this order
        * @param properties The order properties for this order
        */
-      constructor(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, quantity: number, stopPrice: number, limitPrice: number, time: Date, tag?: string, properties?: IOrderProperties);
+      constructor(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, quantity: number | IndicatorBase, stopPrice: number | IndicatorBase, limitPrice: number | IndicatorBase, time: Date, tag?: string, properties?: IOrderProperties);
     }
     /**
      * Stop Market Order Type Definition
@@ -101587,7 +101843,7 @@ declare global {
        * @param tag User defined data tag for this order
        * @param properties The order properties for this order
        */
-      constructor(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, quantity: number, stopPrice: number, time: Date, tag?: string, properties?: IOrderProperties);
+      constructor(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, quantity: number | IndicatorBase, stopPrice: number | IndicatorBase, time: Date, tag?: string, properties?: IOrderProperties);
     }
     /**
      * Defines a request to submit a new order. Built through `OrderFactory` it is also the specification of an order which can
@@ -101663,7 +101919,7 @@ declare global {
        * @param contingencyType How the take profit and stop loss relate: by default the first one to fill cancels the other. Use `OneUpdatesOther` so that a partial fill resizes the other
        * @returns This instance
        */
-      bracket(takeProfitPrice: number, stopLossPrice: number, stopLossLimitPrice?: number | null, contingencyType?: ContingencyType): SubmitOrderRequest;
+      bracket(takeProfitPrice: number | IndicatorBase, stopLossPrice: number | IndicatorBase, stopLossLimitPrice?: number | IndicatorBase | null, contingencyType?: ContingencyType): SubmitOrderRequest;
       /**
        * Returns a string that represents the current object.
        * @returns A string that represents the current object.
@@ -101703,7 +101959,7 @@ declare global {
        * @param asynchronous True if this request should be asynchronous, which means the ticket will be returned to the algorithm without waiting for submission
        * @param contingency The contingency of this order, if any: the set of contingent orders it belongs to and how it relates to them
        */
-      constructor(orderType: OrderType, securityType: SecurityType, symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, quantity: number, stopPrice: number, limitPrice: number, triggerPrice: number, trailingAmount: number, trailingAsPercentage: boolean, time: Date, tag: string, properties?: IOrderProperties, groupOrderManager?: GroupOrderManager, asynchronous?: boolean, contingency?: OrderContingency);
+      constructor(orderType: OrderType, securityType: SecurityType, symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, quantity: number | IndicatorBase, stopPrice: number | IndicatorBase, limitPrice: number | IndicatorBase, triggerPrice: number | IndicatorBase, trailingAmount: number | IndicatorBase, trailingAsPercentage: boolean, time: Date, tag: string, properties?: IOrderProperties, groupOrderManager?: GroupOrderManager, asynchronous?: boolean, contingency?: OrderContingency);
       /**
        * Initializes a new instance of the `SubmitOrderRequest` class.
        * The `OrderId` will default to `UnableToFindOrder`
@@ -101720,7 +101976,7 @@ declare global {
        * @param groupOrderManager The manager for this combo order
        * @param asynchronous True if this request should be asynchronous, which means the ticket will be returned to the algorithm without waiting for submission
        */
-      constructor(orderType: OrderType, securityType: SecurityType, symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, quantity: number, stopPrice: number, limitPrice: number, triggerPrice: number, time: Date, tag: string, properties?: IOrderProperties, groupOrderManager?: GroupOrderManager, asynchronous?: boolean);
+      constructor(orderType: OrderType, securityType: SecurityType, symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, quantity: number | IndicatorBase, stopPrice: number | IndicatorBase, limitPrice: number | IndicatorBase, triggerPrice: number | IndicatorBase, time: Date, tag: string, properties?: IOrderProperties, groupOrderManager?: GroupOrderManager, asynchronous?: boolean);
       /**
        * Initializes a new instance of the `SubmitOrderRequest` class.
        * The `OrderId` will default to `UnableToFindOrder`
@@ -101736,7 +101992,7 @@ declare global {
        * @param groupOrderManager The manager for this combo order
        * @param asynchronous True if this request should be asynchronous, which means the ticket will be returned to the algorithm without waiting for submission
        */
-      constructor(orderType: OrderType, securityType: SecurityType, symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, quantity: number, stopPrice: number, limitPrice: number, time: Date, tag: string, properties?: IOrderProperties, groupOrderManager?: GroupOrderManager, asynchronous?: boolean);
+      constructor(orderType: OrderType, securityType: SecurityType, symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, quantity: number | IndicatorBase, stopPrice: number | IndicatorBase, limitPrice: number | IndicatorBase, time: Date, tag: string, properties?: IOrderProperties, groupOrderManager?: GroupOrderManager, asynchronous?: boolean);
     }
     /**
      * TDAmeritrade order properties
@@ -101965,7 +102221,7 @@ declare global {
        * @param direction The order direction
        * @returns The stop price for the order given the current market price
        */
-      static calculateStopPrice(currentMarketPrice: number, trailingAmount: number, trailingAsPercentage: boolean, direction: OrderDirection): number;
+      static calculateStopPrice(currentMarketPrice: number | IndicatorBase, trailingAmount: number | IndicatorBase, trailingAsPercentage: boolean, direction: OrderDirection): number;
       /**
        * Creates a deep-copy clone of this order
        * @returns A copy of this order
@@ -101991,7 +102247,7 @@ declare global {
        * @param updatedStopPrice The updated stop price
        * @returns Whether the stop price was updated. This only happens when the distance between the current stop price and the current market price is greater than the trailing amount, which will happen when the market price rises/falls for sell/buy orders respectively.
        */
-      static tryUpdateStopPrice(currentMarketPrice: number, currentStopPrice: number, trailingAmount: number, trailingAsPercentage: boolean, direction: OrderDirection, updatedStopPrice: number | null): [boolean, number | null];
+      static tryUpdateStopPrice(currentMarketPrice: number | IndicatorBase, currentStopPrice: number | IndicatorBase, trailingAmount: number | IndicatorBase, trailingAsPercentage: boolean, direction: OrderDirection, updatedStopPrice: number | IndicatorBase | null): [boolean, number | null];
       /**
        * Default constructor for JSON Deserialization:
        */
@@ -102007,7 +102263,7 @@ declare global {
        * @param tag User defined data tag for this order
        * @param properties The properties for this order
        */
-      constructor(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, quantity: number, stopPrice: number, trailingAmount: number, trailingAsPercentage: boolean, time: Date, tag?: string, properties?: IOrderProperties);
+      constructor(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, quantity: number | IndicatorBase, stopPrice: number | IndicatorBase, trailingAmount: number | IndicatorBase, trailingAsPercentage: boolean, time: Date, tag?: string, properties?: IOrderProperties);
       /**
        * New Trailing Stop Market Order constructor.
        * It creates a new Trailing Stop Market Order with an initial stop price calculated by subtracting (for a sell) or adding (for a buy) the
@@ -102020,7 +102276,7 @@ declare global {
        * @param tag User defined data tag for this order
        * @param properties The properties for this order
        */
-      constructor(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, quantity: number, trailingAmount: number, trailingAsPercentage: boolean, time: Date, tag?: string, properties?: IOrderProperties);
+      constructor(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, quantity: number | IndicatorBase, trailingAmount: number | IndicatorBase, trailingAsPercentage: boolean, time: Date, tag?: string, properties?: IOrderProperties);
     }
     /**
      * Specifies the data in an order to be updated
@@ -102335,7 +102591,7 @@ declare global {
       /**
        * The new tags
        */
-      tags: Enumerable<string>;
+      tags: ManagedCollection<string>;
       /**
        * Default constructor for JSON
        */
@@ -102456,7 +102712,7 @@ declare global {
       /**
        * Initialize the backtest task packet.
        */
-      constructor(userId: number, projectId: number, sessionId: string, algorithmData: Uint8Array, startingCapital: number, name: string);
+      constructor(userId: number, projectId: number, sessionId: string, algorithmData: Uint8Array, startingCapital: number | IndicatorBase, name: string);
       /**
        * Initialize the backtest task packet.
        */
@@ -102565,7 +102821,7 @@ declare global {
        * @param startDate The algorithm's backtest start date
        * @param progress Progress of the packet. For the packet we assume progress of 100%.
        */
-      constructor(job: BacktestNodePacket, results: BacktestResult, endDate: Date, startDate: Date, progress?: number);
+      constructor(job: BacktestNodePacket, results: BacktestResult, endDate: Date, startDate: Date, progress?: number | IndicatorBase);
     }
     /**
      * Defines the parameters for `BacktestResult`
@@ -102989,11 +103245,11 @@ declare global {
       /**
        * List of real time data types available in the live trading environment
        */
-      liveDataTypes: Enumerable<string>;
+      liveDataTypes: ManagedCollection<string>;
       /**
        * A list of event types to generate notifications for, which will use `NotificationTargets`
        */
-      notificationEvents: Enumerable<string>;
+      notificationEvents: ManagedCollection<string>;
       /**
        * A list of notification targets to use
        */
@@ -103501,6 +103757,11 @@ declare global {
        */
       static tryParse(input: string, numberStyle: any, value: number | null): [boolean, number | null];
       /**
+       * Tries to parse the provided value with TryParse as a `Decimal` using the specified `numberStyle`
+       * and `InvariantCulture`.
+       */
+      static tryParse(input: string, numberStyle: any, value: number | IndicatorBase | null): [boolean, number | null];
+      /**
        * Parses the provided value as an enumeration type `T`
        */
       static tryParse<T>(tType: ManagedType<T>, input: string, value: Arg<T> | null, ignoreCase?: boolean): [boolean, T | null];
@@ -103729,11 +103990,11 @@ declare global {
       /**
        * Creates a new instance at the specified time and value
        */
-      constructor(time: number, value: number | null, tooltip?: string);
+      constructor(time: number, value: number | IndicatorBase | null, tooltip?: string);
       /**
        * Creates a new instance at the specified time and value
        */
-      constructor(time: Date, value: number | null, tooltip?: string);
+      constructor(time: Date, value: number | IndicatorBase | null, tooltip?: string);
     }
     /**
      * `ScatterChartPoint` json converter
@@ -104843,7 +105104,7 @@ declare global {
        * @param currencySymbol The currency's symbol
        * @param cashBalance The total cash balance of the account
        */
-      constructor(currencySymbol: string, cashBalance: number);
+      constructor(currencySymbol: string, cashBalance: number | IndicatorBase);
     }
     /**
      * Provides an implementation of `IPriceVariationModel`
@@ -104944,7 +105205,7 @@ declare global {
        * @param maxStrikeDistance The largest distance between a strike and the underlying price for its contracts to be at the money, in units of the underlying price. Zero selects only a strike equal to the price. Null, the default, selects the strikes on either side of the price, the highest at or below it and the lowest at or above it, each only when it is within the percentage of the price given by `DefaultAtTheMoneyStrikeDistance`
        * @returns Universe with filter applied
        */
-      atm(maxStrikeDistance?: number | null): TUniverse;
+      atm(maxStrikeDistance?: number | IndicatorBase | null): TUniverse;
       /**
        * Adjusts the date to the next trading day if the current date is not a trading day, so that expiration filter is properly applied.
        * e.g. Selection for Mondays happens on Friday midnight (Saturday start), so if the minimum time to expiration is, say 0,
@@ -104959,7 +105220,7 @@ declare global {
        * @param maxStrikeDistance The largest distance between a strike and the underlying price for its contracts to be at the money, in units of the underlying price. Zero selects only a strike equal to the price. Null, the default, selects the strikes on either side of the price, the highest at or below it and the lowest at or above it, each only when it is within the percentage of the price given by `DefaultAtTheMoneyStrikeDistance`
        * @returns Universe with filter applied
        */
-      atTheMoney(maxStrikeDistance?: number | null): TUniverse;
+      atTheMoney(maxStrikeDistance?: number | IndicatorBase | null): TUniverse;
       /**
        * Sets universe of an OTM call, an ITM call, an OTM put, and an ITM put with the same expiry with closest match to the criteria given.
        * The OTM call has the same strike as the ITM put, while the same holds for the ITM call and the OTM put
@@ -104968,7 +105229,7 @@ declare global {
        * @param strikeSpread The desired strike price distance of the OTM call and the OTM put from the current underlying price
        * @returns Universe with filter applied
        */
-      boxSpread(minDaysTillExpiry?: number, strikeSpread?: number): TUniverse;
+      boxSpread(minDaysTillExpiry?: number, strikeSpread?: number | IndicatorBase): TUniverse;
       /**
        * Sets universe of an ITM call, an ATM call, and an OTM call with the same expiry and equal strike price distance, with closest match to the criteria given
        * Applicable to Long and Short Call Butterfly Option Strategy
@@ -104976,7 +105237,7 @@ declare global {
        * @param strikeSpread The desired strike price distance of the ITM call and the OTM call from the current underlying price
        * @returns Universe with filter applied
        */
-      callButterfly(minDaysTillExpiry?: number, strikeSpread?: number): TUniverse;
+      callButterfly(minDaysTillExpiry?: number, strikeSpread?: number | IndicatorBase): TUniverse;
       /**
        * Sets universe of 2 call contracts with the same strike price and different expiration dates, with closest match to the criteria given
        * Applicable to Long and Short Call Calendar Spread Option Strategy
@@ -104985,7 +105246,7 @@ declare global {
        * @param minFarDaysTillExpiry The minimum days till expiry of the further contract from the current time, closest expiry will be selected
        * @returns Universe with filter applied
        */
-      callCalendarSpread(strikeFromAtm?: number, minNearDaysTillExpiry?: number, minFarDaysTillExpiry?: number): TUniverse;
+      callCalendarSpread(strikeFromAtm?: number | IndicatorBase, minNearDaysTillExpiry?: number, minFarDaysTillExpiry?: number): TUniverse;
       /**
        * Sets universe of 3 call contracts with the same expiry and different strike prices, with closest match to the criteria given
        * Applicable to Bear Call Ladder and Bull Call Ladder Option Strategy
@@ -104995,7 +105256,7 @@ declare global {
        * @param lowerStrikeFromAtm The desired strike price distance from the current underlying price of the lower strike price
        * @returns Universe with filter applied
        */
-      callLadder(minDaysTillExpiry: number, higherStrikeFromAtm: number, middleStrikeFromAtm: number, lowerStrikeFromAtm: number): TUniverse;
+      callLadder(minDaysTillExpiry: number, higherStrikeFromAtm: number | IndicatorBase, middleStrikeFromAtm: number | IndicatorBase, lowerStrikeFromAtm: number | IndicatorBase): TUniverse;
       /**
        * Sets universe of 2 call contracts with the same expiry and different strike prices, with closest match to the criteria given
        * Applicable to Bear Call Spread and Bull Call Spread Option Strategy
@@ -105004,7 +105265,7 @@ declare global {
        * @param lowerStrikeFromAtm The desired strike price distance from the current underlying price of the lower strike price
        * @returns Universe with filter applied
        */
-      callSpread(minDaysTillExpiry?: number, higherStrikeFromAtm?: number, lowerStrikeFromAtm?: number | null): TUniverse;
+      callSpread(minDaysTillExpiry?: number, higherStrikeFromAtm?: number | IndicatorBase, lowerStrikeFromAtm?: number | IndicatorBase | null): TUniverse;
       /**
        * Sets universe of call options (if any) as a selection
        * @returns Universe with filter applied
@@ -105017,7 +105278,7 @@ declare global {
        * @param strikeFromAtm The desired strike price distance from the current underlying price
        * @returns Universe with filter applied
        */
-      conversion(minDaysTillExpiry?: number, strikeFromAtm?: number): TUniverse;
+      conversion(minDaysTillExpiry?: number, strikeFromAtm?: number | IndicatorBase): TUniverse;
       /**
        * Applies the filter to the universe selecting the contracts with Delta within the given range.
        * Alias for `Delta`
@@ -105025,14 +105286,14 @@ declare global {
        * @param max The maximum Delta value
        * @returns Universe with filter applied
        */
-      d(min: number, max: number): TUniverse;
+      d(min: number | IndicatorBase, max: number | IndicatorBase): TUniverse;
       /**
        * Applies the filter to the universe selecting the contracts with Delta within the given range
        * @param min The minimum Delta value
        * @param max The maximum Delta value
        * @returns Universe with filter applied
        */
-      delta(min: number, max: number): TUniverse;
+      delta(min: number | IndicatorBase, max: number | IndicatorBase): TUniverse;
       /**
        * Applies the filter to the universe selecting the contracts with Gamma within the given range.
        * Alias for `Gamma`
@@ -105040,14 +105301,14 @@ declare global {
        * @param max The maximum Gamma value
        * @returns Universe with filter applied
        */
-      g(min: number, max: number): TUniverse;
+      g(min: number | IndicatorBase, max: number | IndicatorBase): TUniverse;
       /**
        * Applies the filter to the universe selecting the contracts with Gamma within the given range
        * @param min The minimum Gamma value
        * @param max The maximum Gamma value
        * @returns Universe with filter applied
        */
-      gamma(min: number, max: number): TUniverse;
+      gamma(min: number | IndicatorBase, max: number | IndicatorBase): TUniverse;
       /**
        * Gets the greeks of the given contract
        */
@@ -105082,14 +105343,14 @@ declare global {
        * @param max The maximum implied volatility value
        * @returns Universe with filter applied
        */
-      iv(min: number, max: number): TUniverse;
+      iv(min: number | IndicatorBase, max: number | IndicatorBase): TUniverse;
       /**
        * Applies the filter to the universe selecting the contracts with implied volatility within the given range
        * @param min The minimum implied volatility value
        * @param max The maximum implied volatility value
        * @returns Universe with filter applied
        */
-      impliedVolatility(min: number, max: number): TUniverse;
+      impliedVolatility(min: number | IndicatorBase, max: number | IndicatorBase): TUniverse;
       /**
        * Applies filter selecting the in the money contracts: calls with strikes below the underlying price
        * and puts with strikes above it. Selects nothing when the underlying price is unknown
@@ -105103,7 +105364,7 @@ declare global {
        * @param strikeSpread The desired strike price distance of the OTM call and the OTM put from the current underlying price
        * @returns Universe with filter applied
        */
-      ironButterfly(minDaysTillExpiry?: number, strikeSpread?: number): TUniverse;
+      ironButterfly(minDaysTillExpiry?: number, strikeSpread?: number | IndicatorBase): TUniverse;
       /**
        * Sets universe of a far-OTM call, a near-OTM call, a near-OTM put, and a far-OTM put with the same expiry
        * and equal strike price distance between both calls and both puts, with closest match to the criteria given
@@ -105113,7 +105374,7 @@ declare global {
        * @param farStrikeSpread The desired strike price distance of the further-to-expiry call and the further-to-expiry put from the current underlying price
        * @returns Universe with filter applied
        */
-      ironCondor(minDaysTillExpiry?: number, nearStrikeSpread?: number, farStrikeSpread?: number): TUniverse;
+      ironCondor(minDaysTillExpiry?: number, nearStrikeSpread?: number | IndicatorBase, farStrikeSpread?: number | IndicatorBase): TUniverse;
       /**
        * Determine if the given Option contract symbol is standard
        * @returns True if standard
@@ -105127,7 +105388,7 @@ declare global {
        * @param minFarDaysTillExpiry The minimum days till expiry of the further contract from the current time, closest expiry will be selected
        * @returns Universe with filter applied
        */
-      jellyRoll(strikeFromAtm?: number, minNearDaysTillExpiry?: number, minFarDaysTillExpiry?: number): TUniverse;
+      jellyRoll(strikeFromAtm?: number | IndicatorBase, minNearDaysTillExpiry?: number, minFarDaysTillExpiry?: number): TUniverse;
       /**
        * Sets universe of a single call contract with the closest match to criteria given
        * Applicable to Naked Call, Covered Call, and Protective Call Option Strategy
@@ -105135,7 +105396,7 @@ declare global {
        * @param strikeFromAtm The desired strike price distance from the current underlying price
        * @returns Universe with filter applied
        */
-      nakedCall(minDaysTillExpiry?: number, strikeFromAtm?: number): TUniverse;
+      nakedCall(minDaysTillExpiry?: number, strikeFromAtm?: number | IndicatorBase): TUniverse;
       /**
        * Sets universe of a single put contract with the closest match to criteria given
        * Applicable to Naked Put, Covered Put, and Protective Put Option Strategy
@@ -105143,7 +105404,7 @@ declare global {
        * @param strikeFromAtm The desired strike price distance from the current underlying price
        * @returns Universe with filter applied
        */
-      nakedPut(minDaysTillExpiry?: number, strikeFromAtm?: number): TUniverse;
+      nakedPut(minDaysTillExpiry?: number, strikeFromAtm?: number | IndicatorBase): TUniverse;
       /**
        * Applies filter selecting the out of the money contracts. Alias for `OutOfTheMoney`
        * @returns Universe with filter applied
@@ -105171,7 +105432,7 @@ declare global {
        * @param putStrikeFromAtm The desired strike price distance from the current underlying price of the put.
        * @returns Universe with filter applied
        */
-      protectiveCollar(minDaysTillExpiry?: number, callStrikeFromAtm?: number, putStrikeFromAtm?: number): TUniverse;
+      protectiveCollar(minDaysTillExpiry?: number, callStrikeFromAtm?: number | IndicatorBase, putStrikeFromAtm?: number | IndicatorBase): TUniverse;
       /**
        * Sets universe of an ITM put, an ATM put, and an OTM put with the same expiry and equal strike price distance, with closest match to the criteria given
        * Applicable to Long and Short Put Butterfly Option Strategy
@@ -105179,7 +105440,7 @@ declare global {
        * @param strikeSpread The desired strike price distance of the ITM put and the OTM put from the current underlying price
        * @returns Universe with filter applied
        */
-      putButterfly(minDaysTillExpiry?: number, strikeSpread?: number): TUniverse;
+      putButterfly(minDaysTillExpiry?: number, strikeSpread?: number | IndicatorBase): TUniverse;
       /**
        * Sets universe of 2 put contracts with the same strike price and different expiration dates, with closest match to the criteria given
        * Applicable to Long and Short Put Calendar Spread Option Strategy
@@ -105188,7 +105449,7 @@ declare global {
        * @param minFarDaysTillExpiry The minimum days till expiry of the further contract from the current time, closest expiry will be selected
        * @returns Universe with filter applied
        */
-      putCalendarSpread(strikeFromAtm?: number, minNearDaysTillExpiry?: number, minFarDaysTillExpiry?: number): TUniverse;
+      putCalendarSpread(strikeFromAtm?: number | IndicatorBase, minNearDaysTillExpiry?: number, minFarDaysTillExpiry?: number): TUniverse;
       /**
        * Sets universe of 3 put contracts with the same expiry and different strike prices, with closest match to the criteria given
        * Applicable to Bear Put Ladder and Bull Put Ladder Option Strategy
@@ -105198,7 +105459,7 @@ declare global {
        * @param lowerStrikeFromAtm The desired strike price distance from the current underlying price of the lower strike price
        * @returns Universe with filter applied
        */
-      putLadder(minDaysTillExpiry: number, higherStrikeFromAtm: number, middleStrikeFromAtm: number, lowerStrikeFromAtm: number): TUniverse;
+      putLadder(minDaysTillExpiry: number, higherStrikeFromAtm: number | IndicatorBase, middleStrikeFromAtm: number | IndicatorBase, lowerStrikeFromAtm: number | IndicatorBase): TUniverse;
       /**
        * Sets universe of 2 put contracts with the same expiry and different strike prices, with closest match to the criteria given
        * Applicable to Bear Put Spread and Bull Put Spread Option Strategy
@@ -105207,7 +105468,7 @@ declare global {
        * @param lowerStrikeFromAtm The desired strike price distance from the current underlying price of the lower strike price
        * @returns Universe with filter applied
        */
-      putSpread(minDaysTillExpiry?: number, higherStrikeFromAtm?: number, lowerStrikeFromAtm?: number | null): TUniverse;
+      putSpread(minDaysTillExpiry?: number, higherStrikeFromAtm?: number | IndicatorBase, lowerStrikeFromAtm?: number | IndicatorBase | null): TUniverse;
       /**
        * Sets universe of put options (if any) as a selection
        * @returns Universe with filter applied
@@ -105220,7 +105481,7 @@ declare global {
        * @param max The maximum Rho value
        * @returns Universe with filter applied
        */
-      r(min: number, max: number): TUniverse;
+      r(min: number | IndicatorBase, max: number | IndicatorBase): TUniverse;
       /**
        * Refreshes this option filter universe and allows specifying if the exchange date changed from last call
        * @param allContractsData All data for the option contracts
@@ -105240,7 +105501,7 @@ declare global {
        * @param max The maximum Rho value
        * @returns Universe with filter applied
        */
-      rho(min: number, max: number): TUniverse;
+      rho(min: number | IndicatorBase, max: number | IndicatorBase): TUniverse;
       /**
        * Sets universe of an ATM call contract and an ATM put contract with the same expiry, with closest match to the criteria given
        * Applicable to Long and Short Straddle Option Strategy
@@ -105256,7 +105517,7 @@ declare global {
        * @param putStrikeFromAtm The desired strike price distance from the current underlying price of the OTM put. It must be negative.
        * @returns Universe with filter applied
        */
-      strangle(minDaysTillExpiry?: number, callStrikeFromAtm?: number, putStrikeFromAtm?: number): TUniverse;
+      strangle(minDaysTillExpiry?: number, callStrikeFromAtm?: number | IndicatorBase, putStrikeFromAtm?: number | IndicatorBase): TUniverse;
       /**
        * Applies filter selecting options contracts based on a range of strikes in relative terms
        * @param minStrike The minimum strike relative to the underlying price, for example, -1 would filter out contracts further than 1 strike below market price
@@ -105269,19 +105530,19 @@ declare global {
        * @param strikes The strike prices
        * @returns Universe with filter applied
        */
-      strikes(strikes: Iterable<number>): TUniverse;
+      strikes(strikes: Iterable<number | IndicatorBase>): TUniverse;
       /**
        * Applies filter selecting the contracts with strikes above the given price, excluding it
        * @param price The price the strikes must be above
        * @returns Universe with filter applied
        */
-      strikesAbove(price: number): TUniverse;
+      strikesAbove(price: number | IndicatorBase): TUniverse;
       /**
        * Applies filter selecting the contracts with strikes below the given price, excluding it
        * @param price The price the strikes must be below
        * @returns Universe with filter applied
        */
-      strikesBelow(price: number): TUniverse;
+      strikesBelow(price: number | IndicatorBase): TUniverse;
       /**
        * Applies the filter to the universe selecting the contracts with Theta within the given range.
        * Alias for `Theta`
@@ -105289,14 +105550,14 @@ declare global {
        * @param max The maximum Theta value
        * @returns Universe with filter applied
        */
-      t(min: number, max: number): TUniverse;
+      t(min: number | IndicatorBase, max: number | IndicatorBase): TUniverse;
       /**
        * Applies the filter to the universe selecting the contracts with Theta within the given range
        * @param min The minimum Theta value
        * @param max The maximum Theta value
        * @returns Universe with filter applied
        */
-      theta(min: number, max: number): TUniverse;
+      theta(min: number | IndicatorBase, max: number | IndicatorBase): TUniverse;
       /**
        * Applies the filter to the universe selecting the contracts with Vega within the given range.
        * Alias for `Vega`
@@ -105304,14 +105565,14 @@ declare global {
        * @param max The maximum Vega value
        * @returns Universe with filter applied
        */
-      v(min: number, max: number): TUniverse;
+      v(min: number | IndicatorBase, max: number | IndicatorBase): TUniverse;
       /**
        * Applies the filter to the universe selecting the contracts with Vega within the given range
        * @param min The minimum Vega value
        * @param max The maximum Vega value
        * @returns Universe with filter applied
        */
-      vega(min: number, max: number): TUniverse;
+      vega(min: number | IndicatorBase, max: number | IndicatorBase): TUniverse;
     }
     interface BaseOptionFilterUniverse<TUniverse, TData> extends Iterable<TData> { toArray(): TData[]; }
     /**
@@ -105321,7 +105582,7 @@ declare global {
       /**
        * Custom entries set by the user.
        */
-      protected readonly customEntries: Enumerable<SecurityDatabaseKey>;
+      protected readonly customEntries: ManagedCollection<SecurityDatabaseKey>;
       /**
        * The database instance loaded from the data folder
        */
@@ -105403,7 +105664,7 @@ declare global {
        * Initializes a new instance of the `BuyingPower` class
        * @param buyingPower The buying power
        */
-      constructor(buyingPower: number);
+      constructor(buyingPower: number | IndicatorBase);
     }
     /**
      * Provides a base class for all buying power models
@@ -105427,7 +105688,7 @@ declare global {
        * @param finalMargin Output the final margin allocated to this security
        * @returns The size of the order to get safely to our target
        */
-      getAmountToOrder(security: Security, targetMargin: number, marginForOneUnit: number, finalMargin: number | null): [number, number | null];
+      getAmountToOrder(security: Security, targetMargin: number | IndicatorBase, marginForOneUnit: number | IndicatorBase, finalMargin: number | IndicatorBase | null): [number, number | null];
       /**
        * Gets the buying power available for a trade
        * @param parameters A parameters object containing the algorithm's portfolio, security, and order direction
@@ -105501,7 +105762,7 @@ declare global {
        * This is added to maintain backwards compatibility with the old margin/leverage system
        * @param leverage The new leverage
        */
-      setLeverage(security: Security, leverage: number): void;
+      setLeverage(security: Security, leverage: number | IndicatorBase): void;
       /**
        * Initializes a new instance of the `BuyingPowerModel` with no leverage (1x)
        */
@@ -105512,13 +105773,13 @@ declare global {
        * @param maintenanceMarginRequirement The percentage of the holding's absolute cost that must be held in free cash in order to avoid a margin call
        * @param requiredFreeBuyingPowerPercent The percentage used to determine the required unused buying power for the account.
        */
-      constructor(initialMarginRequirement: number, maintenanceMarginRequirement: number, requiredFreeBuyingPowerPercent: number);
+      constructor(initialMarginRequirement: number | IndicatorBase, maintenanceMarginRequirement: number | IndicatorBase, requiredFreeBuyingPowerPercent: number | IndicatorBase);
       /**
        * Initializes a new instance of the `BuyingPowerModel`
        * @param leverage The leverage
        * @param requiredFreeBuyingPowerPercent The percentage used to determine the required unused buying power for the account.
        */
-      constructor(leverage: number, requiredFreeBuyingPowerPercent?: number);
+      constructor(leverage: number | IndicatorBase, requiredFreeBuyingPowerPercent?: number | IndicatorBase);
     }
     /**
      * Provides extension methods as backwards compatibility shims
@@ -105534,7 +105795,7 @@ declare global {
        * @param minimumOrderMarginPortfolioPercentage Minimum order margin portfolio percentage to ignore bad orders, orders with unrealistically small sizes
        * @returns True if this order quantity is above the minimum requested
        */
-      static aboveMinimumOrderMarginPortfolioPercentage(model: IBuyingPowerModel, security: Security, quantity: number, portfolioManager: SecurityPortfolioManager, minimumOrderMarginPortfolioPercentage: number): boolean;
+      static aboveMinimumOrderMarginPortfolioPercentage(model: IBuyingPowerModel, security: Security, quantity: number | IndicatorBase, portfolioManager: SecurityPortfolioManager, minimumOrderMarginPortfolioPercentage: number | IndicatorBase): boolean;
       /**
        * Helper method to determine if the requested quantity is above the algorithm minimum order margin portfolio percentage
        * If we are trading with negative margin remaining this method will return true always
@@ -105543,7 +105804,7 @@ declare global {
        * @param absFinalOrderMargin The calculated order margin value
        * @returns True if this order quantity is above the minimum requested
        */
-      static aboveMinimumOrderMarginPortfolioPercentage(portfolioManager: SecurityPortfolioManager, minimumOrderMarginPortfolioPercentage: number, absFinalOrderMargin: number): boolean;
+      static aboveMinimumOrderMarginPortfolioPercentage(portfolioManager: SecurityPortfolioManager, minimumOrderMarginPortfolioPercentage: number | IndicatorBase, absFinalOrderMargin: number | IndicatorBase): boolean;
       /**
        * Gets the buying power available for a trade
        * @param model The `IBuyingPowerModel`
@@ -105560,7 +105821,7 @@ declare global {
        * @param quantity The quantity of shares
        * @returns The initial margin required for the provided security and quantity
        */
-      static getInitialMarginRequirement(model: IBuyingPowerModel, security: Security, quantity: number): number;
+      static getInitialMarginRequirement(model: IBuyingPowerModel, security: Security, quantity: number | IndicatorBase): number;
       /**
        * Gets the margin currently allocated to the specified holding
        * @param model The buying power model
@@ -105577,7 +105838,7 @@ declare global {
        * @param minimumOrderMarginPortfolioPercentage Configurable minimum order margin portfolio percentage to ignore orders with unrealistically small sizes
        * @returns Returns the maximum allowed market order quantity and if zero, also the reason
        */
-      static getMaximumOrderQuantityForTargetBuyingPower(model: IBuyingPowerModel, portfolio: SecurityPortfolioManager, security: Security, target: number, minimumOrderMarginPortfolioPercentage: number): GetMaximumOrderQuantityResult;
+      static getMaximumOrderQuantityForTargetBuyingPower(model: IBuyingPowerModel, portfolio: SecurityPortfolioManager, security: Security, target: number | IndicatorBase, minimumOrderMarginPortfolioPercentage: number | IndicatorBase): GetMaximumOrderQuantityResult;
       /**
        * Gets the amount of buying power reserved to maintain the specified position
        * @param model The `IBuyingPowerModel`
@@ -105617,13 +105878,13 @@ declare global {
        * @param currency The units the buying power is denominated in
        * @returns The buying power
        */
-      result(buyingPower: number, currency: string): BuyingPower;
+      result(buyingPower: number | IndicatorBase, currency: string): BuyingPower;
       /**
        * Creates the result using the specified buying power in units of the account currency
        * @param buyingPower The buying power
        * @returns The buying power
        */
-      resultInAccountCurrency(buyingPower: number): BuyingPower;
+      resultInAccountCurrency(buyingPower: number | IndicatorBase): BuyingPower;
       /**
        * Initializes a new instance of the `BuyingPowerParameters` class
        * @param portfolio The algorithm's portfolio
@@ -105680,7 +105941,7 @@ declare global {
        * @param amount The amount of currency to be added
        * @returns The amount of currency directly after the addition
        */
-      addAmount(amount: number): number;
+      addAmount(amount: number | IndicatorBase): number;
       /**
        * Ensures that we have a data feed to convert this currency into the base currency.
        * This will add a `SubscriptionDataConfig` and create a `Security` at the lowest resolution if one is not found.
@@ -105698,7 +105959,7 @@ declare global {
        * Sets the Quantity to the specified amount
        * @param amount The amount to set the quantity to
        */
-      setAmount(amount: number): void;
+      setAmount(amount: number | IndicatorBase): void;
       /**
        * Returns a `String` that represents the current `Cash`.
        * @returns A `String` that represents the current `Cash`.
@@ -105719,7 +105980,7 @@ declare global {
        * @param amount The amount of this currency held
        * @param conversionRate The initial conversion rate of this currency into the `AccountCurrency`
        */
-      constructor(symbol: string, amount: number, conversionRate: number);
+      constructor(symbol: string, amount: number | IndicatorBase, conversionRate: number | IndicatorBase);
     }
     /**
      * Represents a cash amount which can be converted to account currency using a currency converter
@@ -105750,7 +106011,7 @@ declare global {
        * @param amount The amount
        * @param currency The currency
        */
-      constructor(amount: number, currency: string);
+      constructor(amount: number | IndicatorBase, currency: string);
     }
     /**
      * Provides a means of keeping track of the different cash holdings of an algorithm
@@ -105773,7 +106034,7 @@ declare global {
       /**
        * Gets the keys.
        */
-      readonly keys: Enumerable<string>;
+      readonly keys: ManagedCollection<string>;
       /**
        * Gets the total value of the cash book in units of the base currency
        */
@@ -105781,7 +106042,7 @@ declare global {
       /**
        * Gets the values.
        */
-      readonly values: Enumerable<Cash>;
+      readonly values: ManagedCollection<Cash>;
       /**
        * Event fired when a `Cash` instance is added or removed, and when
        * the `Updated` is triggered for the currently held instances
@@ -105794,7 +106055,7 @@ declare global {
        * @param conversionRate The conversion rate used to determine the initial portfolio value/starting capital impact caused by this currency position.
        * @returns The added cash instance
        */
-      add(symbol: string, quantity: number, conversionRate: number): Cash;
+      add(symbol: string, quantity: number | IndicatorBase, conversionRate: number | IndicatorBase): Cash;
       /**
        * Add the specified key and value.
        * @param symbol The symbol of the Cash value.
@@ -105834,14 +106095,14 @@ declare global {
        * @param destinationCurrency The destination currency symbol
        * @returns The converted value
        */
-      convert(sourceQuantity: number, sourceCurrency: string, destinationCurrency: string): number;
+      convert(sourceQuantity: number | IndicatorBase, sourceCurrency: string, destinationCurrency: string): number;
       /**
        * Converts a quantity of source currency units into the account currency
        * @param sourceQuantity The quantity of source currency to be converted
        * @param sourceCurrency The source currency symbol
        * @returns The converted value
        */
-      convertToAccountCurrency(sourceQuantity: number, sourceCurrency: string): number;
+      convertToAccountCurrency(sourceQuantity: number | IndicatorBase, sourceCurrency: string): number;
       /**
        * Converts a cash amount to the account currency
        * @param cashAmount The `CashAmount` instance to convert
@@ -105989,7 +106250,7 @@ declare global {
        * @param security The security to set leverage for
        * @param leverage The new leverage
        */
-      setLeverage(security: Security, leverage: number): void;
+      setLeverage(security: Security, leverage: number | IndicatorBase): void;
       /**
        * Initializes a new instance of the `CashBuyingPowerModel` class
        */
@@ -106146,12 +106407,12 @@ declare global {
        * This is added to maintain backwards compatibility with the old margin/leverage system
        * @param leverage The new leverage
        */
-      setLeverage(security: Security, leverage: number): void;
+      setLeverage(security: Security, leverage: number | IndicatorBase): void;
       /**
        * Initializes a new instance of the `ConstantBuyingPowerModel` class
        * @param marginRequiredPerUnitInAccountCurrency The constant amount of margin required per single unit of an asset. Each unit is defined as a quantity of 1 and NOT based on the lot size.
        */
-      constructor(marginRequiredPerUnitInAccountCurrency: number);
+      constructor(marginRequiredPerUnitInAccountCurrency: number | IndicatorBase);
     }
     /**
      * Base class for contract symbols filtering universes.
@@ -106292,7 +106553,7 @@ declare global {
        * @param max The maximum value
        * @returns Universe with filter applied
        */
-      protected inRange(selector: (arg0: TData) => number, min: number, max: number): T;
+      protected inRange(selector: (arg0: TData) => number | IndicatorBase, min: number | IndicatorBase, max: number | IndicatorBase): T;
       /**
        * Includes universe of non-standard weeklys contracts (if any) into selection
        * @returns Universe with filter applied
@@ -106371,7 +106632,7 @@ declare global {
       /**
        * Creates an instance of the `ContractSymbolProperties` class
        */
-      constructor(description: string, quoteCurrency: string, contractMultiplier: number, minimumPriceVariation: number, lotSize: number, marketTicker: string, minimumOrderSize?: number | null, priceMagnifier?: number, strikeMultiplier?: number);
+      constructor(description: string, quoteCurrency: string, contractMultiplier: number | IndicatorBase, minimumPriceVariation: number | IndicatorBase, lotSize: number | IndicatorBase, marketTicker: string, minimumOrderSize?: number | IndicatorBase | null, priceMagnifier?: number | IndicatorBase, strikeMultiplier?: number | IndicatorBase);
     }
     /**
      * A cash amount that can easily be converted into account currency
@@ -106392,7 +106653,7 @@ declare global {
       /**
        * Creates a new instance
        */
-      constructor(amount: number, cash: Cash);
+      constructor(amount: number | IndicatorBase, cash: Cash);
     }
     /**
      * Crypto Security Object Implementation for Crypto Assets
@@ -106498,7 +106759,7 @@ declare global {
        * Creates a new instance
        * @param leverage The leverage to use, default 25x
        */
-      constructor(leverage?: number);
+      constructor(leverage?: number | IndicatorBase);
     }
     /**
      * The responsibility of this model is to apply future funding rate cash flows to the portfolio based on open positions
@@ -106574,14 +106835,14 @@ declare global {
        * @param price The current price
        * @returns The value of the quantity of shares in the account currency
        */
-      getQuantityValue(quantity: number, price: number): ConvertibleCashAmount;
+      getQuantityValue(quantity: number | IndicatorBase, price: number | IndicatorBase): ConvertibleCashAmount;
       /**
        * Gets the total value of the specified `quantity` of shares of this security
        * in the account currency
        * @param quantity The quantity of shares
        * @returns The value of the quantity of shares in the account currency
        */
-      getQuantityValue(quantity: number): ConvertibleCashAmount;
+      getQuantityValue(quantity: number | IndicatorBase): ConvertibleCashAmount;
       /**
        * Crypto Future Holding Class constructor
        * @param security The crypto future security being held
@@ -106638,12 +106899,12 @@ declare global {
        * @param maintenanceMarginRate The maintenance margin rate, default 5%
        * @param maintenanceAmount The maintenance amount which will reduce maintenance margin requirements, default 0
        */
-      constructor(leverage: number, maintenanceMarginRate?: number, maintenanceAmount?: number);
+      constructor(leverage: number | IndicatorBase, maintenanceMarginRate?: number | IndicatorBase, maintenanceAmount?: number | IndicatorBase);
       /**
        * Creates a new instance
        * @param leverage The leverage to use, used on initial margin requirements, default 25x
        */
-      constructor(leverage?: number);
+      constructor(leverage?: number | IndicatorBase);
     }
     /**
      * The responsibility of this model is to apply future funding rate cash flows to the portfolio based on open positions
@@ -106697,7 +106958,7 @@ declare global {
        * @param destinationCurrency The currency this conversion converts to
        * @param conversionRate The conversion rate between the currencies
        */
-      constructor(sourceCurrency: string, destinationCurrency: string, conversionRate?: number);
+      constructor(sourceCurrency: string, destinationCurrency: string, conversionRate?: number | IndicatorBase);
     }
     /**
      * Represents a type capable of calculating the conversion rate between two currencies
@@ -106809,7 +107070,7 @@ declare global {
        * @param defaultOrderProperties The default order properties to be used in margin call orders
        * @param marginBuffer The percent margin buffer to use when checking whether the total margin used is above the total portfolio value to generate margin call orders
        */
-      constructor(portfolio: SecurityPortfolioManager, defaultOrderProperties: IOrderProperties, marginBuffer?: number);
+      constructor(portfolio: SecurityPortfolioManager, defaultOrderProperties: IOrderProperties, marginBuffer?: number | IndicatorBase);
     }
     /**
      * Represents the model responsible for applying cash settlement rules
@@ -107383,7 +107644,7 @@ declare global {
        * Adds a settlement to the running total of settled profit in units of the quote currency.
        * @param settledProfit The cash the settlement moved into the quote currency cash
        */
-      addSettledProfit(settledProfit: number): void;
+      addSettledProfit(settledProfit: number | IndicatorBase): void;
       /**
        * Gets the cash settled profit for the current open position in units of the quote currency,
        * which is the cash amount the daily settlements moved into the quote currency cash
@@ -107465,13 +107726,13 @@ declare global {
        * This is added to maintain backwards compatibility with the old margin/leverage system
        * @param leverage The new leverage
        */
-      setLeverage(security: Security, leverage: number): void;
+      setLeverage(security: Security, leverage: number | IndicatorBase): void;
       /**
        * Initializes a new instance of the `FutureMarginModel`
        * @param requiredFreeBuyingPowerPercent The percentage used to determine the required unused buying power for the account.
        * @param security The security that this model belongs to
        */
-      constructor(requiredFreeBuyingPowerPercent?: number, security?: Security);
+      constructor(requiredFreeBuyingPowerPercent?: number | IndicatorBase, security?: Security);
     }
     /**
      * Settlement model which can handle daily profit and loss settlement
@@ -109729,7 +109990,7 @@ declare global {
        * @param minimumOrderMarginPortfolioPercentage Configurable minimum order margin portfolio percentage to ignore orders with unrealistically small sizes
        * @param silenceNonErrorReasons True will not return `Reason` set for non error situations, this is for performance
        */
-      constructor(portfolio: SecurityPortfolioManager, security: Security, deltaBuyingPower: number, minimumOrderMarginPortfolioPercentage: number, silenceNonErrorReasons?: boolean);
+      constructor(portfolio: SecurityPortfolioManager, security: Security, deltaBuyingPower: number | IndicatorBase, minimumOrderMarginPortfolioPercentage: number | IndicatorBase, silenceNonErrorReasons?: boolean);
     }
     /**
      * Defines the parameters for `GetMaximumOrderQuantityForTargetBuyingPower`
@@ -109765,7 +110026,7 @@ declare global {
        * @param minimumOrderMarginPortfolioPercentage Configurable minimum order margin portfolio percentage to ignore orders with unrealistically small sizes
        * @param silenceNonErrorReasons True will not return `Reason` set for non error situations, this is for performance
        */
-      constructor(portfolio: SecurityPortfolioManager, security: Security, targetBuyingPower: number, minimumOrderMarginPortfolioPercentage: number, silenceNonErrorReasons?: boolean);
+      constructor(portfolio: SecurityPortfolioManager, security: Security, targetBuyingPower: number | IndicatorBase, minimumOrderMarginPortfolioPercentage: number | IndicatorBase, silenceNonErrorReasons?: boolean);
     }
     /**
      * Contains the information returned by `GetMaximumOrderQuantityForTargetBuyingPower`
@@ -109789,14 +110050,14 @@ declare global {
        * @param quantity Returns the maximum quantity for the order
        * @param reason The reason for which the maximum order quantity is zero
        */
-      constructor(quantity: number, reason?: string);
+      constructor(quantity: number | IndicatorBase, reason?: string);
       /**
        * Initializes a new instance of the `GetMaximumOrderQuantityResult` class
        * @param quantity Returns the maximum quantity for the order
        * @param reason The reason for which the maximum order quantity is zero
        * @param isError True if the zero order quantity is an error condition
        */
-      constructor(quantity: number, reason: string, isError?: boolean);
+      constructor(quantity: number | IndicatorBase, reason: string, isError?: boolean);
     }
     /**
      * Defines the parameters for `GetMinimumPriceVariation`
@@ -109815,7 +110076,7 @@ declare global {
        * @param security The security
        * @param referencePrice The reference price to be used for the calculation
        */
-      constructor(security: Security, referencePrice: number);
+      constructor(security: Security, referencePrice: number | IndicatorBase);
     }
     /**
      * Defines the parameters for `HasSufficientBuyingPowerForOrder`
@@ -109959,7 +110220,7 @@ declare global {
        * @param security The security to set leverage for
        * @param leverage The new leverage
        */
-      setLeverage(security: Security, leverage: number): void;
+      setLeverage(security: Security, leverage: number | IndicatorBase): void;
     }
     /**
      * Base interface intended for chain universe data to have some of their symbol properties accessible directly.
@@ -110148,33 +110409,33 @@ declare global {
       /**
        * Selects the contracts at the money. Alias for `AtTheMoney`
        */
-      atm(maxStrikeDistance?: number | null): TSelf;
+      atm(maxStrikeDistance?: number | IndicatorBase | null): TSelf;
       /**
        * Selects the contracts with strikes within the given distance of the underlying price, in units of it, zero only a strike
        * equal to the price; null, the default, the strikes on either side of the price, each within the percentage of it
        * given by `DefaultAtTheMoneyStrikeDistance`
        */
-      atTheMoney(maxStrikeDistance?: number | null): TSelf;
+      atTheMoney(maxStrikeDistance?: number | IndicatorBase | null): TSelf;
       /**
        * Selects an OTM call, an ITM call, an OTM put and an ITM put with the same expiry closest to the criteria given
        */
-      boxSpread(minDaysTillExpiry?: number, strikeSpread?: number): TSelf;
+      boxSpread(minDaysTillExpiry?: number, strikeSpread?: number | IndicatorBase): TSelf;
       /**
        * Selects an ITM, an ATM and an OTM call with the same expiry and equal strike distance closest to the criteria given
        */
-      callButterfly(minDaysTillExpiry?: number, strikeSpread?: number): TSelf;
+      callButterfly(minDaysTillExpiry?: number, strikeSpread?: number | IndicatorBase): TSelf;
       /**
        * Selects the 2 call contracts with the same strike and different expiries closest to the criteria given
        */
-      callCalendarSpread(strikeFromAtm?: number, minNearDaysTillExpiry?: number, minFarDaysTillExpiry?: number): TSelf;
+      callCalendarSpread(strikeFromAtm?: number | IndicatorBase, minNearDaysTillExpiry?: number, minFarDaysTillExpiry?: number): TSelf;
       /**
        * Selects 3 calls with the same expiry and different strikes closest to the criteria given
        */
-      callLadder(minDaysTillExpiry: number, higherStrikeFromAtm: number, middleStrikeFromAtm: number, lowerStrikeFromAtm: number): TSelf;
+      callLadder(minDaysTillExpiry: number, higherStrikeFromAtm: number | IndicatorBase, middleStrikeFromAtm: number | IndicatorBase, lowerStrikeFromAtm: number | IndicatorBase): TSelf;
       /**
        * Selects the 2 call contracts with the same expiry and different strikes closest to the criteria given
        */
-      callSpread(minDaysTillExpiry?: number, higherStrikeFromAtm?: number, lowerStrikeFromAtm?: number | null): TSelf;
+      callSpread(minDaysTillExpiry?: number, higherStrikeFromAtm?: number | IndicatorBase, lowerStrikeFromAtm?: number | IndicatorBase | null): TSelf;
       /**
        * Selects the call contracts
        */
@@ -110182,23 +110443,23 @@ declare global {
       /**
        * Selects a call and a put with the same expiry and strike closest to the criteria given
        */
-      conversion(minDaysTillExpiry?: number, strikeFromAtm?: number): TSelf;
+      conversion(minDaysTillExpiry?: number, strikeFromAtm?: number | IndicatorBase): TSelf;
       /**
        * Selects the contracts with delta in the given range. Alias for `Delta`
        */
-      d(min: number, max: number): TSelf;
+      d(min: number | IndicatorBase, max: number | IndicatorBase): TSelf;
       /**
        * Selects the contracts with delta in the given range
        */
-      delta(min: number, max: number): TSelf;
+      delta(min: number | IndicatorBase, max: number | IndicatorBase): TSelf;
       /**
        * Selects the contracts with gamma in the given range. Alias for `Gamma`
        */
-      g(min: number, max: number): TSelf;
+      g(min: number | IndicatorBase, max: number | IndicatorBase): TSelf;
       /**
        * Selects the contracts with gamma in the given range
        */
-      gamma(min: number, max: number): TSelf;
+      gamma(min: number | IndicatorBase, max: number | IndicatorBase): TSelf;
       /**
        * Selects the in the money contracts. Alias for `InTheMoney`
        */
@@ -110206,11 +110467,11 @@ declare global {
       /**
        * Selects the contracts with implied volatility in the given range. Alias for `ImpliedVolatility`
        */
-      iv(min: number, max: number): TSelf;
+      iv(min: number | IndicatorBase, max: number | IndicatorBase): TSelf;
       /**
        * Selects the contracts with implied volatility in the given range
        */
-      impliedVolatility(min: number, max: number): TSelf;
+      impliedVolatility(min: number | IndicatorBase, max: number | IndicatorBase): TSelf;
       /**
        * Selects the in the money contracts: calls below and puts above the underlying price
        */
@@ -110218,23 +110479,23 @@ declare global {
       /**
        * Selects an OTM call, an ATM call, an ATM put and an OTM put with the same expiry and equal strike distance closest to the criteria given
        */
-      ironButterfly(minDaysTillExpiry?: number, strikeSpread?: number): TSelf;
+      ironButterfly(minDaysTillExpiry?: number, strikeSpread?: number | IndicatorBase): TSelf;
       /**
        * Selects a far OTM call, a near OTM call, a near OTM put and a far OTM put with the same expiry closest to the criteria given
        */
-      ironCondor(minDaysTillExpiry?: number, nearStrikeSpread?: number, farStrikeSpread?: number): TSelf;
+      ironCondor(minDaysTillExpiry?: number, nearStrikeSpread?: number | IndicatorBase, farStrikeSpread?: number | IndicatorBase): TSelf;
       /**
        * Selects 2 calls and 2 puts with the same strike and 2 expiries closest to the criteria given
        */
-      jellyRoll(strikeFromAtm?: number, minNearDaysTillExpiry?: number, minFarDaysTillExpiry?: number): TSelf;
+      jellyRoll(strikeFromAtm?: number | IndicatorBase, minNearDaysTillExpiry?: number, minFarDaysTillExpiry?: number): TSelf;
       /**
        * Selects the single call contract with the closest match to the criteria given
        */
-      nakedCall(minDaysTillExpiry?: number, strikeFromAtm?: number): TSelf;
+      nakedCall(minDaysTillExpiry?: number, strikeFromAtm?: number | IndicatorBase): TSelf;
       /**
        * Selects the single put contract with the closest match to the criteria given
        */
-      nakedPut(minDaysTillExpiry?: number, strikeFromAtm?: number): TSelf;
+      nakedPut(minDaysTillExpiry?: number, strikeFromAtm?: number | IndicatorBase): TSelf;
       /**
        * Selects the out of the money contracts. Alias for `OutOfTheMoney`
        */
@@ -110246,23 +110507,23 @@ declare global {
       /**
        * Selects a call and a put with the same expiry and a lower put strike closest to the criteria given
        */
-      protectiveCollar(minDaysTillExpiry?: number, callStrikeFromAtm?: number, putStrikeFromAtm?: number): TSelf;
+      protectiveCollar(minDaysTillExpiry?: number, callStrikeFromAtm?: number | IndicatorBase, putStrikeFromAtm?: number | IndicatorBase): TSelf;
       /**
        * Selects an ITM, an ATM and an OTM put with the same expiry and equal strike distance closest to the criteria given
        */
-      putButterfly(minDaysTillExpiry?: number, strikeSpread?: number): TSelf;
+      putButterfly(minDaysTillExpiry?: number, strikeSpread?: number | IndicatorBase): TSelf;
       /**
        * Selects the 2 put contracts with the same strike and different expiries closest to the criteria given
        */
-      putCalendarSpread(strikeFromAtm?: number, minNearDaysTillExpiry?: number, minFarDaysTillExpiry?: number): TSelf;
+      putCalendarSpread(strikeFromAtm?: number | IndicatorBase, minNearDaysTillExpiry?: number, minFarDaysTillExpiry?: number): TSelf;
       /**
        * Selects 3 puts with the same expiry and different strikes closest to the criteria given
        */
-      putLadder(minDaysTillExpiry: number, higherStrikeFromAtm: number, middleStrikeFromAtm: number, lowerStrikeFromAtm: number): TSelf;
+      putLadder(minDaysTillExpiry: number, higherStrikeFromAtm: number | IndicatorBase, middleStrikeFromAtm: number | IndicatorBase, lowerStrikeFromAtm: number | IndicatorBase): TSelf;
       /**
        * Selects the 2 put contracts with the same expiry and different strikes closest to the criteria given
        */
-      putSpread(minDaysTillExpiry?: number, higherStrikeFromAtm?: number, lowerStrikeFromAtm?: number | null): TSelf;
+      putSpread(minDaysTillExpiry?: number, higherStrikeFromAtm?: number | IndicatorBase, lowerStrikeFromAtm?: number | IndicatorBase | null): TSelf;
       /**
        * Selects the put contracts
        */
@@ -110270,11 +110531,11 @@ declare global {
       /**
        * Selects the contracts with rho in the given range. Alias for `Rho`
        */
-      r(min: number, max: number): TSelf;
+      r(min: number | IndicatorBase, max: number | IndicatorBase): TSelf;
       /**
        * Selects the contracts with rho in the given range
        */
-      rho(min: number, max: number): TSelf;
+      rho(min: number | IndicatorBase, max: number | IndicatorBase): TSelf;
       /**
        * Selects the ATM call and the ATM put with the same expiry closest to the criteria given
        */
@@ -110282,7 +110543,7 @@ declare global {
       /**
        * Selects an OTM call and an OTM put with the same expiry closest to the criteria given
        */
-      strangle(minDaysTillExpiry?: number, callStrikeFromAtm?: number, putStrikeFromAtm?: number): TSelf;
+      strangle(minDaysTillExpiry?: number, callStrikeFromAtm?: number | IndicatorBase, putStrikeFromAtm?: number | IndicatorBase): TSelf;
       /**
        * Selects the contracts with strikes in the given range relative to the underlying price, in number of strikes
        */
@@ -110290,31 +110551,31 @@ declare global {
       /**
        * Selects the contracts with any of the given strike prices
        */
-      strikes(strikes: Iterable<number>): TSelf;
+      strikes(strikes: Iterable<number | IndicatorBase>): TSelf;
       /**
        * Selects the contracts with strikes above the given price, excluding it
        */
-      strikesAbove(price: number): TSelf;
+      strikesAbove(price: number | IndicatorBase): TSelf;
       /**
        * Selects the contracts with strikes below the given price, excluding it
        */
-      strikesBelow(price: number): TSelf;
+      strikesBelow(price: number | IndicatorBase): TSelf;
       /**
        * Selects the contracts with theta in the given range. Alias for `Theta`
        */
-      t(min: number, max: number): TSelf;
+      t(min: number | IndicatorBase, max: number | IndicatorBase): TSelf;
       /**
        * Selects the contracts with theta in the given range
        */
-      theta(min: number, max: number): TSelf;
+      theta(min: number | IndicatorBase, max: number | IndicatorBase): TSelf;
       /**
        * Selects the contracts with vega in the given range. Alias for `Vega`
        */
-      v(min: number, max: number): TSelf;
+      v(min: number | IndicatorBase, max: number | IndicatorBase): TSelf;
       /**
        * Selects the contracts with vega in the given range
        */
-      vega(min: number, max: number): TSelf;
+      vega(min: number | IndicatorBase, max: number | IndicatorBase): TSelf;
     }
     /**
      * Represents a type with a new `OrderEvent` event `EventHandler`.
@@ -110704,7 +110965,7 @@ declare global {
       /**
        * Supported index option tickers
        */
-      static readonly SupportedIndexOptionTickers: Enumerable<string>;
+      static readonly SupportedIndexOptionTickers: ManagedCollection<string>;
       /**
        * Returns the expiry date for the given index option ticker and last trading date
        * This is useful for IB brokerage
@@ -110756,7 +111017,7 @@ declare global {
        * https://www.cboe.com/tradable_products/sp_500/spx_options/specifications/
        * https://www.nasdaq.com/docs/2022/08/24/1926-Q22_NDX%20Fact%20Sheet_NAM_v3.pdf
        */
-      static minimumPriceVariationForPrice(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, referencePrice: number | null): number;
+      static minimumPriceVariationForPrice(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, referencePrice: number | IndicatorBase | null): number;
       /**
        * Creates an instance of index symbol properties
        * @param description Description of the Symbol
@@ -110765,7 +111026,7 @@ declare global {
        * @param pipSize Minimum price variation
        * @param lotSize Minimum order lot size
        */
-      constructor(description: string, quoteCurrency: string, contractMultiplier: number, pipSize: number, lotSize: number);
+      constructor(description: string, quoteCurrency: string, contractMultiplier: number | IndicatorBase, pipSize: number | IndicatorBase, lotSize: number | IndicatorBase);
       /**
        * Creates instance of index symbol properties
        */
@@ -110822,7 +111083,7 @@ declare global {
        * Initializes a new instance of the `InitialMargin` class
        * @param value The initial margin
        */
-      constructor(value: number);
+      constructor(value: number | IndicatorBase);
     }
     /**
      * Parameters for `GetInitialMarginRequirement`
@@ -110845,7 +111106,7 @@ declare global {
        * @param security The security
        * @param quantity The quantity
        */
-      constructor(security: Security, quantity: number);
+      constructor(security: Security, quantity: number | IndicatorBase);
     }
     /**
      * Defines the parameters for `GetInitialMarginRequiredForOrder`
@@ -111068,7 +111329,7 @@ declare global {
        * Initializes a new instance of the `MaintenanceMargin` class
        * @param value The maintenance margin
        */
-      constructor(value: number);
+      constructor(value: number | IndicatorBase);
     }
     /**
      * Parameters for `GetMaintenanceMargin`
@@ -111111,11 +111372,11 @@ declare global {
        * Creates a new instance of the `MaintenanceMarginParameters` class to compute the maintenance margin
        * required to support the specified quantity of holdings at current market prices
        */
-      static forQuantityAtCurrentPrice(security: Security, quantity: number): MaintenanceMarginParameters;
+      static forQuantityAtCurrentPrice(security: Security, quantity: number | IndicatorBase): MaintenanceMarginParameters;
       /**
        * Creates a new instance of `MaintenanceMarginParameters` for the security's underlying
        */
-      forUnderlying(quantity: number): MaintenanceMarginParameters;
+      forUnderlying(quantity: number | IndicatorBase): MaintenanceMarginParameters;
       /**
        * Initializes a new instance of the `MaintenanceMarginParameters` class
        * @param security The security
@@ -111123,7 +111384,7 @@ declare global {
        * @param holdingsCost The holdings cost
        * @param holdingsValue The holdings value
        */
-      constructor(security: Security, quantity: number, holdingsCost: number, holdingsValue: number);
+      constructor(security: Security, quantity: number | IndicatorBase, holdingsCost: number | IndicatorBase, holdingsValue: number | IndicatorBase);
     }
     /**
      * Provides access to a null implementation for `IMarginCallModel`
@@ -111157,7 +111418,7 @@ declare global {
        * @param totalPortfolioValue The algorithm's total portfolio value
        * @param totalUsedMargin The total used margin
        */
-      constructor(positionGroup: IPositionGroup, totalPortfolioValue: number, totalUsedMargin: number);
+      constructor(positionGroup: IPositionGroup, totalPortfolioValue: number | IndicatorBase, totalUsedMargin: number | IndicatorBase);
     }
     /**
      * Provides access to a null implementation for `IMarginInterestRateModel`
@@ -111436,7 +111697,7 @@ declare global {
       /**
        * Constructor initializes class with risk free rate constant
        */
-      constructor(riskFreeRate?: number);
+      constructor(riskFreeRate?: number | IndicatorBase);
     }
     /**
      * Class implements default underlying constant volatility estimator (`IQLUnderlyingVolatilityEstimator`.), that projects the underlying's own volatility
@@ -111500,7 +111761,7 @@ declare global {
        * @param requiredInTheMoneyPercent The percent in the money the option has to be to trigger the option assignment
        * @param priorExpiration For `American`, the time span prior to expiration where we will try to evaluate option assignment
        */
-      constructor(requiredInTheMoneyPercent?: number, priorExpiration?: TimeSpan | null);
+      constructor(requiredInTheMoneyPercent?: number | IndicatorBase, priorExpiration?: TimeSpan | null);
     }
     /**
      * An implementation of `IOptionChainProvider` that always returns an empty list of contracts
@@ -111580,13 +111841,13 @@ declare global {
        * @param underlyingRequirement The underlying future's associated margin requirement
        * @param positionSide The position side to trade, long by default. This is because short positions require higher margin requirements
        */
-      static getMarginRequirement(option: Option, underlyingRequirement: number, positionSide?: PositionSide): number;
+      static getMarginRequirement(option: Option, underlyingRequirement: number | IndicatorBase, positionSide?: PositionSide): number;
       /**
        * Creates an instance of FutureOptionMarginModel
        * @param requiredFreeBuyingPowerPercent The percentage used to determine the required unused buying power for the account.
        * @param futureOption Option Security containing a Future security as the underlying
        */
-      constructor(requiredFreeBuyingPowerPercent?: number, futureOption?: Option);
+      constructor(requiredFreeBuyingPowerPercent?: number | IndicatorBase, futureOption?: Option);
     }
     /**
      * The option assignment model emulates exercising of short option positions in the portfolio.
@@ -111795,25 +112056,25 @@ declare global {
        * Long option positions result in exercise while short option positions result in assignment. This function uses the term
        * exercise loosely to refer to both situations.
        */
-      getExerciseQuantity(exerciseOrderQuantity: number): number;
+      getExerciseQuantity(exerciseOrderQuantity: number | IndicatorBase): number;
       /**
        * Intrinsic value function of the option
        */
-      getIntrinsicValue(underlyingPrice: number): number;
+      getIntrinsicValue(underlyingPrice: number | IndicatorBase): number;
       /**
        * Option payoff function at expiration time
        * @param underlyingPrice The price of the underlying
        */
-      getPayOff(underlyingPrice: number): number;
+      getPayOff(underlyingPrice: number | IndicatorBase): number;
       /**
        * Checks if option is eligible for automatic exercise on expiration
        */
-      isAutoExercised(underlyingPrice: number): boolean;
+      isAutoExercised(underlyingPrice: number | IndicatorBase): boolean;
       /**
        * Option out of the money function
        * @param underlyingPrice The price of the underlying
        */
-      outOfTheMoneyAmount(underlyingPrice: number): number;
+      outOfTheMoneyAmount(underlyingPrice: number | IndicatorBase): number;
       /**
        * Sets the data normalization mode to be used by this security
        */
@@ -111934,7 +112195,7 @@ declare global {
        * @param quantity The quantity to assign
        * @param tag The order tag to use
        */
-      constructor(quantity: number, tag: string);
+      constructor(quantity: number | IndicatorBase, tag: string);
     }
     /**
      * Option specific caching support
@@ -112014,12 +112275,12 @@ declare global {
        * Sets the leverage for the applicable securities, i.e, options.
        * @param leverage The new leverage
        */
-      setLeverage(security: Security, leverage: number): void;
+      setLeverage(security: Security, leverage: number | IndicatorBase): void;
       /**
        * Initializes a new instance of the `OptionMarginModel`
        * @param requiredFreeBuyingPowerPercent The percentage used to determine the required unused buying power for the account.
        */
-      constructor(requiredFreeBuyingPowerPercent?: number);
+      constructor(requiredFreeBuyingPowerPercent?: number | IndicatorBase);
     }
     /**
      * Provides an implementation of `ISecurityPortfolioModel` for options that supports
@@ -112124,28 +112385,28 @@ declare global {
        * @param theoreticalPrice The theoretical price computed by the price model
        * @param greeks The sensitivities (greeks) computed by the price model
        */
-      constructor(theoreticalPrice: number, greeks: Greeks);
+      constructor(theoreticalPrice: number | IndicatorBase, greeks: Greeks);
       /**
        * Initializes a new instance of the `OptionPriceModelResult` class
        * @param theoreticalPrice The theoretical price computed by the price model
        * @param impliedVolatility The calculated implied volatility
        * @param greeks The sensitivities (greeks) computed by the price model
        */
-      constructor(theoreticalPrice: number, impliedVolatility: number, greeks: Greeks);
+      constructor(theoreticalPrice: number | IndicatorBase, impliedVolatility: number | IndicatorBase, greeks: Greeks);
       /**
        * Initializes a new instance of the `OptionPriceModelResult` class with lazy calculations of implied volatility and greeks
        * @param theoreticalPrice The theoretical price computed by the price model
        * @param impliedVolatility The calculated implied volatility
        * @param greeks The sensitivities (greeks) computed by the price model
        */
-      constructor(theoreticalPrice: number, impliedVolatility: () => number, greeks: () => Greeks);
+      constructor(theoreticalPrice: number | IndicatorBase, impliedVolatility: () => number | IndicatorBase, greeks: () => Greeks);
       /**
        * Initializes a new instance of the `OptionPriceModelResult` class with lazy calculations of implied volatility and greeks
        * @param theoreticalPrice The theoretical price computed by the price model
        * @param impliedVolatility The calculated implied volatility
        * @param greeks The sensitivities (greeks) computed by the price model
        */
-      constructor(theoreticalPrice: () => number, impliedVolatility: () => number, greeks: () => Greeks);
+      constructor(theoreticalPrice: () => number | IndicatorBase, impliedVolatility: () => number | IndicatorBase, greeks: () => Greeks);
     }
     /**
      * Static class contains definitions of major option pricing models that can be used in LEAN
@@ -112257,7 +112518,7 @@ declare global {
        * @param allowedOptionStyles List of option styles supported by the pricing model. It defaults to both American and European option styles
        * @returns New option price model instance of specific engine
        */
-      static create(priceEngineName: string, riskFree: number, allowedOptionStyles?: Iterable<OptionStyle>): IOptionPriceModel;
+      static create(priceEngineName: string, riskFree: number | IndicatorBase, allowedOptionStyles?: Iterable<OptionStyle>): IOptionPriceModel;
       /**
        * Pricing engine for European vanilla options using integral approach.
        * QuantLib reference: http://quantlib.org/reference/class_quant_lib_1_1_integral_engine.html
@@ -112284,7 +112545,7 @@ declare global {
        * @param expiration Option expiration date
        * @returns Option strategy specification
        */
-      static bearCallLadder(canonicalOption: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, lowerStrike: number, middleStrike: number, higherStrike: number, expiration: Date): OptionStrategy;
+      static bearCallLadder(canonicalOption: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, lowerStrike: number | IndicatorBase, middleStrike: number | IndicatorBase, higherStrike: number | IndicatorBase, expiration: Date): OptionStrategy;
       /**
        * Method creates new Bear Call Spread strategy, that consists of two calls with the same expiration but different strikes.
        * The strike price of the short call is below the strike of the long call. This is a credit spread.
@@ -112294,7 +112555,7 @@ declare global {
        * @param expiration Option expiration date
        * @returns Option strategy specification
        */
-      static bearCallSpread(canonicalOption: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, leg1Strike: number, leg2Strike: number, expiration: Date): OptionStrategy;
+      static bearCallSpread(canonicalOption: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, leg1Strike: number | IndicatorBase, leg2Strike: number | IndicatorBase, expiration: Date): OptionStrategy;
       /**
        * Method creates new Bear Put Ladder strategy, that consists of three puts with the same expiration but different strikes.
        * The strike price of the long put is above the strikes of the two short puts.
@@ -112305,7 +112566,7 @@ declare global {
        * @param expiration Option expiration date
        * @returns Option strategy specification
        */
-      static bearPutLadder(canonicalOption: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, higherStrike: number, middleStrike: number, lowerStrike: number, expiration: Date): OptionStrategy;
+      static bearPutLadder(canonicalOption: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, higherStrike: number | IndicatorBase, middleStrike: number | IndicatorBase, lowerStrike: number | IndicatorBase, expiration: Date): OptionStrategy;
       /**
        * Method creates new Bear Put Spread strategy, that consists of two puts with the same expiration but different strikes.
        * The strike price of the short put is below the strike of the long put. This is a debit spread.
@@ -112315,7 +112576,7 @@ declare global {
        * @param expiration Option expiration date
        * @returns Option strategy specification
        */
-      static bearPutSpread(canonicalOption: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, leg1Strike: number, leg2Strike: number, expiration: Date): OptionStrategy;
+      static bearPutSpread(canonicalOption: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, leg1Strike: number | IndicatorBase, leg2Strike: number | IndicatorBase, expiration: Date): OptionStrategy;
       /**
        * Creates a Box Spread strategy which consists of a long call and a short put (buy side) of the same strikes,
        * coupled with a short call and a long put (sell side) of higher but same strikes. All options have the same expiry.
@@ -112325,7 +112586,7 @@ declare global {
        * @param expiration Option expiration date
        * @returns Option strategy specification
        */
-      static boxSpread(canonicalOption: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, higherStrike: number, lowerStrike: number, expiration: Date): OptionStrategy;
+      static boxSpread(canonicalOption: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, higherStrike: number | IndicatorBase, lowerStrike: number | IndicatorBase, expiration: Date): OptionStrategy;
       /**
        * Method creates new Bull Call Ladder strategy, that consists of three calls with the same expiration but different strikes.
        * The strike price of the long call is below the strikes of the two short calls.
@@ -112336,7 +112597,7 @@ declare global {
        * @param expiration Option expiration date
        * @returns Option strategy specification
        */
-      static bullCallLadder(canonicalOption: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, lowerStrike: number, middleStrike: number, higherStrike: number, expiration: Date): OptionStrategy;
+      static bullCallLadder(canonicalOption: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, lowerStrike: number | IndicatorBase, middleStrike: number | IndicatorBase, higherStrike: number | IndicatorBase, expiration: Date): OptionStrategy;
       /**
        * Method creates new Bull Call Spread strategy, that consists of two calls with the same expiration but different strikes.
        * The strike price of the short call is higher than the strike of the long call. This is a debit spread.
@@ -112346,7 +112607,7 @@ declare global {
        * @param expiration Option expiration date
        * @returns Option strategy specification
        */
-      static bullCallSpread(canonicalOption: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, leg1Strike: number, leg2Strike: number, expiration: Date): OptionStrategy;
+      static bullCallSpread(canonicalOption: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, leg1Strike: number | IndicatorBase, leg2Strike: number | IndicatorBase, expiration: Date): OptionStrategy;
       /**
        * Method creates new Bull Put Ladder strategy, that consists of three puts with the same expiration but different strikes.
        * The strike price of the short put is above the strikes of the two long puts.
@@ -112357,7 +112618,7 @@ declare global {
        * @param expiration Option expiration date
        * @returns Option strategy specification
        */
-      static bullPutLadder(canonicalOption: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, higherStrike: number, middleStrike: number, lowerStrike: number, expiration: Date): OptionStrategy;
+      static bullPutLadder(canonicalOption: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, higherStrike: number | IndicatorBase, middleStrike: number | IndicatorBase, lowerStrike: number | IndicatorBase, expiration: Date): OptionStrategy;
       /**
        * Method creates new Bull Put Spread strategy, that consists of two puts with the same expiration but different strikes.
        * The strike price of the short put is above the strike of the long put. This is a credit spread.
@@ -112367,7 +112628,7 @@ declare global {
        * @param expiration Option expiration date
        * @returns Option strategy specification
        */
-      static bullPutSpread(canonicalOption: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, leg1Strike: number, leg2Strike: number, expiration: Date): OptionStrategy;
+      static bullPutSpread(canonicalOption: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, leg1Strike: number | IndicatorBase, leg2Strike: number | IndicatorBase, expiration: Date): OptionStrategy;
       /**
        * Creates a new Butterfly Call strategy that consists of two short calls at a middle strike,
        * and one long call each at a lower and upper strike.
@@ -112380,7 +112641,7 @@ declare global {
        * @param expiration Option expiration date
        * @returns Option strategy specification
        */
-      static butterflyCall(canonicalOption: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, higherStrike: number, middleStrike: number, lowerStrike: number, expiration: Date): OptionStrategy;
+      static butterflyCall(canonicalOption: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, higherStrike: number | IndicatorBase, middleStrike: number | IndicatorBase, lowerStrike: number | IndicatorBase, expiration: Date): OptionStrategy;
       /**
        * Creates a new Butterfly Put strategy that consists of two short puts at a middle strike,
        * and one long put each at a lower and upper strike.
@@ -112393,7 +112654,7 @@ declare global {
        * @param expiration Option expiration date
        * @returns Option strategy specification
        */
-      static butterflyPut(canonicalOption: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, higherStrike: number, middleStrike: number, lowerStrike: number, expiration: Date): OptionStrategy;
+      static butterflyPut(canonicalOption: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, higherStrike: number | IndicatorBase, middleStrike: number | IndicatorBase, lowerStrike: number | IndicatorBase, expiration: Date): OptionStrategy;
       /**
        * Method creates new Long Call Backspread strategy, that consists of two calls with the same expiration but different strikes.
        * It involves selling the lower strike call, while buying twice the number of the higher strike call.
@@ -112403,7 +112664,7 @@ declare global {
        * @param expiration Option expiration date
        * @returns Option strategy specification
        */
-      static callBackspread(canonicalOption: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, lowerStrike: number, higherStrike: number, expiration: Date): OptionStrategy;
+      static callBackspread(canonicalOption: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, lowerStrike: number | IndicatorBase, higherStrike: number | IndicatorBase, expiration: Date): OptionStrategy;
       /**
        * Method creates new Call Butterfly strategy, that consists of two short calls at a middle strike, and one long call each at a lower and upper strike.
        * The upper and lower strikes must both be equidistant from the middle strike.
@@ -112414,7 +112675,7 @@ declare global {
        * @param expiration Option expiration date
        * @returns Option strategy specification
        */
-      static callButterfly(canonicalOption: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, higherStrike: number, middleStrike: number, lowerStrike: number, expiration: Date): OptionStrategy;
+      static callButterfly(canonicalOption: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, higherStrike: number | IndicatorBase, middleStrike: number | IndicatorBase, lowerStrike: number | IndicatorBase, expiration: Date): OptionStrategy;
       /**
        * Creates new Call Calendar Spread strategy which consists of a short and a long call
        * with the same strikes but with the long call having a further expiration date.
@@ -112424,7 +112685,7 @@ declare global {
        * @param farExpiration Far expiration date for the long option
        * @returns Option strategy specification
        */
-      static callCalendarSpread(canonicalOption: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, strike: number, nearExpiration: Date, farExpiration: Date): OptionStrategy;
+      static callCalendarSpread(canonicalOption: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, strike: number | IndicatorBase, nearExpiration: Date, farExpiration: Date): OptionStrategy;
       /**
        * Creates a Conversion strategy that consists of buying 1 put contract, 1 lot of the underlying and selling 1 call contract.
        * Put and call must have the same expiration date, underlying (multiplier), and strike price.
@@ -112433,7 +112694,7 @@ declare global {
        * @param expiration Option expiration date
        * @returns Option strategy specification
        */
-      static conversion(canonicalOption: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, strike: number, expiration: Date): OptionStrategy;
+      static conversion(canonicalOption: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, strike: number | IndicatorBase, expiration: Date): OptionStrategy;
       /**
        * Creates a Covered Call strategy that consists of selling one call contract and buying 1 lot of the underlying.
        * @param canonicalOption Option symbol
@@ -112441,7 +112702,7 @@ declare global {
        * @param expiration The expiration date for the call option contract
        * @returns Option strategy specification
        */
-      static coveredCall(canonicalOption: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, strike: number, expiration: Date): OptionStrategy;
+      static coveredCall(canonicalOption: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, strike: number | IndicatorBase, expiration: Date): OptionStrategy;
       /**
        * Creates a Covered Put strategy that consists of selling 1 put contract and 1 lot of the underlying.
        * @param canonicalOption Option symbol
@@ -112449,7 +112710,7 @@ declare global {
        * @param expiration The expiration date for the put option contract
        * @returns Option strategy specification
        */
-      static coveredPut(canonicalOption: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, strike: number, expiration: Date): OptionStrategy;
+      static coveredPut(canonicalOption: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, strike: number | IndicatorBase, expiration: Date): OptionStrategy;
       /**
        * Creates a new Iron Butterfly strategy which consists of a short ATM call, a short ATM put, a long OTM call, and a long OTM put.
        * all with the same expiration date and with increasing strike prices in the mentioned order.
@@ -112460,7 +112721,7 @@ declare global {
        * @param expiration Expiration date for all the options
        * @returns Option strategy specification
        */
-      static ironButterfly(canonicalOption: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, otmPutStrike: number, atmStrike: number, otmCallStrike: number, expiration: Date): OptionStrategy;
+      static ironButterfly(canonicalOption: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, otmPutStrike: number | IndicatorBase, atmStrike: number | IndicatorBase, otmCallStrike: number | IndicatorBase, expiration: Date): OptionStrategy;
       /**
        * Creates a new Iron Condor strategy which consists of a long put, a short put, a short call and a long call,
        * all with the same expiration date and with increasing strike prices in the mentioned order.
@@ -112472,7 +112733,7 @@ declare global {
        * @param expiration Expiration date for all the options
        * @returns Option strategy specification
        */
-      static ironCondor(canonicalOption: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, longPutStrike: number, shortPutStrike: number, shortCallStrike: number, longCallStrike: number, expiration: Date): OptionStrategy;
+      static ironCondor(canonicalOption: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, longPutStrike: number | IndicatorBase, shortPutStrike: number | IndicatorBase, shortCallStrike: number | IndicatorBase, longCallStrike: number | IndicatorBase, expiration: Date): OptionStrategy;
       /**
        * Creates new Jelly Roll strategy which combines a long call calendar spread and a short put calendar spread
        * with the same strikes and the same pair of expiration dates.
@@ -112482,7 +112743,7 @@ declare global {
        * @param farExpiration Far expiration date for the long call and the short put
        * @returns Option strategy specification
        */
-      static jellyRoll(canonicalOption: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, strike: number, nearExpiration: Date, farExpiration: Date): OptionStrategy;
+      static jellyRoll(canonicalOption: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, strike: number | IndicatorBase, nearExpiration: Date, farExpiration: Date): OptionStrategy;
       /**
        * Creates a Naked Call strategy that consists of selling 1 call contract.
        * @param canonicalOption Option symbol
@@ -112490,7 +112751,7 @@ declare global {
        * @param expiration The expiration date for the call option contract
        * @returns Option strategy specification
        */
-      static nakedCall(canonicalOption: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, strike: number, expiration: Date): OptionStrategy;
+      static nakedCall(canonicalOption: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, strike: number | IndicatorBase, expiration: Date): OptionStrategy;
       /**
        * Creates a Naked Put strategy that consists of selling 1 put contract.
        * @param canonicalOption Option symbol
@@ -112498,7 +112759,7 @@ declare global {
        * @param expiration The expiration date for the put option contract
        * @returns Option strategy specification
        */
-      static nakedPut(canonicalOption: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, strike: number, expiration: Date): OptionStrategy;
+      static nakedPut(canonicalOption: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, strike: number | IndicatorBase, expiration: Date): OptionStrategy;
       /**
        * Creates a Protective Call strategy that consists of buying one call contract and selling 1 lot of the underlying.
        * @param canonicalOption Option symbol
@@ -112506,7 +112767,7 @@ declare global {
        * @param expiration The expiration date for the call option contract
        * @returns Option strategy specification
        */
-      static protectiveCall(canonicalOption: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, strike: number, expiration: Date): OptionStrategy;
+      static protectiveCall(canonicalOption: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, strike: number | IndicatorBase, expiration: Date): OptionStrategy;
       /**
        * Creates a Protective Collar strategy that consists of buying 1 put contract and 1 lot of the underlying.
        * @param canonicalOption Option symbol
@@ -112515,7 +112776,7 @@ declare global {
        * @param expiration Option expiration date
        * @returns Option strategy specification
        */
-      static protectiveCollar(canonicalOption: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, callStrike: number, putStrike: number, expiration: Date): OptionStrategy;
+      static protectiveCollar(canonicalOption: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, callStrike: number | IndicatorBase, putStrike: number | IndicatorBase, expiration: Date): OptionStrategy;
       /**
        * Creates a Protective Put strategy that consists of buying 1 put contract and 1 lot of the underlying.
        * @param canonicalOption Option symbol
@@ -112523,7 +112784,7 @@ declare global {
        * @param expiration The expiration date for the put option contract
        * @returns Option strategy specification
        */
-      static protectivePut(canonicalOption: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, strike: number, expiration: Date): OptionStrategy;
+      static protectivePut(canonicalOption: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, strike: number | IndicatorBase, expiration: Date): OptionStrategy;
       /**
        * Method creates new Long Put Backspread strategy, that consists of two puts with the same expiration but different strikes.
        * It involves selling the higher strike put, while buying twice the number of the lower strike put.
@@ -112533,7 +112794,7 @@ declare global {
        * @param expiration Option expiration date
        * @returns Option strategy specification
        */
-      static putBackspread(canonicalOption: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, higherStrike: number, lowerStrike: number, expiration: Date): OptionStrategy;
+      static putBackspread(canonicalOption: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, higherStrike: number | IndicatorBase, lowerStrike: number | IndicatorBase, expiration: Date): OptionStrategy;
       /**
        * Method creates new Put Butterfly strategy, that consists of two short puts at a middle strike, and one long put each at a lower and upper strike.
        * The upper and lower strikes must both be equidistant from the middle strike.
@@ -112544,7 +112805,7 @@ declare global {
        * @param expiration Option expiration date
        * @returns Option strategy specification
        */
-      static putButterfly(canonicalOption: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, higherStrike: number, middleStrike: number, lowerStrike: number, expiration: Date): OptionStrategy;
+      static putButterfly(canonicalOption: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, higherStrike: number | IndicatorBase, middleStrike: number | IndicatorBase, lowerStrike: number | IndicatorBase, expiration: Date): OptionStrategy;
       /**
        * Creates new Put Calendar Spread strategy which consists of a short and a long put
        * with the same strikes but with the long put having a further expiration date.
@@ -112554,7 +112815,7 @@ declare global {
        * @param farExpiration Far expiration date for the long option
        * @returns Option strategy specification
        */
-      static putCalendarSpread(canonicalOption: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, strike: number, nearExpiration: Date, farExpiration: Date): OptionStrategy;
+      static putCalendarSpread(canonicalOption: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, strike: number | IndicatorBase, nearExpiration: Date, farExpiration: Date): OptionStrategy;
       /**
        * Creates a Reverse Conversion strategy that consists of buying 1 put contract and 1 lot of the underlying.
        * @param canonicalOption Option symbol
@@ -112562,7 +112823,7 @@ declare global {
        * @param expiration Option expiration date
        * @returns Option strategy specification
        */
-      static reverseConversion(canonicalOption: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, strike: number, expiration: Date): OptionStrategy;
+      static reverseConversion(canonicalOption: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, strike: number | IndicatorBase, expiration: Date): OptionStrategy;
       /**
        * Creates a Short Box Spread strategy which consists of a long call and a short put (buy side) of the same strikes,
        * coupled with a short call and a long put (sell side) of lower but same strikes. All options have the same expiry.
@@ -112572,7 +112833,7 @@ declare global {
        * @param expiration Option expiration date
        * @returns Option strategy specification
        */
-      static shortBoxSpread(canonicalOption: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, higherStrike: number, lowerStrike: number, expiration: Date): OptionStrategy;
+      static shortBoxSpread(canonicalOption: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, higherStrike: number | IndicatorBase, lowerStrike: number | IndicatorBase, expiration: Date): OptionStrategy;
       /**
        * Creates a new Butterfly Call strategy that consists of two long calls at a middle strike,
        * and one short call each at a lower and upper strike.
@@ -112584,7 +112845,7 @@ declare global {
        * @param expiration Option expiration date
        * @returns Option strategy specification
        */
-      static shortButterflyCall(canonicalOption: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, higherStrike: number, middleStrike: number, lowerStrike: number, expiration: Date): OptionStrategy;
+      static shortButterflyCall(canonicalOption: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, higherStrike: number | IndicatorBase, middleStrike: number | IndicatorBase, lowerStrike: number | IndicatorBase, expiration: Date): OptionStrategy;
       /**
        * Creates a new Butterfly Put strategy that consists of two long puts at a middle strike,
        * and one short put each at a lower and upper strike.
@@ -112596,7 +112857,7 @@ declare global {
        * @param expiration Option expiration date
        * @returns Option strategy specification
        */
-      static shortButterflyPut(canonicalOption: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, higherStrike: number, middleStrike: number, lowerStrike: number, expiration: Date): OptionStrategy;
+      static shortButterflyPut(canonicalOption: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, higherStrike: number | IndicatorBase, middleStrike: number | IndicatorBase, lowerStrike: number | IndicatorBase, expiration: Date): OptionStrategy;
       /**
        * Method creates new Short Call Backspread strategy, that consists of two calls with the same expiration but different strikes.
        * It involves buying the lower strike call, while shorting twice the number of the higher strike call.
@@ -112605,7 +112866,7 @@ declare global {
        * @param higherStrike The strike price of the short call
        * @param expiration Option expiration date
        */
-      static shortCallBackspread(canonicalOption: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, lowerStrike: number, higherStrike: number, expiration: Date): OptionStrategy;
+      static shortCallBackspread(canonicalOption: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, lowerStrike: number | IndicatorBase, higherStrike: number | IndicatorBase, expiration: Date): OptionStrategy;
       /**
        * Creates new Short Call Calendar Spread strategy which consists of a short and a long call
        * with the same strikes but with the short call having a further expiration date.
@@ -112615,7 +112876,7 @@ declare global {
        * @param farExpiration Far expiration date for the short option
        * @returns Option strategy specification
        */
-      static shortCallCalendarSpread(canonicalOption: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, strike: number, nearExpiration: Date, farExpiration: Date): OptionStrategy;
+      static shortCallCalendarSpread(canonicalOption: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, strike: number | IndicatorBase, nearExpiration: Date, farExpiration: Date): OptionStrategy;
       /**
        * Creates a new Short Iron Butterfly strategy which consists of a long ATM call, a long ATM put, a short OTM call, and a short OTM put,
        * all with the same expiration date and with increasing strike prices in the mentioned order.
@@ -112628,7 +112889,7 @@ declare global {
        * @param expiration Expiration date for all the options
        * @returns Option strategy specification
        */
-      static shortIronButterfly(canonicalOption: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, otmPutStrike: number, atmStrike: number, otmCallStrike: number, expiration: Date): OptionStrategy;
+      static shortIronButterfly(canonicalOption: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, otmPutStrike: number | IndicatorBase, atmStrike: number | IndicatorBase, otmCallStrike: number | IndicatorBase, expiration: Date): OptionStrategy;
       /**
        * Creates a new Short Iron Condor strategy which consists of a short put, a long put, a long call and a short call,
        * all with the same expiration date and with increasing strike prices in the mentioned order.
@@ -112640,7 +112901,7 @@ declare global {
        * @param expiration Expiration date for all the options
        * @returns Option strategy specification
        */
-      static shortIronCondor(canonicalOption: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, shortPutStrike: number, longPutStrike: number, longCallStrike: number, shortCallStrike: number, expiration: Date): OptionStrategy;
+      static shortIronCondor(canonicalOption: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, shortPutStrike: number | IndicatorBase, longPutStrike: number | IndicatorBase, longCallStrike: number | IndicatorBase, shortCallStrike: number | IndicatorBase, expiration: Date): OptionStrategy;
       /**
        * Creates new Short Jelly Roll strategy which combines a long call calendar spread and a short put calendar spread
        * with the same strikes and the same pair of expiration dates.
@@ -112650,7 +112911,7 @@ declare global {
        * @param farExpiration Far expiration date for the long call and the short put
        * @returns Option strategy specification
        */
-      static shortJellyRoll(canonicalOption: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, strike: number, nearExpiration: Date, farExpiration: Date): OptionStrategy;
+      static shortJellyRoll(canonicalOption: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, strike: number | IndicatorBase, nearExpiration: Date, farExpiration: Date): OptionStrategy;
       /**
        * Method creates new Short Put Backspread strategy, that consists of two puts with the same expiration but different strikes.
        * It involves buying the higher strike put, while selling twice the number of the lower strike put.
@@ -112660,7 +112921,7 @@ declare global {
        * @param expiration Option expiration date
        * @returns Option strategy specification
        */
-      static shortPutBackspread(canonicalOption: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, higherStrike: number, lowerStrike: number, expiration: Date): OptionStrategy;
+      static shortPutBackspread(canonicalOption: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, higherStrike: number | IndicatorBase, lowerStrike: number | IndicatorBase, expiration: Date): OptionStrategy;
       /**
        * Creates new Short Put Calendar Spread strategy which consists of a short and a long put
        * with the same strikes but with the short put having a further expiration date.
@@ -112670,7 +112931,7 @@ declare global {
        * @param farExpiration Far expiration date for the short option
        * @returns Option strategy specification
        */
-      static shortPutCalendarSpread(canonicalOption: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, strike: number, nearExpiration: Date, farExpiration: Date): OptionStrategy;
+      static shortPutCalendarSpread(canonicalOption: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, strike: number | IndicatorBase, nearExpiration: Date, farExpiration: Date): OptionStrategy;
       /**
        * Creates a Short Straddle strategy that consists of selling a call and a put, both with the same strike price and expiration.
        * @param canonicalOption Option symbol
@@ -112678,7 +112939,7 @@ declare global {
        * @param expiration The expiration date for the option contracts
        * @returns Option strategy specification
        */
-      static shortStraddle(canonicalOption: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, strike: number, expiration: Date): OptionStrategy;
+      static shortStraddle(canonicalOption: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, strike: number | IndicatorBase, expiration: Date): OptionStrategy;
       /**
        * Creates a Short Strangle strategy that consists of selling a call and a put, with the same expiration date and
        * the call strike being above the put strike.
@@ -112688,7 +112949,7 @@ declare global {
        * @param expiration Option expiration date
        * @returns Option strategy specification
        */
-      static shortStrangle(canonicalOption: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, callLegStrike: number, putLegStrike: number, expiration: Date): OptionStrategy;
+      static shortStrangle(canonicalOption: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, callLegStrike: number | IndicatorBase, putLegStrike: number | IndicatorBase, expiration: Date): OptionStrategy;
       /**
        * Method creates new Straddle strategy, that is a combination of buying a call and buying a put, both with the same strike price and expiration.
        * @param canonicalOption Option symbol
@@ -112696,7 +112957,7 @@ declare global {
        * @param expiration Option expiration date
        * @returns Option strategy specification
        */
-      static straddle(canonicalOption: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, strike: number, expiration: Date): OptionStrategy;
+      static straddle(canonicalOption: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, strike: number | IndicatorBase, expiration: Date): OptionStrategy;
       /**
        * Method creates new Strangle strategy, that consists of buying a call option and a put option with the same expiration date
        * The strike price of the call is above the strike of the put.
@@ -112706,7 +112967,7 @@ declare global {
        * @param expiration Option expiration date
        * @returns Option strategy specification
        */
-      static strangle(canonicalOption: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, callLegStrike: number, putLegStrike: number, expiration: Date): OptionStrategy;
+      static strangle(canonicalOption: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, callLegStrike: number | IndicatorBase, putLegStrike: number | IndicatorBase, expiration: Date): OptionStrategy;
     }
     /**
      * Option strategy specification class. Describes option strategy and its parameters for trading.
@@ -112776,14 +113037,14 @@ declare global {
       /**
        * Creates a new instance of `OptionLegData` from the specified parameters
        */
-      static create(quantity: number, symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, orderPrice?: number | null): OptionStrategy_OptionLegData;
+      static create(quantity: number, symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, orderPrice?: number | IndicatorBase | null): OptionStrategy_OptionLegData;
       /**
        * Creates a new instance
        * @param symbol The symbol
        * @param quantity The quantity
        * @param limitPrice Associated limit price if any
        */
-      static create(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, quantity: number, limitPrice?: number | null): Leg;
+      static create(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, quantity: number, limitPrice?: number | IndicatorBase | null): Leg;
       /**
        * Returns a string that represents the option leg
        */
@@ -112797,18 +113058,18 @@ declare global {
       /**
        * Creates a new instance of `UnderlyingLegData` for the specified `quantity` of underlying shares.
        */
-      static create(quantity: number, symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, orderPrice?: number | null): OptionStrategy_UnderlyingLegData;
+      static create(quantity: number, symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, orderPrice?: number | IndicatorBase | null): OptionStrategy_UnderlyingLegData;
       /**
        * Creates a new instance of `UnderlyingLegData` for the specified `quantity` of underlying shares.
        */
-      static create(quantity: number, orderPrice?: number | null): OptionStrategy_UnderlyingLegData;
+      static create(quantity: number, orderPrice?: number | IndicatorBase | null): OptionStrategy_UnderlyingLegData;
       /**
        * Creates a new instance
        * @param symbol The symbol
        * @param quantity The quantity
        * @param limitPrice Associated limit price if any
        */
-      static create(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, quantity: number, limitPrice?: number | null): Leg;
+      static create(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, quantity: number, limitPrice?: number | IndicatorBase | null): Leg;
       /**
        * Returns a string that represents the underlying leg.
        */
@@ -112916,7 +113177,7 @@ declare global {
       /**
        * Creates an instance of the `OptionSymbolProperties` class
        */
-      constructor(description: string, quoteCurrency: string, contractMultiplier: number, pipSize: number, lotSize: number);
+      constructor(description: string, quoteCurrency: string, contractMultiplier: number | IndicatorBase, pipSize: number | IndicatorBase, lotSize: number | IndicatorBase);
       /**
        * Creates an instance of the `OptionSymbolProperties` class from `SymbolProperties` class
        */
@@ -112930,7 +113191,7 @@ declare global {
        * List of option styles supported by the pricing model.
        * By default, both American and European option styles are supported.
        */
-      readonly allowedOptionStyles: Enumerable<OptionStyle>;
+      readonly allowedOptionStyles: ManagedCollection<OptionStyle>;
       /**
        * When enabled, approximates Greeks if corresponding pricing model didn't calculate exact numbers.
        * The default value is true.
@@ -113018,7 +113279,7 @@ declare global {
        * Initializes a new instance of the `AbsoluteRiskOptionPositionCollectionEnumerator` class
        * @param marketPriceProvider Function providing the current market price for a provided symbol
        */
-      constructor(marketPriceProvider: (arg0: QCSymbol) => number);
+      constructor(marketPriceProvider: (arg0: QCSymbol) => number | IndicatorBase);
     }
     /**
      * Provides an implementation of `IOptionStrategyLegPredicateReferenceValue` that represents a constant value.
@@ -113309,7 +113570,7 @@ declare global {
        * Creates a new `OptionPositionCollection` from the specified `holdings`,
        * filtering based on the `underlying`
        */
-      static create(underlying: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, contractMultiplier: number, holdings: Iterable<SecurityHolding>): OptionPositionCollection;
+      static create(underlying: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, contractMultiplier: number | IndicatorBase, holdings: Iterable<SecurityHolding>): OptionPositionCollection;
       /**
        * Returns the set of `OptionPosition` with the specified `expiration`
        */
@@ -113325,7 +113586,7 @@ declare global {
       /**
        * Returns the set of `OptionPosition` with the specified `strike`
        */
-      forStrike(strike: number): Enumerable<OptionPosition>;
+      forStrike(strike: number | IndicatorBase): Enumerable<OptionPosition>;
       /**
        * Returns the set of `OptionPosition` with the specified `symbols`
        */
@@ -113337,7 +113598,7 @@ declare global {
       /**
        * Creates a new `OptionPositionCollection` from the specified enumerable of `positions`
        */
-      static fromPositions(positions: Iterable<IPosition>, contractMultiplier: number): OptionPositionCollection;
+      static fromPositions(positions: Iterable<IPosition>, contractMultiplier: number | IndicatorBase): OptionPositionCollection;
       /**
        * Returns an enumerator that iterates through the collection.
        * @returns An enumerator that can be used to iterate through the collection.
@@ -113369,7 +113630,7 @@ declare global {
        * Slices this collection, returning a new collection containing only
        * positions matching the specified `comparison` and `strike`
        */
-      slice(comparison: BinaryComparison, strike: number, includeUnderlying?: boolean): OptionPositionCollection;
+      slice(comparison: BinaryComparison, strike: number | IndicatorBase, includeUnderlying?: boolean): OptionPositionCollection;
       /**
        * Slices this collection, returning a new collection containing only
        * positions matching the specified `comparison` and `expiration`
@@ -114270,7 +114531,7 @@ declare global {
        * Constructs OptionFilterUniverse
        * Used for testing only
        */
-      constructor(option: Option, allData: Iterable<OptionUniverse>, underlying: BaseData, underlyingScaleFactor?: number);
+      constructor(option: Option, allData: Iterable<OptionUniverse>, underlying: BaseData, underlyingScaleFactor?: number | IndicatorBase);
     }
     interface OptionFilterUniverse extends Iterable<OptionUniverse> { toArray(): OptionUniverse[]; }
     /**
@@ -114323,7 +114584,7 @@ declare global {
        * @param value The initial margin
        * @param premium The premium of the option/option strategy
        */
-      constructor(value: number, premium: number);
+      constructor(value: number | IndicatorBase, premium: number | IndicatorBase);
     }
     /**
      * Provides extension methods for the `IOrderProvider` interface
@@ -114362,7 +114623,7 @@ declare global {
        * @param security The security to set leverage to
        * @param leverage The new leverage
        */
-      setLeverage(security: Security, leverage: number): void;
+      setLeverage(security: Security, leverage: number | IndicatorBase): void;
       /**
        * Initializes a new instance of the `PatternDayTradingMarginModel`
        */
@@ -114372,7 +114633,7 @@ declare global {
        * @param closedMarketLeverage Leverage used outside regular market hours
        * @param openMarketLeverage Leverage used during regular market hours
        */
-      constructor(closedMarketLeverage: number, openMarketLeverage: number);
+      constructor(closedMarketLeverage: number | IndicatorBase, openMarketLeverage: number | IndicatorBase);
     }
     /**
      * Provides an implementation of `IPositionGroupResolver` that invokes multiple wrapped implementations
@@ -114471,7 +114732,7 @@ declare global {
       /**
        * Creates a new `GetMaximumLotsResult` for the specified quantity and no message.
        */
-      result(quantity: number): GetMaximumLotsResult;
+      result(quantity: number | IndicatorBase): GetMaximumLotsResult;
       /**
        * Creates a new `GetMaximumLotsResult` with zero quantity and no message.
        */
@@ -114488,7 +114749,7 @@ declare global {
        * @param minimumOrderMarginPortfolioPercentage Configurable minimum order margin portfolio percentage to ignore orders with unrealistically small sizes
        * @param silenceNonErrorReasons True will not return `Reason` set for non error situations, this is for performance
        */
-      constructor(portfolio: SecurityPortfolioManager, positionGroup: IPositionGroup, deltaBuyingPower: number, minimumOrderMarginPortfolioPercentage: number, silenceNonErrorReasons?: boolean);
+      constructor(portfolio: SecurityPortfolioManager, positionGroup: IPositionGroup, deltaBuyingPower: number | IndicatorBase, minimumOrderMarginPortfolioPercentage: number | IndicatorBase, silenceNonErrorReasons?: boolean);
     }
     /**
      * Defines the parameters for `GetMaximumLotsForTargetBuyingPower`
@@ -114524,7 +114785,7 @@ declare global {
       /**
        * Creates a new `GetMaximumLotsResult` for the specified quantity and no message.
        */
-      result(quantity: number): GetMaximumLotsResult;
+      result(quantity: number | IndicatorBase): GetMaximumLotsResult;
       /**
        * Creates a new `GetMaximumLotsResult` with zero quantity and no message.
        */
@@ -114541,7 +114802,7 @@ declare global {
        * @param minimumOrderMarginPortfolioPercentage Configurable minimum order margin portfolio percentage to ignore orders with unrealistically small sizes
        * @param silenceNonErrorReasons True will not return `Reason` set for non error situations, this is for performance
        */
-      constructor(portfolio: SecurityPortfolioManager, positionGroup: IPositionGroup, targetBuyingPower: number, minimumOrderMarginPortfolioPercentage: number, silenceNonErrorReasons?: boolean);
+      constructor(portfolio: SecurityPortfolioManager, positionGroup: IPositionGroup, targetBuyingPower: number | IndicatorBase, minimumOrderMarginPortfolioPercentage: number | IndicatorBase, silenceNonErrorReasons?: boolean);
     }
     /**
      * Result type for `GetMaximumLotsForDeltaBuyingPower`
@@ -114566,14 +114827,14 @@ declare global {
        * @param numberOfLots Returns the maximum number of lots of the position group that can be ordered
        * @param reason The reason for which the maximum order quantity is zero
        */
-      constructor(numberOfLots: number, reason?: string);
+      constructor(numberOfLots: number | IndicatorBase, reason?: string);
       /**
        * Initializes a new instance of the `GetMaximumOrderQuantityResult` class
        * @param numberOfLots Returns the maximum number of lots of the position group that can be ordered
        * @param reason The reason for which the maximum order quantity is zero
        * @param isError True if the zero order quantity is an error condition
        */
-      constructor(numberOfLots: number, reason: string, isError?: boolean);
+      constructor(numberOfLots: number | IndicatorBase, reason: string, isError?: boolean);
     }
     /**
      * Defines the parameters for `HasSufficientBuyingPowerForOrder`
@@ -114632,7 +114893,7 @@ declare global {
     /**
      * Defines a group of positions allowing for more efficient use of portfolio margin
      */
-    interface IPositionGroup extends Enumerable<IPosition> {
+    interface IPositionGroup extends ManagedCollection<IPosition> {
       /**
        * Gets the buying power model defining how margin works in this group
        */
@@ -114847,7 +115108,7 @@ declare global {
       /**
        * Helper method to create the portfolio state snapshot
        */
-      static create(portfolioManager: SecurityPortfolioManager, utcNow: Date, currentPortfolioValue: number): PortfolioState;
+      static create(portfolioManager: SecurityPortfolioManager, utcNow: Date, currentPortfolioValue: number | IndicatorBase): PortfolioState;
       constructor();
     }
     /**
@@ -114878,14 +115139,14 @@ declare global {
        * @param quantity The quantity
        * @param unitQuantity The position's unit quantity within its group
        */
-      constructor(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, quantity: number, unitQuantity: number);
+      constructor(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, quantity: number | IndicatorBase, unitQuantity: number | IndicatorBase);
       /**
        * Initializes a new instance of the `Position` class using the security's lot size
        * as its unit quantity. If quantity is null, then the security's holdings quantity is used.
        * @param security The security
        * @param quantity The quantity, if null, the security's holdings quantity is used
        */
-      constructor(security: Security, quantity?: number | null);
+      constructor(security: Security, quantity?: number | IndicatorBase | null);
     }
     /**
      * Provides a collection type for `IPosition` aimed at providing indexing for
@@ -114956,7 +115217,7 @@ declare global {
        * @param quantityToDeduct The quantity to deduct
        * @returns A new position with the same properties but quantity reduced by the specified amount
        */
-      static deduct(position: IPosition, quantityToDeduct: number): IPosition;
+      static deduct(position: IPosition, quantityToDeduct: number | IndicatorBase): IPosition;
       /**
        * Gets the quantity a group would have if the given position were part of it.
        * @param position The position
@@ -114969,7 +115230,7 @@ declare global {
        * @param numberOfLots The number of lots for the new position
        * @returns A new position with the specified number of lots
        */
-      static withLots(position: IPosition, numberOfLots: number): IPosition;
+      static withLots(position: IPosition, numberOfLots: number | IndicatorBase): IPosition;
     }
     /**
      * Provides a default implementation of `IPositionGroup`
@@ -115023,21 +115284,21 @@ declare global {
        * @param quantity The group quantity, which must be the ratio of quantity to unit quantity of each position
        * @param positions The positions comprising this group
        */
-      constructor(buyingPowerModel: IPositionGroupBuyingPowerModel, quantity: number, ...positions: IPosition[]);
+      constructor(buyingPowerModel: IPositionGroupBuyingPowerModel, quantity: number | IndicatorBase, ...positions: IPosition[]);
       /**
        * Initializes a new instance of the `PositionGroup` class
        * @param key The deterministic key for this group
        * @param quantity The group quantity, which must be the ratio of quantity to unit quantity of each position
        * @param positions The positions comprising this group
        */
-      constructor(key: PositionGroupKey, quantity: number, ...positions: IPosition[]);
+      constructor(key: PositionGroupKey, quantity: number | IndicatorBase, ...positions: IPosition[]);
       /**
        * Initializes a new instance of the `PositionGroup` class
        * @param key The deterministic key for this group
        * @param quantity The group quantity, which must be the ratio of quantity to unit quantity of each position
        * @param positions The positions comprising this group
        */
-      constructor(key: PositionGroupKey, quantity: number, positions: ManagedDictionary<QCSymbol, IPosition> | Map<QCSymbol, IPosition>);
+      constructor(key: PositionGroupKey, quantity: number | IndicatorBase, positions: ManagedDictionary<QCSymbol, IPosition> | Map<QCSymbol, IPosition>);
     }
     interface PositionGroup extends Iterable<IPosition> { toArray(): IPosition[]; }
     /**
@@ -115052,7 +115313,7 @@ declare global {
        * Initializes a new instance of the `PositionGroupBuyingPower` class
        * @param buyingPower The buying power
        */
-      constructor(buyingPower: number);
+      constructor(buyingPower: number | IndicatorBase);
     }
     /**
      * Provides a base class for implementations of `IPositionGroupBuyingPowerModel`
@@ -115138,7 +115399,7 @@ declare global {
        * @param finalMargin Output the final margin allocated for the position group
        * @returns The size of the order to get safely to our target
        */
-      getPositionGroupOrderQuantity(portfolio: SecurityPortfolioManager, currentPositionGroup: IPositionGroup, currentUsedMargin: number, targetFinalMargin: number, groupUnit: IPositionGroup, unitMargin: number, finalMargin: number | null): [number, number | null];
+      getPositionGroupOrderQuantity(portfolio: SecurityPortfolioManager, currentPositionGroup: IPositionGroup, currentUsedMargin: number | IndicatorBase, targetFinalMargin: number | IndicatorBase, groupUnit: IPositionGroup, unitMargin: number | IndicatorBase, finalMargin: number | IndicatorBase | null): [number, number | null];
       /**
        * Computes the amount of buying power reserved by the provided position group
        */
@@ -115164,7 +115425,7 @@ declare global {
        * return an instance of `HasSufficientBuyingPowerForOrderResult` with IsSufficient=false if it
        * fails.
        */
-      protected passesPositionGroupSpecificBuyingPowerForOrderChecks(parameters: HasSufficientPositionGroupBuyingPowerForOrderParameters, availableBuyingPower: number): HasSufficientBuyingPowerForOrderResult;
+      protected passesPositionGroupSpecificBuyingPowerForOrderChecks(parameters: HasSufficientPositionGroupBuyingPowerForOrderParameters, availableBuyingPower: number | IndicatorBase): HasSufficientBuyingPowerForOrderResult;
       /**
        * Helper function to convert a `CashAmount` to the account currency
        */
@@ -115174,7 +115435,7 @@ declare global {
        * This function was split out to support derived types using the same error message as well as removing the added noise of the check
        * and message creation.
        */
-      protected static unableToConverge(currentMarginDifference: number, lastMarginDifference: number, groupUnit: IPositionGroup, portfolio: SecurityPortfolioManager, positionGroupQuantity: number, targetMargin: number, currentMargin: number, absUnitMargin: number, error: any | null): [boolean, any | null];
+      protected static unableToConverge(currentMarginDifference: number | IndicatorBase, lastMarginDifference: number | IndicatorBase, groupUnit: IPositionGroup, portfolio: SecurityPortfolioManager, positionGroupQuantity: number | IndicatorBase, targetMargin: number | IndicatorBase, currentMargin: number | IndicatorBase, absUnitMargin: number | IndicatorBase, error: any | null): [boolean, any | null];
     }
     /**
      * Provides methods aimed at reducing the noise introduced from having result/parameter types for each method.
@@ -115250,11 +115511,11 @@ declare global {
       /**
        * Gets the position groups' keys in this collection
        */
-      readonly keys: Enumerable<PositionGroupKey>;
+      readonly keys: ManagedCollection<PositionGroupKey>;
       /**
        * Gets the position groups in this collection
        */
-      readonly values: Enumerable<IPositionGroup>;
+      readonly values: ManagedCollection<IPositionGroup>;
       /**
        * Creates a new `PositionGroupCollection` that contains all of the position groups
        * in this collection in addition to the specified `group`. If a group with the
@@ -115289,13 +115550,13 @@ declare global {
        * @param groups The groups if any were found, otherwise null
        * @returns True if groups were found for the specified symbol, otherwise false
        */
-      tryGetGroups(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, groups: Iterable<IPositionGroup> | null): [boolean, Enumerable<IPositionGroup> | null];
+      tryGetGroups(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, groups: Iterable<IPositionGroup> | null): [boolean, ManagedCollection<IPositionGroup> | null];
       /**
        * Initializes a new instance of the `PositionGroupCollection` class
        * @param groups The position groups keyed by their group key
        * @param groupsBySymbol The position groups keyed by the symbol of each position
        */
-      constructor(groups: ManagedDictionary<PositionGroupKey, IPositionGroup> | Map<PositionGroupKey, IPositionGroup>, groupsBySymbol: ManagedDictionary<QCSymbol, Enumerable<IPositionGroup>> | Map<QCSymbol, Enumerable<IPositionGroup>>);
+      constructor(groups: ManagedDictionary<PositionGroupKey, IPositionGroup> | Map<PositionGroupKey, IPositionGroup>, groupsBySymbol: ManagedDictionary<QCSymbol, ManagedCollection<IPositionGroup>> | Map<QCSymbol, ManagedCollection<IPositionGroup>>);
       /**
        * Initializes a new instance of the `PositionGroupCollection` class
        * @param groups The position groups
@@ -115349,7 +115610,7 @@ declare global {
        * @param positionMananger The position manager to use to resolve positions
        * @returns A position group with the same position ratios as the template but with the specified group quantity
        */
-      static withQuantity(template: IPositionGroup, groupQuantity: number, positionMananger: SecurityPositionGroupModel): IPositionGroup;
+      static withQuantity(template: IPositionGroup, groupQuantity: number | IndicatorBase, positionMananger: SecurityPositionGroupModel): IPositionGroup;
     }
     /**
      * Defines parameters for `GetInitialMarginRequiredForOrder`
@@ -115502,7 +115763,7 @@ declare global {
        * Initializes a new instance of the `ReservedBuyingPowerForPosition` class
        * @param reservedBuyingPowerForPosition The reserved buying power for the security's holdings
        */
-      constructor(reservedBuyingPowerForPosition: number);
+      constructor(reservedBuyingPowerForPosition: number | IndicatorBase);
     }
     /**
      * Defines the parameters for `GetReservedBuyingPowerForPosition`
@@ -115536,11 +115797,11 @@ declare global {
       /**
        * Gets the position changes being contemplated
        */
-      readonly contemplatedChanges: Enumerable<IPosition>;
+      readonly contemplatedChanges: ManagedCollection<IPosition>;
       /**
        * Gets the newly resolved groups resulting from applying the contemplated changes to the impacted groups
        */
-      readonly contemplatedGroups: Enumerable<IPositionGroup>;
+      readonly contemplatedGroups: ManagedCollection<IPositionGroup>;
       /**
        * Gets the current reserved buying power for the impacted groups
        */
@@ -115552,7 +115813,7 @@ declare global {
       /**
        * Gets the impacted groups used as the basis for these reserved buying power numbers
        */
-      readonly impactedGroups: Enumerable<IPositionGroup>;
+      readonly impactedGroups: ManagedCollection<IPositionGroup>;
       /**
        * Initializes a new instance of the `ReservedBuyingPowerImpact` class
        * @param current The current reserved buying power for impacted groups
@@ -115561,7 +115822,7 @@ declare global {
        * @param contemplatedChanges The position changes being contemplated
        * @param contemplatedGroups The groups resulting from applying the contemplated changes
        */
-      constructor(current: number, contemplated: number, impactedGroups: Iterable<IPositionGroup>, contemplatedChanges: Iterable<IPosition>, contemplatedGroups: Iterable<IPositionGroup>);
+      constructor(current: number | IndicatorBase, contemplated: number | IndicatorBase, impactedGroups: Iterable<IPositionGroup>, contemplatedChanges: Iterable<IPosition>, contemplatedGroups: Iterable<IPositionGroup>);
     }
     /**
      * Parameters for the `GetReservedBuyingPowerImpact`
@@ -115632,7 +115893,7 @@ declare global {
       /**
        * Additionally check initial margin requirements if the algorithm only has default position groups
        */
-      protected passesPositionGroupSpecificBuyingPowerForOrderChecks(parameters: HasSufficientPositionGroupBuyingPowerForOrderParameters, availableBuyingPower: number): HasSufficientBuyingPowerForOrderResult;
+      protected passesPositionGroupSpecificBuyingPowerForOrderChecks(parameters: HasSufficientPositionGroupBuyingPowerForOrderParameters, availableBuyingPower: number | IndicatorBase): HasSufficientBuyingPowerForOrderResult;
       constructor();
     }
     /**
@@ -115778,7 +116039,7 @@ declare global {
        * @param holdingsQuantity The current holdings quantity
        * @param openOrdersQuantity The currently open orders' quantity for the security
        */
-      constructor(holdingsQuantity: number, openOrdersQuantity: number);
+      constructor(holdingsQuantity: number | IndicatorBase, openOrdersQuantity: number | IndicatorBase);
     }
     /**
      * Provides an implementation of `IRegisteredSecurityDataTypesProvider` that permits the
@@ -115855,7 +116116,7 @@ declare global {
        * Initializes a new instance of the `ReservedBuyingPowerForPosition` class
        * @param reservedBuyingPowerForPosition The reserved buying power for the security's holdings
        */
-      constructor(reservedBuyingPowerForPosition: number);
+      constructor(reservedBuyingPowerForPosition: number | IndicatorBase);
     }
     /**
      * Defines the parameters for `GetReservedBuyingPowerForPosition`
@@ -115870,7 +116131,7 @@ declare global {
        * @param reservedBuyingPower The reserved buying power in units of the account currency
        * @returns The reserved buying power
        */
-      resultInAccountCurrency(reservedBuyingPower: number): ReservedBuyingPowerForPosition;
+      resultInAccountCurrency(reservedBuyingPower: number | IndicatorBase): ReservedBuyingPowerForPosition;
       /**
        * Initializes a new instance of the `ReservedBuyingPowerForPositionParameters` class
        * @param security The security
@@ -116197,7 +116458,7 @@ declare global {
        * Set the leverage parameter for this security
        * @param leverage Leverage for this asset
        */
-      setLeverage(leverage: number): void;
+      setLeverage(leverage: number | IndicatorBase): void;
       /**
        * Sets the `LocalTimeKeeper` to be used for this `Security`.
        * This is the source of this instance's time.
@@ -116792,7 +117053,7 @@ declare global {
        * In some markets and assets, like CME futures, there are tradable dates (market open) which
        * should not be considered for expiration rules due to banks being closed
        */
-      readonly bankHolidays: Enumerable<Date>;
+      readonly bankHolidays: ManagedCollection<Date>;
       /**
        * Gets the early closes for this exchange
        */
@@ -116800,7 +117061,7 @@ declare global {
       /**
        * Gets the holidays for the exchange
        */
-      readonly holidays: Enumerable<Date>;
+      readonly holidays: ManagedCollection<Date>;
       /**
        * Checks whether the market is always open or not
        */
@@ -117055,27 +117316,27 @@ declare global {
       /**
        * Adds a new dividend payment to the running total dividend in units of the account's currency.
        */
-      addNewDividend(dividend: number): void;
+      addNewDividend(dividend: number | IndicatorBase): void;
       /**
        * Adds a fee to the running total of total fees in units of the account's currency.
        */
-      addNewFee(newFee: number): void;
+      addNewFee(newFee: number | IndicatorBase): void;
       /**
        * Adds a profit record to the running total of profit in units of the account's currency.
        * @param profitLoss The cash change in portfolio from closing a position
        */
-      addNewProfit(profitLoss: number): void;
+      addNewProfit(profitLoss: number | IndicatorBase): void;
       /**
        * Adds a new sale value to the running total trading volume in units of the account's currency.
        */
-      addNewSale(saleValue: number): void;
+      addNewSale(saleValue: number | IndicatorBase): void;
       /**
        * Gets the total value of the specified `quantity` of shares of this security
        * in the account currency
        * @param quantity The quantity of shares
        * @returns The value of the quantity of shares in the account currency
        */
-      getQuantityValue(quantity: number): ConvertibleCashAmount;
+      getQuantityValue(quantity: number | IndicatorBase): ConvertibleCashAmount;
       /**
        * Gets the total value of the specified `quantity` of shares of this security
        * in the account currency
@@ -117083,20 +117344,24 @@ declare global {
        * @param price The current price
        * @returns The value of the quantity of shares in the account currency
        */
-      getQuantityValue(quantity: number, price: number): ConvertibleCashAmount;
+      getQuantityValue(quantity: number | IndicatorBase, price: number | IndicatorBase): ConvertibleCashAmount;
       /**
        * Event invocator for the `QuantityChanged` event
        */
-      protected onQuantityChanged(previousAveragePrice: number, previousQuantity: number): void;
+      protected onQuantityChanged(previousAveragePrice: number | IndicatorBase, previousQuantity: number | IndicatorBase): void;
       /**
        * Set the quantity of holdings and their average price after processing a portfolio fill.
        */
-      setHoldings(averagePrice: number, quantity: number): void;
+      setHoldings(averagePrice: number | IndicatorBase, quantity: number): void;
+      /**
+       * Set the quantity of holdings and their average price after processing a portfolio fill.
+       */
+      setHoldings(averagePrice: number | IndicatorBase, quantity: number | IndicatorBase): void;
       /**
        * Set the last trade profit for this security from a Portfolio.ProcessFill call in units of the account's currency.
        * @param lastTradeProfit Value of the last trade profit
        */
-      setLastTradeProfit(lastTradeProfit: number): void;
+      setLastTradeProfit(lastTradeProfit: number | IndicatorBase): void;
       /**
        * Writes out the properties of this instance to string
        */
@@ -117105,12 +117370,12 @@ declare global {
        * Profit if we closed the holdings right now including the approximate fees in units of the account's currency.
        * Does not use the transaction model for market fills but should.
        */
-      totalCloseProfit(includeFees?: boolean, exitPrice?: number | null, entryPrice?: number | null, quantity?: number | null): number;
+      totalCloseProfit(includeFees?: boolean, exitPrice?: number | IndicatorBase | null, entryPrice?: number | IndicatorBase | null, quantity?: number | IndicatorBase | null): number;
       /**
        * Update local copy of closing price value.
        * @param closingPrice Price of the underlying asset to be used for calculating market price / portfolio value
        */
-      updateMarketPrice(closingPrice: number): void;
+      updateMarketPrice(closingPrice: number | IndicatorBase): void;
       /**
        * Create a new holding class instance setting the initial properties to $0.
        * @param security The security being held
@@ -117138,7 +117403,7 @@ declare global {
        * @param previousAveragePrice The security's previous average holdings price
        * @param previousQuantity The security's previous holdings quantity
        */
-      constructor(security: Security, previousAveragePrice: number, previousQuantity: number);
+      constructor(security: Security, previousAveragePrice: number | IndicatorBase, previousQuantity: number | IndicatorBase);
     }
     /**
      * Provides static access to the `Null` security initializer
@@ -117170,11 +117435,11 @@ declare global {
        * List of the symbol-keys in the collection of securities.
        * Excludes non active or delisted securities
        */
-      readonly keys: Enumerable<QCSymbol>;
+      readonly keys: ManagedCollection<QCSymbol>;
       /**
        * Get a list of the complete security objects for this collection, including non active or delisted securities
        */
-      readonly total: Enumerable<Security>;
+      readonly total: ManagedCollection<Security>;
       /**
        * Gets the most recent time this manager was updated
        */
@@ -117183,7 +117448,7 @@ declare global {
        * Get a list of the security objects for this collection.
        * Excludes non active or delisted securities
        */
-      readonly values: Enumerable<Security>;
+      readonly values: ManagedCollection<Security>;
       /**
        * Event fired when a security is added or removed from this collection
        */
@@ -117246,13 +117511,13 @@ declare global {
        * Following the obsoletion of Security.Subscriptions,
        * both overloads will be merged removing `SubscriptionDataConfig` arguments
        */
-      createSecurity(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, subscriptionDataConfig: SubscriptionDataConfig, leverage?: number, addToSymbolCache?: boolean, underlying?: Security): Security;
+      createSecurity(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, subscriptionDataConfig: SubscriptionDataConfig, leverage?: number | IndicatorBase, addToSymbolCache?: boolean, underlying?: Security): Security;
       /**
        * Creates a new security
        * Following the obsoletion of Security.Subscriptions,
        * both overloads will be merged removing `SubscriptionDataConfig` arguments
        */
-      createSecurity(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, subscriptionDataConfigList: Iterable<SubscriptionDataConfig>, leverage?: number, addToSymbolCache?: boolean, underlying?: Security): Security;
+      createSecurity(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, subscriptionDataConfigList: Iterable<SubscriptionDataConfig>, leverage?: number | IndicatorBase, addToSymbolCache?: boolean, underlying?: Security): Security;
       /**
        * Gets all the items in the dictionary
        * @returns All the items in the dictionary
@@ -117327,13 +117592,13 @@ declare global {
        * @param maintenanceMarginRequirement The percentage of the holding's absolute cost that must be held in free cash in order to avoid a margin call
        * @param requiredFreeBuyingPowerPercent The percentage used to determine the required unused buying power for the account.
        */
-      constructor(initialMarginRequirement: number, maintenanceMarginRequirement: number, requiredFreeBuyingPowerPercent: number);
+      constructor(initialMarginRequirement: number | IndicatorBase, maintenanceMarginRequirement: number | IndicatorBase, requiredFreeBuyingPowerPercent: number | IndicatorBase);
       /**
        * Initializes a new instance of the `SecurityMarginModel`
        * @param leverage The leverage
        * @param requiredFreeBuyingPowerPercent The percentage used to determine the required unused buying power for the account.
        */
-      constructor(leverage: number, requiredFreeBuyingPowerPercent?: number);
+      constructor(leverage: number | IndicatorBase, requiredFreeBuyingPowerPercent?: number | IndicatorBase);
     }
     /**
      * Portfolio manager class groups popular properties and makes them accessible through one interface.
@@ -117375,7 +117640,7 @@ declare global {
        * Symbol keys collection of the underlying assets in the portfolio.
        * IDictionary implementation calling the underlying securities key symbols
        */
-      readonly keys: Enumerable<QCSymbol>;
+      readonly keys: ManagedCollection<QCSymbol>;
       /**
        * Gets or sets the `MarginCallModel` for the portfolio. This
        * is used to execute margin call orders.
@@ -117464,7 +117729,7 @@ declare global {
        * Collection of securities objects in the portfolio.
        * IDictionary implementation calling the underlying securities values collection
        */
-      readonly values: Enumerable<SecurityHolding>;
+      readonly values: ManagedCollection<SecurityHolding>;
       /**
        * Add a new securities string-security to the portfolio.
        * This method is not implemented and using it will throw an exception
@@ -117484,7 +117749,7 @@ declare global {
        * @param transactionProfitLoss Profit Loss.
        * @param isWin Whether the transaction is a win. For options exercise, this might not depend only on the profit/loss value
        */
-      addTransactionRecord(time: Date, transactionProfitLoss: number, isWin: boolean): void;
+      addTransactionRecord(time: Date, transactionProfitLoss: number | IndicatorBase, isWin: boolean): void;
       /**
        * Applies a dividend to the portfolio
        * @param dividend The dividend to be applied
@@ -117552,7 +117817,7 @@ declare global {
        * `MarginRemaining`
        * @param totalPortfolioValue The total portfolio value `TotalPortfolioValue`
        */
-      getMarginRemaining(totalPortfolioValue: number): number;
+      getMarginRemaining(totalPortfolioValue: number | IndicatorBase): number;
       /**
        * Gets the margin available for trading a specific symbol in a specific direction.
        * @param symbol The symbol to compute margin remaining for
@@ -117611,19 +117876,19 @@ declare global {
        * @param accountCurrency The account currency cash symbol to set
        * @param startingCash The account currency starting cash to set
        */
-      setAccountCurrency(accountCurrency: string, startingCash?: number | null): void;
+      setAccountCurrency(accountCurrency: string, startingCash?: number | IndicatorBase | null): void;
       /**
        * Set the account currency cash this algorithm is to manage.
        * @param cash Decimal cash value of portfolio
        */
-      setCash(cash: number): void;
+      setCash(cash: number | IndicatorBase): void;
       /**
        * Set the cash for the specified symbol
        * @param symbol The cash symbol to set
        * @param cash Decimal cash value of portfolio
        * @param conversionRate The current conversion rate for the
        */
-      setCash(symbol: string, cash: number, conversionRate: number): void;
+      setCash(symbol: string, cash: number | IndicatorBase, conversionRate: number | IndicatorBase): void;
       /**
        * Sets the margin call model
        * @param marginCallModel Model that represents a portfolio's model to execute margin call orders.
@@ -117730,13 +117995,13 @@ declare global {
        * Following the obsoletion of Security.Subscriptions,
        * both overloads will be merged removing `SubscriptionDataConfig` arguments
        */
-      createSecurity(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, subscriptionDataConfig: SubscriptionDataConfig, leverage?: number, addToSymbolCache?: boolean, underlying?: Security, seedSecurity?: boolean): Security;
+      createSecurity(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, subscriptionDataConfig: SubscriptionDataConfig, leverage?: number | IndicatorBase, addToSymbolCache?: boolean, underlying?: Security, seedSecurity?: boolean): Security;
       /**
        * Creates a new security
        * Following the obsoletion of Security.Subscriptions,
        * both overloads will be merged removing `SubscriptionDataConfig` arguments
        */
-      createSecurity(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, subscriptionDataConfigList: Iterable<SubscriptionDataConfig>, leverage?: number, addToSymbolCache?: boolean, underlying?: Security, seedSecurity?: boolean): Security;
+      createSecurity(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, subscriptionDataConfigList: Iterable<SubscriptionDataConfig>, leverage?: number | IndicatorBase, addToSymbolCache?: boolean, underlying?: Security, seedSecurity?: boolean): Security;
       /**
        * Set live mode state of the algorithm
        * @param isLiveMode True, live mode is enabled
@@ -117816,7 +118081,7 @@ declare global {
        * @param transactionProfitLoss Profit Loss.
        * @param isWin Whether the transaction is a win. For options exercise, this might not depend only on the profit/loss value
        */
-      addTransactionRecord(time: Date, transactionProfitLoss: number, isWin: boolean): void;
+      addTransactionRecord(time: Date, transactionProfitLoss: number | IndicatorBase, isWin: boolean): void;
       /**
        * Cancels all open orders for all symbols
        * @returns List containing the cancelled order tickets
@@ -118088,7 +118353,7 @@ declare global {
       /**
        * Creates an instance of the `SymbolProperties` class
        */
-      constructor(description: string, quoteCurrency: string, contractMultiplier: number, minimumPriceVariation: number, lotSize: number, marketTicker: string, minimumOrderSize?: number | null, priceMagnifier?: number, strikeMultiplier?: number);
+      constructor(description: string, quoteCurrency: string, contractMultiplier: number | IndicatorBase, minimumPriceVariation: number | IndicatorBase, lotSize: number | IndicatorBase, marketTicker: string, minimumOrderSize?: number | IndicatorBase | null, priceMagnifier?: number | IndicatorBase, strikeMultiplier?: number | IndicatorBase);
     }
     /**
      * Provides access to specific properties for various symbols
@@ -118248,7 +118513,7 @@ declare global {
       /**
        * Creates a new instance of the `UnsettledCashAmount` class
        */
-      constructor(settlementTimeUtc: Date, currency: string, amount: number);
+      constructor(settlementTimeUtc: Date, currency: string, amount: number | IndicatorBase);
     }
     /**
      * Represents a base model that computes the volatility of a security
@@ -118416,7 +118681,7 @@ declare global {
       /**
        * Gets the set of invalid symbol characters
        */
-      static readonly InvalidSymbolCharacters: Enumerable<string>;
+      static readonly InvalidSymbolCharacters: ManagedCollection<string>;
       /**
        * Gets an instance of `SecurityIdentifier` that is explicitly no symbol
        */
@@ -118547,7 +118812,7 @@ declare global {
        * @param optionStyle The option style, American or European
        * @returns A new `SecurityIdentifier` representing the specified option security
        */
-      static generateOption(expiry: Date, underlying: SecurityIdentifier, market: string, strike: number, optionRight: OptionRight, optionStyle: OptionStyle): SecurityIdentifier;
+      static generateOption(expiry: Date, underlying: SecurityIdentifier, market: string, strike: number | IndicatorBase, optionRight: OptionRight, optionStyle: OptionStyle): SecurityIdentifier;
       /**
        * Generates a new `SecurityIdentifier` for an option
        * @param expiry The date the option expires
@@ -118559,7 +118824,7 @@ declare global {
        * @param optionStyle The option style, American or European
        * @returns A new `SecurityIdentifier` representing the specified option security
        */
-      static generateOption(expiry: Date, underlying: SecurityIdentifier, targetOption: string, market: string, strike: number, optionRight: OptionRight, optionStyle: OptionStyle): SecurityIdentifier;
+      static generateOption(expiry: Date, underlying: SecurityIdentifier, targetOption: string, market: string, strike: number | IndicatorBase, optionRight: OptionRight, optionStyle: OptionStyle): SecurityIdentifier;
       /**
        * Serves as a hash function for a particular type.
        * @returns A hash code for the current `Object`.
@@ -118653,7 +118918,7 @@ declare global {
        * @param time Time of the chart point
        * @param value Value of the chart point
        */
-      addPoint(time: Date | ISeriesPoint, value: number | Iterable<number>): void;
+      addPoint(time: Date | ISeriesPoint, value: number | IndicatorBase | Iterable<number | IndicatorBase>): void;
       /**
        * Add a new point to this series
        * @param point The data point to add
@@ -118664,7 +118929,7 @@ declare global {
        * @param time The time of the data point
        * @param values The values of the data point
        */
-      addPoint(time: Date, values: Iterable<number>): void;
+      addPoint(time: Date, values: Iterable<number | IndicatorBase>): void;
       /**
        * Return a new instance clone of this object
        */
@@ -118743,7 +119008,7 @@ declare global {
       /**
        * Linear interpolation used for sampling
        */
-      protected static interpolate(x0: number, y0: number | null, x1: number, y1: number | null, xTarget: number, step: number): number | null;
+      protected static interpolate(x0: number | IndicatorBase, y0: number | IndicatorBase | null, x1: number | IndicatorBase, y1: number | IndicatorBase | null, xTarget: number | IndicatorBase, step: number | IndicatorBase): number | null;
       /**
        * Samples the given series
        * @param series The series to be sampled
@@ -118857,7 +119122,7 @@ declare global {
        * @param riskFreeInterestRateModel The risk free interest rate model to use
        * @param tradingDaysPerYear The number of trading days per year
        */
-      constructor(trades: Iterable<Trade>, profitLoss: ManagedDictionary<Date, number> | Map<Date, number>, equity: ManagedDictionary<Date, number> | Map<Date, number>, portfolioTurnover: ManagedDictionary<Date, number> | Map<Date, number>, listPerformance: Iterable<number>, listBenchmark: Iterable<number>, startingCapital: number, winningTransactions: number, losingTransactions: number, riskFreeInterestRateModel: IRiskFreeInterestRateModel, tradingDaysPerYear: number);
+      constructor(trades: Iterable<Trade>, profitLoss: ManagedDictionary<Date, number> | Map<Date, number>, equity: ManagedDictionary<Date, number> | Map<Date, number>, portfolioTurnover: ManagedDictionary<Date, number> | Map<Date, number>, listPerformance: Iterable<number>, listBenchmark: Iterable<number>, startingCapital: number | IndicatorBase, winningTransactions: number, losingTransactions: number, riskFreeInterestRateModel: IRiskFreeInterestRateModel, tradingDaysPerYear: number);
       /**
        * Initializes a new instance of the `AlgorithmPerformance` class
        */
@@ -118887,7 +119152,7 @@ declare global {
        * @param drawdown The maximum drawdown as a positive percentage.
        * @param recoveryTime The maximum number of days it took to recover from a drawdown.
        */
-      constructor(drawdown: number, recoveryTime: number);
+      constructor(drawdown: number | IndicatorBase, recoveryTime: number);
     }
     /**
      * The method used to group order fills into trades
@@ -119177,7 +119442,7 @@ declare global {
        * @param winCount The number of wins, including ITM options with profitLoss less than 0. If this and `lossCount` are null, they will be calculated from `profitLoss`
        * @param lossCount The number of losses
        */
-      constructor(profitLoss: ManagedDictionary<Date, number> | Map<Date, number>, equity: ManagedDictionary<Date, number> | Map<Date, number>, portfolioTurnover: ManagedDictionary<Date, number> | Map<Date, number>, listPerformance: Iterable<number>, listBenchmark: Iterable<number>, startingCapital: number, riskFreeInterestRateModel: IRiskFreeInterestRateModel, tradingDaysPerYear: number, winCount?: number | null, lossCount?: number | null);
+      constructor(profitLoss: ManagedDictionary<Date, number> | Map<Date, number>, equity: ManagedDictionary<Date, number> | Map<Date, number>, portfolioTurnover: ManagedDictionary<Date, number> | Map<Date, number>, listPerformance: Iterable<number>, listBenchmark: Iterable<number>, startingCapital: number | IndicatorBase, riskFreeInterestRateModel: IRiskFreeInterestRateModel, tradingDaysPerYear: number, winCount?: number | null, lossCount?: number | null);
       /**
        * Initializes a new instance of the `PortfolioStatistics` class
        */
@@ -119241,7 +119506,7 @@ declare global {
        * @param years Years trading
        * @returns Decimal fraction for annual compounding performance
        */
-      static compoundingAnnualPerformance(startingCapital: number, finalCapital: number, years: number): number;
+      static compoundingAnnualPerformance(startingCapital: number | IndicatorBase, finalCapital: number | IndicatorBase, years: number | IndicatorBase): number;
       /**
        * Calculate the drawdown between a high and current value
        * @param current Current value
@@ -119249,7 +119514,7 @@ declare global {
        * @param roundingDecimals Digits to round the result to
        * @returns Drawdown percentage
        */
-      static drawdownPercent(current: number, high: number, roundingDecimals?: number): number;
+      static drawdownPercent(current: number | IndicatorBase, high: number | IndicatorBase, roundingDecimals?: number): number;
       /**
        * Calculates the observed sharpe ratio
        * @param listPerformance The performance samples to use
@@ -119274,6 +119539,15 @@ declare global {
        * @returns Value for sharpe ratio
        */
       static sharpeRatio(averagePerformance: number, standardDeviation: number, riskFreeRate: number): number;
+      /**
+       * Sharpe ratio with respect to risk free rate: measures excess of return per unit of risk.
+       * With risk defined as the algorithm's volatility
+       * @param averagePerformance Average daily performance
+       * @param standardDeviation Standard deviation of the daily performance
+       * @param riskFreeRate The risk free rate
+       * @returns Value for sharpe ratio
+       */
+      static sharpeRatio(averagePerformance: number | IndicatorBase, standardDeviation: number | IndicatorBase, riskFreeRate: number | IndicatorBase): number;
       /**
        * Sharpe ratio with respect to risk free rate: measures excess of return per unit of risk.
        * With risk defined as the algorithm's volatility
@@ -119334,7 +119608,7 @@ declare global {
        * @param tradingDaysPerYear The number of trading days per year
        * @returns Returns a `StatisticsResults` object
        */
-      static generate(trades: Iterable<Trade>, profitLoss: ManagedDictionary<Date, number> | Map<Date, number>, pointsEquity: Iterable<ISeriesPoint>, pointsPerformance: Iterable<ISeriesPoint>, pointsBenchmark: Iterable<ISeriesPoint>, pointsPortfolioTurnover: Iterable<ISeriesPoint>, startingCapital: number, totalFees: number, totalOrders: number, estimatedStrategyCapacity: CapacityEstimate, accountCurrencySymbol: string, transactions: SecurityTransactionManager, riskFreeInterestRateModel: IRiskFreeInterestRateModel, tradingDaysPerYear: number): StatisticsResults;
+      static generate(trades: Iterable<Trade>, profitLoss: ManagedDictionary<Date, number> | Map<Date, number>, pointsEquity: Iterable<ISeriesPoint>, pointsPerformance: Iterable<ISeriesPoint>, pointsBenchmark: Iterable<ISeriesPoint>, pointsPortfolioTurnover: Iterable<ISeriesPoint>, startingCapital: number | IndicatorBase, totalFees: number | IndicatorBase, totalOrders: number, estimatedStrategyCapacity: CapacityEstimate, accountCurrencySymbol: string, transactions: SecurityTransactionManager, riskFreeInterestRateModel: IRiskFreeInterestRateModel, tradingDaysPerYear: number): StatisticsResults;
       /**
        * Skips the first two entries from the given points and divides each entry by 100
        * @param points The values to divide by 100
@@ -119427,7 +119701,7 @@ declare global {
       /**
        * The IDs of the orders related to this trade
        */
-      orderIds: Enumerable<number>;
+      orderIds: ManagedCollection<number>;
       /**
        * The gross profit/loss of the trade (as account currency)
        */
@@ -119487,7 +119761,7 @@ declare global {
        * @param feeInAccountCurrency The current order fee in the account currency
        * @param multiplier The contract multiplier
        */
-      processFill(fill: OrderEvent, securityConversionRate: number, feeInAccountCurrency: number, multiplier?: number): void;
+      processFill(fill: OrderEvent, securityConversionRate: number | IndicatorBase, feeInAccountCurrency: number | IndicatorBase, multiplier?: number | IndicatorBase): void;
       /**
        * Sets the live mode flag
        * @param live The live mode flag
@@ -119496,7 +119770,7 @@ declare global {
       /**
        * Sets the current market price for the symbol
        */
-      setMarketPrice(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, price: number): void;
+      setMarketPrice(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, price: number | IndicatorBase): void;
       /**
        * Sets the security manager instance
        * @param securities The security manager
@@ -119714,7 +119988,7 @@ declare global {
        * An unsupported key saved in this run is listed next to the sanitized name its object is stored under.
        * The store is listed on first use, and Contains finds a key the way `ContainsKey` does, without listing it
        */
-      readonly keys: Enumerable<string>;
+      readonly keys: ManagedCollection<string>;
       /**
        * Gets the maximum number of files allowed
        */
@@ -120158,7 +120432,7 @@ declare global {
        * @param mapSymbol Specifies if symbol should be mapped using map file provider
        * @returns A new Symbol object for the specified option contract
        */
-      static createOption(underlying: string, market: string, style: OptionStyle, right: OptionRight, strike: number, expiry: Date, alias?: string, mapSymbol?: boolean): QCSymbol;
+      static createOption(underlying: string, market: string, style: OptionStyle, right: OptionRight, strike: number | IndicatorBase, expiry: Date, alias?: string, mapSymbol?: boolean): QCSymbol;
       /**
        * Provides a convenience method for creating an option Symbol using SecurityIdentifier.
        * @param underlyingSymbol The underlying security symbol
@@ -120170,7 +120444,7 @@ declare global {
        * @param alias An alias to be used for the symbol cache. Required when adding the same security from different markets
        * @returns A new Symbol object for the specified option contract
        */
-      static createOption(underlyingSymbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, market: string, style: OptionStyle, right: OptionRight, strike: number, expiry: Date, alias?: string): QCSymbol;
+      static createOption(underlyingSymbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, market: string, style: OptionStyle, right: OptionRight, strike: number | IndicatorBase, expiry: Date, alias?: string): QCSymbol;
       /**
        * Provides a convenience method for creating an option Symbol using SecurityIdentifier.
        * @param underlyingSymbol The underlying security symbol
@@ -120183,7 +120457,7 @@ declare global {
        * @param alias An alias to be used for the symbol cache. Required when adding the same security from different markets
        * @returns A new Symbol object for the specified option contract
        */
-      static createOption(underlyingSymbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, targetOption: string, market: string, style: OptionStyle, right: OptionRight, strike: number, expiry: Date, alias?: string): QCSymbol;
+      static createOption(underlyingSymbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, targetOption: string, market: string, style: OptionStyle, right: OptionRight, strike: number | IndicatorBase, expiry: Date, alias?: string): QCSymbol;
       /**
        * Provides a convenience method for creating an option Symbol from its SecurityIdentifier and alias.
        * @param sid The option SID
@@ -120420,7 +120694,7 @@ declare global {
        * @param expiration Option expiration date
        * @returns The OSI ticker representation
        */
-      static generateOptionTickerOSI(underlying: string, right: OptionRight, strikePrice: number, expiration: Date): string;
+      static generateOptionTickerOSI(underlying: string, right: OptionRight, strikePrice: number | IndicatorBase, expiration: Date): string;
       /**
        * Returns option symbol ticker in accordance with OSI symbology
        * More information can be found at http://www.optionsclearing.com/components/docs/initiatives/symbology/symbology_initiative_v1_8.pdf
@@ -120437,7 +120711,7 @@ declare global {
        * @param expiration Option expiration date
        * @returns The OSI ticker representation
        */
-      static generateOptionTickerOSICompact(underlying: string, right: OptionRight, strikePrice: number, expiration: Date): string;
+      static generateOptionTickerOSICompact(underlying: string, right: OptionRight, strikePrice: number | IndicatorBase, expiration: Date): string;
       /**
        * Creates a future option Symbol from the provided ticker
        * @param ticker The future option ticker, for example 'ESZ0 P3590'
@@ -120500,7 +120774,7 @@ declare global {
        * @param strike The option contract strike price
        * @returns True if the OSI symbol was in the right format and could be decomposed
        */
-      static tryDecomposeOptionTickerOSI(ticker: string, optionTicker: string | null, expiry: Date | null, right: OptionRight | null, strike: number | null): [boolean, string | null, Date | null, OptionRight | null, number | null];
+      static tryDecomposeOptionTickerOSI(ticker: string, optionTicker: string | null, expiry: Date | null, right: OptionRight | null, strike: number | IndicatorBase | null): [boolean, string | null, Date | null, OptionRight | null, number | null];
       /**
        * Tries to decompose the specified OSI options ticker into its components
        * @param ticker The OSI option ticker
@@ -120512,7 +120786,7 @@ declare global {
        * @param strike The option contract strike price
        * @returns True if the OSI symbol was in the right format and could be decomposed
        */
-      static tryDecomposeOptionTickerOSI(ticker: string, securityType: SecurityType, optionTicker: string | null, underlyingTicker: string | null, expiry: Date | null, right: OptionRight | null, strike: number | null): [boolean, string | null, string | null, Date | null, OptionRight | null, number | null];
+      static tryDecomposeOptionTickerOSI(ticker: string, securityType: SecurityType, optionTicker: string | null, underlyingTicker: string | null, expiry: Date | null, right: OptionRight | null, strike: number | IndicatorBase | null): [boolean, string | null, string | null, Date | null, OptionRight | null, number | null];
       static readonly FutureTickerProperties: typeof SymbolRepresentation_FutureTickerProperties;
       static readonly OptionTickerProperties: typeof SymbolRepresentation_OptionTickerProperties;
     }
@@ -120870,7 +121144,7 @@ declare global {
        * @param unixTimeStamp Decimal unix timestamp (Time since Midnight Jan 1 1970) in milliseconds
        * @returns C# date time object
        */
-      static unixMillisecondTimeStampToDateTime(unixTimeStamp: number): Date;
+      static unixMillisecondTimeStampToDateTime(unixTimeStamp: number | IndicatorBase): Date;
       /**
        * Create a C# DateTime from a UnixTimestamp
        * @param unixTimeStamp Int64 unix timestamp (Time since Midnight Jan 1 1970) in nanoseconds
@@ -120883,6 +121157,12 @@ declare global {
        * @returns C# date timeobject
        */
       static unixTimeStampToDateTime(unixTimeStamp: number): Date;
+      /**
+       * Create a C# DateTime from a UnixTimestamp
+       * @param unixTimeStamp Decimal unix timestamp (Time since Midnight Jan 1 1970)
+       * @returns C# date time object
+       */
+      static unixTimeStampToDateTime(unixTimeStamp: number | IndicatorBase): Date;
       static readonly DateTimeWithZone: typeof Time_DateTimeWithZone;
       static readonly MonthYearJsonConverter: typeof Time_MonthYearJsonConverter;
     }
@@ -121335,11 +121615,11 @@ declare global {
       /**
        * Gets a collection containing the keys of the dictionary
        */
-      readonly keys: Enumerable<TKey>;
+      readonly keys: ManagedCollection<TKey>;
       /**
        * Gets a collection containing the values of the dictionary
        */
-      readonly values: Enumerable<TValue>;
+      readonly values: ManagedCollection<TValue>;
       /**
        * Adds an element with the provided key and value to the dictionary
        * @param key The key of the element to add
@@ -122287,7 +122567,7 @@ declare global {
        * The different `SecurityType` used for data paths
        * This includes 'alternative'
        */
-      static readonly SecurityTypeAsDataPath: Enumerable<string>;
+      static readonly SecurityTypeAsDataPath: ManagedCollection<string>;
       /**
        * Aggregates a list of second/minute bars at the requested resolution
        * @param bars List of `QuoteBar`s
@@ -122714,8 +122994,8 @@ declare global {
        * @param selector Selects items from the enumerable to be placed into the `HashSet`1`
        * @returns A new `HashSet`1` containing the items in the enumerable
        */
-      static toHashSet<T, TResult>(tType: ManagedType<T>, tResultType: ManagedType<TResult>, enumerable: Iterable<Arg<T>>, selector: (arg0: T) => Arg<TResult>): Enumerable<TResult>;
-      static toHashSet<T, TResult>(enumerable: Iterable<Arg<T>>, selector: (arg0: T) => Arg<TResult>): Enumerable<TResult>;
+      static toHashSet<T, TResult>(tType: ManagedType<T>, tResultType: ManagedType<TResult>, enumerable: Iterable<Arg<T>>, selector: (arg0: T) => Arg<TResult>): ManagedCollection<TResult>;
+      static toHashSet<T, TResult>(enumerable: Iterable<Arg<T>>, selector: (arg0: T) => Arg<TResult>): ManagedCollection<TResult>;
       /**
        * Creates a new immutable array from the projected elements in the specified enumerable
        * @param enumerable The items to be placed into the array
@@ -122921,6 +123201,14 @@ declare global {
        * @param right The option right of the option, call or put
        * @returns The intrinsic value that remains for the option at expiry
        */
+      static getIntrinsicValue(underlyingPrice: number | IndicatorBase, strike: number | IndicatorBase, right: OptionRight): number;
+      /**
+       * Intrinsic value function of the option
+       * @param underlyingPrice The price of the underlying
+       * @param strike The strike price of the option
+       * @param right The option right of the option, call or put
+       * @returns The intrinsic value that remains for the option at expiry
+       */
       static getIntrinsicValue(underlyingPrice: number, strike: number, right: OptionRight): number;
       /**
        * Option payoff function at expiration time
@@ -122928,7 +123216,22 @@ declare global {
        * @param strike The strike price of the option
        * @param right The option right of the option, call or put
        */
+      static getPayOff(underlyingPrice: number | IndicatorBase, strike: number | IndicatorBase, right: OptionRight): number;
+      /**
+       * Option payoff function at expiration time
+       * @param underlyingPrice The price of the underlying
+       * @param strike The strike price of the option
+       * @param right The option right of the option, call or put
+       */
       static getPayOff(underlyingPrice: number, strike: number, right: OptionRight): number;
+      /**
+       * Whether the option is at the money: the strike equals the underlying price
+       * @param underlyingPrice The price of the underlying
+       * @param strike The strike price of the option
+       * @param right The option right of the option, call or put
+       * @returns True if the strike equals the underlying price
+       */
+      static isAtTheMoney(underlyingPrice: number | IndicatorBase, strike: number | IndicatorBase, right: OptionRight): boolean;
       /**
        * Whether the option is at the money: the strike equals the underlying price
        * @param underlyingPrice The price of the underlying
@@ -122944,7 +123247,23 @@ declare global {
        * @param right The option right of the option, call or put
        * @returns True if the option has intrinsic value
        */
+      static isInTheMoney(underlyingPrice: number | IndicatorBase, strike: number | IndicatorBase, right: OptionRight): boolean;
+      /**
+       * Whether the option is in the money: a call with the strike below the underlying price, a put with the strike above it
+       * @param underlyingPrice The price of the underlying
+       * @param strike The strike price of the option
+       * @param right The option right of the option, call or put
+       * @returns True if the option has intrinsic value
+       */
       static isInTheMoney(underlyingPrice: number, strike: number, right: OptionRight): boolean;
+      /**
+       * Whether the option is out of the money: a call with the strike above the underlying price, a put with the strike below it
+       * @param underlyingPrice The price of the underlying
+       * @param strike The strike price of the option
+       * @param right The option right of the option, call or put
+       * @returns True if the option has no intrinsic value and is not at the money
+       */
+      static isOutOfTheMoney(underlyingPrice: number | IndicatorBase, strike: number | IndicatorBase, right: OptionRight): boolean;
       /**
        * Whether the option is out of the money: a call with the strike above the underlying price, a put with the strike below it
        * @param underlyingPrice The price of the underlying
@@ -123590,7 +123909,7 @@ declare global {
        * @param value The input value to be converted before serialization
        * @returns String representation of the decimal
        */
-      protected convert(value: number): string;
+      protected convert(value: number | IndicatorBase): string;
       /**
        * Converts the input string to a decimal
        * @param value The deserialized value that needs to be converted to T
@@ -124113,14 +124432,14 @@ declare global {
        * @param width A coefficient specifying the distance between the middle band and upper or lower bands.
        * @param movingAverageType Type of the moving average.
        */
-      constructor(name: string, period: number, width: number, movingAverageType?: MovingAverageType);
+      constructor(name: string, period: number, width: number | IndicatorBase, movingAverageType?: MovingAverageType);
       /**
        * Initializes a new instance of the `AccelerationBands` class.
        * @param period The period of the three moving averages (middle, upper and lower band).
        * @param width A coefficient specifying the distance between the middle band and upper or lower bands.
        * @param movingAverageType Type of the moving average.
        */
-      constructor(period: number, width: number, movingAverageType?: MovingAverageType);
+      constructor(period: number, width: number | IndicatorBase, movingAverageType?: MovingAverageType);
       /**
        * Initializes a new instance of the `AccelerationBands` class.
        * @param period The period of the three moving averages (middle, upper and lower band).
@@ -124361,14 +124680,14 @@ declare global {
        * @param betaPeriod Period of the indicator - beta
        * @param riskFreeRate The risk free rate of this indicator for given period
        */
-      constructor(name: string, targetSymbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, referenceSymbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, alphaPeriod: number, betaPeriod: number, riskFreeRate?: number | null);
+      constructor(name: string, targetSymbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, referenceSymbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, alphaPeriod: number, betaPeriod: number, riskFreeRate?: number | IndicatorBase | null);
       /**
        * Creates a new Alpha indicator with the specified target, reference, and period values
        * @param alphaPeriod Period of the indicator - alpha
        * @param betaPeriod Period of the indicator - beta
        * @param riskFreeRate The risk free rate of this indicator for given period
        */
-      constructor(targetSymbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, referenceSymbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, alphaPeriod: number, betaPeriod: number, riskFreeRate?: number | null);
+      constructor(targetSymbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, referenceSymbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, alphaPeriod: number, betaPeriod: number, riskFreeRate?: number | IndicatorBase | null);
       /**
        * Creates a new Alpha indicator with the specified target, reference, and period value
        * @param targetSymbol The target symbol of this indicator
@@ -124376,13 +124695,13 @@ declare global {
        * @param period Period of the indicator - alpha and beta
        * @param riskFreeRate The risk free rate of this indicator for given period
        */
-      constructor(targetSymbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, referenceSymbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, riskFreeRate?: number | null);
+      constructor(targetSymbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, referenceSymbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, riskFreeRate?: number | IndicatorBase | null);
       /**
        * Creates a new Alpha indicator with the specified name, target, reference, and period value
        * @param period Period of the indicator - alpha and beta
        * @param riskFreeRate The risk free rate of this indicator for given period
        */
-      constructor(name: string, targetSymbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, referenceSymbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, riskFreeRate?: number | null);
+      constructor(name: string, targetSymbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, referenceSymbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, riskFreeRate?: number | IndicatorBase | null);
       /**
        * Creates a new Alpha indicator with the specified target, reference, and period values
        * @param alphaPeriod Period of the indicator - alpha
@@ -124509,7 +124828,7 @@ declare global {
        * @param sigma int - this parameter is responsible for the shape of the curve coefficients. It affects the weight vector kurtosis.
        * @param offset decimal - This parameter allows regulating the smoothness and high sensitivity of the Moving Average. The range for this parameter is [0, 1]. It affects the weight vector skewness.
        */
-      constructor(name: string, period: number, sigma?: number, offset?: number);
+      constructor(name: string, period: number, sigma?: number, offset?: number | IndicatorBase);
       /**
        * Initializes a new instance of the `ArnaudLegouxMovingAverage` class.
        * @param name string - a name for the indicator
@@ -124522,7 +124841,7 @@ declare global {
        * @param sigma int - this parameter is responsible for the shape of the curve coefficients. It affects the weight vector kurtosis.
        * @param offset decimal -  This parameter allows regulating the smoothness and high sensitivity of the Moving Average. The range for this parameter is [0, 1]. It affects the weight vector skewness.
        */
-      constructor(period: number, sigma: number, offset?: number);
+      constructor(period: number, sigma: number, offset?: number | IndicatorBase);
       /**
        * Initializes a new instance of the `ArnaudLegouxMovingAverage` class.
        * @param period int - the number of periods to calculate the ALMA.
@@ -125171,7 +125490,7 @@ declare global {
        * @param k The number of standard deviations specifying the distance between the middle band and upper or lower bands
        * @param movingAverageType The type of moving average to be used
        */
-      constructor(period: number, k: number, movingAverageType?: MovingAverageType);
+      constructor(period: number, k: number | IndicatorBase, movingAverageType?: MovingAverageType);
       /**
        * Initializes a new instance of the BollingerBands class
        * @param name The name of this indicator
@@ -125179,7 +125498,7 @@ declare global {
        * @param k The number of standard deviations specifying the distance between the middle band and upper or lower bands
        * @param movingAverageType The type of moving average to be used
        */
-      constructor(name: string, period: number, k: number, movingAverageType?: MovingAverageType);
+      constructor(name: string, period: number, k: number | IndicatorBase, movingAverageType?: MovingAverageType);
     }
     interface BollingerBands extends Iterable<IndicatorDataPoint> { toArray(): IndicatorDataPoint[]; }
     /**
@@ -125236,12 +125555,12 @@ declare global {
        * @param name The name of this indicator
        * @param penetration Percentage of penetration of a candle within another candle
        */
-      constructor(name: string, penetration?: number);
+      constructor(name: string, penetration?: number | IndicatorBase);
       /**
        * Initializes a new instance of the `AbandonedBaby` class.
        * @param penetration Percentage of penetration of a candle within another candle
        */
-      constructor(penetration: number);
+      constructor(penetration: number | IndicatorBase);
       /**
        * Initializes a new instance of the `AbandonedBaby` class.
        */
@@ -125439,7 +125758,7 @@ declare global {
        * @param averagePeriod The average period
        * @param factor The factor
        */
-      constructor(rangeType: CandleRangeType, averagePeriod: number, factor: number);
+      constructor(rangeType: CandleRangeType, averagePeriod: number, factor: number | IndicatorBase);
     }
     /**
      * Types of candlestick settings
@@ -125483,7 +125802,7 @@ declare global {
        * @param sum The sum of the previous candles' ranges
        * @param tradeBar The input candle
        */
-      protected static getCandleAverage(type: CandleSettingType, sum: number, tradeBar: IBaseDataBar): number;
+      protected static getCandleAverage(type: CandleSettingType, sum: number | IndicatorBase, tradeBar: IBaseDataBar): number;
       /**
        * Returns the candle color of a candle
        * @param tradeBar The input candle
@@ -125728,12 +126047,12 @@ declare global {
        * @param name The name of this indicator
        * @param penetration Percentage of penetration of a candle within another candle
        */
-      constructor(name: string, penetration?: number);
+      constructor(name: string, penetration?: number | IndicatorBase);
       /**
        * Initializes a new instance of the `DarkCloudCover` class.
        * @param penetration Percentage of penetration of a candle within another candle
        */
-      constructor(penetration: number);
+      constructor(penetration: number | IndicatorBase);
       /**
        * Initializes a new instance of the `DarkCloudCover` class.
        */
@@ -125983,12 +126302,12 @@ declare global {
        * @param name The name of this indicator
        * @param penetration Percentage of penetration of a candle within another candle
        */
-      constructor(name: string, penetration?: number);
+      constructor(name: string, penetration?: number | IndicatorBase);
       /**
        * Initializes a new instance of the `EveningDojiStar` class.
        * @param penetration Percentage of penetration of a candle within another candle
        */
-      constructor(penetration: number);
+      constructor(penetration: number | IndicatorBase);
       /**
        * Initializes a new instance of the `EveningDojiStar` class.
        */
@@ -126043,12 +126362,12 @@ declare global {
        * @param name The name of this indicator
        * @param penetration Percentage of penetration of a candle within another candle
        */
-      constructor(name: string, penetration?: number);
+      constructor(name: string, penetration?: number | IndicatorBase);
       /**
        * Initializes a new instance of the `EveningStar` class.
        * @param penetration Percentage of penetration of a candle within another candle
        */
-      constructor(penetration: number);
+      constructor(penetration: number | IndicatorBase);
       /**
        * Initializes a new instance of the `EveningStar` class.
        */
@@ -127068,12 +127387,12 @@ declare global {
        * @param name The name of this indicator
        * @param penetration Percentage of penetration of a candle within another candle
        */
-      constructor(name: string, penetration?: number);
+      constructor(name: string, penetration?: number | IndicatorBase);
       /**
        * Initializes a new instance of the `MatHold` class.
        * @param penetration Percentage of penetration of a candle within another candle
        */
-      constructor(penetration: number);
+      constructor(penetration: number | IndicatorBase);
       /**
        * Initializes a new instance of the `MatHold` class.
        */
@@ -127176,12 +127495,12 @@ declare global {
        * @param name The name of this indicator
        * @param penetration Percentage of penetration of a candle within another candle
        */
-      constructor(name: string, penetration?: number);
+      constructor(name: string, penetration?: number | IndicatorBase);
       /**
        * Initializes a new instance of the `MorningDojiStar` class.
        * @param penetration Percentage of penetration of a candle within another candle
        */
-      constructor(penetration: number);
+      constructor(penetration: number | IndicatorBase);
       /**
        * Initializes a new instance of the `MorningDojiStar` class.
        */
@@ -127236,12 +127555,12 @@ declare global {
        * @param name The name of this indicator
        * @param penetration Percentage of penetration of a candle within another candle
        */
-      constructor(name: string, penetration?: number);
+      constructor(name: string, penetration?: number | IndicatorBase);
       /**
        * Initializes a new instance of the `MorningStar` class.
        * @param penetration Percentage of penetration of a candle within another candle
        */
-      constructor(penetration: number);
+      constructor(penetration: number | IndicatorBase);
       /**
        * Initializes a new instance of the `MorningStar` class.
        */
@@ -128587,7 +128906,7 @@ declare global {
        * @param period The period over which to compute the max of high stop and min of low stop.
        * @param movingAverageType The type of smoothing used to smooth the true range values
        */
-      constructor(atrPeriod: number, atrMult: number, period: number, movingAverageType?: MovingAverageType);
+      constructor(atrPeriod: number, atrMult: number | IndicatorBase, period: number, movingAverageType?: MovingAverageType);
       /**
        * Initializes a new instance of the `ChandeKrollStop` class.
        * @param name The name.
@@ -128596,7 +128915,7 @@ declare global {
        * @param period The period over which to compute the max of high stop and min of low stop.
        * @param movingAverageType The type of smoothing used to smooth the true range values
        */
-      constructor(name: string, atrPeriod: number, atrMult: number, period: number, movingAverageType?: MovingAverageType);
+      constructor(name: string, atrPeriod: number, atrMult: number | IndicatorBase, period: number, movingAverageType?: MovingAverageType);
     }
     interface ChandeKrollStop extends Iterable<IndicatorDataPoint> { toArray(): IndicatorDataPoint[]; }
     /**
@@ -128910,7 +129229,7 @@ declare global {
        * @param name The name of this indicator
        * @param value The constant value to be returned
        */
-      constructor(name: string, value: number);
+      constructor(name: string, value: number | IndicatorBase);
     }
     interface ConstantIndicator<T> extends Iterable<IndicatorDataPoint> { toArray(): IndicatorDataPoint[]; }
     /**
@@ -129265,7 +129584,7 @@ declare global {
       /**
        * Calculate the Delta of the option
        */
-      protected calculateGreek(timeTillExpiry: number): number;
+      protected calculateGreek(timeTillExpiry: number | IndicatorBase): number;
       /**
        * Initializes a new instance of the Delta class
        * @param name The name of this indicator
@@ -129297,7 +129616,7 @@ declare global {
        * @param optionModel The option pricing model used to estimate Delta
        * @param ivModel The option pricing model used to estimate IV
        */
-      constructor(name: string, option: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, riskFreeRateModel: IRiskFreeInterestRateModel, dividendYield?: number, mirrorOption?: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, optionModel?: OptionPricingModelType | null, ivModel?: OptionPricingModelType | null);
+      constructor(name: string, option: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, riskFreeRateModel: IRiskFreeInterestRateModel, dividendYield?: number | IndicatorBase, mirrorOption?: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, optionModel?: OptionPricingModelType | null, ivModel?: OptionPricingModelType | null);
       /**
        * Initializes a new instance of the Delta class
        * @param option The option to be tracked
@@ -129307,7 +129626,7 @@ declare global {
        * @param optionModel The option pricing model used to estimate Delta
        * @param ivModel The option pricing model used to estimate IV
        */
-      constructor(option: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, riskFreeRateModel: IRiskFreeInterestRateModel, dividendYield?: number, mirrorOption?: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, optionModel?: OptionPricingModelType | null, ivModel?: OptionPricingModelType | null);
+      constructor(option: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, riskFreeRateModel: IRiskFreeInterestRateModel, dividendYield?: number | IndicatorBase, mirrorOption?: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, optionModel?: OptionPricingModelType | null, ivModel?: OptionPricingModelType | null);
       /**
        * Initializes a new instance of the Delta class
        * @param name The name of this indicator
@@ -129318,7 +129637,7 @@ declare global {
        * @param optionModel The option pricing model used to estimate Delta
        * @param ivModel The option pricing model used to estimate IV
        */
-      constructor(name: string, option: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, riskFreeRate?: number, dividendYield?: number, mirrorOption?: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, optionModel?: OptionPricingModelType | null, ivModel?: OptionPricingModelType | null);
+      constructor(name: string, option: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, riskFreeRate?: number | IndicatorBase, dividendYield?: number | IndicatorBase, mirrorOption?: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, optionModel?: OptionPricingModelType | null, ivModel?: OptionPricingModelType | null);
       /**
        * Initializes a new instance of the Delta class
        * @param option The option to be tracked
@@ -129328,7 +129647,7 @@ declare global {
        * @param optionModel The option pricing model used to estimate Delta
        * @param ivModel The option pricing model used to estimate IV
        */
-      constructor(option: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, riskFreeRate?: number, dividendYield?: number, mirrorOption?: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, optionModel?: OptionPricingModelType | null, ivModel?: OptionPricingModelType | null);
+      constructor(option: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, riskFreeRate?: number | IndicatorBase, dividendYield?: number | IndicatorBase, mirrorOption?: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, optionModel?: OptionPricingModelType | null, ivModel?: OptionPricingModelType | null);
     }
     interface Delta extends Iterable<IndicatorDataPoint> { toArray(): IndicatorDataPoint[]; }
     /**
@@ -129529,13 +129848,13 @@ declare global {
        * @param period The period of the DEMA
        * @param volumeFactor The volume factor of the DEMA (value must be in the [0,1] range, set to 1 for standard DEMA)
        */
-      constructor(name: string, period: number, volumeFactor?: number);
+      constructor(name: string, period: number, volumeFactor?: number | IndicatorBase);
       /**
        * Initializes a new instance of the `DoubleExponentialMovingAverage` class using the specified period.
        * @param period The period of the DEMA
        * @param volumeFactor The volume factor of the DEMA (value must be in the [0,1] range, set to 1 for standard DEMA)
        */
-      constructor(period: number, volumeFactor?: number);
+      constructor(period: number, volumeFactor?: number | IndicatorBase);
     }
     interface DoubleExponentialMovingAverage extends Iterable<IndicatorDataPoint> { toArray(): IndicatorDataPoint[]; }
     /**
@@ -129661,7 +129980,7 @@ declare global {
        * @param period The period of the EMA
        * @param smoothingFactor The percentage of data from the previous value to be carried into the next value
        */
-      constructor(name: string, period: number, smoothingFactor: number);
+      constructor(name: string, period: number, smoothingFactor: number | IndicatorBase);
       /**
        * Initializes a new instance of the ExponentialMovingAverage class with the default name and period
        * @param period The period of the EMA
@@ -129672,7 +129991,7 @@ declare global {
        * @param period The period of the EMA
        * @param smoothingFactor The percentage of data from the previous value to be carried into the next value
        */
-      constructor(period: number, smoothingFactor: number);
+      constructor(period: number, smoothingFactor: number | IndicatorBase);
     }
     interface ExponentialMovingAverage extends Iterable<IndicatorDataPoint> { toArray(): IndicatorDataPoint[]; }
     /**
@@ -129886,7 +130205,7 @@ declare global {
        * @param computeNextValue A function accepting the input value and returning this indicator's output value
        * @param isReady A function accepting this indicator and returning true if the indicator is ready, false otherwise
        */
-      constructor(name: string, computeNextValue: (arg0: T) => number, isReady: (arg0: IndicatorsIndicatorBase<T>) => boolean);
+      constructor(name: string, computeNextValue: (arg0: T) => number | IndicatorBase, isReady: (arg0: IndicatorsIndicatorBase<T>) => boolean);
       /**
        * Creates a new FunctionalIndicator using the specified functions as its implementation.
        * @param name The name of this indicator
@@ -129894,7 +130213,7 @@ declare global {
        * @param isReady A function accepting this indicator and returning true if the indicator is ready, false otherwise
        * @param reset Function called to reset this indicator and any indicators this is dependent on
        */
-      constructor(name: string, computeNextValue: (arg0: T) => number, isReady: (arg0: IndicatorsIndicatorBase<T>) => boolean, reset: () => void);
+      constructor(name: string, computeNextValue: (arg0: T) => number | IndicatorBase, isReady: (arg0: IndicatorsIndicatorBase<T>) => boolean, reset: () => void);
     }
     interface FunctionalIndicator<T> extends Iterable<IndicatorDataPoint> { toArray(): IndicatorDataPoint[]; }
     /**
@@ -129905,7 +130224,7 @@ declare global {
       /**
        * Calculate the Gamma of the option
        */
-      protected calculateGreek(timeTillExpiry: number): number;
+      protected calculateGreek(timeTillExpiry: number | IndicatorBase): number;
       /**
        * Initializes a new instance of the Gamma class
        * @param name The name of this indicator
@@ -129937,7 +130256,7 @@ declare global {
        * @param optionModel The option pricing model used to estimate Gamma
        * @param ivModel The option pricing model used to estimate IV
        */
-      constructor(name: string, option: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, riskFreeRateModel: IRiskFreeInterestRateModel, dividendYield?: number, mirrorOption?: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, optionModel?: OptionPricingModelType | null, ivModel?: OptionPricingModelType | null);
+      constructor(name: string, option: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, riskFreeRateModel: IRiskFreeInterestRateModel, dividendYield?: number | IndicatorBase, mirrorOption?: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, optionModel?: OptionPricingModelType | null, ivModel?: OptionPricingModelType | null);
       /**
        * Initializes a new instance of the Gamma class
        * @param option The option to be tracked
@@ -129947,7 +130266,7 @@ declare global {
        * @param optionModel The option pricing model used to estimate Gamma
        * @param ivModel The option pricing model used to estimate IV
        */
-      constructor(option: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, riskFreeRateModel: IRiskFreeInterestRateModel, dividendYield?: number, mirrorOption?: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, optionModel?: OptionPricingModelType | null, ivModel?: OptionPricingModelType | null);
+      constructor(option: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, riskFreeRateModel: IRiskFreeInterestRateModel, dividendYield?: number | IndicatorBase, mirrorOption?: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, optionModel?: OptionPricingModelType | null, ivModel?: OptionPricingModelType | null);
       /**
        * Initializes a new instance of the Gamma class
        * @param name The name of this indicator
@@ -129958,7 +130277,7 @@ declare global {
        * @param optionModel The option pricing model used to estimate Gamma
        * @param ivModel The option pricing model used to estimate IV
        */
-      constructor(name: string, option: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, riskFreeRate?: number, dividendYield?: number, mirrorOption?: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, optionModel?: OptionPricingModelType | null, ivModel?: OptionPricingModelType | null);
+      constructor(name: string, option: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, riskFreeRate?: number | IndicatorBase, dividendYield?: number | IndicatorBase, mirrorOption?: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, optionModel?: OptionPricingModelType | null, ivModel?: OptionPricingModelType | null);
       /**
        * Initializes a new instance of the Gamma class
        * @param option The option to be tracked
@@ -129968,7 +130287,7 @@ declare global {
        * @param optionModel The option pricing model used to estimate Gamma
        * @param ivModel The option pricing model used to estimate IV
        */
-      constructor(option: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, riskFreeRate?: number, dividendYield?: number, mirrorOption?: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, optionModel?: OptionPricingModelType | null, ivModel?: OptionPricingModelType | null);
+      constructor(option: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, riskFreeRate?: number | IndicatorBase, dividendYield?: number | IndicatorBase, mirrorOption?: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, optionModel?: OptionPricingModelType | null, ivModel?: OptionPricingModelType | null);
     }
     interface Gamma extends Iterable<IndicatorDataPoint> { toArray(): IndicatorDataPoint[]; }
     /**
@@ -130146,14 +130465,14 @@ declare global {
        * @param inPhaseMultiplicationFactor The multiplication factor used in the calculation of the in-phase component of the Hilbert Transform. This parameter adjusts the sensitivity and responsiveness of the transform to changes in the input signal.
        * @param quadratureMultiplicationFactor The multiplication factor used in the calculation of the quadrature component of the Hilbert Transform. This parameter also adjusts the sensitivity and responsiveness of the transform to changes in the input signal.
        */
-      constructor(name: string, length: number, inPhaseMultiplicationFactor: number, quadratureMultiplicationFactor: number);
+      constructor(name: string, length: number, inPhaseMultiplicationFactor: number | IndicatorBase, quadratureMultiplicationFactor: number | IndicatorBase);
       /**
        * Creates a new Hilbert Transform indicator with default name and default params
        * @param length The length of the FIR filter used in the calculation of the Hilbert Transform. This parameter determines the number of filter coefficients in the FIR filter.
        * @param inPhaseMultiplicationFactor The multiplication factor used in the calculation of the in-phase component of the Hilbert Transform. This parameter adjusts the sensitivity and responsiveness of the transform to changes in the input signal.
        * @param quadratureMultiplicationFactor The multiplication factor used in the calculation of the quadrature component of the Hilbert Transform. This parameter also adjusts the sensitivity and responsiveness of the transform to changes in the input signal.
        */
-      constructor(length?: number, inPhaseMultiplicationFactor?: number, quadratureMultiplicationFactor?: number);
+      constructor(length?: number, inPhaseMultiplicationFactor?: number | IndicatorBase, quadratureMultiplicationFactor?: number | IndicatorBase);
     }
     interface HilbertTransform extends Iterable<IndicatorDataPoint> { toArray(): IndicatorDataPoint[]; }
     /**
@@ -130405,7 +130724,7 @@ declare global {
        * @param timeTillExpiry the time until expiration in years
        * @returns Smoothened IV of the option
        */
-      protected calculateIV(timeTillExpiry: number): number;
+      protected calculateIV(timeTillExpiry: number | IndicatorBase): number;
       /**
        * Computes the next value
        * @returns The input is returned unmodified.
@@ -130419,7 +130738,7 @@ declare global {
        * Set the smoothing function of IV, using both call and put IV value
        * @param function_ the smoothing function
        */
-      setSmoothingFunction(function_: (arg0: number, arg1: number) => number): void;
+      setSmoothingFunction(function_: (arg0: number, arg1: number) => number | IndicatorBase): void;
       /**
        * Initializes a new instance of the ImpliedVolatility class
        * @param name The name of this indicator
@@ -130448,7 +130767,7 @@ declare global {
        * @param mirrorOption The mirror option for parity calculation
        * @param optionModel The option pricing model used to estimate IV
        */
-      constructor(name: string, option: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, riskFreeRateModel: IRiskFreeInterestRateModel, dividendYield?: number, mirrorOption?: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, optionModel?: OptionPricingModelType | null);
+      constructor(name: string, option: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, riskFreeRateModel: IRiskFreeInterestRateModel, dividendYield?: number | IndicatorBase, mirrorOption?: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, optionModel?: OptionPricingModelType | null);
       /**
        * Initializes a new instance of the ImpliedVolatility class
        * @param option The option to be tracked
@@ -130457,7 +130776,7 @@ declare global {
        * @param mirrorOption The mirror option for parity calculation
        * @param optionModel The option pricing model used to estimate IV
        */
-      constructor(option: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, riskFreeRateModel: IRiskFreeInterestRateModel, dividendYield?: number, mirrorOption?: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, optionModel?: OptionPricingModelType | null);
+      constructor(option: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, riskFreeRateModel: IRiskFreeInterestRateModel, dividendYield?: number | IndicatorBase, mirrorOption?: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, optionModel?: OptionPricingModelType | null);
       /**
        * Initializes a new instance of the ImpliedVolatility class
        * @param name The name of this indicator
@@ -130467,7 +130786,7 @@ declare global {
        * @param mirrorOption The mirror option for parity calculation
        * @param optionModel The option pricing model used to estimate IV
        */
-      constructor(name: string, option: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, riskFreeRate?: number, dividendYield?: number, mirrorOption?: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, optionModel?: OptionPricingModelType | null);
+      constructor(name: string, option: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, riskFreeRate?: number | IndicatorBase, dividendYield?: number | IndicatorBase, mirrorOption?: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, optionModel?: OptionPricingModelType | null);
       /**
        * Initializes a new instance of the ImpliedVolatility class
        * @param option The option to be tracked
@@ -130476,7 +130795,7 @@ declare global {
        * @param mirrorOption The mirror option for parity calculation
        * @param optionModel The option pricing model used to estimate IV
        */
-      constructor(option: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, riskFreeRate?: number, dividendYield?: number, mirrorOption?: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, optionModel?: OptionPricingModelType | null);
+      constructor(option: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, riskFreeRate?: number | IndicatorBase, dividendYield?: number | IndicatorBase, mirrorOption?: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, optionModel?: OptionPricingModelType | null);
     }
     interface ImpliedVolatility extends Iterable<IndicatorDataPoint> { toArray(): IndicatorDataPoint[]; }
     /**
@@ -130496,7 +130815,7 @@ declare global {
        * These references allow us to unregister an indicator from getting future data updates through its consolidators.
        * We need multiple consolidators because some indicators consume data from multiple different symbols
        */
-      readonly consolidators: Enumerable<IDataConsolidator>;
+      readonly consolidators: ManagedCollection<IDataConsolidator>;
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
@@ -130598,7 +130917,7 @@ declare global {
        * @param value The value to use to update this indicator
        * @returns True if this indicator is ready, false otherwise
        */
-      update(time: Date | IBaseData, value: number): boolean;
+      update(time: Date | IBaseData, value: number | IndicatorBase): boolean;
       /**
        * Computes the next value of this indicator from the given state
        * and returns an instance of the `IndicatorResult` class
@@ -130682,7 +131001,7 @@ declare global {
        * @param waitForFirstToReady True to only send updates to the second if left.IsReady returns true, false to always send updates
        * @returns A reference to the ExponentialMovingAverage indicator to allow for method chaining
        */
-      static ema(left: IndicatorBase, period: number, smoothingFactor?: number | null, waitForFirstToReady?: boolean): ExponentialMovingAverage;
+      static ema(left: IndicatorBase, period: number, smoothingFactor?: number | IndicatorBase | null, waitForFirstToReady?: boolean): ExponentialMovingAverage;
       /**
        * Creates a new Maximum indicator with the specified period from the left indicator
        * @param left The Maximum indicator will be created using the data from left
@@ -130706,7 +131025,7 @@ declare global {
        * @param constant The subtrahend
        * @returns The difference of the left and right indicators
        */
-      static minus(left: IndicatorBase, constant: number): CompositeIndicator;
+      static minus(left: IndicatorBase, constant: number | IndicatorBase): CompositeIndicator;
       /**
        * Creates a new CompositeIndicator such that the result will be the difference of the left and right
        * value = left - right
@@ -130741,7 +131060,7 @@ declare global {
        * @param constant The constant value denominator
        * @returns The ratio of the left to the right indicator
        */
-      static over(left: IndicatorBase, constant: number): CompositeIndicator;
+      static over(left: IndicatorBase, constant: number | IndicatorBase): CompositeIndicator;
       /**
        * Creates a new CompositeIndicator such that the result will be the ratio of the left to the right
        * value = left/right
@@ -130766,7 +131085,7 @@ declare global {
        * @param constant The addend
        * @returns The sum of the left and right indicators
        */
-      static plus(left: IndicatorBase, constant: number): CompositeIndicator;
+      static plus(left: IndicatorBase, constant: number | IndicatorBase): CompositeIndicator;
       /**
        * Creates a new CompositeIndicator such that the result will be the sum of the left and right
        * value = left + right
@@ -130799,7 +131118,7 @@ declare global {
        * @param constant The constant value to multiply by
        * @returns The product of the left and the right indicators
        */
-      static times(left: IndicatorBase, constant: number): CompositeIndicator;
+      static times(left: IndicatorBase, constant: number | IndicatorBase): CompositeIndicator;
       /**
        * Creates a new CompositeIndicator such that the result will be the product of the left and the right
        * value = left*right
@@ -130825,7 +131144,7 @@ declare global {
        * @param value The value to use to update this indicator
        * @returns True if this indicator is ready, false otherwise
        */
-      static update(indicator: IndicatorsIndicatorBase<IndicatorDataPoint>, time: Date, value: number): boolean;
+      static update(indicator: IndicatorsIndicatorBase<IndicatorDataPoint>, time: Date, value: number | IndicatorBase): boolean;
       /**
        * Creates a new CompositeIndicator such that the result will be the average of a first indicator weighted by a second one
        * @param value Indicator that will be averaged
@@ -130852,7 +131171,7 @@ declare global {
        * @param value The value output by the indicator
        * @param status The status returned by the indicator
        */
-      constructor(value: number, status?: IndicatorStatus);
+      constructor(value: number | IndicatorBase, status?: IndicatorStatus);
     }
     /**
      * The possible states returned by `ComputeNextValue`
@@ -130929,7 +131248,7 @@ declare global {
       /**
        * Determines the volume and price to be used for the current input in the VWAP computation
        */
-      protected tryGetVolumeAndAveragePrice(input: BaseData, volume: number | null, averagePrice: number | null): [boolean, number | null, number | null];
+      protected tryGetVolumeAndAveragePrice(input: BaseData, volume: number | IndicatorBase | null, averagePrice: number | IndicatorBase | null): [boolean, number | null, number | null];
       /**
        * Computes the new VWAP
        */
@@ -131093,7 +131412,7 @@ declare global {
        * @param k The number of multiples specifying the distance between the middle band and upper or lower bands
        * @param movingAverageType The type of moving average to be used
        */
-      constructor(period: number, k: number, movingAverageType?: MovingAverageType);
+      constructor(period: number, k: number | IndicatorBase, movingAverageType?: MovingAverageType);
       /**
        * Initializes a new instance of the KeltnerChannels class
        * @param name The name of this indicator
@@ -131101,7 +131420,7 @@ declare global {
        * @param k The number of multiples specifying the distance between the middle band and upper or lower bands
        * @param movingAverageType The type of moving average to be used
        */
-      constructor(name: string, period: number, k: number, movingAverageType?: MovingAverageType);
+      constructor(name: string, period: number, k: number | IndicatorBase, movingAverageType?: MovingAverageType);
     }
     interface KeltnerChannels extends Iterable<IndicatorDataPoint> { toArray(): IndicatorDataPoint[]; }
     /**
@@ -131930,14 +132249,14 @@ declare global {
        * @param fastLimit The fast limit for the adaptive moving average (default is 0.5).
        * @param slowLimit The slow limit for the adaptive moving average (default is 0.05).
        */
-      constructor(name: string, fastLimit?: number, slowLimit?: number);
+      constructor(name: string, fastLimit?: number | IndicatorBase, slowLimit?: number | IndicatorBase);
       /**
        * Initializes a new instance of the MesaAdaptiveMovingAverage class with default name ("MAMA")
        * and the specified fast and slow limits for the adaptive moving average calculation.
        * @param fastLimit The fast limit for the adaptive moving average (default is 0.5).
        * @param slowLimit The slow limit for the adaptive moving average (default is 0.05).
        */
-      constructor(fastLimit?: number, slowLimit?: number);
+      constructor(fastLimit?: number | IndicatorBase, slowLimit?: number | IndicatorBase);
     }
     interface MesaAdaptiveMovingAverage extends Iterable<IndicatorDataPoint> { toArray(): IndicatorDataPoint[]; }
     /**
@@ -132519,11 +132838,11 @@ declare global {
       /**
        * List of assets that reached new high
        */
-      protected readonly newHighs: Enumerable<T>;
+      protected readonly newHighs: ManagedCollection<T>;
       /**
        * List of assets that reached new high
        */
-      protected readonly newLows: Enumerable<T>;
+      protected readonly newLows: ManagedCollection<T>;
       /**
        * Ratio between the number of assets reaching new highs and the number of assets
        * reaching new lows in defined time period.
@@ -132686,7 +133005,7 @@ declare global {
       /**
        * Calculate the greek of the option
        */
-      protected calculateGreek(timeTillExpiry: number): number;
+      protected calculateGreek(timeTillExpiry: number | IndicatorBase): number;
       /**
        * Computes the next value of the option greek indicator
        * @returns The input is returned unmodified.
@@ -132810,14 +133129,14 @@ declare global {
        * @returns A new value for this indicator
        */
       protected computeNextValue(input: any): number;
-      constructor(name: string, afStart?: number, afIncrement?: number, afMax?: number);
+      constructor(name: string, afStart?: number | IndicatorBase, afIncrement?: number | IndicatorBase, afMax?: number | IndicatorBase);
       /**
        * Create new Parabolic SAR
        * @param afStart Acceleration factor start value
        * @param afIncrement Acceleration factor increment value
        * @param afMax Acceleration factor max value
        */
-      constructor(afStart?: number, afIncrement?: number, afMax?: number);
+      constructor(afStart?: number | IndicatorBase, afIncrement?: number | IndicatorBase, afMax?: number | IndicatorBase);
     }
     interface ParabolicStopAndReverse extends Iterable<IndicatorDataPoint> { toArray(): IndicatorDataPoint[]; }
     /**
@@ -132861,7 +133180,7 @@ declare global {
        * @param afIncrementLong The increment value for the acceleration factor for long positions
        * @param afMaxLong The maximum value for the acceleration factor for long positions
        */
-      constructor(name: string, sarStart?: number, offsetOnReverse?: number, afStartShort?: number, afIncrementShort?: number, afMaxShort?: number, afStartLong?: number, afIncrementLong?: number, afMaxLong?: number);
+      constructor(name: string, sarStart?: number | IndicatorBase, offsetOnReverse?: number | IndicatorBase, afStartShort?: number | IndicatorBase, afIncrementShort?: number | IndicatorBase, afMaxShort?: number | IndicatorBase, afStartLong?: number | IndicatorBase, afIncrementLong?: number | IndicatorBase, afMaxLong?: number | IndicatorBase);
       /**
        * Create a new Parabolic SAR Extended
        * @param sarStart The starting value for the Parabolic Stop and Reverse indicator
@@ -132873,7 +133192,7 @@ declare global {
        * @param afIncrementLong The increment value for the acceleration factor for long positions
        * @param afMaxLong The maximum value for the acceleration factor for long positions
        */
-      constructor(sarStart?: number, offsetOnReverse?: number, afStartShort?: number, afIncrementShort?: number, afMaxShort?: number, afStartLong?: number, afIncrementLong?: number, afMaxLong?: number);
+      constructor(sarStart?: number | IndicatorBase, offsetOnReverse?: number | IndicatorBase, afStartShort?: number | IndicatorBase, afIncrementShort?: number | IndicatorBase, afMaxShort?: number | IndicatorBase, afStartLong?: number | IndicatorBase, afIncrementLong?: number | IndicatorBase, afMaxLong?: number | IndicatorBase);
     }
     interface ParabolicStopAndReverseExtended extends Iterable<IndicatorDataPoint> { toArray(): IndicatorDataPoint[]; }
     /**
@@ -132926,7 +133245,7 @@ declare global {
       /**
        * Creates a new instance of `PivotPoint`
        */
-      constructor(type: PivotPointType, price: number, time: Date);
+      constructor(type: PivotPointType, price: number | IndicatorBase, time: Date);
     }
     /**
      * Pivot point direction
@@ -133314,13 +133633,13 @@ declare global {
        * @param period The number of data points to hold in the window, must be greater than one
        * @param k The number of standard deviations specifying the distance between the linear regression and upper or lower channel lines
        */
-      constructor(name: string, period: number, k: number);
+      constructor(name: string, period: number, k: number | IndicatorBase);
       /**
        * Initializes a new instance of the `LeastSquaresMovingAverage` class.
        * @param period The number of data points to hold in the window, must be greater than one.
        * @param k The number of standard deviations specifying the distance between the linear regression and upper or lower channel lines
        */
-      constructor(period: number, k: number);
+      constructor(period: number, k: number | IndicatorBase);
     }
     interface RegressionChannel extends Iterable<IndicatorDataPoint> { toArray(): IndicatorDataPoint[]; }
     /**
@@ -133620,7 +133939,7 @@ declare global {
       /**
        * Calculate the Rho of the option
        */
-      protected calculateGreek(timeTillExpiry: number): number;
+      protected calculateGreek(timeTillExpiry: number | IndicatorBase): number;
       /**
        * Initializes a new instance of the Rho class
        * @param name The name of this indicator
@@ -133652,7 +133971,7 @@ declare global {
        * @param optionModel The option pricing model used to estimate Rho
        * @param ivModel The option pricing model used to estimate IV
        */
-      constructor(name: string, option: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, riskFreeRateModel: IRiskFreeInterestRateModel, dividendYield?: number, mirrorOption?: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, optionModel?: OptionPricingModelType | null, ivModel?: OptionPricingModelType | null);
+      constructor(name: string, option: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, riskFreeRateModel: IRiskFreeInterestRateModel, dividendYield?: number | IndicatorBase, mirrorOption?: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, optionModel?: OptionPricingModelType | null, ivModel?: OptionPricingModelType | null);
       /**
        * Initializes a new instance of the Rho class
        * @param option The option to be tracked
@@ -133662,7 +133981,7 @@ declare global {
        * @param optionModel The option pricing model used to estimate Rho
        * @param ivModel The option pricing model used to estimate IV
        */
-      constructor(option: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, riskFreeRateModel: IRiskFreeInterestRateModel, dividendYield?: number, mirrorOption?: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, optionModel?: OptionPricingModelType | null, ivModel?: OptionPricingModelType | null);
+      constructor(option: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, riskFreeRateModel: IRiskFreeInterestRateModel, dividendYield?: number | IndicatorBase, mirrorOption?: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, optionModel?: OptionPricingModelType | null, ivModel?: OptionPricingModelType | null);
       /**
        * Initializes a new instance of the Rho class
        * @param name The name of this indicator
@@ -133673,7 +133992,7 @@ declare global {
        * @param optionModel The option pricing model used to estimate Rho
        * @param ivModel The option pricing model used to estimate IV
        */
-      constructor(name: string, option: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, riskFreeRate?: number, dividendYield?: number, mirrorOption?: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, optionModel?: OptionPricingModelType | null, ivModel?: OptionPricingModelType | null);
+      constructor(name: string, option: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, riskFreeRate?: number | IndicatorBase, dividendYield?: number | IndicatorBase, mirrorOption?: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, optionModel?: OptionPricingModelType | null, ivModel?: OptionPricingModelType | null);
       /**
        * Initializes a new instance of the Rho class
        * @param option The option to be tracked
@@ -133683,7 +134002,7 @@ declare global {
        * @param optionModel The option pricing model used to estimate Rho
        * @param ivModel The option pricing model used to estimate IV
        */
-      constructor(option: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, riskFreeRate?: number, dividendYield?: number, mirrorOption?: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, optionModel?: OptionPricingModelType | null, ivModel?: OptionPricingModelType | null);
+      constructor(option: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, riskFreeRate?: number | IndicatorBase, dividendYield?: number | IndicatorBase, mirrorOption?: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, optionModel?: OptionPricingModelType | null, ivModel?: OptionPricingModelType | null);
     }
     interface Rho extends Iterable<IndicatorDataPoint> { toArray(): IndicatorDataPoint[]; }
     /**
@@ -133847,13 +134166,13 @@ declare global {
        * @param period Period of historical observation for sharpe ratio calculation
        * @param riskFreeRate Risk-free rate for sharpe ratio calculation
        */
-      constructor(name: string, period: number, riskFreeRate?: number);
+      constructor(name: string, period: number, riskFreeRate?: number | IndicatorBase);
       /**
        * Creates a new SharpeRatio indicator using the specified periods
        * @param period Period of historical observation for sharpe ratio calculation
        * @param riskFreeRate Risk-free rate for sharpe ratio calculation
        */
-      constructor(period: number, riskFreeRate?: number);
+      constructor(period: number, riskFreeRate?: number | IndicatorBase);
     }
     interface SharpeRatio extends Iterable<IndicatorDataPoint> { toArray(): IndicatorDataPoint[]; }
     /**
@@ -134046,7 +134365,7 @@ declare global {
        * @param keltnerPeriod The period used for the Average True Range (ATR) calculation in Keltner Channels.
        * @param keltnerMultiplier The multiplier applied to the ATR for calculating Keltner Channels.
        */
-      constructor(name: string, bollingerPeriod: number, bollingerMultiplier: number, keltnerPeriod: number, keltnerMultiplier: number);
+      constructor(name: string, bollingerPeriod: number, bollingerMultiplier: number | IndicatorBase, keltnerPeriod: number, keltnerMultiplier: number | IndicatorBase);
       /**
        * Initializes a new instance of the `SqueezeMomentum` class.
        * @param bollingerPeriod The period used for the Bollinger Bands calculation.
@@ -134054,7 +134373,7 @@ declare global {
        * @param keltnerPeriod The period used for the Average True Range (ATR) calculation in Keltner Channels.
        * @param keltnerMultiplier The multiplier applied to the ATR for calculating Keltner Channels.
        */
-      constructor(bollingerPeriod: number, bollingerMultiplier: number, keltnerPeriod: number, keltnerMultiplier: number);
+      constructor(bollingerPeriod: number, bollingerMultiplier: number | IndicatorBase, keltnerPeriod: number, keltnerMultiplier: number | IndicatorBase);
     }
     interface SqueezeMomentum extends Iterable<IndicatorDataPoint> { toArray(): IndicatorDataPoint[]; }
     /**
@@ -134323,14 +134642,14 @@ declare global {
        * @param multiplier The coefficient used in calculations of basic upper and lower bands
        * @param movingAverageType The type of smoothing used to smooth the true range values
        */
-      constructor(name: string, period: number, multiplier: number, movingAverageType?: MovingAverageType);
+      constructor(name: string, period: number, multiplier: number | IndicatorBase, movingAverageType?: MovingAverageType);
       /**
        * Creates a new SuperTrend indicator using the specified period, multiplier and moving average type
        * @param period The smoothing period used in average true range
        * @param multiplier The coefficient used in calculations of basic upper and lower bands
        * @param movingAverageType The type of smoothing used to smooth the true range values
        */
-      constructor(period: number, multiplier: number, movingAverageType?: MovingAverageType);
+      constructor(period: number, multiplier: number | IndicatorBase, movingAverageType?: MovingAverageType);
     }
     interface SuperTrend extends Iterable<IndicatorDataPoint> { toArray(): IndicatorDataPoint[]; }
     /**
@@ -134440,13 +134759,13 @@ declare global {
        * @param period The period of the T3MovingAverage
        * @param volumeFactor The volume factor of the T3MovingAverage (value must be in the [0,1] range, defaults to 0.7)
        */
-      constructor(name: string, period: number, volumeFactor?: number);
+      constructor(name: string, period: number, volumeFactor?: number | IndicatorBase);
       /**
        * Initializes a new instance of the `T3MovingAverage` class using the specified period.
        * @param period The period of the T3MovingAverage
        * @param volumeFactor The volume factor of the T3MovingAverage (value must be in the [0,1] range, defaults to 0.7)
        */
-      constructor(period: number, volumeFactor?: number);
+      constructor(period: number, volumeFactor?: number | IndicatorBase);
     }
     interface T3MovingAverage extends Iterable<IndicatorDataPoint> { toArray(): IndicatorDataPoint[]; }
     /**
@@ -134514,7 +134833,7 @@ declare global {
       /**
        * Calculate the Theta of the option
        */
-      protected calculateGreek(timeTillExpiry: number): number;
+      protected calculateGreek(timeTillExpiry: number | IndicatorBase): number;
       /**
        * Initializes a new instance of the Theta class
        * @param name The name of this indicator
@@ -134546,7 +134865,7 @@ declare global {
        * @param optionModel The option pricing model used to estimate Theta
        * @param ivModel The option pricing model used to estimate IV
        */
-      constructor(name: string, option: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, riskFreeRateModel: IRiskFreeInterestRateModel, dividendYield?: number, mirrorOption?: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, optionModel?: OptionPricingModelType | null, ivModel?: OptionPricingModelType | null);
+      constructor(name: string, option: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, riskFreeRateModel: IRiskFreeInterestRateModel, dividendYield?: number | IndicatorBase, mirrorOption?: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, optionModel?: OptionPricingModelType | null, ivModel?: OptionPricingModelType | null);
       /**
        * Initializes a new instance of the Theta class
        * @param option The option to be tracked
@@ -134556,7 +134875,7 @@ declare global {
        * @param optionModel The option pricing model used to estimate Theta
        * @param ivModel The option pricing model used to estimate IV
        */
-      constructor(option: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, riskFreeRateModel: IRiskFreeInterestRateModel, dividendYield?: number, mirrorOption?: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, optionModel?: OptionPricingModelType | null, ivModel?: OptionPricingModelType | null);
+      constructor(option: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, riskFreeRateModel: IRiskFreeInterestRateModel, dividendYield?: number | IndicatorBase, mirrorOption?: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, optionModel?: OptionPricingModelType | null, ivModel?: OptionPricingModelType | null);
       /**
        * Initializes a new instance of the Theta class
        * @param name The name of this indicator
@@ -134567,7 +134886,7 @@ declare global {
        * @param optionModel The option pricing model used to estimate Theta
        * @param ivModel The option pricing model used to estimate IV
        */
-      constructor(name: string, option: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, riskFreeRate?: number, dividendYield?: number, mirrorOption?: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, optionModel?: OptionPricingModelType | null, ivModel?: OptionPricingModelType | null);
+      constructor(name: string, option: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, riskFreeRate?: number | IndicatorBase, dividendYield?: number | IndicatorBase, mirrorOption?: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, optionModel?: OptionPricingModelType | null, ivModel?: OptionPricingModelType | null);
       /**
        * Initializes a new instance of the Theta class
        * @param option The option to be tracked
@@ -134577,7 +134896,7 @@ declare global {
        * @param optionModel The option pricing model used to estimate Theta
        * @param ivModel The option pricing model used to estimate IV
        */
-      constructor(option: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, riskFreeRate?: number, dividendYield?: number, mirrorOption?: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, optionModel?: OptionPricingModelType | null, ivModel?: OptionPricingModelType | null);
+      constructor(option: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, riskFreeRate?: number | IndicatorBase, dividendYield?: number | IndicatorBase, mirrorOption?: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, optionModel?: OptionPricingModelType | null, ivModel?: OptionPricingModelType | null);
     }
     interface Theta extends Iterable<IndicatorDataPoint> { toArray(): IndicatorDataPoint[]; }
     /**
@@ -134589,7 +134908,7 @@ declare global {
        * @returns 1
        */
       protected getVolume(input: TradeBar): number;
-      constructor(period?: number, valueAreaVolumePercentage?: number, priceRangeRoundOff?: number);
+      constructor(period?: number, valueAreaVolumePercentage?: number | IndicatorBase, priceRangeRoundOff?: number | IndicatorBase);
       /**
        * Creates a new TimeProfile indicator with the specified name, period and priceRangeRoundOff
        * @param name The name of this indicator
@@ -134597,7 +134916,7 @@ declare global {
        * @param valueAreaVolumePercentage The percentage of volume contained in the value area
        * @param priceRangeRoundOff How many digits you want to round and the precision. i.e 0.01 rounds to two digits exactly.
        */
-      constructor(name: string, period?: number, valueAreaVolumePercentage?: number, priceRangeRoundOff?: number);
+      constructor(name: string, period?: number, valueAreaVolumePercentage?: number | IndicatorBase, priceRangeRoundOff?: number | IndicatorBase);
     }
     interface TimeProfile extends Iterable<IndicatorDataPoint> { toArray(): IndicatorDataPoint[]; }
     /**
@@ -135282,7 +135601,7 @@ declare global {
       /**
        * Calculate the Vega of the option
        */
-      protected calculateGreek(timeTillExpiry: number): number;
+      protected calculateGreek(timeTillExpiry: number | IndicatorBase): number;
       /**
        * Initializes a new instance of the Vega class
        * @param name The name of this indicator
@@ -135314,7 +135633,7 @@ declare global {
        * @param optionModel The option pricing model used to estimate Vega
        * @param ivModel The option pricing model used to estimate IV
        */
-      constructor(name: string, option: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, riskFreeRateModel: IRiskFreeInterestRateModel, dividendYield?: number, mirrorOption?: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, optionModel?: OptionPricingModelType | null, ivModel?: OptionPricingModelType | null);
+      constructor(name: string, option: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, riskFreeRateModel: IRiskFreeInterestRateModel, dividendYield?: number | IndicatorBase, mirrorOption?: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, optionModel?: OptionPricingModelType | null, ivModel?: OptionPricingModelType | null);
       /**
        * Initializes a new instance of the Vega class
        * @param option The option to be tracked
@@ -135324,7 +135643,7 @@ declare global {
        * @param optionModel The option pricing model used to estimate Vega
        * @param ivModel The option pricing model used to estimate IV
        */
-      constructor(option: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, riskFreeRateModel: IRiskFreeInterestRateModel, dividendYield?: number, mirrorOption?: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, optionModel?: OptionPricingModelType | null, ivModel?: OptionPricingModelType | null);
+      constructor(option: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, riskFreeRateModel: IRiskFreeInterestRateModel, dividendYield?: number | IndicatorBase, mirrorOption?: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, optionModel?: OptionPricingModelType | null, ivModel?: OptionPricingModelType | null);
       /**
        * Initializes a new instance of the Vega class
        * @param name The name of this indicator
@@ -135335,7 +135654,7 @@ declare global {
        * @param optionModel The option pricing model used to estimate Vega
        * @param ivModel The option pricing model used to estimate IV
        */
-      constructor(name: string, option: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, riskFreeRate?: number, dividendYield?: number, mirrorOption?: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, optionModel?: OptionPricingModelType | null, ivModel?: OptionPricingModelType | null);
+      constructor(name: string, option: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, riskFreeRate?: number | IndicatorBase, dividendYield?: number | IndicatorBase, mirrorOption?: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, optionModel?: OptionPricingModelType | null, ivModel?: OptionPricingModelType | null);
       /**
        * Initializes a new instance of the Vega class
        * @param option The option to be tracked
@@ -135345,7 +135664,7 @@ declare global {
        * @param optionModel The option pricing model used to estimate Vega
        * @param ivModel The option pricing model used to estimate IV
        */
-      constructor(option: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, riskFreeRate?: number, dividendYield?: number, mirrorOption?: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, optionModel?: OptionPricingModelType | null, ivModel?: OptionPricingModelType | null);
+      constructor(option: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, riskFreeRate?: number | IndicatorBase, dividendYield?: number | IndicatorBase, mirrorOption?: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, optionModel?: OptionPricingModelType | null, ivModel?: OptionPricingModelType | null);
     }
     interface Vega extends Iterable<IndicatorDataPoint> { toArray(): IndicatorDataPoint[]; }
     /**
@@ -135357,7 +135676,7 @@ declare global {
        * @returns The volume of the input Data Point
        */
       protected getVolume(input: TradeBar): number;
-      constructor(period?: number, valueAreaVolumePercentage?: number, priceRangeRoundOff?: number);
+      constructor(period?: number, valueAreaVolumePercentage?: number | IndicatorBase, priceRangeRoundOff?: number | IndicatorBase);
       /**
        * Creates a new VolumeProfile indicator with the specified name, period and priceRangeRoundOff
        * @param name The name of this indicator
@@ -135365,7 +135684,7 @@ declare global {
        * @param valueAreaVolumePercentage The percentage of volume contained in the value area
        * @param priceRangeRoundOff How many digits you want to round and the precision. i.e 0.01 rounds to two digits exactly.
        */
-      constructor(name: string, period?: number, valueAreaVolumePercentage?: number, priceRangeRoundOff?: number);
+      constructor(name: string, period?: number, valueAreaVolumePercentage?: number | IndicatorBase, priceRangeRoundOff?: number | IndicatorBase);
     }
     interface VolumeProfile extends Iterable<IndicatorDataPoint> { toArray(): IndicatorDataPoint[]; }
     /**
@@ -135643,13 +135962,13 @@ declare global {
        * Initializes a new instance of the `WilderAccumulativeSwingIndex` class using the specified name.
        * @param limitMove A decimal representing the limit move value for the period.
        */
-      constructor(limitMove: number);
+      constructor(limitMove: number | IndicatorBase);
       /**
        * Initializes a new instance of the `WilderAccumulativeSwingIndex` class using the specified name.
        * @param name The name of this indicator
        * @param limitMove A decimal representing the limit move value for the period.
        */
-      constructor(name: string, limitMove: number);
+      constructor(name: string, limitMove: number | IndicatorBase);
     }
     interface WilderAccumulativeSwingIndex extends Iterable<IndicatorDataPoint> { toArray(): IndicatorDataPoint[]; }
     /**
@@ -135771,12 +136090,12 @@ declare global {
        * @param name A string for the name of this indicator.
        * @param limitMove A decimal representing the limit move value for the period.
        */
-      constructor(name: string, limitMove: number);
+      constructor(name: string, limitMove: number | IndicatorBase);
       /**
        * Initializes a new instance of the `WilderSwingIndex` class using the default name.
        * @param limitMove A decimal representing the limit move value for the period.
        */
-      constructor(limitMove: number);
+      constructor(limitMove: number | IndicatorBase);
     }
     interface WilderSwingIndex extends Iterable<IndicatorDataPoint> { toArray(): IndicatorDataPoint[]; }
     /**
@@ -136013,13 +136332,13 @@ declare global {
        * @param sensitivity The sensitivity threshold as a decimal value between 0 and 1.
        * @param minTrendLength The minimum number of bars required to form a valid trend.
        */
-      constructor(name: string, sensitivity?: number, minTrendLength?: number);
+      constructor(name: string, sensitivity?: number | IndicatorBase, minTrendLength?: number);
       /**
        * Initializes a new instance of the `ZigZag` class using default parameters.
        * @param sensitivity The sensitivity threshold as a decimal value between 0 and 1.
        * @param minTrendLength The minimum number of bars required to form a valid trend.
        */
-      constructor(sensitivity?: number, minTrendLength?: number);
+      constructor(sensitivity?: number | IndicatorBase, minTrendLength?: number);
     }
     interface ZigZag extends Iterable<IndicatorDataPoint> { toArray(): IndicatorDataPoint[]; }
     /**
@@ -139149,7 +139468,7 @@ declare global {
        * @param factor price scale factor
        * @returns A new `SubscriptionData` containing the specified data
        */
-      static create(dailyStrictEndTimeEnabled: boolean, configuration: SubscriptionDataConfig, exchangeHours: SecurityExchangeHours, offsetProvider: TimeZoneOffsetProvider, data: BaseData, normalizationMode: DataNormalizationMode, factor?: number | null): SubscriptionData;
+      static create(dailyStrictEndTimeEnabled: boolean, configuration: SubscriptionDataConfig, exchangeHours: SecurityExchangeHours, offsetProvider: TimeZoneOffsetProvider, data: BaseData, normalizationMode: DataNormalizationMode, factor?: number | IndicatorBase | null): SubscriptionData;
       /**
        * Initializes a new instance of the `SubscriptionData` class
        * @param data The base data
@@ -142054,7 +142373,7 @@ declare global {
        * the set to the analyses that declare they can run while the backtest is in progress
        * (see `RunsInRun`).
        */
-      protected readonly analyses: Enumerable<BaseResultsAnalysis>;
+      protected readonly analyses: ManagedCollection<BaseResultsAnalysis>;
       /**
        * Whether this instance was created for in-run analysis of a backtest still in progress
        * (see `CreateForInRunAnalysis`), as opposed to the final analysis of a
@@ -142310,7 +142629,7 @@ declare global {
        * @param algorithm Algorithm we're working on.
        * @param startingPortfolioValue Algorithm starting capital for statistics calculations
        */
-      setAlgorithm(algorithm: IAlgorithm, startingPortfolioValue: number): void;
+      setAlgorithm(algorithm: IAlgorithm, startingPortfolioValue: number | IndicatorBase): void;
       /**
        * Sets or updates a custom summary statistic
        * @param name The statistic name
@@ -142320,7 +142639,7 @@ declare global {
       /**
        * Run over all the data and break it into smaller packets to ensure they all arrive at the terminal
        */
-      splitPackets(deltaCharts: ManagedDictionary<string, Chart> | Map<string, Chart> | Record<string, Chart>, deltaOrders: ManagedDictionary<number, Order> | Map<number, Order> | Record<number, Order>, runtimeStatistics: ManagedDictionary<string, string> | Map<string, string> | Record<string, string>, progress: number, serverStatistics: ManagedDictionary<string, string> | Map<string, string> | Record<string, string>, algorithmPerformance: AlgorithmPerformance): Iterable<BacktestResultPacket>;
+      splitPackets(deltaCharts: ManagedDictionary<string, Chart> | Map<string, Chart> | Record<string, Chart>, deltaOrders: ManagedDictionary<number, Order> | Map<number, Order> | Record<number, Order>, runtimeStatistics: ManagedDictionary<string, string> | Map<string, string> | Record<string, string>, progress: number | IndicatorBase, serverStatistics: ManagedDictionary<string, string> | Map<string, string> | Record<string, string>, algorithmPerformance: AlgorithmPerformance): Iterable<BacktestResultPacket>;
       /**
        * Calculates and gets the current statistics for the algorithm
        * @returns The current statistics
@@ -142713,7 +143032,7 @@ declare global {
        * @param time Time of the sample.
        * @param value Current benchmark value.
        */
-      protected sampleBenchmark(time: Date, value: number): void;
+      protected sampleBenchmark(time: Date, value: number | IndicatorBase): void;
       /**
        * Sample estimated strategy capacity
        * @param time Time of the sample
@@ -142724,7 +143043,7 @@ declare global {
        * @param time Time of the sample
        * @param currentPortfolioValue Current equity value
        */
-      protected sampleDrawdown(time: Date, currentPortfolioValue: number): void;
+      protected sampleDrawdown(time: Date, currentPortfolioValue: number | IndicatorBase): void;
       /**
        * Sample the current equity of the strategy directly with time and using
        * the current algorithm equity value in `CurrentAlgorithmEquity`
@@ -142736,19 +143055,19 @@ declare global {
        * @param time Time of the sample
        * @param currentPortfolioValue Current value of the portfolio
        */
-      protected sampleExposure(time: Date, currentPortfolioValue: number): void;
+      protected sampleExposure(time: Date, currentPortfolioValue: number | IndicatorBase): void;
       /**
        * Sample the current daily performance directly with a time-value pair.
        * @param time Time of the sample.
        * @param value Current daily performance value.
        */
-      protected samplePerformance(time: Date, value: number): void;
+      protected samplePerformance(time: Date, value: number | IndicatorBase): void;
       /**
        * Sample portfolio turn over of the strategy
        * @param time Time of the sample
        * @param currentPortfolioValue Current equity value
        */
-      protected samplePortfolioTurnover(time: Date, currentPortfolioValue: number): void;
+      protected samplePortfolioTurnover(time: Date, currentPortfolioValue: number | IndicatorBase): void;
       /**
        * Sample assets' sales volume
        * @param time Time of the sample
@@ -142777,7 +143096,7 @@ declare global {
        * @param algorithm Algorithm we're working on.
        * @param startingPortfolioValue Algorithm starting capital for statistics calculations
        */
-      setAlgorithm(algorithm: IAlgorithm, startingPortfolioValue: number): void;
+      setAlgorithm(algorithm: IAlgorithm, startingPortfolioValue: number | IndicatorBase): void;
       /**
        * Sets the algorithm state data
        */
@@ -142966,7 +143285,7 @@ declare global {
        * @param algorithm Algorithm object matching IAlgorithm interface
        * @param startingPortfolioValue Algorithm starting capital for statistics calculations
        */
-      setAlgorithm(algorithm: IAlgorithm, startingPortfolioValue: number): void;
+      setAlgorithm(algorithm: IAlgorithm, startingPortfolioValue: number | IndicatorBase): void;
       /**
        * Process system debug messages with the preconfigured settings.
        * @param message String debug message
@@ -143097,7 +143416,7 @@ declare global {
        * @param algorithm Algorithm object matching IAlgorithm interface
        * @param startingPortfolioValue Algorithm starting capital for statistics calculations
        */
-      setAlgorithm(algorithm: IAlgorithm, startingPortfolioValue: number): void;
+      setAlgorithm(algorithm: IAlgorithm, startingPortfolioValue: number | IndicatorBase): void;
       /**
        * Assigns the next earliest status update time
        */
@@ -143222,7 +143541,7 @@ declare global {
       /**
        * Runs on date changes, use this to log TPV and holdings values each day
        */
-      protected samplePerformance(time: Date, value: number): void;
+      protected samplePerformance(time: Date, value: number | IndicatorBase): void;
       /**
        * Save the results to disk
        */
@@ -143234,7 +143553,7 @@ declare global {
       /**
        * Initializes the stream writer using the algorithm's id (name) in the file path
        */
-      setAlgorithm(algorithm: IAlgorithm, startingPortfolioValue: number): void;
+      setAlgorithm(algorithm: IAlgorithm, startingPortfolioValue: number | IndicatorBase): void;
       /**
        * Send a system debug message back to the browser console.
        * @param message Message we'd like shown in console.
@@ -143759,7 +144078,7 @@ declare global {
       /**
        * Returns the file paths present in the object store. This is especially useful not to load the object store into memory
        */
-      readonly keys: Enumerable<string>;
+      readonly keys: ManagedCollection<string>;
       /**
        * Gets the maximum number of files allowed
        */
@@ -148716,7 +149035,7 @@ declare global {
   const ROIC: typeof Lean.ROIC;
   type ROIC = Lean.ROIC;
   const RollingWindow: typeof Lean.RollingWindow;
-  type RollingWindow = Lean.RollingWindow;
+  type RollingWindow<T = any> = Lean.RollingWindow<T>;
   const RsiAlphaModel: typeof Lean.RsiAlphaModel;
   type RsiAlphaModel = Lean.RsiAlphaModel;
   const RuntimeErrorPacket: typeof Lean.RuntimeErrorPacket;

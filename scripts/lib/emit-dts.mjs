@@ -12,6 +12,8 @@
 const NUMBERS = new Set(['System.Byte', 'System.SByte', 'System.Int16', 'System.UInt16', 'System.Int32', 'System.UInt32', 'System.Int64', 'System.UInt64', 'System.Single', 'System.Double', 'System.Decimal', 'System.IntPtr', 'System.UIntPtr', 'System.Half']);
 const PRIMITIVES = { 'System.String': 'string', 'System.Char': 'string', 'System.Boolean': 'boolean', 'System.Void': 'void', 'System.Object': 'any', 'System.DateTime': 'Date', 'System.DateTimeOffset': 'Date', 'System.TimeSpan': 'TimeSpan', 'System.Type': 'ManagedType', 'System.Guid': 'string', 'System.Byte[]': 'Uint8Array' };
 const ITERABLE_PARAMS = new Set(['System.Collections.Generic.IEnumerable`1', 'System.Collections.Generic.IList`1', 'System.Collections.Generic.List`1', 'System.Collections.Generic.ICollection`1', 'System.Collections.Generic.IReadOnlyList`1', 'System.Collections.Generic.IReadOnlyCollection`1', 'System.Collections.Generic.HashSet`1', 'System.Collections.Generic.ISet`1', 'System.Collections.Generic.IReadOnlySet`1', 'System.Collections.Generic.Queue`1', 'System.Collections.Generic.Stack`1', 'System.Collections.Generic.LinkedList`1', 'System.Collections.Concurrent.ConcurrentQueue`1', 'System.Collections.ObjectModel.ReadOnlyCollection`1']);
+// returned collections that have a count (and contains) but no indexer: ManagedCollection<T>
+const COLLECTION_RETURNS = new Set(['System.Collections.Generic.ICollection`1', 'System.Collections.Generic.IReadOnlyCollection`1', 'System.Collections.Generic.HashSet`1', 'System.Collections.Generic.ISet`1', 'System.Collections.Generic.IReadOnlySet`1']);
 const LIST_RETURNS = new Set(['System.Collections.Generic.IList`1', 'System.Collections.Generic.List`1', 'System.Collections.Generic.IReadOnlyList`1', 'System.Collections.ObjectModel.ReadOnlyCollection`1']);
 const DICTIONARIES = new Set(['System.Collections.Generic.Dictionary`2', 'System.Collections.Generic.IDictionary`2', 'System.Collections.Generic.IReadOnlyDictionary`2', 'System.Collections.Concurrent.ConcurrentDictionary`2', 'System.Collections.Generic.SortedDictionary`2', 'System.Collections.Immutable.ImmutableDictionary`2']);
 // names that would shadow TypeScript/ES globals used by the prelude when declared inside namespace Lean
@@ -61,6 +63,12 @@ const PRELUDE = `
     interface Enumerable<T> extends Iterable<T> {
       toArray(): T[];
     }
+    /** A managed ICollection<T> / IReadOnlyCollection<T> / HashSet<T>: a count and membership, no indexer */
+    interface ManagedCollection<T> extends Enumerable<T> {
+      readonly count: number;
+      readonly length: number;
+      contains(item: T): boolean;
+    }
     /** A managed List<T> / IList<T> */
     interface ManagedList<T> extends Enumerable<T> {
       readonly count: number;
@@ -109,6 +117,14 @@ const PRELUDE = `
 `;
 
 export function emitTypings(manifest, docs) {
+  // a non-generic class that only closes its own generic form over object (RollingWindow : RollingWindow<object>, LEAN's
+  // Python spelling) is declared generic here, so that `new RollingWindow<TradeBar>(5)` types its elements
+  for (const t of manifest.types) {
+    if (!t.typeParams && t.base?.n === `${t.fullName}\`1` && (t.base.a ?? []).every((a) => a.n === 'System.Object')) {
+      t.typeParams = [{ name: 'T', default: 'any' }];
+      t.base = { n: t.base.n, a: [{ gp: 'T' }] };
+    }
+  }
   const byFull = new Map(manifest.types.map((t) => [t.fullName, t]));
   const tsName = assignNames(manifest);
   // target full name → source refs of implicit conversions (string → Symbol, Security → Symbol, Indicator → number, …)
@@ -194,6 +210,8 @@ function ref(r, ctx, mode = 'return', tps = new Set()) {
     return mode === 'param' ? `Iterable<${inner}>` : `${arrayElement(inner)}[]`; // 'virtual' returns stay arrays
   }
   const n = r.n;
+  // a decimal parameter also takes an indicator: the bridge applies IndicatorBase's implicit conversion (plot(chart, series, rsi))
+  if (n === 'System.Decimal' && mode === 'param') return 'number | IndicatorBase';
   if (NUMBERS.has(n)) return 'number';
   if (PRIMITIVES[n]) return PRIMITIVES[n];
   if (n === 'System.Nullable`1') return ref(r.a[0], ctx, mode, tps) + ' | null';
@@ -221,7 +239,7 @@ function ref(r, ctx, mode = 'return', tps = new Set()) {
     const inner = ref(r.a[0], ctx, mode === 'param' ? 'param' : 'return', tps);
     // parameters and the results of overridable methods accept plain arrays too; results of other methods are managed collections
     if (mode === 'param' || mode === 'virtual') return `Iterable<${inner}>`;
-    return LIST_RETURNS.has(n) ? `ManagedList<${inner}>` : `Enumerable<${inner}>`;
+    return LIST_RETURNS.has(n) ? `ManagedList<${inner}>` : COLLECTION_RETURNS.has(n) ? `ManagedCollection<${inner}>` : `Enumerable<${inner}>`;
   }
   if (n === 'System.Collections.IEnumerable') return mode === 'return' ? 'Enumerable<any>' : 'Iterable<any>';
   if (DICTIONARIES.has(n)) {
@@ -261,7 +279,7 @@ function typeParamList(typeParams, ctx, withConstraints = true, outer = new Set(
   if (!typeParams || typeParams.length === 0) return '';
   const names = new Set([...outer, ...typeParams.map((p) => p.name)]);
   return '<' + typeParams.map((p) => {
-    if (!withConstraints || !p.constraints || p.constraints.length === 0) return p.name;
+    if (!withConstraints || !p.constraints || p.constraints.length === 0) return p.default ? `${p.name} = ${p.default}` : p.name;
     const c = p.constraints.map((x) => ref(x, ctx, 'return', names)).filter((x) => x !== 'any');
     return c.length ? `${p.name} extends ${c.join(' & ')}` : p.name;
   }).join(', ') + '>';
@@ -462,7 +480,7 @@ function emitType(t, ctx) {
   }
   let base = t.base ? ref(t.base, ctx, 'return', tps) : '';
   const merged = [];
-  if (/^(ManagedList|ManagedDictionary|Enumerable|KeyValuePair)</.test(base)) {
+  if (/^(ManagedList|ManagedCollection|ManagedDictionary|Enumerable|KeyValuePair)</.test(base)) {
     merged.push(base);
     base = '';
   }
