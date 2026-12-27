@@ -1133,4 +1133,13 @@ describe('strategies written by a user', () => {
     // 23400 second slices; the minute symbol is filled forward into every one of them; every(30s) runs from midnight to the close
     expect(r.find(/^end /)).toBe('end {"slices":23400,"spy":23400,"spyQuotes":23400,"ibm":23400,"ibmFillForward":23010,"consolidated":1560,"scheduled":1921,"warmup":0} sma=144.8405');
   }, 180_000);
+  test('history every bar workbench: history(100) on each of 390 minute bars read four ways; the same mean, a throughput floor', async () => {
+    for (const mode of ['toArray', 'iterate', 'slices', 'indicator']) {
+      const r = await runStrategy('HistoryEveryBarWorkbench', { mode });
+      ok(r);
+      const end = r.find(/^end /);
+      expect(end, mode).toMatch(new RegExp(`^end mode=${mode} calls=390 served=39000 lastMean=145\\.2904 seconds=\\d+\\.\\d barsPerSecond=\\d+$`));
+      expect(Number(r.field(end, 'barsPerSecond')), `${mode}: ${end}`).toBeGreaterThan(1500); // about 7000 here; a floor against a regression, not a benchmark
+    }
+  }, 600_000);
 });
