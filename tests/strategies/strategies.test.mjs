@@ -1108,4 +1108,19 @@ describe('strategies written by a user', () => {
     ok(r);
     expect(r.find(/^end /)).toBe('end ready=true upper=148.50 lower=146.75 slope=2.0448 plots={"buy":1,"sell":1,"upper":10} orders=2 qty=-688 series=Buy:Scatter,LowerChannel:Line,Regression:Line,Sell:Scatter,UpperChannel:Line');
   }, 180_000);
+  test('hook styles workbench: an arrow-function field, a hook put on the instance in the constructor, hooks inherited from two base classes; console output next to this.log/error', async () => {
+    const r = await runStrategy('HookStylesWorkbench');
+    ok(r);
+    expect(r.all(/^note /)).toEqual([
+      'note endOfDay(grandparent) SPY 2013-10-04', // the warm-up day
+      'note warmupFinished(instance)',
+      'note orderEvent(parent) Submitted', // a market order fills inside marketOrder() in a backtest, before onData goes on
+      'note orderEvent(parent) Filled',
+      'note onData(arrow) ordered at 10:00',
+      'note endOfDay(grandparent) SPY 2013-10-07',
+    ]);
+    expect(r.find(/^end /)).toBe('end notes=6 orders=1');
+    expect(r.lines.some((l) => l === 'this.log from initialize')).toBe(true); // the log file, without the time stamp
+    expect(r.errors.some((l) => /this\.error from initialize/.test(l))).toBe(true);
+  }, 180_000);
 });
