@@ -423,4 +423,41 @@ describe('strategies written by a user', () => {
     // an indicator warmed from history at creation refuses the older warm-up replay (forward only): LEAN logs it
     expect(r.log.some((l) => /forward only indicator: RSI\(14,Wilders,SPY_min\)/.test(l))).toBe(true);
   }, 180_000);
+
+  test('index options workbench: the SPX index, the SPXW weekly chain, a 0DTE put, European style and cash settlement at expiry', async () => {
+    const r = await runStrategy('IndexOptionsWorkbench');
+    ok(r);
+    expect(r.find(/^index /)).toBe('index SPX type=Index tradable=false option=?SPXW canonical=true type=IndexOption underlying=SPX');
+    const contract = r.find(/^contract /);
+    expect(contract).toMatch(/^contract SPXW  210104P03800000 right=Put strike=3800 expiry=2021-01-04 underlying=3766\.63 style=European settlement=Cash multiplier=100 bid\/ask=\d+(\.\d+)?\/\d+(\.\d+)? iv=0\.\d{4} delta=-0\.\d{4} chain=6 expiries=2021-01-04,2021-01-06,2021-01-08$/);
+    // bought at the ask, settled in cash the next day at the index close: (3800 - 3700.65) * 100 - 3590 = 6345
+    expect(r.find(/^end events=/)).toBe('end events=Market:SPXW  210104P03800000:1@35.9: | OptionExercise:SPXW  210104P03800000:-1@0:Automatic Exercise. Underlying: 3700.65. Profit: +6345.00 holding=0 indexHolding=0 cashDelta=6345.00 spxPrice=3700.65 orders=2');
+  }, 180_000);
+
+  test('crypto futures workbench: coin- and stable-margined perpetuals on Binance, funding data, the margin model, fees in the settlement currency', async () => {
+    const r = await runStrategy('CryptoFuturesWorkbench');
+    ok(r);
+    expect(r.find(/^btc quote=/)).toBe('btc quote=USD base=BTC multiplier=100 lot=1 margin=BinanceCryptoFutureMarginModel leverage=25 interestModel=BinanceFutureMarginInterestRateModel | ada quote=USDT base=ADA multiplier=1 lot=1 | cashbook=USD:1000000,BTC:0.5,USDT:20000,ADA:0');
+    expect(r.find(/^prices btc=/)).toMatch(/^prices btc=17\d{3}(\.\d+)? ada=0\.3\d+ btcCash=0\.5 usdtCash=20000$/);
+    expect(r.find(/^holdings btc/)).toMatch(/^holdings btc qty=100 avg=17\d{3}(\.\d+)? unrealized=-?\d+\.\d{4} \| ada qty=-1000 avg=0\.3\d+ unrealized=-?\d+\.\d{4} marginUsed=\d+\.\d\d$/);
+    const end = r.find(/^end interest=/);
+    // funding rates arrived for both, the BTC fees are paid in BTC and the ADA fees in USDT, everything is flat at the end
+    expect(r.field(end, 'interest')).toBe('ADAUSDT=1,BTCUSD=3');
+    expect(end).toMatch(/fills=BTCUSD:100@17\d{3}(\.\d+)?:0\.000\d+BTC ADAUSDT:-1000@0\.3\d+:0\.\d+USDT ADAUSDT:1000@0\.3\d+:0\.\d+USDT BTCUSD:-100@17\d{3}(\.\d+)?:0\.000\d+BTC /);
+    expect(end).toMatch(/cashbook=USD:1000000\.0000,BTC:0\.5\d{3},USDT:\d+\.\d{4},ADA:0\.0000,BUSD:0\.0000 invested=false orders=4 fees=\d+\.\d\d$/);
+    expect(r.all(/interest cache mismatch/)).toEqual([]);
+  }, 180_000);
+
+  test('future options workbench: a gold future contract and an option on it by explicit symbols, the chain the data folder lists', async () => {
+    const r = await runStrategy('FutureOptionsWorkbench');
+    ok(r);
+    expect(r.find(/^future /)).toBe('future GC28J20 expiry=2020-04-28 multiplier=100 chain=Put@1545/2020-02-25,Call@1600/2020-02-25,Put@1540/2020-03-26,Call@1650/2020-03-26');
+    expect(r.find(/^option /)).toBe('option OG    200225C01600000 right=Call strike=1600 expiry=2020-02-25 underlying=GC28J20 style=American settlement=PhysicalDelivery multiplier=100 type=FutureOption');
+    // the option quotes arrive but the sample folder has no April gold trades at that hour: the engine holds the option
+    // data back (no underlying price), so the contract has no price and the order is refused; LEAN logs why
+    expect(r.find(/^first quote/)).toMatch(/^first quote 2020-01-06T15:01:00\.000Z bid=0\.1 ask=20\.4 price=0 underlyingPrice=0$/);
+    expect(r.errors.some((e) => /OG    200225C01600000: The security does not have an accurate price/.test(e))).toBe(true);
+    expect(r.log.some((l) => /Option underlying GetLastData returned null/.test(l))).toBe(true);
+    expect(r.find(/^end quotes=/)).toBe('end quotes=120 holding=0 avg=0 value=0 securities=2 orders=0');
+  }, 180_000);
 });
