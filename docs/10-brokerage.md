@@ -19,6 +19,8 @@ CLI main thread (quantlean live deploy)            engine worker (worker_threads
 
 ### SyncBridge (`lib/live/sync-bridge.mjs`)
 
+**Orders open before the deployment.** `getOpenOrders()` may return orders LEAN never placed (`id` 0); LEAN assigns them ids of its own at start and the strategy sees them in `transactions.getOpenOrders()`. A later `cancelOrder`/`updateOrder` for such an order carries that LEAN id, which the brokerage has never seen, so a brokerage must look its orders up by `brokerIds`, never only by the LEAN id (the simulated exchange of `tests/live` does both). Holdings come from `getAccountHoldings()`; a position in a symbol the strategy did not subscribe is added by LEAN as an unrequested security at the holding's `marketPrice`.
+
 The `IBrokerage` contract is blocking: `Connect`, `GetCashBalance`, `GetAccountHoldings`, `GetOpenOrders` (start, cash sync, reconciliation), `GetHistory` (warm-up, `history()`), `LookupSymbols`. The wasm thread cannot `await`, so: `SyncClient.call(method, args, timeout)` → `Atomics.store(sig, 0)`, `syncPort.postMessage(req)`, `Atomics.wait(sig, 0, 0, timeout)`, `receiveMessageOnPort(syncPort)` (the synckit pattern). Transport: `serveSyncRequests` → `await handler()` → `postMessage(reply)` → `Atomics.store(sig, 1)` + `Atomics.notify`. The sync channel has a separate `MessagePort` without `on('message')`, otherwise the reply would go to the listener. Timeouts: `live-brokerage-sync-timeout` (60 s), 10 min for history; an overdue reply is skipped by `id`. While the engine sits in `Atomics.wait`, the transport keeps working (its own thread), events accumulate in `eventPort`.
 
 ### Asynchronous orders
