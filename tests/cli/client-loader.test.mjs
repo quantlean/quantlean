@@ -6,7 +6,7 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { describe, test, expect, beforeAll } from 'vitest';
-import { ClientLoader, pickAlgorithmClass } from '../../lib/loader/client-loader.mjs';
+import { ClientLoader, pickAlgorithmClass, readTsPaths } from '../../lib/loader/client-loader.mjs';
 import { loadDotEnv, applyWorkspaceConfigs, findConfigFile } from '../../lib/loader/project-env.mjs';
 import { overrideModule, registerTypeScriptRequire } from '../../lib/loader/override-module.mjs';
 import { extensionVariants, resolveModulePath, looksLikePath } from '../../lib/loader/resolve.mjs';
@@ -61,6 +61,18 @@ describe('ClientLoader', () => {
     expect(p.tsVersion).toBe('string');
     expect(p.file).toBe('main.ts');
     expect(p.meta).toBe('main.ts'); // import.meta.url rewritten from __filename
+  });
+
+  test('tsconfig.json paths (with comments and trailing commas): a wildcard alias, an exact alias to a file, a first-existing-target list; the same module instances', () => {
+    expect(exportsOfMain.probe.paths).toEqual({ sameWidget: true, sameHelper: true, shout: 'Y' });
+    const paths = readTsPaths(projectDir);
+    expect(paths.baseDir).toBe(projectDir);
+    expect(paths.entries.map(([p]) => p)).toEqual(['@helper', '@widgets/*', '#shared/*', '*']); // exact patterns first
+    expect(readTsPaths(workspaceDir)).toBeNull(); // no tsconfig there
+    const loader = new ClientLoader({ projectDir, workspaceDir, library });
+    expect(loader.resolveTsPaths('@widgets/index')).toBe(path.join(projectDir, 'widgets', 'index.tsx'));
+    expect(loader.resolveTsPaths('@nothing/x')).toBeNull();
+    expect(() => loader.requireFrom(path.join(projectDir, 'main.ts'))('@widgets/absent')).toThrow(/Cannot find module '@widgets\/absent'/);
   });
 
   test('extensionVariants lists folder/index.*, the name as written and the name without its extension (GET_EXT_VARIANTS_FN order)', () => {

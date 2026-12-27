@@ -1,0 +1,14 @@
+{
+  // a project tsconfig as the editor reads it: comments, a trailing comma, path aliases
+  "compilerOptions": {
+    "target": "ESNext",
+    "baseUrl": ".",
+    "paths": {
+      "@widgets/*": ["widgets/*"],
+      "@helper": ["lib/helper.ts"],
+      "#shared/*": ["../shared/*", "./missing/*"], /* the first target that exists wins */
+      "*": ["./*", "../*"],
+    },
+  },
+  "include": ["**/*.ts", "**/*.tsx"]
+}
