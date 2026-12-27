@@ -501,8 +501,9 @@ namespace QuantConnect.Node.Bridge
             try
             {
                 var result = method.Invoke(method.IsStatic ? null : target, args);
-                var parameters = method.GetParameters();
-                if (parameters.Any(p => p.ParameterType.IsByRef))
+                var shape = ShapeOf(method);
+                var parameters = shape.Parameters;
+                if (shape.HasByRef)
                 {
                     // like pythonnet: a method with out/ref parameters returns [result, out1, ...] (outs and refs only when void)
                     var tuple = new List<object>();
@@ -523,6 +524,40 @@ namespace QuantConnect.Node.Bridge
         /// <summary>
         /// Picks the overload with the best conversion score. Generic method definitions are closed with leading Type arguments.
         /// </summary>
+        /// <summary>
+        /// What binding needs to know about a method, read once: GetParameters, IsDefined and FullName are reflection calls that
+        /// cost microseconds each in the AOT build, and binding ran them for every candidate on every call
+        /// </summary>
+        private sealed class Shape
+        {
+            public ParameterInfo[] Parameters;
+            public bool PyObjectParameter;
+            public bool PyObjectReturn;
+            public bool IsParams;
+            public bool HasByRef;
+            public int TieBreak;
+        }
+
+        private static readonly Dictionary<MethodBase, Shape> Shapes = new();
+
+        private static Shape ShapeOf(MethodBase method)
+        {
+            if (Shapes.TryGetValue(method, out var shape)) return shape;
+            var parameters = method.GetParameters();
+            shape = new Shape
+            {
+                Parameters = parameters,
+                PyObjectParameter = parameters.Any(p => InvolvesPyObject(p.ParameterType)),
+                PyObjectReturn = method is MethodInfo info && info.ReturnType.FullName == "Python.Runtime.PyObject",
+                IsParams = parameters.Length > 0 && parameters[^1].IsDefined(typeof(ParamArrayAttribute), false),
+                HasByRef = parameters.Any(p => p.ParameterType.IsByRef),
+                TieBreak = method.IsDefined(typeof(ObsoleteAttribute), false) ? -100 : 0,
+            };
+            // a closed generic method is made per call: do not keep those
+            if (!(method is MethodInfo mi && mi.IsGenericMethod && !mi.IsGenericMethodDefinition)) Shapes[method] = shape;
+            return shape;
+        }
+
         private static bool TryBind(IEnumerable<MethodBase> candidates, object[] args, out MethodBase best, out object[] bestArgs, object target = null)
         {
             best = null;
@@ -575,23 +610,24 @@ namespace QuantConnect.Node.Bridge
                         genericPenalty = -2;
                     }
                 }
-                else if (callCount > 0 && args[0] is Type && !(method.GetParameters().FirstOrDefault()?.ParameterType == typeof(Type)))
+                else if (callCount > 0 && args[0] is Type && !(ShapeOf(method).Parameters.FirstOrDefault()?.ParameterType == typeof(Type)))
                 {
                     Reject(method, "type argument given to a non generic method");
                     continue;
                 }
 
-                var parameters = method.GetParameters();
-                if (parameters.Any(p => InvolvesPyObject(p.ParameterType))) { Reject(method, "PyObject parameter"); continue; }
-                if (method is MethodInfo pyReturn && pyReturn.ReturnType.FullName == "Python.Runtime.PyObject") { Reject(method, "PyObject return type (Python-only overload: DynamicSecurityData.Get(Type))"); continue; }
+                var shape = ShapeOf(method);
+                var parameters = shape.Parameters;
+                if (shape.PyObjectParameter) { Reject(method, "PyObject parameter"); continue; }
+                if (shape.PyObjectReturn) { Reject(method, "PyObject return type (Python-only overload: DynamicSecurityData.Get(Type))"); continue; }
 
-                var isParams = parameters.Length > 0 && parameters[^1].IsDefined(typeof(ParamArrayAttribute), false);
+                var isParams = shape.IsParams;
                 var fixedCount = isParams ? parameters.Length - 1 : parameters.Length;
                 if (callCount > parameters.Length && !isParams) { Reject(method, $"too many arguments ({callCount})"); continue; }
 
                 var converted = new object[parameters.Length];
                 var score = genericPenalty;
-                var tieBreak = method.IsDefined(typeof(ObsoleteAttribute), false) ? -100 : 0;
+                var tieBreak = shape.TieBreak;
                 var ok = true;
                 for (var i = 0; i < fixedCount && ok; i++)
                 {
