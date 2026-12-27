@@ -999,4 +999,23 @@ describe('strategies written by a user', () => {
     ok(cjs);
     expect(cjs.find(/^end bars=/)).toBe('end bars=7 inspect=Symbol(SPY) module=object');
   }, 240_000);
+  test('option greeks workbench: a filtered chain, Greeks and a QuantLib price model, combos through OptionStrategies, exercise held and not held', async () => {
+    const r = await runStrategy('OptionGreeksWorkbench');
+    ok(r);
+    const checks = Object.fromEntries(r.all(/^check /).map((l) => { const m = /^check (\w+)=(.*)$/.exec(l); return [m[1], m[2]]; }));
+    expect(checks).toMatchObject({
+      canonical: 'true|GOOG|Option',
+      chain: 'calls=12 expiry=2015-12-24 strikes=742.5/745/747.5/750/752.5/755 underlying=749.11',
+      contractProps: '750|Call|American|true|780',
+      security: 'ok:Option|750|0|100|GOOG',
+      strategy: 'Bull Call Spread|legs=2|underlying=GOOG',
+      comboTickets: '2|ComboMarket:2:Filled,ComboMarket:-2:Filled',
+      orderWithAsync: 'ok:2', sellTickets: 'ok:2',
+      exerciseNotHeld: 'ok:Invalid', exerciseHeld: 'ok:Filled', positions: '5',
+    });
+    expect(checks.greeks).toMatch(/^ok:\d\.\d\d\|iv=\d\.\d\d\|theo=\d+\.\d\d\|bid=1\|ask=1\.85$/); // the finite difference model prices the contract
+    expect(checks.wrongLegOrder).toMatch(/^error:BearPutSpread: leg1Strike must be greater than leg2Strike/); // LEAN's own argument check reaches the strategy
+    expect(r.find(/^events /)).toContain('Filled GOOG  151224C00742500 -1@0 Automatic Exercise. Underlying: 748.5400. Loss: -900 | Filled GOOG 100@742.5 Option Exercise');
+    expect(r.find(/^end holdings=/)).toBe('end holdings=GOOG  151224C00742500:2,GOOG  151224C00750000:1,GOOG  151224C00755000:-3,GOOG  151224P00742500:1,GOOG  151224P00755000:-1,GOOG:100 orders=8 combos=6');
+  }, 240_000);
 });
