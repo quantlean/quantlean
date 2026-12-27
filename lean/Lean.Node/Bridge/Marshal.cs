@@ -365,6 +365,8 @@ namespace QuantConnect.Node.Bridge
 
             if (target == typeof(object))
             {
+                // a JS object/Map bound to `object` (a nested value of a dictionary, a generic T): a dictionary, not the bridge's wrapper
+                if (value is JsEntries nested) return TryConvertEntries(nested, target, out result, out score);
                 result = value is HandleArray ha ? ha.Items : value;
                 score = 2;
                 return true;

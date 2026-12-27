@@ -244,4 +244,122 @@ describe('strategies written by a user', () => {
     expect(r.field(end, 'orders')).toBe('2');
     expect(Number(r.field(end, 'marginUsed'))).toBeGreaterThan(1000);
   }, 180_000);
+
+  test('crypto and forex workbench: cash account, cash book and conversion rates, fractional quantities, refused sells, brokerage model checks', async () => {
+    const r = await runStrategy('CryptoForexWorkbench');
+    ok(r);
+    expect(r.find(/^securities btc/)).toBe('securities btc quote=USD lot=1e-8 minOrder=1e-8 fee=CoinbaseFeeModel buyingPower=CashBuyingPowerModel | eurusd quote=USD lot=1 pip=0.00001 leverage=1 fee=CoinbaseFeeModel');
+    expect(r.find(/^cashbook start/)).toBe('cashbook start: USD=100000 BTC=0.5 EUR=0 total=100000');
+    const prices = r.find(/^prices btc=/);
+    expect(prices).toMatch(/^prices btc=\d+(\.\d+)? bid=\d+(\.\d+)? ask=\d+(\.\d+)? rate=\d+(\.\d+)? \| eurusd=1\.2\d+ bid=1\.2\d+ ask=1\.2\d+ hasQuote=true$/);
+    // the BTC conversion rate is the mid price
+    expect(Number(r.field(prices, 'rate'))).toBeCloseTo((Number(r.field(prices, 'bid')) + Number(r.field(prices, 'ask'))) / 2, 3);
+    // a sell the cash account cannot cover is refused with LEAN's cash-modelling message
+    expect(r.find(/^refused status=/)).toMatch(/^refused status=Invalid message=Order Error: ids: \[3\], Insufficient buying power/);
+    expect(r.errors.some((e) => /holds 0\.75 BTC.*Sell order is for 2 BTC/.test(e))).toBe(true);
+    // the Coinbase brokerage model refuses the forex orders
+    expect(r.errors.some((e) => /CoinbaseBrokerageModel does not support Forex/.test(e))).toBe(true);
+    const end = r.find(/^end quoteBars=/);
+    expect(r.field(end, 'quoteBars')).toBe(r.field(end, 'tradeBars'));
+    const events = r.field(end, 'events').split(' ').concat(end.match(/ (?:BTCUSD|EURUSD):\S+/g)?.map((x) => x.trim()) ?? []);
+    expect(end).toMatch(/events=BTCUSD:Filled:0\.25@\d+(\.\d+)?:\d+(\.\d+)?USD EURUSD:Invalid:0@0:0QCC BTCUSD:Invalid:0@0:0QCC BTCUSD:Filled:\d+\.\d+@\d+(\.\d+)?:\d+(\.\d+)?USD EURUSD:Invalid:0@0:0QCC BTCUSD:Filled:-\d+\.\d+@\d+(\.\d+)?:\d+(\.\d+)?USD cashbook: /);
+    expect(events.length).toBeGreaterThan(0);
+    // everything bought was sold: the initial 0.5 BTC is what is left, in the cash book, not in a holding
+    expect(end).toContain('BTC=0.5000');
+    expect(r.field(end, 'btcQty')).toBe('0');
+    expect(r.field(end, 'eurQty')).toBe('0');
+    expect(r.field(end, 'open')).toBe('0');
+    expect(Number(r.field(end, 'fees'))).toBeGreaterThan(100);
+  }, 180_000);
+
+  test('universe workbench: a coarse filter function, rotating selection, security initializer and universe settings', async () => {
+    const r = await runStrategy('UniverseWorkbench');
+    ok(r);
+    expect(r.find(/^universes=/)).toMatch(/^universes=1 keys=FUNDAMENTALUNIVERSE-USA-/);
+    const end = r.find(/^end selections=/);
+    expect(end).toContain('selections=2014-03-25:AAPL+SPY 2014-03-26:IBM+SPY 2014-03-27:BAC+IBM 2014-03-28:AIG+BAC 2014-03-29:AAPL+AIG 2014-04-01:AAPL+SPY 2014-04-02:IBM+SPY 2014-04-03:BAC+IBM 2014-04-04:AIG+BAC ');
+    // each day's change adds the newcomer with a seeded price and the universe leverage, removes the one that left
+    expect(end).toContain('changes=2014-03-25:+AAPL(priced,lev2),SPY(priced,lev2):- 2014-03-26:+IBM(priced,lev2):-AAPL 2014-03-27:+BAC(priced,lev2):-SPY 2014-03-28:+AIG(priced,lev2):-IBM 2014-03-29:+AAPL(priced,lev2):-BAC 2014-04-01:+SPY(priced,lev2):-AIG 2014-04-02:+IBM(priced,lev2):-AAPL 2014-04-03:+BAC(priced,lev2):-SPY 2014-04-04:+AIG(priced,lev2):-IBM ');
+    // a security that left the universe without holdings leaves the collection; coming back it is created and seeded again
+    expect(r.field(end, 'seeded')).toBe('AAPL,AAPL,AIG,AIG,BAC,BAC,IBM,IBM,SPY,SPY');
+    expect(r.field(end, 'active')).toBe('AIG,BAC,IBM,SPY');
+    expect(r.field(end, 'all')).toBe('AIG,BAC,IBM,SPY');
+    expect(r.field(end, 'orders')).toBe('18');
+  }, 180_000);
+
+  test('storage workbench: parameters in field initializers, the object store, logging, charts, runtime statistics, quit', async () => {
+    const r = await runStrategy('StorageWorkbench', { period: '20', label: 'from-params' });
+    expect(r.runtimeError?.Message ?? '').toBe('');
+    expect(r.summary.hasRuntimeError).toBe(false);
+    // the parameters are already applied when the class fields initialize (the engine sets them after construction)
+    expect(r.find(/^parameters/)).toBe('parameters period=20 (number) label=from-params missing=null all={"period":"20","label":"from-params"}');
+    // text, bytes and a JSON object round-trip; the file holds plain JSON, nested objects included
+    expect(r.find(/^objectStore text/)).toBe(`objectStore text='hello from initialize' bytes=1,2,3,250,251,252 json={"period":20,"label":"from-params","nested":{"ok":true}} keys=bin/bytes.dat|notes/hello.txt|state/params.json contains=true missing=false`);
+    expect(r.find(/^objectStore after delete/)).toBe('objectStore after delete keys=notes/hello.txt|state/params.json path=storage/notes/hello.txt');
+    expect(JSON.parse(fs.readFileSync(path.join(r.outputDir, 'storage', 'state', 'params.json'), 'utf8'))).toEqual({ period: 20, label: 'from-params', nested: { ok: true } });
+    expect(fs.readFileSync(path.join(r.outputDir, 'storage', 'notes', 'hello.txt'), 'utf8')).toBe('hello from initialize');
+    expect(fs.existsSync(path.join(r.outputDir, 'storage', 'bin', 'bytes.dat'))).toBe(false);
+    // logging at every level reaches its channel
+    expect(r.lines).toContain('log line from initialize');
+    expect(r.errors).toContain('error line from initialize');
+    // quit() ends the run after 12 hourly bars: the state is Stopped, the result still written
+    expect(r.find(/^end bars=/)).toBe(`end bars=12 quitAt=12 invested=true progress='bars=12 at 2013-10-08T14:00:00.000Z' keys=notes/hello.txt|notes/progress.txt|state/params.json benchmark=SecurityBenchmark`);
+    // LEAN's manager records the stop and then ends the run as Completed
+    expect(r.summary.status).toBe('Completed');
+    expect(r.lines).toContain('Algorithm Stopped');
+    expect(r.log.some((l) => /Algorithm state changed to Stopped/.test(l))).toBe(true);
+    const result = JSON.parse(fs.readFileSync(path.join(r.outputDir, 'StorageWorkbench.json'), 'utf8'));
+    expect(Object.keys(result.charts.Storage.series).sort()).toEqual(['Equity', 'Trades', 'Volume']);
+    expect(result.charts.Storage.series.Equity.values.length).toBe(12);
+    expect(result.charts.Storage.series.Trades.values.length).toBe(1);
+    expect(result.runtimeStatistics.bars).toBe('12');
+    expect(result.runtimeStatistics.label).toBe('from-params');
+  }, 180_000);
+
+  test('portfolio workbench: leverage, buying power, shorting, multi-target setHoldings, margin bookkeeping, refused orders', async () => {
+    const r = await runStrategy('PortfolioWorkbench');
+    ok(r);
+    expect(r.find(/^leverage/)).toBe('leverage spy=4 ibm=2 bac=1 marginCallModel=DefaultMarginCallModel');
+    const day1 = r.find(/^day1 /);
+    // at 1x the quantity for 100% is the cash over the price; the maximum at 4x leverage is four times that
+    expect(Number(r.field(day1, 'spyMax'))).toBeGreaterThan(Number(r.field(day1, 'spyQty')) * 3.9);
+    expect(day1).toMatch(/buyingPowerSpy=100000 buyingPowerBac=100000 marginRemaining=100000$/);
+    const day2 = r.find(/^day2 /);
+    expect(day2).toMatch(/spy qty=\d{3,4} isLong=true ibm qty=-\d{3} isShort=true cash=-?\d+ /);
+    expect(day2).toMatch(/invested=true shortOk=true$/);
+    // long 150% and short 50%: the absolute holdings cost is about twice the equity, margin used well under what remains
+    expect(Number(r.field(day2, 'absHoldings'))).toBeGreaterThan(Number(r.field(day2, 'tpv')) * 1.9);
+    expect(Number(r.field(day2, 'marginUsed')) + Number(r.field(day2, 'remaining'))).toBeCloseTo(Number(r.field(day2, 'tpv')), -2);
+    const day3 = r.find(/^day3 spy=/);
+    expect(day3).toMatch(/^day3 spy=0 ibm=\d+ bac=\d+ invested=BAC,IBM fees=\d+\.\d\d profit=-?\d+\.\d\d netProfit=-?\d+\.\d\d$/);
+    expect(r.find(/^day3 oversized/)).toBe('day3 oversized status=Invalid error=-3');
+    expect(r.errors.some((e) => /ids: \[6\], Insufficient buying power/.test(e))).toBe(true);
+    expect(r.find(/^day5 /)).toMatch(/^day5 invested=false cash=\d+ tpv=\d+ closedTrades=4 orders=8 filled=7$/);
+    expect(r.find(/^end marginCalls/)).toBe('end marginCalls=0 marginWarnings=0 orders=8');
+  }, 180_000);
+
+  test('split workbench: a 7:1 split through a position in raw mode, the warning and the split, raw and adjusted history', async () => {
+    const r = await runStrategy('SplitWorkbench');
+    ok(r);
+    expect(r.find(/^normalization=/)).toBe('normalization=Raw priceFactor=n/a');
+    // the same two daily closes in raw and adjusted mode (adjusted to the factor file's last date)
+    expect(r.find(/^history raw=/)).toMatch(/^history raw=6\d\d\.\d\d,6\d\d\.\d\d adjusted=\d\d\.\d\d,\d\d\.\d\d$/);
+    const end = r.find(/^end splits=/);
+    // the warning the day before, the split on the day: both in the slice and in the onSplits hook; 70 shares become 489 (LEAN floors the result)
+    expect(end).toContain('splits=onSplits Warning 0.1428572 | 2014-06-06 Warning factor=0.1428572 ref=646.97 qty=70 avg=647.05 | onSplits SplitOccurred 0.1428572 | 2014-06-09 SplitOccurred factor=0.1428572 ref=645.57 qty=489 avg=92.44 ');
+    expect(end).toContain('dividends=none');
+    expect(end).toMatch(/closes=2014-06-05=6\d\d\.\d+ 2014-06-06=6\d\d\.\d+ 2014-06-09=9\d\.\d+ /);
+    expect(end).toMatch(/ qty=489 avg=92\.44 value=\d+ orders=1$/); // the final holding (qty= also appears inside the split lines)
+  }, 180_000);
+
+  test('symbol change workbench: NWSA becomes FOXA through a position; the event, the data symbol and the lookups', async () => {
+    const r = await runStrategy('SymbolChangeWorkbench');
+    ok(r);
+    expect(r.find(/^start symbol=/)).toBe('start symbol=NWSA id=NWSA T3MO1488O0H1 permtick=NWSA securityTicker=NWSA');
+    const end = r.find(/^end changes=/);
+    expect(end).toContain('changes=hook NWSA->FOXA | 2013-07-01 NWSA->FOXA key=FOXA holding=100 ');
+    // the data carries the new ticker from the rename day on; the Symbol object the strategy holds keeps the old value
+    expect(end).toContain('tickers=2013-06-27:NWSA:NWSA 2013-06-28:NWSA:NWSA 2013-07-01:NWSA:FOXA 2013-07-02:NWSA:FOXA ');
+    expect(end).toMatch(/byOld=true byNew=true qty=100 symbolNow=NWSA securityNow=NWSA orders=1$/);
+  }, 180_000);
 });

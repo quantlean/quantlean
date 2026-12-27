@@ -98,6 +98,8 @@ Globals are installed by `installGlobals`: all public types of the `QuantConnect
 - **Nested static classes** are reached through the parent: `OptionPriceModels.QuantLib.crankNicolsonFD()`; `OptionPriceModels` itself has `blackScholes`, `binomialCoxRossRubinstein`, `forwardTree`, `null`.
 - **`new RollingWindow<TradeBar>(5)`** is typed (LEAN's non-generic `RollingWindow` closes `RollingWindow<object>`; the typings declare it generic).
 - **Parameter properties** (`constructor(private x: number)`) are refused by the loader's `erasableSyntaxOnly` TypeScript: declare the field and assign it.
+- **Parameters in field initializers** work: the job's parameters are applied when the managed algorithm is constructed, before the class fields initialize (the engine's own `SetParameters` comes later and sets the same values).
+- **Plain objects to generic methods** (`objectStore.saveJson(key, { a: 1 })`) become `Dictionary<string, object>`, nested objects included, so the JSON written is the user's; `readJson<T>` wants a managed type, plain JSON is `JSON.parse(objectStore.read(key))`.
 
 ### Nested types and protected members
 
