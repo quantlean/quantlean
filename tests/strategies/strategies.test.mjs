@@ -656,4 +656,56 @@ describe('strategies written by a user', () => {
     expect(series('Named')).toEqual({ sma: { type: 0, points: 26, unit: '$', color: '', marker: 'none' } });
     expect(series('Strategy Equity').Quick.points).toBe(26); // plot(name, value) lands in the Strategy Equity chart, as in LEAN
   }, 180_000);
+  test('callbacks workbench: every hook of QCAlgorithm, counted and ordered, with a split, a security added and removed mid-run', async () => {
+    const r = await runStrategy('CallbacksWorkbench');
+    ok(r);
+    // 24 hourly slices after the one daily warm-up bar; the framework hooks fire on every slice (27 = 24 + warm-up + the two
+    // midnight auxiliary slices); the parameterless OnEndOfDay() is not called once OnEndOfDay(Symbol) is overridden, as in C#
+    expect(r.find(/^counts /)).toBe('counts onData=24 onData(warmup)=1 onEndOfAlgorithm=1 onEndOfDay=5 onFrameworkData=27 onFrameworkSecuritiesChanged=3 onOrderEvent:Filled=1 onOrderEvent:Submitted=1 onSecuritiesChanged=3 onSplits=2 onWarmupFinished=1 scheduled=1');
+    expect(r.find(/^firstDay /)).toBe('firstDay 2014-06-05 order=onSecuritiesChanged>onFrameworkSecuritiesChanged>onFrameworkData>onEndOfDay>onData>onData(warmup)>onFrameworkData');
+    expect(r.find(/^endOfDay /)).toBe('endOfDay 2014-06-05:AAPL 2014-06-06:AAPL 2014-06-09:AAPL 2014-06-09:IBM 2014-06-10:AAPL');
+    expect(r.find(/^warmupFinishedAt=/)).toBe('warmupFinishedAt=2014-06-06T00:00:00.000Z firstDataAt=2014-06-06T00:00:00.000Z');
+    expect(r.all(/^changes /)).toEqual([
+      'changes 2014-06-05T00:00:00.000Z +AAPL - count=1',
+      'changes 2014-06-09T11:00:00.000Z +IBM - count=1',
+      'changes 2014-06-10T11:00:00.000Z + -IBM count=1',
+    ]);
+    // the 7:1 split: a warning the day before, the split at midnight of the 9th; the slice and the hook see the same event
+    expect(r.all(/^onSplits /)).toEqual([
+      'onSplits AAPL Warning factor=0.1428572 price=647.35 at 2014-06-06T00:00:00.000Z holdings=0@0',
+      'onSplits AAPL SplitOccurred factor=0.1428572 price=645.57 at 2014-06-09T00:00:00.000Z holdings=69@92.85718',
+    ]);
+    expect(r.all(/^slice split /)).toEqual(['slice split Warning factor=0.1428572 price=647.35 at 2014-06-06T00:00:00.000Z', 'slice split SplitOccurred factor=0.1428572 price=645.57 at 2014-06-09T00:00:00.000Z']);
+  }, 180_000);
+
+  test('universe data workbench: ETF constituents by weight, a universe from a custom data type, Universe.unchanged', async () => {
+    const r = await runStrategy('UniverseDataWorkbench');
+    ok(r);
+    expect(r.all(/^check /)).toEqual(['check etfUniverse=ETFConstituentsUniverseFactory settings=Daily', 'check customUniverse=FuncUniverse universes=3']);
+    // the constituents file of a date is selected the next day; 503 rows both days, the same five on top
+    expect(r.find(/^etf /)).toBe('etf 2020-12-01:503:AAPL,MSFT,AMZN,FB,GOOGL 2020-12-02:503:AAPL,MSFT,AMZN,FB,GOOGL');
+    // one row per selection, the row whose end time is the selection day; FB alone returns Universe.unchanged
+    expect(r.find(/^custom /)).toBe('custom 2020-11-30:1:IBM|GOOG@2020-11-30 2020-12-01:1:IBM|GOOG@2020-12-01 2020-12-02:1:IBM|FB@2020-12-02 2020-12-03:1:FB@2020-12-03');
+    expect(r.all(/^changes /)).toEqual(['changes 2020-11-30 +GOOG,IBM,SPY -', 'changes 2020-12-01 +AAPL,AMZN,FB,GOOGL,MSFT -', 'changes 2020-12-02 + -GOOG']);
+    expect(r.find(/^end active=/)).toBe('end active=AAPL,AMZN,FB,GOOGL,IBM,MSFT,SPY universes=3 members=ETFConstituentsUniverseFactory:5 FuncUniverse:2 UserDefinedUniverse:1');
+  }, 180_000);
+
+  test('dates workbench: Date construction and reading under a New York host time zone', async () => {
+    // the engine worker copies the environment at creation: the fixture runs with the host clock four hours behind UTC
+    const previous = process.env.TZ;
+    process.env.TZ = 'America/New_York';
+    let r;
+    try { r = await runStrategy('DatesWorkbench'); } finally { if (previous === undefined) delete process.env.TZ; else process.env.TZ = previous; }
+    ok(r);
+    expect(r.find(/^host /)).toBe('host offsetMinutes=240 start=2013-10-07T00:00:00.000Z end=2013-10-08T23:59:59.999Z timeZone=America/New_York');
+    // a local-time constructor shifts the UTC fields by the host offset; a date rule keeps only the date, so it still fires on the 8th
+    expect(r.find(/^localCtor /)).toBe('localCtor iso=2013-10-08T04:00:00.000Z asDateRule=ok');
+    expect(r.all(/^scheduled\(/)).toEqual(['scheduled(localCtor) fired at 2013-10-08T10:30:00.000Z', 'scheduled(utcCtor) fired at 2013-10-08T10:31:00.000Z', 'scheduled(numbers) fired at 2013-10-08T10:32:00.000Z']);
+    // history by two dates: the UTC construction asks for 10:00..11:00 of the wall clock, the local one for 14:00..15:00
+    expect(r.find(/^history /)).toBe('history utc=60:2013-10-04T10:00:00.000Z..2013-10-04T11:00:00.000Z local=60:2013-10-04T14:00:00.000Z..2013-10-04T15:00:00.000Z');
+    // the clock reads right through the UTC getters only; utcTime is the New York clock plus four hours
+    expect(r.find(/^time iso=/)).toBe('time iso=2013-10-07T15:00:00.000Z utc=1/15:0 local=1/11:0 utcTime=2013-10-07T19:00:00.000Z bar.endTime=2013-10-07T15:00:00.000Z');
+    expect(r.find(/^roundTrip /)).toBe('roundTrip equals=true dayOfWeek=Monday managedDayOfWeek=Tuesday');
+    expect(r.find(/^strings /)).toBe('strings ok:5 ok:5');
+  }, 180_000);
 });

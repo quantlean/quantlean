@@ -153,6 +153,15 @@ export function emitTypings(manifest, docs) {
   if (manifest.leanNamespace.Symbol) out.push(`    /** The managed QuantConnect.Symbol class (also QCSymbol) */\n    const Symbol: typeof ${tsName.get(manifest.leanNamespace.Symbol)};`);
   out.push('  }');
   out.push('');
+  // the helper types of the prelude at global scope too, so that a strategy can annotate a selector parameter or an override
+  // (`(constituents: Enumerable<ETFConstituentUniverse>) => ...`, `onMarginCall(requests: ManagedList<SubmitOrderRequest>)`)
+  out.push('  /** A managed IEnumerable<T> (see Lean.Enumerable) */\n  type Enumerable<T> = Lean.Enumerable<T>;');
+  out.push('  type ManagedCollection<T> = Lean.ManagedCollection<T>;');
+  out.push('  type ManagedList<T> = Lean.ManagedList<T>;');
+  out.push('  type ManagedDictionary<K, V> = Lean.ManagedDictionary<K, V>;');
+  out.push('  type KeyValuePair<K, V> = Lean.KeyValuePair<K, V>;');
+  out.push('  type ManagedEvent<F extends (...args: any[]) => any> = Lean.ManagedEvent<F>;');
+  out.push('  type ManagedType<T = unknown> = Lean.ManagedType<T>;');
   for (const g of manifest.globals) {
     const t = byFull.get(g.fullName);
     if (!t) {

@@ -145341,6 +145341,14 @@ declare global {
     const Symbol: typeof QCSymbol;
   }
 
+  /** A managed IEnumerable<T> (see Lean.Enumerable) */
+  type Enumerable<T> = Lean.Enumerable<T>;
+  type ManagedCollection<T> = Lean.ManagedCollection<T>;
+  type ManagedList<T> = Lean.ManagedList<T>;
+  type ManagedDictionary<K, V> = Lean.ManagedDictionary<K, V>;
+  type KeyValuePair<K, V> = Lean.KeyValuePair<K, V>;
+  type ManagedEvent<F extends (...args: any[]) => any> = Lean.ManagedEvent<F>;
+  type ManagedType<T = unknown> = Lean.ManagedType<T>;
   const AbandonedBaby: typeof Lean.AbandonedBaby;
   type AbandonedBaby = Lean.AbandonedBaby;
   const AbsolutePriceOscillator: typeof Lean.AbsolutePriceOscillator;
