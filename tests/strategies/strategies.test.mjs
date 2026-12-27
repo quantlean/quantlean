@@ -956,4 +956,23 @@ describe('strategies written by a user', () => {
     for (const [name, us] of Object.entries(bench)) expect(us, name).toBeLessThan(name.startsWith('static call') ? 600 : 300);
     expect(bench['method call, one handle (symbol.equals)']).toBeLessThan(20); // answered in JavaScript, no crossing
   }, 300_000);
+  test('optionals workbench: undefined in the middle, null for a nullable, params arrays, every flag of history, consolidate with a tick type, target arrays', async () => {
+    const r = await runStrategy('OptionalsWorkbench');
+    ok(r);
+    const checks = Object.fromEntries(r.all(/^check /).map((l) => { const m = /^check (\w+)=(.*)$/.exec(l); return [m[1], m[2]]; }));
+    expect(checks).toMatchObject({
+      undefinedMiddle: '3|usa', // undefined takes the default, the leverage after it applies
+      nullResolution: 'ok:Minute', // Resolution? takes null
+      onDatesArray: 'ok:ok', everyParams: 'ok:ok', everyArray: 'ok:ok',
+      historyFlags: 'ok:0', historyFlagsArray: 'ok:0', // one day back from Monday midnight is Sunday: no bars
+      historyUndefinedFlags: 'ok:10',
+      consolidateReturns: 'ok:MarketHourAwareConsolidator',
+      targetsArray: 'ok:2', percentTarget: 'ok:PortfolioTarget:691', targetsTagged: 'ok:1', tagged: '1',
+      liquidateTagged: 'ok:1', marketOrderProps: 'ok:Filled', limitUndefinedTag: 'ok:Submitted', invested: 'SPY',
+    });
+    expect(checks.nullNonNullable).toMatch(/^error:No overload of QCAlgorithm\.AddEquity accepts \(String, Double, String, null\)/); // null is not a bool
+    expect(checks.tagInWrongPlace).toMatch(/^error:No overload of QCAlgorithm\.SetHoldings accepts \(HandleArray, Boolean, String\)/); // asynchronous comes before the tag
+    expect(r.find(/^fired /)).toBe('fired array 2013-10-07|everyArray 2013-10-07|dates 2013-10-08|every 2013-10-08|dates 2013-10-09|every 2013-10-09');
+    expect(r.find(/^end consolidated /)).toBe('end consolidated trade=21 quote=21 weekly=0 orders=6');
+  }, 180_000);
 });
