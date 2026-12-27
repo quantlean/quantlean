@@ -1061,4 +1061,31 @@ describe('strategies written by a user', () => {
     expect(newYork.find(/^fired /)).toBe('fired midnight 10-08T00:00 | open+1 10-08T09:31 utc=10-08T13:31 | at10 10-08T10:00 | at10NY 10-08T10:00 utc=10-08T14:00 | endOfDay SPY 10-08T15:50 | close-1 10-08T15:59');
     expect(newYork.find(/^end /)).toBe('end time=10-08T16:00 utc=10-08T20:00');
   }, 300_000);
+  test('settlement workbench: a TypeScript settlement model handed out by a brokerage model subclass, applyFunds and scan through the parameter objects; LEAN delayed settlement on a cash account', async () => {
+    const custom = await runStrategy('SettlementWorkbench', { mode: 'custom' });
+    ok(custom);
+    expect(custom.all(/^line /)).toEqual([
+      'line model CustomSettlementModel cash=10000',
+      'line applied 2013-10-07 cash=10101 unsettled=null',
+      'line scan before=10101 after=10000',
+    ]);
+    expect(custom.find(/^end /)).toBe('end cash=10000.00 unsettled=0.00 orders=0');
+    const delayed = await runStrategy('SettlementWorkbench', { mode: 'delayed' });
+    ok(delayed);
+    expect(delayed.find(/^line model /)).toBe('line model DelayedSettlementModel cash=10000');
+    // the sale's proceeds sit in the unsettled cash book for a day
+    expect(delayed.find(/^line 2013-10-09 /)).toBe('line 2013-10-09 cash=5075.42 unsettled=4874.66 unsettledCashBook=4874.66 invested=false');
+    expect(delayed.find(/^line 2013-10-10 /)).toBe('line 2013-10-10 cash=9950.08 unsettled=0.00 unsettledCashBook=0.00 invested=false');
+    expect(delayed.find(/^end /)).toBe('end cash=9950.08 unsettled=0.00 orders=2');
+  }, 240_000);
+
+  test('slice types workbench: slice.get(TradeBar)/get(QuoteBar)/get(Tick), allData; consolidators registered three ways and removed one by one', async () => {
+    const r = await runStrategy('SliceTypesWorkbench');
+    ok(r);
+    expect(r.find(/^line registered /)).toBe('line registered name=close(SPY_min) identity=close(SPY_min) count=3 types=IdentityDataConsolidator`1/IdentityDataConsolidator`1/HourQuoteConsolidator');
+    expect(r.find(/^line types /)).toBe('line types trades=TradeBars bar=TradeBar close=144.773077904 quote=QuoteBar getBySymbol=TradeBar ticks=0 hasTradeBars=true');
+    expect(r.find(/^line before /)).toBe('line before identity=143.078409768 updates=780 customEmitted=13 count=3');
+    expect(r.all(/^line removed /)).toEqual(['line removed 0 count=2 expected=2', 'line removed 1 count=1 expected=1', 'line removed 2 count=0 expected=0']);
+    expect(r.find(/^end typed=/)).toBe('end typed={"trade":780,"quote":780,"tradeKeys":780,"allData":1560,"byString":780}');
+  }, 180_000);
 });
