@@ -6,7 +6,7 @@ declare global {
     /** What a parameter declared as a type parameter accepts: a Symbol-typed key also takes a ticker string or a Security */
     type Arg<T> = T extends QCSymbol ? QCSymbol | string | Security : T;
     /** A managed type passed as a value: a proxy class (TradeBar, SimpleMovingAverage, …) or an enum object */
-    type ManagedType<T = unknown> = (abstract new (...args: any[]) => T) | { readonly [key: string]: unknown };
+    type ManagedType<T = unknown> = (abstract new (...args: any[]) => T) | { readonly prototype: T } | { readonly [key: string]: unknown };
     /** System.TimeSpan as exposed by the bridge (a managed struct proxy) */
     class TimeSpan {
       constructor(ticks: number);
@@ -120,7 +120,7 @@ declare global {
       constructor();
     }
     class JsIndicator extends IndicatorsIndicatorBase<IBaseData> {
-      readonly isReady: boolean;
+      get isReady(): boolean;
       warmUpPeriod: number;
       protected computeNextValue(input: IBaseData): number;
       /**
@@ -10229,6 +10229,12 @@ declare global {
        * @returns A task representing the asynchronous operation, containing the HTTP response message.
        */
       protected sendAsync(request: any, cancellationToken: any): any;
+      /**
+       * Initializes a new instance of the `LeanTokenHandler`1` class.
+       * @param createAuthHeader An optional delegate for creating an `AuthenticationHeaderValue` from the token type and access token. If not provided, a default implementation is used.
+       * @param handler An optional inner `HttpMessageHandler`. If not provided, a default `HttpClientHandler` is used.
+       */
+      protected constructor(createAuthHeader?: (arg0: TokenType, arg1: string) => any, handler?: any);
     }
     /**
      * Represents a Lean platform token request, including all fields required by the
@@ -10289,7 +10295,7 @@ declare global {
        * Gets the connection status
        * The BacktestingBrokerage is always connected
        */
-      readonly isConnected: boolean;
+      get isConnected(): boolean;
       /**
        * Cancels the order with the specified ID
        * @param order The order to cancel
@@ -10372,7 +10378,7 @@ declare global {
        * The implementation of this property will create the brokerage data dictionary required for
        * running live jobs. See `NextJob`
        */
-      readonly brokerageData: ManagedDictionary<string, string>;
+      get brokerageData(): ManagedDictionary<string, string>;
       /**
        * Creates a new IBrokerage instance
        * @param job The job packet to create the brokerage for
@@ -10479,6 +10485,11 @@ declare global {
        * Handles the creation of websocket subscriptions
        */
       protected subscribe(symbols: Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>): boolean;
+      /**
+       * Creates an instance of a websockets brokerage
+       * @param name Name of brokerage
+       */
+      protected constructor(name: string);
     }
     /**
      * Event arguments class for the `BestBidAskUpdated` event
@@ -10548,7 +10559,7 @@ declare global {
       /**
        * Returns true if we're currently connected to the broker
        */
-      readonly isConnected: boolean;
+      get isConnected(): boolean;
       /**
        * Gets the date of the last sync (New York time zone)
        */
@@ -10809,6 +10820,11 @@ declare global {
        * @returns True if the request was made for the order to be updated, false otherwise
        */
       updateOrder(order: Order): boolean;
+      /**
+       * Creates a new Brokerage instance with the specified name
+       * @param name The name of the brokerage
+       */
+      protected constructor(name: string);
     }
     /**
      * Brokerage helper class to lock message stream while executing an action, for example placing an order
@@ -10864,7 +10880,7 @@ declare global {
        * The implementation of this property will create the brokerage data dictionary required for
        * running live jobs. See `NextJob`
        */
-      readonly brokerageData: ManagedDictionary<string, string>;
+      get brokerageData(): ManagedDictionary<string, string>;
       /**
        * Gets the type of brokerage produced by this factory
        */
@@ -10893,6 +10909,11 @@ declare global {
        * Reads a value from the brokerage data, adding an error if the key is not found
        */
       protected static read<T>(tType: ManagedType<T>, brokerageData: ManagedDictionary<string, string> | Map<string, string> | Record<string, string>, key: string, errors: Iterable<string>): T;
+      /**
+       * Initializes a new instance of the `BrokerageFactory` class for the specified `brokerageType`
+       * @param brokerageType The type of brokerage created by this factory
+       */
+      protected constructor(brokerageType: ManagedType);
     }
     /**
      * Helper class for `BrokerageMultiWebSocketSubscriptionManager`
@@ -11588,7 +11609,7 @@ declare global {
        * The implementation of this property will create the brokerage data dictionary required for
        * running live jobs. See `NextJob`
        */
-      readonly brokerageData: ManagedDictionary<string, string>;
+      get brokerageData(): ManagedDictionary<string, string>;
       /**
        * Creates a new IBrokerage instance
        * @param job The job packet to create the brokerage for
@@ -11747,6 +11768,7 @@ declare global {
        * Type of message
        */
       messageType: any;
+      protected constructor();
     }
     /**
      * Defines a text-Type message of websocket data
@@ -12731,7 +12753,7 @@ declare global {
       /**
        * The name of this signal export
        */
-      protected readonly name: string;
+      protected get name(): string;
       /**
        * If created, dispose of HttpClient we used for the requests to the different 3rd party APIs
        */
@@ -12742,6 +12764,7 @@ declare global {
        * @returns True if the positions were sent correctly and the 3rd party API sent no errors. False, otherwise
        */
       send(parameters: SignalExportTargetParameters): boolean;
+      protected constructor();
     }
     /**
      * Exports signals of desired positions to Collective2 API using JSON and HTTPS.
@@ -12755,7 +12778,7 @@ declare global {
       /**
        * The name of this signal export
        */
-      protected readonly name: string;
+      protected get name(): string;
       /**
        * Converts a list of targets to a list of Collective2 positions
        * @param parameters A list of targets from the portfolio expected to be sent to Collective2 API and the algorithm being run
@@ -12804,7 +12827,7 @@ declare global {
       /**
        * The name of this signal export
        */
-      protected readonly name: string;
+      protected get name(): string;
       /**
        * Converts the list of holdings into a CSV format string
        * @param parameters A list of holdings from the portfolio, expected to be sent to CrunchDAO API and the algorithm being run
@@ -12846,7 +12869,7 @@ declare global {
       /**
        * The name of this signal export
        */
-      protected readonly name: string;
+      protected get name(): string;
       /**
        * Verifies each holding's signal is between 0 and 1 (exclusive)
        * @param parameters A list of portfolio holdings expected to be sent to Numerai API
@@ -12950,7 +12973,7 @@ declare global {
       /**
        * The name of this signal export
        */
-      protected readonly name: string;
+      protected get name(): string;
       /**
        * Builds a CSV (sym,wt) for the given targets
        * @param parameters Signal export parameters
@@ -15299,6 +15322,38 @@ declare global {
        * Removes the data from this series and resets the update position to 0
        */
       purge(): void;
+      /**
+       * Default constructor for chart series
+       */
+      protected constructor();
+      /**
+       * Constructor method for Chart Series
+       * @param name Name of the chart series
+       * @param type Type of the series
+       */
+      protected constructor(name: string, type: SeriesType);
+      /**
+       * Foundational constructor on the series class
+       * @param name Name of the series
+       * @param type Type of the series
+       * @param index Series index position on the chart
+       */
+      protected constructor(name: string, type: SeriesType, index: number);
+      /**
+       * Foundational constructor on the series class
+       * @param name Name of the series
+       * @param type Type of the series
+       * @param index Series index position on the chart
+       * @param unit Unit for the series axis
+       */
+      protected constructor(name: string, type: SeriesType, index: number, unit: string);
+      /**
+       * Constructor method for Chart Series
+       * @param name Name of the chart series
+       * @param type Type of the chart series
+       * @param unit Unit of the series
+       */
+      protected constructor(name: string, type: SeriesType, unit: string);
     }
     /**
      * Creates a benchmark defined by a function
@@ -17942,7 +17997,7 @@ declare global {
        * @param symbol Symbol for the marker in a scatter plot series
        * @param forceAddNew True will always add a new Series instance, stepping on existing if any
        */
-      tryAddAndGetSeries(name: string, type: SeriesType, index: number, unit: string, color: any, symbol: ScatterMarkerSymbol, forceAddNew?: boolean): Series;
+      tryAddAndGetSeries(name: string, type: SeriesType, index: number, unit: string, color: Color, symbol: ScatterMarkerSymbol, forceAddNew?: boolean): Series;
       /**
        * Gets Series if already present in chart, else will add a new series and return it
        * @param name Name of the series
@@ -18145,6 +18200,7 @@ declare global {
        * @param algorithm The algorithm to run this command against
        */
       run(algorithm: IAlgorithm): CommandResultPacket;
+      protected constructor();
     }
     /**
      * Base algorithm command handler
@@ -18186,6 +18242,7 @@ declare global {
        * Helper method to create a callback command
        */
       protected tryGetCallbackCommand(payload: string): ICommand;
+      protected constructor();
     }
     /**
      * Algorithm callback command type
@@ -19826,6 +19883,10 @@ declare global {
        * @param symbol The symbol this factor file represents
        */
       writeToFile(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string): void;
+      /**
+       * Initializes a new instance of the `FactorFile`1` class.
+       */
+      protected constructor(permtick: string, data: Iterable<Arg<T>>, factorFileMinimumDate?: Date | null);
     }
     interface FactorFile<T> extends Iterable<IFactorRow> { toArray(): IFactorRow[]; }
     /**
@@ -20581,6 +20642,10 @@ declare global {
        * @param tradeSize The quantity traded
        */
       updateTrade(lastTrade: number | IndicatorBase, tradeSize: number | IndicatorBase): void;
+      /**
+       * Constructor for initialising the base data class
+       */
+      protected constructor();
     }
     /**
      * Abstract sharing logic for data requests
@@ -20617,7 +20682,17 @@ declare global {
       /**
        * Gets the tradable days specified by this request, in the security's data time zone
        */
-      readonly tradableDaysInDataTimeZone: Enumerable<Date>;
+      get tradableDaysInDataTimeZone(): Enumerable<Date>;
+      /**
+       * Initializes the base data request
+       * @param startTimeUtc The start time for this request,
+       * @param endTimeUtc The end time for this request
+       * @param exchangeHours The exchange hours for this request
+       * @param tickType The tick type of this request
+       * @param isCustomData True if this subscription is for custom data
+       * @param dataType The data type of the output data
+       */
+      protected constructor(startTimeUtc: Date, endTimeUtc: Date, exchangeHours: SecurityExchangeHours, tickType: TickType, isCustomData: boolean, dataType: ManagedType);
     }
     /**
      * Represents a subscription channel
@@ -20718,11 +20793,11 @@ declare global {
       /**
        * Gets the type consumed by this consolidator
        */
-      readonly inputType: ManagedType;
+      get inputType(): ManagedType;
       /**
        * Gets  which is the type emitted in the `DataConsolidated` event.
        */
-      readonly outputType: ManagedType;
+      get outputType(): ManagedType;
       /**
        * Extracts the value from a data instance to be formed into a .
        */
@@ -20735,7 +20810,7 @@ declare global {
       /**
        * Gets a clone of the data being currently consolidated
        */
-      readonly workingData: IBaseData;
+      get workingData(): IBaseData;
       /**
        * Typed event handler that fires when a new piece of data is produced
        */
@@ -20778,6 +20853,12 @@ declare global {
        * @param volume Volume of the given data
        */
       protected updateBar(time: Date, currentValue: number | IndicatorBase, volume: number | IndicatorBase): void;
+      /**
+       * Initializes a new instance of the `BaseTimelessConsolidator`1` class.
+       * @param selector Extracts the value from a data instance to be formed into a new bar which inherits from `IBaseData`. The default value is (x => x.Value) the `Value` property on `IBaseData`
+       * @param volumeSelector Extracts the volume from a data instance. The default value is null which does not aggregate volume per bar.
+       */
+      protected constructor(selector?: (arg0: IBaseData) => number | IndicatorBase, volumeSelector?: (arg0: IBaseData) => number | IndicatorBase);
     }
     interface BaseTimelessConsolidator<T> extends Iterable<IBaseData> { toArray(): IBaseData[]; }
     /**
@@ -20884,7 +20965,7 @@ declare global {
       /**
        * Gets `RenkoBar` which is the type emitted in the `DataConsolidated` event.
        */
-      readonly outputType: ManagedType;
+      get outputType(): ManagedType;
       /**
        * Gets the kind of the bar
        */
@@ -20892,7 +20973,7 @@ declare global {
       /**
        * Gets a clone of the data being currently consolidated
        */
-      readonly workingData: IBaseData;
+      get workingData(): IBaseData;
       /**
        * Creates a new bar with the given data
        * @param data The new data for the bar
@@ -20990,15 +21071,15 @@ declare global {
       /**
        * Gets the type consumed by this consolidator
        */
-      readonly inputType: ManagedType;
+      get inputType(): ManagedType;
       /**
        * Gets the type produced by this consolidator
        */
-      readonly outputType: ManagedType;
+      get outputType(): ManagedType;
       /**
        * Gets a clone of the data being currently consolidated
        */
-      readonly workingData: IBaseData;
+      get workingData(): IBaseData;
       /**
        * Event handler that fires when a new piece of data is produced. This is the single subscription
        * point, shared by the `IDataConsolidator` interface and by derived consolidators whose
@@ -21036,6 +21117,7 @@ declare global {
        * @param data The new data for the consolidator
        */
       update(data: IBaseData): void;
+      protected constructor();
     }
     interface ConsolidatorBase extends Iterable<IBaseData> { toArray(): IBaseData[]; }
     /**
@@ -21050,15 +21132,15 @@ declare global {
       /**
        * Gets the type consumed by this consolidator
        */
-      readonly inputType: ManagedType;
+      get inputType(): ManagedType;
       /**
        * Gets the type produced by this consolidator
        */
-      readonly outputType: ManagedType;
+      get outputType(): ManagedType;
       /**
        * Gets a clone of the data being currently consolidated
        */
-      readonly workingData: IBaseData;
+      get workingData(): IBaseData;
       /**
        * Scans this consolidator to see if it should emit a bar due to time passing
        * @param currentLocalTime The current time in the local time zone (same as `Time`)
@@ -21075,6 +21157,7 @@ declare global {
        * @param data The new data for the consolidator
        */
       update(data: Arg<TInput>): void;
+      protected constructor();
     }
     interface DataConsolidator<TInput> extends Iterable<IBaseData> { toArray(): IBaseData[]; }
     /**
@@ -21229,11 +21312,11 @@ declare global {
       /**
        * Gets the type produced by this consolidator
        */
-      readonly outputType: ManagedType;
+      get outputType(): ManagedType;
       /**
        * Gets a clone of the data being currently consolidated
        */
-      readonly workingData: IBaseData;
+      get workingData(): IBaseData;
       /**
        * Resets the consolidator
        */
@@ -21281,11 +21364,11 @@ declare global {
       /**
        * Gets the type consumed by this consolidator
        */
-      readonly inputType: ManagedType;
+      get inputType(): ManagedType;
       /**
        * Gets the type produced by this consolidator
        */
-      readonly outputType: ManagedType;
+      get outputType(): ManagedType;
       /**
        * The consolidation period requested
        */
@@ -21293,7 +21376,7 @@ declare global {
       /**
        * Gets a clone of the data being currently consolidated
        */
-      readonly workingData: IBaseData;
+      get workingData(): IBaseData;
       /**
        * Creates the inner consolidator that produces the requested `dataType` output.
        */
@@ -21455,7 +21538,7 @@ declare global {
       /**
        * Gets the type produced by this consolidator
        */
-      readonly outputType: ManagedType;
+      get outputType(): ManagedType;
       /**
        * Gets the time period for this consolidator
        */
@@ -21463,7 +21546,7 @@ declare global {
       /**
        * Gets a clone of the data being currently consolidated
        */
-      readonly workingData: IBaseData;
+      get workingData(): IBaseData;
       protected _workingBar: TConsolidated;
       /**
        * Event handler that fires when a new piece of data is produced. We define this as a 'new'
@@ -21538,6 +21621,28 @@ declare global {
        * @param data The new data for the consolidator
        */
       update(data: any): void;
+      /**
+       * Creates a consolidator to produce a new `TConsolidated` instance representing the period
+       * @param period The minimum span of time before emitting a consolidated bar
+       * @param startTime Optionally the bar start time anchor to use
+       */
+      protected constructor(period: TimeSpan, startTime?: TimeSpan | null);
+      /**
+       * Creates a consolidator to produce a new `TConsolidated` instance representing the last count pieces of data
+       * @param maxCount The number of pieces to accept before emitting a consolidated bar
+       */
+      protected constructor(maxCount: number);
+      /**
+       * Creates a consolidator to produce a new `TConsolidated` instance representing the last count pieces of data or the period, whichever comes first
+       * @param maxCount The number of pieces to accept before emitting a consolidated bar
+       * @param period The minimum span of time before emitting a consolidated bar
+       */
+      protected constructor(maxCount: number, period: TimeSpan);
+      /**
+       * Creates a consolidator to produce a new `TConsolidated` instance representing the last count pieces of data or the period, whichever comes first
+       * @param func Func that defines the start time of consolidated data
+       */
+      protected constructor(func: (arg0: Date) => CalendarInfo);
     }
     interface PeriodCountConsolidatorBase<T, TConsolidated> extends Iterable<IBaseData> { toArray(): IBaseData[]; }
     /**
@@ -21595,7 +21700,7 @@ declare global {
       /**
        * Gets `RangeBar` which is the type emitted in the `DataConsolidated` event.
        */
-      readonly outputType: ManagedType;
+      get outputType(): ManagedType;
       /**
        * Number of MinimumPriceVariation units
        */
@@ -21608,7 +21713,7 @@ declare global {
       /**
        * Gets a clone of the data being currently consolidated
        */
-      readonly workingData: IBaseData;
+      get workingData(): IBaseData;
       /**
        * Creates a new bar with the given data
        * @param data The new data for the bar
@@ -21667,7 +21772,7 @@ declare global {
       /**
        * Gets the type consumed by this consolidator
        */
-      readonly inputType: ManagedType;
+      get inputType(): ManagedType;
       /**
        * Value of consolidated low.
        * Protected for testing
@@ -21686,7 +21791,7 @@ declare global {
       /**
        * Gets `RenkoBar` which is the type emitted in the `DataConsolidated` event.
        */
-      readonly outputType: ManagedType;
+      get outputType(): ManagedType;
       /**
        * Gets the kind of the bar
        */
@@ -21694,7 +21799,7 @@ declare global {
       /**
        * Gets a clone of the data being currently consolidated
        */
-      readonly workingData: IBaseData;
+      get workingData(): IBaseData;
       /**
        * Typed event handler that fires when a new piece of data is produced
        */
@@ -21772,11 +21877,11 @@ declare global {
       /**
        * Gets the type consumed by this consolidator
        */
-      readonly inputType: ManagedType;
+      get inputType(): ManagedType;
       /**
        * Gets the type produced by this consolidator
        */
-      readonly outputType: ManagedType;
+      get outputType(): ManagedType;
       /**
        * Gets the second consolidator that ends up receiving data produced
        * by the first
@@ -21785,7 +21890,7 @@ declare global {
       /**
        * Gets a clone of the data being currently consolidated
        */
-      readonly workingData: IBaseData;
+      get workingData(): IBaseData;
       /**
        * Performs application-defined tasks associated with freeing, releasing, or resetting unmanaged resources.
        */
@@ -22036,6 +22141,28 @@ declare global {
        * Gets a copy of the current 'workingBar'.
        */
       readonly workingBar: TradeBar;
+      /**
+       * Creates a consolidator to produce a new 'TradeBar' representing the period
+       * @param period The minimum span of time before emitting a consolidated bar
+       * @param startTime Optionally the bar start time anchor to use
+       */
+      protected constructor(period: TimeSpan, startTime?: TimeSpan | null);
+      /**
+       * Creates a consolidator to produce a new 'TradeBar' representing the last count pieces of data
+       * @param maxCount The number of pieces to accept before emitting a consolidated bar
+       */
+      protected constructor(maxCount: number);
+      /**
+       * Creates a consolidator to produce a new 'TradeBar' representing the last count pieces of data or the period, whichever comes first
+       * @param maxCount The number of pieces to accept before emitting a consolidated bar
+       * @param period The minimum span of time before emitting a consolidated bar
+       */
+      protected constructor(maxCount: number, period: TimeSpan);
+      /**
+       * Creates a consolidator to produce a new 'TradeBar' representing the last count pieces of data or the period, whichever comes first
+       * @param func Func that defines the start time of consolidated data
+       */
+      protected constructor(func: (arg0: Date) => CalendarInfo);
     }
     interface TradeBarConsolidatorBase<T> extends Iterable<IBaseData> { toArray(): IBaseData[]; }
     /**
@@ -22046,11 +22173,11 @@ declare global {
       /**
        * Gets `VolumeRenkoBar` which is the type emitted in the `DataConsolidated` event.
        */
-      readonly outputType: ManagedType;
+      get outputType(): ManagedType;
       /**
        * Gets a clone of the data being currently consolidated
        */
-      readonly workingData: IBaseData;
+      get workingData(): IBaseData;
       /**
        * Event handler that fires when a new piece of data is produced
        */
@@ -23188,6 +23315,7 @@ declare global {
        * @returns Returns true if unsubscribed; otherwise false
        */
       protected unsubscribe(symbols: Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>, tickType: TickType): boolean;
+      protected constructor();
     }
     /**
      * Simple data cache provider, writes and reads directly from disk
@@ -23358,6 +23486,7 @@ declare global {
        * @returns Returns the input value back to the caller
        */
       setProperty(name: string, value: any): any;
+      protected constructor();
     }
     /**
      * Overrides `DataQueueHandlerSubscriptionManager` methods using events
@@ -23442,7 +23571,7 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Gets/sets the FiveYears period value for the field
        */
@@ -23450,7 +23579,7 @@ declare global {
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets the value of the field for the requested period
        * @param period The requested period
@@ -23478,11 +23607,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated AccountsPayable.NineMonths was retired by Morningstar in 2026; use AccountsPayable.ThreeMonths (also available: SixMonths, TwelveMonths).
@@ -23537,11 +23666,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated AccountsReceivable.NineMonths was retired by Morningstar in 2026; use AccountsReceivable.ThreeMonths (also available: SixMonths, TwelveMonths).
@@ -23596,11 +23725,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated AccruedInterestReceivable.NineMonths was retired by Morningstar in 2026; use AccruedInterestReceivable.ThreeMonths (also available: SixMonths, TwelveMonths).
@@ -23649,11 +23778,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -23693,11 +23822,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -23738,11 +23867,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -23778,11 +23907,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -23818,11 +23947,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -23858,11 +23987,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated AccumulatedDepreciation.NineMonths was retired by Morningstar in 2026; use AccumulatedDepreciation.ThreeMonths (also available: SixMonths, TwelveMonths).
@@ -23917,11 +24046,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -23957,11 +24086,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated AdditionalPaidInCapital.NineMonths was retired by Morningstar in 2026; use AdditionalPaidInCapital.ThreeMonths (also available: SixMonths, TwelveMonths).
@@ -24016,11 +24145,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -24068,11 +24197,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -24120,11 +24249,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -24172,11 +24301,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -24224,11 +24353,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated AdvanceFromFederalHomeLoanBanks.NineMonths was retired by Morningstar in 2026; use AdvanceFromFederalHomeLoanBanks.ThreeMonths (also available: SixMonths, TwelveMonths).
@@ -24273,11 +24402,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -24313,11 +24442,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -24365,11 +24494,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -24405,11 +24534,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated AllowanceForLoansAndLeaseLosses.NineMonths was retired by Morningstar in 2026; use AllowanceForLoansAndLeaseLosses.ThreeMonths (also available: SixMonths, TwelveMonths).
@@ -24454,11 +24583,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -24494,11 +24623,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -24550,11 +24679,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -24606,11 +24735,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -24662,11 +24791,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -24718,11 +24847,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -24774,11 +24903,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -24830,11 +24959,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -24986,11 +25115,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -25034,11 +25163,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -25082,11 +25211,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -25138,11 +25267,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -25178,11 +25307,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -25218,11 +25347,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -25258,11 +25387,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -25298,11 +25427,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -25338,11 +25467,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the OneYear period value for the field
        */
@@ -25384,11 +25513,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -25440,11 +25569,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated AvailableForSaleSecurities was retired by Morningstar in 2026 for all periods; no replacement is available.
@@ -25492,11 +25621,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -27177,11 +27306,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the OneMonth period value for the field
        * @deprecated BSFileDate.OneMonth was retired by Morningstar in 2026; use BSFileDate.ThreeMonths (also available: TwelveMonths).
@@ -27222,11 +27351,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -27270,11 +27399,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -27310,11 +27439,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        * @deprecated BankLoansCurrent was retired by Morningstar in 2026 for all periods; no replacement is available.
@@ -27352,11 +27481,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        * @deprecated BankLoansNonCurrent was retired by Morningstar in 2026 for all periods; no replacement is available.
@@ -27394,11 +27523,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -27434,11 +27563,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated BankOwnedLifeInsurance.NineMonths was retired by Morningstar in 2026; use BankOwnedLifeInsurance.ThreeMonths (also available: SixMonths, TwelveMonths).
@@ -27483,11 +27612,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated BasicAccountingChange was retired by Morningstar in 2026 for all periods; no replacement is available.
@@ -27535,11 +27664,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -27591,11 +27720,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -27647,11 +27776,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -27703,11 +27832,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -27759,11 +27888,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated BasicEPSOtherGainsLosses was retired by Morningstar in 2026 for all periods; no replacement is available.
@@ -27811,11 +27940,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated BasicExtraordinary was retired by Morningstar in 2026 for all periods; no replacement is available.
@@ -27873,11 +28002,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -27929,11 +28058,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -27969,7 +28098,7 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Gets/sets the FiveYears period value for the field
        */
@@ -27977,7 +28106,7 @@ declare global {
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the OneYear period value for the field
        */
@@ -28017,11 +28146,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the OneYear period value for the field
        */
@@ -28053,11 +28182,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the OneYear period value for the field
        */
@@ -28089,11 +28218,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the OneYear period value for the field
        */
@@ -28125,11 +28254,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the OneYear period value for the field
        */
@@ -28161,11 +28290,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated BuildingsAndImprovements.NineMonths was retired by Morningstar in 2026; use BuildingsAndImprovements.ThreeMonths (also available: SixMonths, TwelveMonths).
@@ -28220,7 +28349,7 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Gets/sets the FiveYears period value for the field
        */
@@ -28228,7 +28357,7 @@ declare global {
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the OneYear period value for the field
        */
@@ -28264,7 +28393,7 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Gets/sets the FiveYears period value for the field
        */
@@ -28272,7 +28401,7 @@ declare global {
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the OneYear period value for the field
        */
@@ -28308,11 +28437,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -28364,11 +28493,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the OneYear period value for the field
        */
@@ -28400,7 +28529,7 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Gets/sets the FiveYears period value for the field
        */
@@ -28408,7 +28537,7 @@ declare global {
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the OneYear period value for the field
        */
@@ -28444,11 +28573,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -28500,11 +28629,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -28548,11 +28677,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the OneYear period value for the field
        */
@@ -28584,11 +28713,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated CapitalLeaseObligations.NineMonths was retired by Morningstar in 2026; use CapitalLeaseObligations.ThreeMonths (also available: SixMonths, TwelveMonths).
@@ -28643,11 +28772,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated CapitalStock.NineMonths was retired by Morningstar in 2026; use CapitalStock.ThreeMonths (also available: SixMonths, TwelveMonths).
@@ -28702,11 +28831,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the TwelveMonths period value for the field
        */
@@ -28738,11 +28867,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated CashAndCashEquivalents.NineMonths was retired by Morningstar in 2026; use CashAndCashEquivalents.ThreeMonths (also available: SixMonths, TwelveMonths).
@@ -28797,11 +28926,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated CashAndDueFromBanks.NineMonths was retired by Morningstar in 2026; use CashAndDueFromBanks.ThreeMonths (also available: SixMonths, TwelveMonths).
@@ -28849,11 +28978,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated Cash.NineMonths was retired by Morningstar in 2026; use Cash.ThreeMonths (also available: SixMonths, TwelveMonths).
@@ -28908,11 +29037,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated CashCashEquivalentsAndFederalFundsSold.NineMonths was retired by Morningstar in 2026; use CashCashEquivalentsAndFederalFundsSold.ThreeMonths (also available: SixMonths, TwelveMonths).
@@ -28962,11 +29091,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated CashCashEquivalentsAndMarketableSecurities.NineMonths was retired by Morningstar in 2026; use CashCashEquivalentsAndMarketableSecurities.ThreeMonths (also available: SixMonths, TwelveMonths).
@@ -29021,11 +29150,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the OneYear period value for the field
        */
@@ -29067,11 +29196,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -29115,11 +29244,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -29163,11 +29292,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -29219,11 +29348,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated CashEquivalents.NineMonths was retired by Morningstar in 2026; use CashEquivalents.ThreeMonths (also available: SixMonths, TwelveMonths).
@@ -29268,11 +29397,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -29324,11 +29453,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -29376,11 +29505,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -29428,11 +29557,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -29480,11 +29609,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -29528,7 +29657,7 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Gets/sets the FiveYears period value for the field
        */
@@ -29536,7 +29665,7 @@ declare global {
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the OneYear period value for the field
        */
@@ -29572,7 +29701,7 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Gets/sets the FiveYears period value for the field
        */
@@ -29580,7 +29709,7 @@ declare global {
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the OneYear period value for the field
        */
@@ -29616,11 +29745,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the OneYear period value for the field
        */
@@ -29652,11 +29781,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -29700,7 +29829,7 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Gets/sets the FiveYears period value for the field
        */
@@ -29708,7 +29837,7 @@ declare global {
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets the value of the field for the requested period
        * @param period The requested period
@@ -29736,11 +29865,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the OneYear period value for the field
        */
@@ -30888,11 +31017,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -30936,11 +31065,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the OneYear period value for the field
        */
@@ -30972,11 +31101,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -31024,11 +31153,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -31072,11 +31201,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -31120,11 +31249,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -31168,11 +31297,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -31216,11 +31345,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -31264,11 +31393,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -31312,11 +31441,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -31364,11 +31493,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -31412,11 +31541,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the OneYear period value for the field
        */
@@ -31452,7 +31581,7 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Gets/sets the FiveYears period value for the field
        */
@@ -31460,7 +31589,7 @@ declare global {
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the OneYear period value for the field
        */
@@ -31496,11 +31625,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -31548,11 +31677,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -31596,11 +31725,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -31648,11 +31777,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the SixMonths period value for the field
        */
@@ -31688,11 +31817,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated CashReceiptsfromSecuritiesRelatedActivities was retired by Morningstar in 2026 for all periods; no replacement is available.
@@ -31745,11 +31874,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -31793,11 +31922,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated CashReceivedfromInsuranceActivities was retired by Morningstar in 2026 for all periods; no replacement is available.
@@ -31845,11 +31974,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -31885,11 +32014,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the OneYear period value for the field
        */
@@ -31921,11 +32050,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the OneYear period value for the field
        */
@@ -31961,11 +32090,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -32009,11 +32138,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -32065,11 +32194,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -32121,11 +32250,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -32169,11 +32298,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -32217,11 +32346,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -32265,11 +32394,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -32313,11 +32442,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -32361,11 +32490,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -32409,11 +32538,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -32465,11 +32594,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -32521,11 +32650,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -32577,11 +32706,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -32625,11 +32754,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -32673,11 +32802,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -32729,11 +32858,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -32785,11 +32914,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -32833,11 +32962,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated ChangeInOtherWorkingCapital was retired by Morningstar in 2026 for all periods; no replacement is available.
@@ -32895,11 +33024,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -32951,11 +33080,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -33007,11 +33136,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -33063,11 +33192,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -33119,11 +33248,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -33167,11 +33296,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the SixMonths period value for the field
        */
@@ -33207,11 +33336,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -33263,11 +33392,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -33311,11 +33440,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -33359,11 +33488,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -33415,11 +33544,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated ChangeinAccruedIncome was retired by Morningstar in 2026 for all periods; no replacement is available.
@@ -33467,11 +33596,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -33515,11 +33644,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -33563,11 +33692,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -33611,11 +33740,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the TwelveMonths period value for the field
        */
@@ -33647,11 +33776,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the TwelveMonths period value for the field
        */
@@ -33683,11 +33812,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -33731,11 +33860,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -33779,11 +33908,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -33827,11 +33956,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -33875,11 +34004,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated ChangeinInsuranceLiabilitiesNetofReinsurance was retired by Morningstar in 2026 for all periods; no replacement is available.
@@ -33927,11 +34056,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated ChangeinInvestmentContract was retired by Morningstar in 2026 for all periods; no replacement is available.
@@ -33979,11 +34108,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -34027,11 +34156,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated ChangeinReinsuranceReceivables was retired by Morningstar in 2026 for all periods; no replacement is available.
@@ -34079,11 +34208,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -34127,11 +34256,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -34175,11 +34304,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -34231,11 +34360,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -34287,11 +34416,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        * @deprecated ClaimsOutstanding was retired by Morningstar in 2026 for all periods; no replacement is available.
@@ -34329,11 +34458,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -34377,11 +34506,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -34425,11 +34554,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -34473,11 +34602,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -34525,11 +34654,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -34577,11 +34706,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -34617,11 +34746,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated CommercialLoan.NineMonths was retired by Morningstar in 2026; use CommercialLoan.ThreeMonths (also available: SixMonths, TwelveMonths).
@@ -34666,11 +34795,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -34703,11 +34832,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -34759,11 +34888,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -34807,11 +34936,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -34859,11 +34988,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -34911,11 +35040,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated CommonEquityToAssets.NineMonths was retired by Morningstar in 2026; use CommonEquityToAssets.ThreeMonths (also available: SixMonths, OneYear).
@@ -34970,11 +35099,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated CommonStock.NineMonths was retired by Morningstar in 2026; use CommonStock.ThreeMonths (also available: SixMonths, TwelveMonths).
@@ -35029,11 +35158,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -35085,11 +35214,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated CommonStockEquity.NineMonths was retired by Morningstar in 2026; use CommonStockEquity.ThreeMonths (also available: SixMonths, TwelveMonths).
@@ -35144,11 +35273,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -35200,11 +35329,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -35256,11 +35385,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated CommonUtilityPlant.NineMonths was retired by Morningstar in 2026; use CommonUtilityPlant.ThreeMonths (also available: TwelveMonths).
@@ -35690,11 +35819,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated ConstructionInProgress.NineMonths was retired by Morningstar in 2026; use ConstructionInProgress.ThreeMonths (also available: SixMonths, TwelveMonths).
@@ -35749,11 +35878,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated ConsumerLoan.NineMonths was retired by Morningstar in 2026; use ConsumerLoan.ThreeMonths (also available: SixMonths, TwelveMonths).
@@ -35798,11 +35927,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -35854,11 +35983,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -35910,11 +36039,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the TwelveMonths period value for the field
        * @deprecated ConvertibleLoansCurrent was retired by Morningstar in 2026 for all periods; no replacement is available.
@@ -35947,11 +36076,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        * @deprecated ConvertibleLoansNonCurrent was retired by Morningstar in 2026 for all periods; no replacement is available.
@@ -35989,11 +36118,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -36029,11 +36158,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -36085,11 +36214,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -36133,11 +36262,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -36185,11 +36314,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -36233,11 +36362,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated CurrentAccruedExpenses.NineMonths was retired by Morningstar in 2026; use CurrentAccruedExpenses.ThreeMonths (also available: SixMonths, TwelveMonths).
@@ -36292,11 +36421,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated CurrentAssets.NineMonths was retired by Morningstar in 2026; use CurrentAssets.ThreeMonths (also available: SixMonths, TwelveMonths).
@@ -36351,11 +36480,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated CurrentCapitalLeaseObligation.NineMonths was retired by Morningstar in 2026; use CurrentCapitalLeaseObligation.ThreeMonths (also available: SixMonths, TwelveMonths).
@@ -36410,11 +36539,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated CurrentDebtAndCapitalLeaseObligation.NineMonths was retired by Morningstar in 2026; use CurrentDebtAndCapitalLeaseObligation.ThreeMonths (also available: SixMonths, TwelveMonths).
@@ -36469,11 +36598,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated CurrentDebt.NineMonths was retired by Morningstar in 2026; use CurrentDebt.ThreeMonths (also available: SixMonths, TwelveMonths).
@@ -36528,11 +36657,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated CurrentDeferredAssets.NineMonths was retired by Morningstar in 2026; use CurrentDeferredAssets.ThreeMonths (also available: SixMonths, TwelveMonths).
@@ -36587,11 +36716,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated CurrentDeferredLiabilities.NineMonths was retired by Morningstar in 2026; use CurrentDeferredLiabilities.ThreeMonths (also available: SixMonths, TwelveMonths).
@@ -36646,11 +36775,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated CurrentDeferredRevenue.NineMonths was retired by Morningstar in 2026; use CurrentDeferredRevenue.ThreeMonths (also available: SixMonths, TwelveMonths).
@@ -36705,11 +36834,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated CurrentDeferredTaxesAssets.NineMonths was retired by Morningstar in 2026; use CurrentDeferredTaxesAssets.ThreeMonths (also available: SixMonths, TwelveMonths).
@@ -36764,11 +36893,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated CurrentDeferredTaxesLiabilities.NineMonths was retired by Morningstar in 2026; use CurrentDeferredTaxesLiabilities.ThreeMonths (also available: SixMonths, TwelveMonths).
@@ -36813,11 +36942,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated CurrentLiabilities.NineMonths was retired by Morningstar in 2026; use CurrentLiabilities.ThreeMonths (also available: SixMonths, TwelveMonths).
@@ -36872,11 +37001,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated CurrentNotesPayable.NineMonths was retired by Morningstar in 2026; use CurrentNotesPayable.ThreeMonths (also available: SixMonths, TwelveMonths).
@@ -36931,11 +37060,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -36971,11 +37100,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -37011,11 +37140,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the SixMonths period value for the field
        */
@@ -37060,11 +37189,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated CurrentRatio.NineMonths was retired by Morningstar in 2026; use CurrentRatio.ThreeMonths (also available: SixMonths, OneYear).
@@ -37119,7 +37248,7 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Gets/sets the FiveYears period value for the field
        */
@@ -37127,7 +37256,7 @@ declare global {
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the OneYear period value for the field
        */
@@ -37163,11 +37292,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -37203,11 +37332,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -37243,11 +37372,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -37291,7 +37420,7 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Gets/sets the FiveYears period value for the field
        */
@@ -37299,7 +37428,7 @@ declare global {
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the OneYear period value for the field
        */
@@ -37339,11 +37468,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the OneYear period value for the field
        */
@@ -37385,11 +37514,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the OneYear period value for the field
        */
@@ -37431,11 +37560,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the OneYear period value for the field
        */
@@ -37477,11 +37606,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -37517,11 +37646,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -37557,11 +37686,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -37597,11 +37726,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -37637,11 +37766,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -37685,11 +37814,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -37733,11 +37862,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -37773,11 +37902,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        * @deprecated DebtSecuritiesinIssue was retired by Morningstar in 2026 for all periods; no replacement is available.
@@ -37815,11 +37944,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated DebtToAssets.NineMonths was retired by Morningstar in 2026; use DebtToAssets.ThreeMonths (also available: SixMonths, OneYear).
@@ -37874,11 +38003,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -37914,11 +38043,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -37962,11 +38091,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated DeferredAssets.NineMonths was retired by Morningstar in 2026; use DeferredAssets.ThreeMonths (also available: SixMonths, TwelveMonths).
@@ -38011,11 +38140,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated DeferredCosts.NineMonths was retired by Morningstar in 2026; use DeferredCosts.ThreeMonths (also available: SixMonths, TwelveMonths).
@@ -38069,11 +38198,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -38125,11 +38254,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -38165,11 +38294,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -38213,11 +38342,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated DeferredTaxAssets.NineMonths was retired by Morningstar in 2026; use DeferredTaxAssets.ThreeMonths (also available: SixMonths, TwelveMonths).
@@ -38262,11 +38391,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -38318,11 +38447,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -38358,11 +38487,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the SixMonths period value for the field
        */
@@ -38402,11 +38531,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the OneYear period value for the field
        */
@@ -38438,11 +38567,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -38486,11 +38615,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -38534,11 +38663,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -38574,11 +38703,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -38614,11 +38743,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        * @deprecated DepositsReceivedunderCededInsuranceContract was retired by Morningstar in 2026 for all periods; no replacement is available.
@@ -38656,11 +38785,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -38696,11 +38825,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -38744,11 +38873,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -38800,11 +38929,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -38856,11 +38985,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -38912,11 +39041,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -38968,11 +39097,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -39024,11 +39153,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -39076,11 +39205,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -39124,11 +39253,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the SixMonths period value for the field
        */
@@ -39168,11 +39297,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated DerivativeProductLiabilities.NineMonths was retired by Morningstar in 2026; use DerivativeProductLiabilities.ThreeMonths (also available: SixMonths, TwelveMonths).
@@ -39227,11 +39356,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -39275,11 +39404,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated DilutedAccountingChange was retired by Morningstar in 2026 for all periods; no replacement is available.
@@ -39327,11 +39456,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -39383,7 +39512,7 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Gets/sets the FiveYears period value for the field
        */
@@ -39391,7 +39520,7 @@ declare global {
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the OneYear period value for the field
        */
@@ -39431,11 +39560,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -39487,11 +39616,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -39543,11 +39672,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -39599,7 +39728,7 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Gets/sets the FiveYears period value for the field
        */
@@ -39607,7 +39736,7 @@ declare global {
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the OneYear period value for the field
        */
@@ -39647,11 +39776,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated DilutedEPSOtherGainsLosses was retired by Morningstar in 2026 for all periods; no replacement is available.
@@ -39699,11 +39828,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated DilutedExtraordinary was retired by Morningstar in 2026 for all periods; no replacement is available.
@@ -39761,11 +39890,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -39809,11 +39938,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -39857,11 +39986,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -39905,11 +40034,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -39953,11 +40082,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -40001,11 +40130,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated DividendCoverageRatio.NineMonths was retired by Morningstar in 2026; use DividendCoverageRatio.TwelveMonths.
@@ -40052,11 +40181,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -40109,11 +40238,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the TwelveMonths period value for the field
        */
@@ -40145,11 +40274,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -40203,11 +40332,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the SixMonths period value for the field
        */
@@ -40243,11 +40372,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the TwelveMonths period value for the field
        */
@@ -40279,11 +40408,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated DividendsPayable.NineMonths was retired by Morningstar in 2026; use DividendsPayable.ThreeMonths (also available: TwelveMonths).
@@ -40334,11 +40463,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -40382,11 +40511,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -40430,11 +40559,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -40470,11 +40599,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -40510,11 +40639,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -40550,11 +40679,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -40590,11 +40719,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -40630,11 +40759,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -40670,11 +40799,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -40718,11 +40847,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -40766,7 +40895,7 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Gets/sets the FiveYears period value for the field
        */
@@ -40774,7 +40903,7 @@ declare global {
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the OneYear period value for the field
        */
@@ -40810,11 +40939,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -40866,11 +40995,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the OneYear period value for the field
        */
@@ -40902,11 +41031,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -40958,11 +41087,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the OneYear period value for the field
        */
@@ -40994,11 +41123,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -41042,11 +41171,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -41090,11 +41219,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -41138,11 +41267,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -41186,11 +41315,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the OneYear period value for the field
        */
@@ -41222,11 +41351,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -41278,11 +41407,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -41334,11 +41463,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -41673,11 +41802,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -41729,11 +41858,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -41785,11 +41914,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -41841,11 +41970,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -41897,11 +42026,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -41953,11 +42082,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -42009,11 +42138,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -42065,7 +42194,7 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Gets/sets the FiveYears period value for the field
        */
@@ -42073,7 +42202,7 @@ declare global {
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the OneYear period value for the field
        */
@@ -42117,11 +42246,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -42173,11 +42302,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -42229,11 +42358,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -42277,11 +42406,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -42317,11 +42446,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated EmployeeBenefits.NineMonths was retired by Morningstar in 2026; use EmployeeBenefits.ThreeMonths (also available: SixMonths, TwelveMonths).
@@ -42371,11 +42500,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -42427,11 +42556,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -42472,11 +42601,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -42516,11 +42645,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated EquityInvestments was retired by Morningstar in 2026 for all periods; no replacement is available.
@@ -42563,11 +42692,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the OneYear period value for the field
        */
@@ -42603,7 +42732,7 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Gets/sets the FiveYears period value for the field
        */
@@ -42611,7 +42740,7 @@ declare global {
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the OneYear period value for the field
        */
@@ -42652,11 +42781,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        * @deprecated EquitySharesInvestments was retired by Morningstar in 2026 for all periods; no replacement is available.
@@ -42694,11 +42823,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the OneYear period value for the field
        */
@@ -42730,11 +42859,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -42778,11 +42907,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -42830,11 +42959,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -42878,11 +43007,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the OneYear period value for the field
        */
@@ -42918,11 +43047,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -42966,7 +43095,7 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Gets/sets the FiveYears period value for the field
        */
@@ -42974,7 +43103,7 @@ declare global {
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the OneYear period value for the field
        */
@@ -43010,11 +43139,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the OneYear period value for the field
        */
@@ -43046,7 +43175,7 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Gets/sets the FiveYears period value for the field
        */
@@ -43054,7 +43183,7 @@ declare global {
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the OneYear period value for the field
        */
@@ -43090,11 +43219,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the OneYear period value for the field
        */
@@ -43126,11 +43255,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the OneYear period value for the field
        */
@@ -43162,11 +43291,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the SixMonths period value for the field
        */
@@ -43206,11 +43335,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -43246,11 +43375,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated FederalFundsSoldAndSecuritiesPurchaseUnderAgreementsToResell.NineMonths was retired by Morningstar in 2026; use FederalFundsSoldAndSecuritiesPurchaseUnderAgreementsToResell.ThreeMonths (also available: SixMonths, TwelveMonths).
@@ -43295,11 +43424,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the SixMonths period value for the field
        */
@@ -43339,11 +43468,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated FederalHomeLoanBankStock.NineMonths was retired by Morningstar in 2026; use FederalHomeLoanBankStock.ThreeMonths (also available: SixMonths, TwelveMonths).
@@ -43388,11 +43517,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -43436,11 +43565,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -43489,11 +43618,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -43537,11 +43666,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -43585,11 +43714,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        * @deprecated FinanceLeaseReceivables was retired by Morningstar in 2026 for all periods; no replacement is available.
@@ -43627,11 +43756,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        * @deprecated FinanceLeaseReceivablesCurrent was retired by Morningstar in 2026 for all periods; no replacement is available.
@@ -43669,11 +43798,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        * @deprecated FinanceLeaseReceivablesNonCurrent was retired by Morningstar in 2026 for all periods; no replacement is available.
@@ -43711,11 +43840,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated FinancialAssets.NineMonths was retired by Morningstar in 2026; use FinancialAssets.ThreeMonths (also available: TwelveMonths).
@@ -43756,11 +43885,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -43796,11 +43925,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -43844,11 +43973,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -43892,11 +44021,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the SixMonths period value for the field
        */
@@ -43936,11 +44065,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated FinancialLeverage.NineMonths was retired by Morningstar in 2026; use FinancialLeverage.OneYear.
@@ -43997,11 +44126,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -44037,11 +44166,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -44077,11 +44206,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -44117,11 +44246,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -44157,11 +44286,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -44395,11 +44524,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -44451,11 +44580,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -44507,11 +44636,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -44563,11 +44692,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -44619,11 +44748,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -44675,11 +44804,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -44822,11 +44951,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated FinishedGoods.NineMonths was retired by Morningstar in 2026; use FinishedGoods.ThreeMonths (also available: SixMonths, TwelveMonths).
@@ -44881,11 +45010,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the OneYear period value for the field
        */
@@ -44927,11 +45056,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -44967,11 +45096,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -45015,11 +45144,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the SixMonths period value for the field
        */
@@ -45059,11 +45188,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated ForeclosedAssets.NineMonths was retired by Morningstar in 2026; use ForeclosedAssets.ThreeMonths (also available: TwelveMonths).
@@ -45104,11 +45233,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -45152,11 +45281,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated ForeignCurrencyTranslationAdjustments.NineMonths was retired by Morningstar in 2026; use ForeignCurrencyTranslationAdjustments.ThreeMonths (also available: SixMonths, TwelveMonths).
@@ -45206,11 +45335,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -45254,11 +45383,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -45310,11 +45439,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the OneYear period value for the field
        */
@@ -45346,11 +45475,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the OneYear period value for the field
        */
@@ -45382,11 +45511,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the OneYear period value for the field
        */
@@ -45418,11 +45547,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -45466,11 +45595,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the OneYear period value for the field
        */
@@ -45502,11 +45631,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -45550,11 +45679,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -45606,11 +45735,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -49984,6 +50113,10 @@ declare global {
        * Clones this instance
        */
       clone(timeProvider: ITimeProvider): FundamentalTimeDependentProperty;
+      /**
+       * Creates a new instance for the given time and security
+       */
+      protected constructor(timeProvider: ITimeProvider, securityIdentifier: SecurityIdentifier);
     }
     /**
      * Lean fundamentals universe data class
@@ -50066,11 +50199,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -50106,11 +50239,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -50146,11 +50279,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -50194,11 +50327,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -50242,11 +50375,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -50298,11 +50431,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -50354,11 +50487,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -50410,11 +50543,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated GainLossonDerecognitionofAvailableForSaleFinancialAssets was retired by Morningstar in 2026 for all periods; no replacement is available.
@@ -50462,11 +50595,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated GainLossonFinancialInstrumentsDesignatedasCashFlowHedges was retired by Morningstar in 2026 for all periods; no replacement is available.
@@ -50514,11 +50647,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated GainLossonSaleofAssets.NineMonths was retired by Morningstar in 2026; use GainLossonSaleofAssets.SixMonths (also available: TwelveMonths).
@@ -50569,11 +50702,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -50625,11 +50758,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -50677,11 +50810,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -50733,11 +50866,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -50781,11 +50914,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -50829,11 +50962,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -50881,11 +51014,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated GainsLossesNotAffectingRetainedEarnings.NineMonths was retired by Morningstar in 2026; use GainsLossesNotAffectingRetainedEarnings.ThreeMonths (also available: SixMonths, TwelveMonths).
@@ -50940,11 +51073,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -50988,11 +51121,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -51044,11 +51177,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the SixMonths period value for the field
        * @deprecated GeneralPartnershipCapital.SixMonths was retired by Morningstar in 2026; use GeneralPartnershipCapital.ThreeMonths (also available: TwelveMonths).
@@ -51089,11 +51222,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated GoodwillAndOtherIntangibleAssets.NineMonths was retired by Morningstar in 2026; use GoodwillAndOtherIntangibleAssets.ThreeMonths (also available: SixMonths, TwelveMonths).
@@ -51148,11 +51281,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated Goodwill.NineMonths was retired by Morningstar in 2026; use Goodwill.ThreeMonths (also available: SixMonths, TwelveMonths).
@@ -51207,11 +51340,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -51255,11 +51388,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -51303,11 +51436,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -51343,11 +51476,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -51387,11 +51520,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -51427,11 +51560,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated GrossLoan.NineMonths was retired by Morningstar in 2026; use GrossLoan.ThreeMonths (also available: SixMonths, TwelveMonths).
@@ -51476,11 +51609,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -51532,7 +51665,7 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Gets/sets the FiveYears period value for the field
        */
@@ -51540,7 +51673,7 @@ declare global {
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets the value of the field for the requested period
        * @param period The requested period
@@ -51568,11 +51701,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -51608,11 +51741,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated GrossPPE.NineMonths was retired by Morningstar in 2026; use GrossPPE.ThreeMonths (also available: SixMonths, TwelveMonths).
@@ -51667,11 +51800,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -51715,7 +51848,7 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Gets/sets the FiveYears period value for the field
        */
@@ -51723,7 +51856,7 @@ declare global {
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the OneYear period value for the field
        */
@@ -51759,11 +51892,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -51815,11 +51948,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -51855,11 +51988,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated HeldToMaturitySecurities.NineMonths was retired by Morningstar in 2026; use HeldToMaturitySecurities.ThreeMonths (also available: SixMonths, TwelveMonths).
@@ -51904,11 +52037,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated ImpairmentLossReversalRecognizedinProfitorLoss was retired by Morningstar in 2026 for all periods; no replacement is available.
@@ -51956,11 +52089,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated ImpairmentLossesReversalsFinancialInstrumentsNet was retired by Morningstar in 2026 for all periods; no replacement is available.
@@ -52008,11 +52141,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -52064,11 +52197,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -52112,11 +52245,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -52160,11 +52293,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -52208,11 +52341,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -53394,11 +53527,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -53450,11 +53583,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -53498,11 +53631,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -53554,11 +53687,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated IncomeTaxPayable.NineMonths was retired by Morningstar in 2026; use IncomeTaxPayable.ThreeMonths (also available: SixMonths, TwelveMonths).
@@ -53607,11 +53740,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -53655,11 +53788,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -53703,11 +53836,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -53751,11 +53884,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -53799,11 +53932,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -53847,11 +53980,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the SixMonths period value for the field
        */
@@ -53887,11 +54020,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -53935,11 +54068,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -53975,11 +54108,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -54015,11 +54148,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -54055,11 +54188,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the OneYear period value for the field
        */
@@ -54091,11 +54224,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -54131,11 +54264,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated InterestBearingDepositsAssets.NineMonths was retired by Morningstar in 2026; use InterestBearingDepositsAssets.ThreeMonths (also available: SixMonths, TwelveMonths).
@@ -54180,11 +54313,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated InterestBearingDepositsLiabilities.NineMonths was retired by Morningstar in 2026; use InterestBearingDepositsLiabilities.ThreeMonths (also available: SixMonths, TwelveMonths).
@@ -54229,11 +54362,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated InterestCoverage.NineMonths was retired by Morningstar in 2026; use InterestCoverage.OneYear.
@@ -54290,11 +54423,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -54338,11 +54471,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -54391,11 +54524,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -54439,11 +54572,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -54492,11 +54625,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -54540,11 +54673,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -54596,11 +54729,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -54652,11 +54785,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -54708,11 +54841,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -54761,11 +54894,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -54809,11 +54942,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -54861,11 +54994,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -54913,11 +55046,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -54965,11 +55098,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -55021,11 +55154,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -55077,11 +55210,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -55133,11 +55266,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -55181,11 +55314,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -55229,11 +55362,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -55277,11 +55410,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -55333,11 +55466,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated InterestPayable.NineMonths was retired by Morningstar in 2026; use InterestPayable.ThreeMonths (also available: SixMonths, TwelveMonths).
@@ -55392,11 +55525,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the TwelveMonths period value for the field
        */
@@ -55428,11 +55561,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -55476,11 +55609,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -55524,11 +55657,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -55572,11 +55705,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -55620,11 +55753,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated InventoriesAdjustmentsAllowances.NineMonths was retired by Morningstar in 2026; use InventoriesAdjustmentsAllowances.ThreeMonths (also available: SixMonths, TwelveMonths).
@@ -55669,11 +55802,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated Inventory.NineMonths was retired by Morningstar in 2026; use Inventory.ThreeMonths (also available: SixMonths, TwelveMonths).
@@ -55728,11 +55861,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the OneYear period value for the field
        */
@@ -55774,11 +55907,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated InventoryValuationMethod was retired by Morningstar in 2026 for all periods; no replacement is available.
@@ -55836,11 +55969,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated InvestedCapital.NineMonths was retired by Morningstar in 2026; use InvestedCapital.ThreeMonths (also available: SixMonths, TwelveMonths).
@@ -55895,11 +56028,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -55951,11 +56084,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -55999,11 +56132,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -56039,11 +56172,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -56087,11 +56220,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -56127,11 +56260,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -56172,11 +56305,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated InvestmentsAndAdvances.NineMonths was retired by Morningstar in 2026; use InvestmentsAndAdvances.ThreeMonths (also available: SixMonths, TwelveMonths).
@@ -56231,11 +56364,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -56271,11 +56404,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -56311,11 +56444,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -56351,11 +56484,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -56391,11 +56524,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -56439,11 +56572,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -56487,11 +56620,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -56543,11 +56676,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -56591,11 +56724,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -56647,11 +56780,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -56695,11 +56828,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -56743,11 +56876,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -56791,11 +56924,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -56839,11 +56972,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -56891,11 +57024,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -56931,11 +57064,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated LandAndImprovements.NineMonths was retired by Morningstar in 2026; use LandAndImprovements.ThreeMonths (also available: SixMonths, TwelveMonths).
@@ -56990,11 +57123,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -57030,11 +57163,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated Leases.NineMonths was retired by Morningstar in 2026; use Leases.ThreeMonths (also available: SixMonths, TwelveMonths).
@@ -57089,11 +57222,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -57129,11 +57262,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -57169,11 +57302,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -57209,11 +57342,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -57249,11 +57382,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the SixMonths period value for the field
        */
@@ -57293,11 +57426,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated LineOfCredit.NineMonths was retired by Morningstar in 2026; use LineOfCredit.ThreeMonths (also available: TwelveMonths).
@@ -57343,11 +57476,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -57395,11 +57528,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -57443,11 +57576,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -57491,11 +57624,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated LoansHeldForSale.NineMonths was retired by Morningstar in 2026; use LoansHeldForSale.ThreeMonths (also available: SixMonths, TwelveMonths).
@@ -57540,11 +57673,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated LoansReceivable.NineMonths was retired by Morningstar in 2026; use LoansReceivable.ThreeMonths (also available: SixMonths, TwelveMonths).
@@ -57594,11 +57727,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -57634,11 +57767,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        * @deprecated LoansandAdvancestoCustomer was retired by Morningstar in 2026 for all periods; no replacement is available.
@@ -57676,11 +57809,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated LongTermCapitalLeaseObligation.NineMonths was retired by Morningstar in 2026; use LongTermCapitalLeaseObligation.ThreeMonths (also available: SixMonths, TwelveMonths).
@@ -57735,11 +57868,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated LongTermDebtAndCapitalLeaseObligation.NineMonths was retired by Morningstar in 2026; use LongTermDebtAndCapitalLeaseObligation.ThreeMonths (also available: SixMonths, TwelveMonths).
@@ -57794,11 +57927,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated LongTermDebt.NineMonths was retired by Morningstar in 2026; use LongTermDebt.ThreeMonths (also available: SixMonths, TwelveMonths).
@@ -57853,11 +57986,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated LongTermDebtEquityRatio.NineMonths was retired by Morningstar in 2026; use LongTermDebtEquityRatio.ThreeMonths (also available: SixMonths, OneYear).
@@ -57912,11 +58045,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -57968,11 +58101,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -58024,11 +58157,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the OneYear period value for the field
        */
@@ -58064,11 +58197,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated LongTermDebtTotalCapitalRatio.NineMonths was retired by Morningstar in 2026; use LongTermDebtTotalCapitalRatio.ThreeMonths (also available: SixMonths, OneYear).
@@ -58123,11 +58256,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the SixMonths period value for the field
        */
@@ -58167,11 +58300,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated LongTermProvisions.NineMonths was retired by Morningstar in 2026; use LongTermProvisions.ThreeMonths (also available: SixMonths, TwelveMonths).
@@ -58216,11 +58349,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -58264,11 +58397,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the OneYear period value for the field
        */
@@ -58304,11 +58437,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -58352,11 +58485,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated MachineryFurnitureEquipment.NineMonths was retired by Morningstar in 2026; use MachineryFurnitureEquipment.ThreeMonths (also available: SixMonths, TwelveMonths).
@@ -58411,11 +58544,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -58467,11 +58600,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -58507,11 +58640,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -58555,11 +58688,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -58603,11 +58736,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated MineralProperties.NineMonths was retired by Morningstar in 2026; use MineralProperties.ThreeMonths (also available: SixMonths, TwelveMonths).
@@ -58652,11 +58785,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -58692,11 +58825,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated MinorityInterest.NineMonths was retired by Morningstar in 2026; use MinorityInterest.ThreeMonths (also available: SixMonths, TwelveMonths).
@@ -58751,11 +58884,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the TwelveMonths period value for the field
        * @deprecated MinorityInterest was retired by Morningstar in 2026 for all periods; no replacement is available.
@@ -58788,11 +58921,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -58844,11 +58977,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated MoneyMarketInvestments.NineMonths was retired by Morningstar in 2026; use MoneyMarketInvestments.ThreeMonths (also available: SixMonths, TwelveMonths).
@@ -59854,11 +59987,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -59894,11 +60027,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated MortgageLoan.NineMonths was retired by Morningstar in 2026; use MortgageLoan.ThreeMonths (also available: SixMonths, TwelveMonths).
@@ -59940,13 +60073,27 @@ declare global {
      * Abstract class for multi-period fields
      */
     abstract class MultiPeriodField extends DataFundamentalMultiPeriodField<number> {
-
+      /**
+       * Creates an empty instance
+       */
+      protected constructor();
+      /**
+       * Creates a new instance
+       */
+      protected constructor(timeProvider: ITimeProvider, securityIdentifier: SecurityIdentifier);
     }
     /**
      * Abstract class for multi-period fields long
      */
     abstract class MultiPeriodFieldLong extends DataFundamentalMultiPeriodField<number> {
-
+      /**
+       * Creates an empty instance
+       */
+      protected constructor();
+      /**
+       * Creates a new instance
+       */
+      protected constructor(timeProvider: ITimeProvider, securityIdentifier: SecurityIdentifier);
     }
     /**
      * Abstract base class for multi-period fields
@@ -59955,11 +60102,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * No Value
        */
@@ -60014,6 +60161,14 @@ declare global {
        * Returns a string that represents the current object.
        */
       toString(): string;
+      /**
+       * Creates an empty instance
+       */
+      protected constructor();
+      /**
+       * Creates a new instance
+       */
+      protected constructor(timeProvider: ITimeProvider, securityIdentifier: SecurityIdentifier);
     }
     /**
      * The amount for the natural gas, fuel and other items related to the utility industry, which might include oil and gas wells, the properties to exploit oil and gas or liquefied natural gas sites.
@@ -60022,11 +60177,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -60062,11 +60217,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the SixMonths period value for the field
        * @deprecated NegativeGoodwillImmediatelyRecognized was retired by Morningstar in 2026 for all periods; no replacement is available.
@@ -60109,11 +60264,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -60165,11 +60320,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -60213,11 +60368,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -60269,11 +60424,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated NetDebt.NineMonths was retired by Morningstar in 2026; use NetDebt.ThreeMonths (also available: SixMonths, TwelveMonths).
@@ -60328,11 +60483,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the OneYear period value for the field
        */
@@ -60364,11 +60519,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -60416,11 +60571,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -60464,7 +60619,7 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Gets/sets the FiveYears period value for the field
        */
@@ -60472,7 +60627,7 @@ declare global {
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -60520,11 +60675,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -60576,7 +60731,7 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Gets/sets the FiveYears period value for the field
        */
@@ -60584,7 +60739,7 @@ declare global {
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the OneYear period value for the field
        */
@@ -60624,11 +60779,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -60680,11 +60835,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -60728,11 +60883,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -60784,11 +60939,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -60840,11 +60995,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -60896,11 +61051,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -60952,11 +61107,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -61008,11 +61163,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated NetIncomeFromTaxLossCarryforward was retired by Morningstar in 2026 for all periods; no replacement is available.
@@ -61060,7 +61215,7 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Gets/sets the FiveYears period value for the field
        */
@@ -61068,7 +61223,7 @@ declare global {
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the OneYear period value for the field
        */
@@ -61108,11 +61263,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -61164,11 +61319,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -61220,11 +61375,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the OneYear period value for the field
        */
@@ -61261,7 +61416,7 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Gets/sets the FiveYears period value for the field
        */
@@ -61269,7 +61424,7 @@ declare global {
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the OneYear period value for the field
        */
@@ -61305,11 +61460,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -61361,11 +61516,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -61409,11 +61564,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -61465,11 +61620,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -61517,11 +61672,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -61569,11 +61724,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -61617,11 +61772,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -61665,11 +61820,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -61713,11 +61868,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -61761,11 +61916,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -61817,11 +61972,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -61873,11 +62028,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated NetLoan.NineMonths was retired by Morningstar in 2026; use NetLoan.ThreeMonths (also available: SixMonths, TwelveMonths).
@@ -61922,11 +62077,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -61978,11 +62133,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -62034,11 +62189,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -62090,11 +62245,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -62138,11 +62293,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -62178,11 +62333,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the OneYear period value for the field
        */
@@ -62214,11 +62369,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -62262,11 +62417,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -62318,11 +62473,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -62374,11 +62529,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the TwelveMonths period value for the field
        */
@@ -62410,11 +62565,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated NetPPE.NineMonths was retired by Morningstar in 2026; use NetPPE.ThreeMonths (also available: SixMonths, TwelveMonths).
@@ -62469,11 +62624,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -62525,11 +62680,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated NetPolicyholderBenefitsAndClaims was retired by Morningstar in 2026 for all periods; no replacement is available.
@@ -62577,11 +62732,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -62633,11 +62788,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -62681,11 +62836,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -62729,11 +62884,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -62777,11 +62932,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -62833,11 +62988,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated NetTangibleAssets.NineMonths was retired by Morningstar in 2026; use NetTangibleAssets.ThreeMonths (also available: SixMonths, TwelveMonths).
@@ -62892,11 +63047,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -62932,11 +63087,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the TwelveMonths period value for the field
        * @deprecated NetTradingIncome was retired by Morningstar in 2026 for all periods; no replacement is available.
@@ -62969,11 +63124,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated NetUtilityPlant.NineMonths was retired by Morningstar in 2026; use NetUtilityPlant.ThreeMonths (also available: TwelveMonths).
@@ -63014,11 +63169,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated NonCurrentAccountsReceivable.NineMonths was retired by Morningstar in 2026; use NonCurrentAccountsReceivable.ThreeMonths (also available: SixMonths, TwelveMonths).
@@ -63063,11 +63218,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated NonCurrentAccruedExpenses.NineMonths was retired by Morningstar in 2026; use NonCurrentAccruedExpenses.ThreeMonths (also available: SixMonths, TwelveMonths).
@@ -63112,11 +63267,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated NonCurrentDeferredAssets.NineMonths was retired by Morningstar in 2026; use NonCurrentDeferredAssets.ThreeMonths (also available: SixMonths, TwelveMonths).
@@ -63171,11 +63326,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated NonCurrentDeferredLiabilities.NineMonths was retired by Morningstar in 2026; use NonCurrentDeferredLiabilities.ThreeMonths (also available: SixMonths, TwelveMonths).
@@ -63230,11 +63385,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated NonCurrentDeferredRevenue.NineMonths was retired by Morningstar in 2026; use NonCurrentDeferredRevenue.ThreeMonths (also available: SixMonths, TwelveMonths).
@@ -63288,11 +63443,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated NonCurrentDeferredTaxesAssets.NineMonths was retired by Morningstar in 2026; use NonCurrentDeferredTaxesAssets.ThreeMonths (also available: SixMonths, TwelveMonths).
@@ -63347,11 +63502,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated NonCurrentDeferredTaxesLiabilities.NineMonths was retired by Morningstar in 2026; use NonCurrentDeferredTaxesLiabilities.ThreeMonths (also available: SixMonths, TwelveMonths).
@@ -63406,11 +63561,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated NonCurrentNoteReceivables.NineMonths was retired by Morningstar in 2026; use NonCurrentNoteReceivables.ThreeMonths (also available: SixMonths, TwelveMonths).
@@ -63455,11 +63610,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -63495,11 +63650,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated NonCurrentPensionAndOtherPostretirementBenefitPlans.NineMonths was retired by Morningstar in 2026; use NonCurrentPensionAndOtherPostretirementBenefitPlans.ThreeMonths (also available: SixMonths, TwelveMonths).
@@ -63549,11 +63704,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the OneMonth period value for the field
        * @deprecated NonCurrentPrepaidAssets.OneMonth was retired by Morningstar in 2026; use NonCurrentPrepaidAssets.ThreeMonths (also available: SixMonths, TwelveMonths).
@@ -63598,11 +63753,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -63638,11 +63793,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -63678,11 +63833,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -63718,11 +63873,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated NonInterestBearingDeposits.NineMonths was retired by Morningstar in 2026; use NonInterestBearingDeposits.ThreeMonths (also available: SixMonths, TwelveMonths).
@@ -63767,11 +63922,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -63823,11 +63978,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -63879,11 +64034,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -63927,11 +64082,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -63979,11 +64134,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -64035,7 +64190,7 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Gets/sets the FiveYears period value for the field
        */
@@ -64043,7 +64198,7 @@ declare global {
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the OneYear period value for the field
        */
@@ -64083,11 +64238,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -64139,7 +64294,7 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Gets/sets the FiveYears period value for the field
        * @deprecated NormalizedDilutedEPSGrowth was retired by Morningstar in 2026 for all periods; no replacement is available.
@@ -64148,7 +64303,7 @@ declare global {
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the OneYear period value for the field
        * @deprecated NormalizedDilutedEPSGrowth was retired by Morningstar in 2026 for all periods; no replacement is available.
@@ -64191,11 +64346,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -64239,11 +64394,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -64287,11 +64442,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -64343,11 +64498,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -64391,11 +64546,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -64439,11 +64594,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -64487,11 +64642,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -64535,11 +64690,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -64583,11 +64738,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -64631,11 +64786,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -64679,11 +64834,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -64727,11 +64882,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -64775,11 +64930,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -64823,7 +64978,7 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Gets/sets the FiveYears period value for the field
        */
@@ -64831,7 +64986,7 @@ declare global {
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the OneYear period value for the field
        */
@@ -64867,11 +65022,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -64923,11 +65078,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the OneYear period value for the field
        */
@@ -64959,11 +65114,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -65015,11 +65170,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -65063,11 +65218,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -65111,11 +65266,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the OneYear period value for the field
        */
@@ -65157,11 +65312,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the OneYear period value for the field
        */
@@ -65193,11 +65348,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the OneYear period value for the field
        */
@@ -65229,11 +65384,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the SixMonths period value for the field
        */
@@ -65273,11 +65428,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated NumberOfShareHolders was retired by Morningstar in 2026 for all periods; no replacement is available.
@@ -65335,11 +65490,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -65383,11 +65538,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -65439,11 +65594,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -65487,11 +65642,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -65543,11 +65698,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -65599,11 +65754,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -65655,11 +65810,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -65695,11 +65850,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -65751,11 +65906,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -65807,7 +65962,7 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Gets/sets the FiveYears period value for the field
        */
@@ -65815,7 +65970,7 @@ declare global {
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the OneYear period value for the field
        */
@@ -65855,11 +66010,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -66475,7 +66630,7 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Gets/sets the FiveYears period value for the field
        */
@@ -66483,7 +66638,7 @@ declare global {
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the OneYear period value for the field
        */
@@ -66523,11 +66678,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -66563,11 +66718,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated OtherAssets.NineMonths was retired by Morningstar in 2026; use OtherAssets.ThreeMonths (also available: SixMonths, TwelveMonths).
@@ -66616,11 +66771,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -66656,11 +66811,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated OtherCapitalStock.NineMonths was retired by Morningstar in 2026; use OtherCapitalStock.OneMonth (also available: ThreeMonths, TwelveMonths).
@@ -66705,11 +66860,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -66753,11 +66908,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -66801,11 +66956,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -66854,11 +67009,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -66907,11 +67062,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -66955,11 +67110,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated OtherCurrentAssets.NineMonths was retired by Morningstar in 2026; use OtherCurrentAssets.ThreeMonths (also available: SixMonths, TwelveMonths).
@@ -67014,11 +67169,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated OtherCurrentBorrowings.NineMonths was retired by Morningstar in 2026; use OtherCurrentBorrowings.ThreeMonths (also available: SixMonths, TwelveMonths).
@@ -67063,11 +67218,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated OtherCurrentLiabilities.NineMonths was retired by Morningstar in 2026; use OtherCurrentLiabilities.ThreeMonths (also available: SixMonths, TwelveMonths).
@@ -67122,11 +67277,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -67174,11 +67329,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the SixMonths period value for the field
        */
@@ -67223,11 +67378,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -67263,11 +67418,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -67303,11 +67458,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -67351,11 +67506,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -67407,11 +67562,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -67455,11 +67610,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated OtherIntangibleAssets.NineMonths was retired by Morningstar in 2026; use OtherIntangibleAssets.ThreeMonths (also available: SixMonths, TwelveMonths).
@@ -67514,11 +67669,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -67554,11 +67709,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -67607,11 +67762,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -67660,11 +67815,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated OtherInventories.NineMonths was retired by Morningstar in 2026; use OtherInventories.ThreeMonths (also available: SixMonths, TwelveMonths).
@@ -67714,11 +67869,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -67754,11 +67909,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -67794,11 +67949,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -67842,11 +67997,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated OtherLiabilities.NineMonths was retired by Morningstar in 2026; use OtherLiabilities.ThreeMonths (also available: SixMonths, TwelveMonths).
@@ -67896,11 +68051,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -67936,11 +68091,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -67976,11 +68131,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -68016,11 +68171,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -68056,11 +68211,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -68112,11 +68267,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated OtherNonCurrentAssets.NineMonths was retired by Morningstar in 2026; use OtherNonCurrentAssets.ThreeMonths (also available: SixMonths, TwelveMonths).
@@ -68171,11 +68326,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated OtherNonCurrentLiabilities.NineMonths was retired by Morningstar in 2026; use OtherNonCurrentLiabilities.ThreeMonths (also available: SixMonths, TwelveMonths).
@@ -68230,11 +68385,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -68286,11 +68441,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -68338,11 +68493,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -68386,11 +68541,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -68438,11 +68593,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -68486,11 +68641,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -68542,11 +68697,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated OtherOperatingIncomeTotal was retired by Morningstar in 2026 for all periods; no replacement is available.
@@ -68599,11 +68754,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -68647,11 +68802,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated OtherPayable.NineMonths was retired by Morningstar in 2026; use OtherPayable.ThreeMonths (also available: SixMonths, TwelveMonths).
@@ -68706,11 +68861,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated OtherProperties.NineMonths was retired by Morningstar in 2026; use OtherProperties.ThreeMonths (also available: SixMonths, TwelveMonths).
@@ -68760,11 +68915,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated OtherRealEstateOwned.NineMonths was retired by Morningstar in 2026; use OtherRealEstateOwned.ThreeMonths (also available: SixMonths, TwelveMonths).
@@ -68809,11 +68964,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated OtherReceivables.NineMonths was retired by Morningstar in 2026; use OtherReceivables.ThreeMonths (also available: SixMonths, TwelveMonths).
@@ -68863,11 +69018,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -68903,11 +69058,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -68943,11 +69098,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated OtherShortTermInvestments.NineMonths was retired by Morningstar in 2026; use OtherShortTermInvestments.ThreeMonths (also available: SixMonths, TwelveMonths).
@@ -68997,11 +69152,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -69049,11 +69204,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the TwelveMonths period value for the field
        */
@@ -69085,11 +69240,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -69141,11 +69296,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -69189,11 +69344,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -69241,11 +69396,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -69281,11 +69436,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated PayablesAndAccruedExpenses.NineMonths was retired by Morningstar in 2026; use PayablesAndAccruedExpenses.ThreeMonths (also available: SixMonths, TwelveMonths).
@@ -69340,11 +69495,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated Payables.NineMonths was retired by Morningstar in 2026; use Payables.ThreeMonths (also available: SixMonths, TwelveMonths).
@@ -69399,11 +69554,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -69447,11 +69602,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the OneYear period value for the field
        */
@@ -69493,11 +69648,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -69541,11 +69696,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -69589,11 +69744,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -69645,11 +69800,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -69685,11 +69840,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the TwelveMonths period value for the field
        */
@@ -69721,11 +69876,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -69810,11 +69965,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated PeriodAuditor was retired by Morningstar in 2026 for all periods; no replacement is available.
@@ -69872,11 +70027,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -69920,11 +70075,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -69960,11 +70115,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -70008,11 +70163,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the TwelveMonths period value for the field
        */
@@ -70044,11 +70199,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -70092,11 +70247,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -70140,11 +70295,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -70188,11 +70343,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -70228,11 +70383,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -70276,7 +70431,7 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Gets/sets the FiveYears period value for the field
        */
@@ -70284,7 +70439,7 @@ declare global {
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets the value of the field for the requested period
        * @param period The requested period
@@ -70312,7 +70467,7 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Gets/sets the FiveYears period value for the field
        */
@@ -70320,7 +70475,7 @@ declare global {
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets the value of the field for the requested period
        * @param period The requested period
@@ -70348,11 +70503,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        * @deprecated PreTreShaNum was retired by Morningstar in 2026 for all periods; no replacement is available.
@@ -70390,11 +70545,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated PreferredSecuritiesOutsideStockEquity.NineMonths was retired by Morningstar in 2026; use PreferredSecuritiesOutsideStockEquity.ThreeMonths (also available: SixMonths, TwelveMonths).
@@ -70444,11 +70599,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -70484,11 +70639,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated PreferredStock.NineMonths was retired by Morningstar in 2026; use PreferredStock.ThreeMonths (also available: SixMonths, TwelveMonths).
@@ -70543,11 +70698,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -70599,11 +70754,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -70655,11 +70810,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated PreferredStockEquity.NineMonths was retired by Morningstar in 2026; use PreferredStockEquity.ThreeMonths (also available: SixMonths, TwelveMonths).
@@ -70714,11 +70869,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -70770,11 +70925,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -70822,11 +70977,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -70870,11 +71025,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated PrepaidAssets.NineMonths was retired by Morningstar in 2026; use PrepaidAssets.ThreeMonths (also available: SixMonths, TwelveMonths).
@@ -70929,11 +71084,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -70985,11 +71140,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -71041,11 +71196,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -71089,11 +71244,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -71145,11 +71300,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -71193,11 +71348,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -71241,11 +71396,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -71297,7 +71452,7 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Gets/sets the FiveYears period value for the field
        */
@@ -71305,7 +71460,7 @@ declare global {
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets the value of the field for the requested period
        * @param period The requested period
@@ -71333,11 +71488,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated ProfitOnDisposals was retired by Morningstar in 2026 for all periods; no replacement is available.
@@ -71385,11 +71540,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -71425,11 +71580,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -71477,11 +71632,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -71525,11 +71680,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -71573,11 +71728,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -71613,11 +71768,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -71669,11 +71824,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -71725,11 +71880,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -71781,11 +71936,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -71829,11 +71984,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -71877,11 +72032,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -71933,11 +72088,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated PurchaseOfSubsidiaries was retired by Morningstar in 2026 for all periods; no replacement is available.
@@ -71985,11 +72140,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated QuickRatio.NineMonths was retired by Morningstar in 2026; use QuickRatio.ThreeMonths (also available: SixMonths, OneYear).
@@ -72044,11 +72199,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the OneYear period value for the field
        */
@@ -72090,7 +72245,7 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Gets/sets the FiveYears period value for the field
        */
@@ -72098,7 +72253,7 @@ declare global {
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets the value of the field for the requested period
        * @param period The requested period
@@ -72126,11 +72281,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the OneYear period value for the field
        */
@@ -72172,7 +72327,7 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Gets/sets the FiveYears period value for the field
        */
@@ -72180,7 +72335,7 @@ declare global {
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets the value of the field for the requested period
        * @param period The requested period
@@ -72208,11 +72363,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the OneYear period value for the field
        */
@@ -72254,11 +72409,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated RawMaterials.NineMonths was retired by Morningstar in 2026; use RawMaterials.ThreeMonths (also available: SixMonths, TwelveMonths).
@@ -72308,11 +72463,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -72361,11 +72516,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -72409,11 +72564,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -72457,11 +72612,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -72505,11 +72660,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the OneYear period value for the field
        */
@@ -72551,11 +72706,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated ReceivablesAdjustmentsAllowances.NineMonths was retired by Morningstar in 2026; use ReceivablesAdjustmentsAllowances.ThreeMonths (also available: TwelveMonths).
@@ -72596,11 +72751,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated Receivables.NineMonths was retired by Morningstar in 2026; use Receivables.ThreeMonths (also available: SixMonths, TwelveMonths).
@@ -72655,11 +72810,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -72711,11 +72866,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -72767,7 +72922,7 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Gets/sets the FiveYears period value for the field
        * @deprecated RegressionGrowthOperatingRevenue5Years was retired by Morningstar in 2026 for all periods; no replacement is available.
@@ -72776,7 +72931,7 @@ declare global {
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets the value of the field for the requested period
        * @param period The requested period
@@ -72804,7 +72959,7 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Gets/sets the FiveYears period value for the field
        * @deprecated RegressionGrowthofDividends5Years was retired by Morningstar in 2026 for all periods; no replacement is available.
@@ -72813,7 +72968,7 @@ declare global {
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets the value of the field for the requested period
        * @param period The requested period
@@ -72841,11 +72996,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -72881,11 +73036,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -72921,11 +73076,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -72961,11 +73116,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -73001,11 +73156,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -73041,11 +73196,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated ReinsuranceRecoveriesClaimsandBenefits was retired by Morningstar in 2026 for all periods; no replacement is available.
@@ -73093,11 +73248,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -73141,11 +73296,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated ReinsuranceRecoveriesofInvestmentContract was retired by Morningstar in 2026 for all periods; no replacement is available.
@@ -73193,11 +73348,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -73241,11 +73396,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -73297,11 +73452,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -73345,11 +73500,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -73393,11 +73548,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated ReorganizationOtherCosts was retired by Morningstar in 2026 for all periods; no replacement is available.
@@ -73445,11 +73600,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -73493,11 +73648,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -73549,11 +73704,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -73597,11 +73752,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -73645,11 +73800,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -73693,11 +73848,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -73745,11 +73900,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -73797,11 +73952,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -73849,11 +74004,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -73901,11 +74056,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -73953,11 +74108,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -74005,11 +74160,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -74057,11 +74212,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -74105,11 +74260,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -74153,11 +74308,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -74209,11 +74364,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -74257,11 +74412,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -74305,11 +74460,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -74353,11 +74508,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -74409,11 +74564,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated RestrictedCashAndCashEquivalents.NineMonths was retired by Morningstar in 2026; use RestrictedCashAndCashEquivalents.ThreeMonths (also available: SixMonths, TwelveMonths).
@@ -74458,11 +74613,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated RestrictedCashAndInvestments.NineMonths was retired by Morningstar in 2026; use RestrictedCashAndInvestments.ThreeMonths (also available: SixMonths, TwelveMonths).
@@ -74507,11 +74662,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated RestrictedCash.NineMonths was retired by Morningstar in 2026; use RestrictedCash.ThreeMonths (also available: SixMonths, TwelveMonths).
@@ -74566,11 +74721,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -74610,11 +74765,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -74650,11 +74805,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated RestructuringAndMergernAcquisition was retired by Morningstar in 2026 for all periods; no replacement is available.
@@ -74712,11 +74867,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -74760,11 +74915,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated RetainedEarnings.NineMonths was retired by Morningstar in 2026; use RetainedEarnings.ThreeMonths (also available: SixMonths, TwelveMonths).
@@ -74819,11 +74974,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the OneYear period value for the field
        */
@@ -74855,11 +75010,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the OneYear period value for the field
        */
@@ -74891,7 +75046,7 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Gets/sets the FiveYears period value for the field
        */
@@ -74899,7 +75054,7 @@ declare global {
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the OneYear period value for the field
        */
@@ -74939,11 +75094,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -74991,11 +75146,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -75047,11 +75202,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -75103,11 +75258,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -75155,11 +75310,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -75211,11 +75366,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -75259,11 +75414,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -75307,11 +75462,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -75363,11 +75518,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the SixMonths period value for the field
        * @deprecated SaleOfSubsidiaries was retired by Morningstar in 2026 for all periods; no replacement is available.
@@ -75405,11 +75560,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated SalesPerEmployee.NineMonths was retired by Morningstar in 2026; use SalesPerEmployee.OneYear.
@@ -75466,7 +75621,7 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Gets/sets the FiveYears period value for the field
        */
@@ -75474,7 +75629,7 @@ declare global {
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the OneYear period value for the field
        */
@@ -75518,11 +75673,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated SecuritiesActivities was retired by Morningstar in 2026 for all periods; no replacement is available.
@@ -75570,11 +75725,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -75622,11 +75777,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated SecuritiesAndInvestments.NineMonths was retired by Morningstar in 2026; use SecuritiesAndInvestments.ThreeMonths (also available: SixMonths, TwelveMonths).
@@ -75675,11 +75830,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -75715,11 +75870,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -75755,11 +75910,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -75795,11 +75950,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -75980,11 +76135,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -76020,11 +76175,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -76076,11 +76231,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -76124,11 +76279,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -76180,11 +76335,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -76220,11 +76375,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -76260,11 +76415,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -76313,11 +76468,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -76353,11 +76508,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated ShareOfAssociates was retired by Morningstar in 2026 for all periods; no replacement is available.
@@ -76405,11 +76560,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -76461,11 +76616,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -76517,11 +76672,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -76557,11 +76712,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -76597,11 +76752,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -76637,11 +76792,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the TwelveMonths period value for the field
        */
@@ -76673,11 +76828,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the OneYear period value for the field
        */
@@ -76713,11 +76868,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -76769,11 +76924,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -76821,11 +76976,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -76877,11 +77032,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -76970,11 +77125,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated StockholdersEquity.NineMonths was retired by Morningstar in 2026; use StockholdersEquity.ThreeMonths (also available: SixMonths, TwelveMonths).
@@ -77029,7 +77184,7 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Gets/sets the FiveYears period value for the field
        */
@@ -77037,7 +77192,7 @@ declare global {
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the OneYear period value for the field
        */
@@ -77089,11 +77244,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -77129,11 +77284,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated TangibleBookValue.NineMonths was retired by Morningstar in 2026; use TangibleBookValue.ThreeMonths (also available: SixMonths, TwelveMonths).
@@ -77188,11 +77343,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        * @deprecated TaxAssetsTotal was retired by Morningstar in 2026 for all periods; no replacement is available.
@@ -77230,11 +77385,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -77286,11 +77441,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated TaxLossCarryforwardBasicEPS was retired by Morningstar in 2026 for all periods; no replacement is available.
@@ -77338,11 +77493,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated TaxLossCarryforwardDilutedEPS was retired by Morningstar in 2026 for all periods; no replacement is available.
@@ -77390,11 +77545,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -77446,11 +77601,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -77502,11 +77657,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -77558,11 +77713,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -77598,11 +77753,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated TaxesReceivable.NineMonths was retired by Morningstar in 2026; use TaxesReceivable.ThreeMonths (also available: SixMonths, TwelveMonths).
@@ -77652,11 +77807,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -77700,11 +77855,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -77748,11 +77903,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -77800,11 +77955,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -77852,11 +78007,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -77904,11 +78059,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -77956,11 +78111,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -78008,11 +78163,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -78060,11 +78215,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated TotalAssets.NineMonths was retired by Morningstar in 2026; use TotalAssets.ThreeMonths (also available: SixMonths, TwelveMonths).
@@ -78119,7 +78274,7 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Gets/sets the FiveYears period value for the field
        */
@@ -78127,7 +78282,7 @@ declare global {
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the OneYear period value for the field
        */
@@ -78163,11 +78318,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -78215,11 +78370,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated TotalCapitalization.NineMonths was retired by Morningstar in 2026; use TotalCapitalization.ThreeMonths (also available: TwelveMonths).
@@ -78275,11 +78430,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated TotalDebt.NineMonths was retired by Morningstar in 2026; use TotalDebt.ThreeMonths (also available: SixMonths, TwelveMonths).
@@ -78334,11 +78489,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated TotalDebtEquityRatio.NineMonths was retired by Morningstar in 2026; use TotalDebtEquityRatio.ThreeMonths (also available: SixMonths, OneYear).
@@ -78393,7 +78548,7 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Gets/sets the FiveYears period value for the field
        */
@@ -78401,7 +78556,7 @@ declare global {
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the OneYear period value for the field
        */
@@ -78437,11 +78592,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        * @deprecated TotalDebtInMaturitySchedule was retired by Morningstar in 2026 for all periods; no replacement is available.
@@ -78479,11 +78634,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the OneYear period value for the field
        */
@@ -78515,11 +78670,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the OneYear period value for the field
        */
@@ -78555,11 +78710,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated TotalDeferredCreditsAndOtherNonCurrentLiabilities.NineMonths was retired by Morningstar in 2026; use TotalDeferredCreditsAndOtherNonCurrentLiabilities.ThreeMonths (also available: SixMonths, TwelveMonths).
@@ -78604,11 +78759,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated TotalDeposits.NineMonths was retired by Morningstar in 2026; use TotalDeposits.ThreeMonths (also available: SixMonths, TwelveMonths).
@@ -78653,11 +78808,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -78701,11 +78856,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -78749,11 +78904,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -78807,11 +78962,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -78847,11 +79002,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated TotalEquity.NineMonths was retired by Morningstar in 2026; use TotalEquity.ThreeMonths (also available: SixMonths, TwelveMonths).
@@ -78906,11 +79061,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated TotalEquityGrossMinorityInterest.NineMonths was retired by Morningstar in 2026; use TotalEquityGrossMinorityInterest.ThreeMonths (also available: SixMonths, TwelveMonths).
@@ -78965,11 +79120,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -79021,11 +79176,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -79061,11 +79216,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the SixMonths period value for the field
        */
@@ -79105,11 +79260,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -79145,11 +79300,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -79185,7 +79340,7 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Gets/sets the FiveYears period value for the field
        */
@@ -79193,7 +79348,7 @@ declare global {
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the OneYear period value for the field
        */
@@ -79229,11 +79384,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated TotalLiabilitiesNetMinorityInterest.NineMonths was retired by Morningstar in 2026; use TotalLiabilitiesNetMinorityInterest.ThreeMonths (also available: SixMonths, TwelveMonths).
@@ -79288,11 +79443,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated TotalMoneyMarketInvestments.NineMonths was retired by Morningstar in 2026; use TotalMoneyMarketInvestments.ThreeMonths (also available: TwelveMonths).
@@ -79343,11 +79498,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -79391,11 +79546,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated TotalNonCurrentAssets.NineMonths was retired by Morningstar in 2026; use TotalNonCurrentAssets.ThreeMonths (also available: SixMonths, TwelveMonths).
@@ -79450,11 +79605,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated TotalNonCurrentLiabilitiesNetMinorityInterest.NineMonths was retired by Morningstar in 2026; use TotalNonCurrentLiabilitiesNetMinorityInterest.ThreeMonths (also available: SixMonths, TwelveMonths).
@@ -79509,11 +79664,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -79557,11 +79712,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the OneYear period value for the field
        */
@@ -79597,11 +79752,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -79645,11 +79800,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the SixMonths period value for the field
        */
@@ -79689,11 +79844,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -79729,11 +79884,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -79777,11 +79932,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -79825,11 +79980,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -79881,11 +80036,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated TotalRiskBasedCapital.NineMonths was retired by Morningstar in 2026; use TotalRiskBasedCapital.ThreeMonths (also available: SixMonths, TwelveMonths).
@@ -79935,11 +80090,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated TotalTaxPayable.NineMonths was retired by Morningstar in 2026; use TotalTaxPayable.ThreeMonths (also available: SixMonths, TwelveMonths).
@@ -79994,11 +80149,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -80042,11 +80197,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -80090,11 +80245,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -80146,11 +80301,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -80202,11 +80357,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -80250,11 +80405,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -80290,11 +80445,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -80330,11 +80485,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -80370,11 +80525,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -80410,11 +80565,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -80462,11 +80617,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -80502,11 +80657,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the SixMonths period value for the field
        * @deprecated TradingSecurities.SixMonths was retired by Morningstar in 2026; use TradingSecurities.ThreeMonths (also available: TwelveMonths).
@@ -80547,11 +80702,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -80587,11 +80742,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -80627,11 +80782,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -80667,11 +80822,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated TreasuryStock.NineMonths was retired by Morningstar in 2026; use TreasuryStock.ThreeMonths (also available: SixMonths, TwelveMonths).
@@ -80726,11 +80881,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -80774,11 +80929,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -80822,11 +80977,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -80862,11 +81017,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -80902,11 +81057,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -80950,11 +81105,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated UnearnedIncome.NineMonths was retired by Morningstar in 2026; use UnearnedIncome.ThreeMonths (also available: SixMonths, TwelveMonths).
@@ -80999,11 +81154,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -81047,11 +81202,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated UnpaidLossAndLossReserve.NineMonths was retired by Morningstar in 2026; use UnpaidLossAndLossReserve.ThreeMonths (also available: SixMonths, TwelveMonths).
@@ -81096,11 +81251,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the SixMonths period value for the field
        */
@@ -81140,11 +81295,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -81196,11 +81351,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -82081,11 +82236,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the SixMonths period value for the field
        */
@@ -82121,11 +82276,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the ThreeMonths period value for the field
        */
@@ -82161,11 +82316,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated WorkInProcess.NineMonths was retired by Morningstar in 2026; use WorkInProcess.ThreeMonths (also available: SixMonths, TwelveMonths).
@@ -82220,11 +82375,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        * @deprecated WorkingCapital.NineMonths was retired by Morningstar in 2026; use WorkingCapital.ThreeMonths (also available: SixMonths, TwelveMonths).
@@ -82279,11 +82434,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the OneYear period value for the field
        */
@@ -82320,11 +82475,11 @@ declare global {
       /**
        * The default period
        */
-      protected readonly defaultPeriod: string;
+      protected get defaultPeriod(): string;
       /**
        * Returns true if the field contains a value for the default period
        */
-      readonly hasValue: boolean;
+      get hasValue(): boolean;
       /**
        * Gets/sets the NineMonths period value for the field
        */
@@ -82411,7 +82566,7 @@ declare global {
       /**
        * Gets the total number of data points emitted by this history provider
        */
-      readonly dataPointCount: number;
+      get dataPointCount(): number;
       /**
        * Event fired when there was an error downloading a remote file
        */
@@ -82469,6 +82624,7 @@ declare global {
        * @param e Event arguments for the `StartDateLimited` event
        */
       protected onStartDateLimited(e: StartDateLimitedEventArgs): void;
+      protected constructor();
     }
     /**
      * Represents the set of parameters for the `Initialize` method
@@ -82581,7 +82737,7 @@ declare global {
       /**
        * Gets the tradable days specified by this request, in the security's data time zone
        */
-      readonly tradableDaysInDataTimeZone: Enumerable<Date>;
+      get tradableDaysInDataTimeZone(): Enumerable<Date>;
       /**
        * Initializes a new instance of the `HistoryRequest` class from the specified parameters
        * @param startTimeUtc The start time for this request,
@@ -82811,6 +82967,7 @@ declare global {
        * @returns The `SubscriptionDataSource` instance to use
        */
       getSourceForAnIndex(config: SubscriptionDataConfig, date: Date, index: string, isLiveMode: boolean): SubscriptionDataSource;
+      protected constructor();
     }
     /**
      * Provides historical values of an indicator
@@ -83023,6 +83180,28 @@ declare global {
        * @returns An enumerator that can be used to iterate through the collection.
        */
       getEnumerator(): any;
+      /**
+       * Initializes a new default instance of the `BaseChain`2` class
+       */
+      protected constructor(dataType: MarketDataType, flatten: boolean);
+      /**
+       * Initializes a new instance of the `BaseChain`2` class
+       * @param canonicalOptionSymbol The symbol for this chain.
+       * @param time The time of this chain
+       * @param flatten Whether to flatten the data frame
+       */
+      protected constructor(canonicalOptionSymbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, time: Date, dataType: MarketDataType, flatten?: boolean);
+      /**
+       * Initializes a new instance of the `BaseChain`2` class as a copy of the specified chain
+       */
+      protected constructor(other: BaseChain<T, TContractsCollection>);
+      /**
+       * Initializes a new instance of the `BaseChain`2` class as a copy of the specified chain
+       * containing only the given subset of its contracts. The underlying, ticks, trade bars, quote bars and auxiliary data are shared with the source chain
+       * @param other The chain to copy
+       * @param contracts The contracts to keep
+       */
+      protected constructor(other: BaseChain<T, TContractsCollection>, contracts: Iterable<Arg<T>>);
     }
     interface BaseChain<T, TContractsCollection> extends Iterable<T> { toArray(): T[]; }
     /**
@@ -83140,13 +83319,44 @@ declare global {
        * @returns A new chain with the filter applied
        */
       zeroDte(): TSelf;
+      /**
+       * Initializes a new instance of the `BaseChain`4` class
+       * @param canonicalSymbol The symbol for this chain
+       * @param time The time of this chain
+       * @param dataType The type of data this chain represents
+       * @param flatten Whether to flatten the data frame
+       */
+      protected constructor(canonicalSymbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, time: Date, dataType: MarketDataType, flatten?: boolean);
+      /**
+       * Initializes a new instance of the `BaseChain`4` class as a copy of the specified chain
+       * @param other The chain to copy
+       */
+      protected constructor(other: BaseChain<T, TContractsCollection>);
+      /**
+       * Initializes a new instance of the `BaseChain`4` class as a copy of the specified chain
+       * containing only the given subset of its contracts
+       * @param other The chain to copy
+       * @param contracts The contracts to keep
+       */
+      protected constructor(other: BaseChain<T, TContractsCollection>, contracts: Iterable<Arg<T>>);
     }
     interface DataMarketBaseChain<T, TContractsCollection, TSelf, TUniverse> extends Iterable<T> { toArray(): T[]; }
     /**
      * Collection of `BaseChain`2` keyed by canonical option symbol
      */
     class BaseChains<T extends BaseChain<TContract, TContractsCollection>, TContract extends BaseContract, TContractsCollection extends DataDictionary<TContract>> extends DataDictionary<T> {
-
+      /**
+       * Creates a new instance of the `BaseChains`3` dictionary
+       */
+      protected constructor();
+      /**
+       * Creates a new instance of the `BaseChains`3` dictionary
+       */
+      protected constructor(flatten: boolean);
+      /**
+       * Creates a new instance of the `BaseChains`3` dictionary
+       */
+      protected constructor(time: Date, flatten: boolean);
     }
     interface BaseChains<T, TContract, TContractsCollection> extends Iterable<KeyValuePair<QCSymbol, T>> { toArray(): KeyValuePair<QCSymbol, T>[]; }
     /**
@@ -83225,6 +83435,11 @@ declare global {
        * @returns A string that represents the current object.
        */
       toString(): string;
+      /**
+       * Initializes a new instance of the `BaseContract` class
+       * @param symbol The contract symbol
+       */
+      protected constructor(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string);
     }
     /**
      * Represents a bar sectioned not by time, but by some amount of movement in a set field,
@@ -83274,6 +83489,7 @@ declare global {
        * @returns BaseData type set by Subscription Method.
        */
       reader(config: SubscriptionDataConfig, line: string, date: Date, isLiveMode: boolean): BaseData;
+      protected constructor();
     }
     /**
      * Provides extension methods for the DataDictionary class
@@ -85812,7 +86028,7 @@ declare global {
       /**
        * Gets the number of symbols held in this slice
        */
-      readonly count: number;
+      get count(): number;
       /**
        * Gets the `Delistings` for this slice of data
        */
@@ -85833,7 +86049,7 @@ declare global {
        * Gets an `ICollection`1` containing the values in the `IDictionary`2`.
        * @returns An `ICollection`1` containing the values in the object that implements `IDictionary`2`.
        */
-      protected readonly getValues: Enumerable<any>;
+      protected get getValues(): Enumerable<any>;
       /**
        * Gets whether or not this slice has data
        */
@@ -86678,6 +86894,18 @@ declare global {
        * Gets the symbol of the option
        */
       toSymbol(): QCSymbol;
+      /**
+       * Creates a new instance of the `BaseChainUniverseData` class
+       */
+      protected constructor();
+      /**
+       * Creates a new instance of the `BaseChainUniverseData` class
+       */
+      protected constructor(date: Date, symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, csv: string);
+      /**
+       * Creates a new instance of the `BaseChainUniverseData` class as a copy of the given instance
+       */
+      protected constructor(other: BaseChainUniverseData);
     }
     interface BaseChainUniverseData extends Iterable<BaseData> { toArray(): BaseData[]; }
     /**
@@ -87858,7 +88086,7 @@ declare global {
       /**
        * Gets the tradable days specified by this request, in the security's data time zone
        */
-      readonly tradableDaysInDataTimeZone: Enumerable<Date>;
+      get tradableDaysInDataTimeZone(): Enumerable<Date>;
       /**
        * Gets the universe this subscription resides in
        */
@@ -88001,6 +88229,11 @@ declare global {
       static readonly UnchangedUniverse: typeof Universe_UnchangedUniverse;
       static readonly Member: typeof Universe_Member;
       static readonly SelectionEventArgs: typeof Universe_SelectionEventArgs;
+      /**
+       * Initializes a new instance of the `Universe` class
+       * @param config The configuration used to source data for this universe
+       */
+      protected constructor(config: SubscriptionDataConfig);
     }
     /**
      * Member of the Universe
@@ -88123,6 +88356,11 @@ declare global {
        */
       tryGetUnderlying<T>(tType: ManagedType<T>, underlying: Arg<T> | null): [boolean, T | null];
       tryGetUnderlying<T>(underlying: Arg<T> | null): [boolean, T | null];
+      /**
+       * Initializes a new instance of the `UniverseDecorator` class
+       * @param universe The decorated universe. All overridable methods delegate to this instance.
+       */
+      protected constructor(universe: Universe);
     }
     /**
      * Provides extension methods for the `Universe` class
@@ -88530,6 +88768,11 @@ declare global {
        * Gets the symbol being processed that generated the event
        */
       readonly symbol: QCSymbol;
+      /**
+       * Initializes a new instance of the `DataProviderEventArgs` class
+       * @param symbol Symbol being processed that generated the event
+       */
+      protected constructor(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string);
     }
     /**
      * Represents a custom data type place holder
@@ -89358,17 +89601,17 @@ declare global {
       /**
        * Gets the number of elements contained in the dictionary
        */
-      readonly count: number;
+      get count(): number;
       /**
        * Gets an `ICollection`1` containing the key objects of the `IDictionary`2`.
        * @returns An `ICollection`1` containing the key objects of the object that implements `IDictionary`2`.
        */
-      protected readonly getKeys: Enumerable<TKey>;
+      protected get getKeys(): Enumerable<TKey>;
       /**
        * Gets an `ICollection`1` containing the values in the `IDictionary`2`.
        * @returns An `ICollection`1` containing the values in the object that implements `IDictionary`2`.
        */
-      protected readonly getValues: Enumerable<TValue>;
+      protected get getValues(): Enumerable<TValue>;
       /**
        * Gets a value indicating whether the `IDictionary` object is read-only.
        * IDictionary implementation
@@ -89448,6 +89691,7 @@ declare global {
        * @returns The value of the key if it is in the dictionary default_value if key is not in the dictionary and default_value is specified
        */
       setdefault(key: Arg<TKey>, default_value: Arg<TValue>): TValue;
+      protected constructor();
     }
     /**
      * Extension function collections - group all static extension functions here.
@@ -91289,6 +91533,14 @@ declare global {
        * Resets the rolling window, clearing all stored values.
        */
       protected resetWindow(): void;
+      /**
+       * Initializes a new instance of the `WindowBase`1` class.
+       */
+      protected constructor();
+      /**
+       * Initializes the rolling window with the given size.
+       */
+      protected constructor(windowSize: number);
     }
     interface WindowBase<T> extends Iterable<T> { toArray(): T[]; }
     /**
@@ -96634,6 +96886,7 @@ declare global {
        * SMS, Email and Web are all handled by the QC Messaging Handler. To implement your own notification type implement it here.
        */
       send(): void;
+      protected constructor();
     }
     /**
      * Email notification data.
@@ -97260,6 +97513,14 @@ declare global {
        * For `Target` if defined and backtest complies with the targets then finish optimization
        */
       targetValue: number | null;
+      /**
+       * Creates a new instance of Objective class
+       */
+      protected constructor();
+      /**
+       * Creates a new instance
+       */
+      protected constructor(target: string, targetValue: number | IndicatorBase | null);
     }
     /**
      * The optimization statistical target
@@ -97449,6 +97710,11 @@ declare global {
        * @returns A hash code for the current object.
        */
       getHashCode(): number;
+      /**
+       * Create an instance of `OptimizationParameter` based on configuration
+       * @param name parameter name
+       */
+      protected constructor(name: string);
     }
     /**
      * Override `OptimizationParameter` deserialization method.
@@ -97761,7 +98027,7 @@ declare global {
       /**
        * Gets `Cancel`
        */
-      readonly orderRequestType: OrderRequestType;
+      get orderRequestType(): OrderRequestType;
       /**
        * Returns a string that represents the current object.
        * @returns A string that represents the current object.
@@ -97834,7 +98100,7 @@ declare global {
       /**
        * Combo Limit Leg Order Type
        */
-      readonly type: OrderType;
+      get type(): OrderType;
       /**
        * Modifies the state of this order to match the update request
        * @param request The request to update this order object
@@ -97874,7 +98140,7 @@ declare global {
       /**
        * Combo Limit Order Type
        */
-      readonly type: OrderType;
+      get type(): OrderType;
       /**
        * Modifies the state of this order to match the update request
        * @param request The request to update this order object
@@ -97913,7 +98179,7 @@ declare global {
       /**
        * Combo Market Order Type
        */
-      readonly type: OrderType;
+      get type(): OrderType;
       /**
        * Creates a deep-copy clone of this order
        * @returns A copy of this order
@@ -97955,6 +98221,20 @@ declare global {
        * @param request The request to update this order object
        */
       applyUpdateOrderRequest(request: UpdateOrderRequest): void;
+      /**
+       * Added a default constructor for JSON Deserialization:
+       */
+      protected constructor();
+      /**
+       * New market order constructor
+       * @param symbol Symbol asset we're seeking to trade
+       * @param quantity Quantity of the asset we're seeking to trade
+       * @param time Time the order was placed
+       * @param groupOrderManager Manager for the orders in the group
+       * @param tag User defined data tag for this order
+       * @param properties The order properties for this order
+       */
+      protected constructor(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, quantity: number | IndicatorBase, time: Date, groupOrderManager: GroupOrderManager, tag?: string, properties?: IOrderProperties);
     }
     /**
      * Links an order to a contingency, that is, a relationship with other orders of the same
@@ -99861,7 +100141,7 @@ declare global {
       /**
        * Order Type
        */
-      readonly type: OrderType;
+      get type(): OrderType;
       /**
        * Modifies the state of this order to match the update request
        * @param request The request to update this order object
@@ -99916,7 +100196,7 @@ declare global {
       /**
        * Limit Order Type
        */
-      readonly type: OrderType;
+      get type(): OrderType;
       /**
        * Modifies the state of this order to match the update request
        * @param request The request to update this order object
@@ -99964,7 +100244,7 @@ declare global {
       /**
        * MarketOnClose Order Type
        */
-      readonly type: OrderType;
+      get type(): OrderType;
       /**
        * Gets the default interval before market close that an MOC order may be submitted.
        * For example, US equity exchanges typically require MOC orders to be placed no later
@@ -100011,7 +100291,7 @@ declare global {
       /**
        * MarketOnOpen Order Type
        */
-      readonly type: OrderType;
+      get type(): OrderType;
       /**
        * Creates a deep-copy clone of this order
        * @returns A copy of this order
@@ -100043,7 +100323,7 @@ declare global {
       /**
        * Market Order Type
        */
-      readonly type: OrderType;
+      get type(): OrderType;
       /**
        * Creates a deep-copy clone of this order
        * @returns A copy of this order
@@ -100120,7 +100400,7 @@ declare global {
       /**
        * Option Exercise Order Type
        */
-      readonly type: OrderType;
+      get type(): OrderType;
       /**
        * Creates a deep-copy clone of this order
        * @returns A copy of this order
@@ -100255,7 +100535,7 @@ declare global {
       /**
        * Order Type
        */
-      readonly type: OrderType;
+      get type(): OrderType;
       /**
        * Deprecated
        * @deprecated Please use Order.GetValue(security) or security.Holdings.HoldingsValue
@@ -100314,6 +100594,29 @@ declare global {
        * @returns A string that represents the current object.
        */
       toString(): string;
+      /**
+       * Added a default constructor for JSON Deserialization:
+       */
+      protected constructor();
+      /**
+       * New order constructor
+       * @param symbol Symbol asset we're seeking to trade
+       * @param quantity Quantity of the asset we're seeking to trade
+       * @param time Time the order was placed
+       * @param groupOrderManager Manager for the orders in the group if this is a combo order
+       * @param tag User defined data tag for this order
+       * @param properties The order properties for this order
+       */
+      protected constructor(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, quantity: number | IndicatorBase, time: Date, groupOrderManager: GroupOrderManager, tag?: string, properties?: IOrderProperties);
+      /**
+       * New order constructor
+       * @param symbol Symbol asset we're seeking to trade
+       * @param quantity Quantity of the asset we're seeking to trade
+       * @param time Time the order was placed
+       * @param tag User defined data tag for this order
+       * @param properties The order properties for this order
+       */
+      protected constructor(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, quantity: number | IndicatorBase, time: Date, tag?: string, properties?: IOrderProperties);
     }
     /**
      * The contingency of an order: the set of contingent orders it belongs to (OCO, OTO, OUO and any composition of
@@ -100809,7 +101112,7 @@ declare global {
       /**
        * Gets the type of this order request
        */
-      readonly orderRequestType: OrderRequestType;
+      get orderRequestType(): OrderRequestType;
       /**
        * Gets the response for this request. If this request was never processed then this
        * will equal `Unprocessed`. This value is never equal to null.
@@ -100842,6 +101145,13 @@ declare global {
        * @returns A string that represents the current object.
        */
       toString(): string;
+      /**
+       * Initializes a new instance of the `OrderRequest` class
+       * @param time The time this request was created
+       * @param orderId The order id this request acts on, specify zero for `SubmitOrderRequest`
+       * @param tag A custom tag for the request
+       */
+      protected constructor(time: Date, orderId: number, tag: string);
     }
     /**
      * Specifies the status of a request
@@ -101753,7 +102063,7 @@ declare global {
       /**
        * StopLimit Order Type
        */
-      readonly type: OrderType;
+      get type(): OrderType;
       /**
        * Modifies the state of this order to match the update request
        * @param request The request to update this order object
@@ -101806,7 +102116,7 @@ declare global {
       /**
        * StopMarket Order Type
        */
-      readonly type: OrderType;
+      get type(): OrderType;
       /**
        * Modifies the state of this order to match the update request
        * @param request The request to update this order object
@@ -101879,7 +102189,7 @@ declare global {
       /**
        * Gets `Submit`
        */
-      readonly orderRequestType: OrderRequestType;
+      get orderRequestType(): OrderRequestType;
       /**
        * Gets the order type of the order
        */
@@ -102046,6 +102356,7 @@ declare global {
        * @returns Returns true if the order has expired, false otherwise
        */
       isOrderExpired(security: Security, order: Order): boolean;
+      protected constructor();
     }
     /**
      * Provides an implementation of `JsonConverter` that can deserialize TimeInForce objects
@@ -102209,7 +102520,7 @@ declare global {
       /**
        * StopLimit Order Type
        */
-      readonly type: OrderType;
+      get type(): OrderType;
       /**
        * Modifies the state of this order to match the update request
        * @param request The request to update this order object
@@ -102321,7 +102632,7 @@ declare global {
       /**
        * Gets `Update`
        */
-      readonly orderRequestType: OrderRequestType;
+      get orderRequestType(): OrderRequestType;
       /**
        * Gets the new quantity of the order, null to not change the quantity
        */
@@ -103150,6 +103461,11 @@ declare global {
        * Gets the type of history result
        */
       readonly type: HistoryResultType;
+      /**
+       * Initializes a new instance of the `HistoryResult` class
+       * @param type The type of history result
+       */
+      protected constructor(type: HistoryResultType);
     }
     /**
      * Specifies various types of history results
@@ -103531,6 +103847,10 @@ declare global {
        * Ideally MD5, but environment names work as well.
        */
       pythonVirtualEnvironment: string;
+      /**
+       * Default constructor for a PythonEnvironmentPacket
+       */
+      protected constructor(type: PacketType);
     }
     /**
      * Represents a research node packet
@@ -105179,6 +105499,12 @@ declare global {
        * @returns True if contract is standard
        */
       protected isStandard(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string): boolean;
+      /**
+       * Constructs BaseFutureFilterUniverse
+       * @param allData All data for the future contracts
+       * @param localTime The current local time
+       */
+      protected constructor(allData: Iterable<Arg<TData>>, localTime: Date);
     }
     interface BaseFutureFilterUniverse<TUniverse, TData> extends Iterable<TData> { toArray(): TData[]; }
     /**
@@ -105189,11 +105515,11 @@ declare global {
       /**
        * The option exchange hours, used to resolve trading dates. Can be null, in which case no date adjustment is made
        */
-      protected readonly exchangeHours: SecurityExchangeHours;
+      protected get exchangeHours(): SecurityExchangeHours;
       /**
        * The option security type
        */
-      protected readonly securityType: SecurityType;
+      protected get securityType(): SecurityType;
       /**
        * The underlying price data
        */
@@ -105575,6 +105901,20 @@ declare global {
        * @returns Universe with filter applied
        */
       vega(min: number | IndicatorBase, max: number | IndicatorBase): TUniverse;
+      /**
+       * Constructs BaseOptionFilterUniverse
+       * By default, the filter includes both standard and weekly contracts.
+       * @param underlyingScaleFactor The option strike multiplier, see `StrikeMultiplier`
+       */
+      protected constructor(underlyingScaleFactor: number | IndicatorBase);
+      /**
+       * Constructs BaseOptionFilterUniverse
+       * @param allData All data for the option contracts
+       * @param underlying The current underlying's last data point
+       * @param localTime The current local time
+       * @param underlyingScaleFactor The option strike multiplier, see `StrikeMultiplier`
+       */
+      protected constructor(allData: Iterable<Arg<TData>>, underlying: BaseData, localTime: Date, underlyingScaleFactor?: number | IndicatorBase);
     }
     interface BaseOptionFilterUniverse<TUniverse, TData> extends Iterable<TData> { toArray(): TData[]; }
     /**
@@ -105629,6 +105969,13 @@ declare global {
        * and we need to guarantee that every test starts with the same environment.
        */
       static reset(): void;
+      /**
+       * Initializes a new instance of the `BaseSecurityDatabase`2` class
+       * @param entries The full listing of exchange hours by key
+       * @param fromDataFolder Method to load the database from the data folder
+       * @param updateEntry Method to update a database entry
+       */
+      protected constructor(entries: ManagedDictionary<SecurityDatabaseKey, TEntry> | Map<SecurityDatabaseKey, TEntry>, fromDataFolder: () => Arg<T>, updateEntry: (arg0: TEntry, arg1: TEntry) => void);
     }
     /**
      * Provides an implementation of `ISecurityInitializer` that initializes a security
@@ -106026,7 +106373,7 @@ declare global {
       /**
        * Gets the count of Cash items in this CashBook.
        */
-      readonly count: number;
+      get count(): number;
       /**
        * Gets a value indicating whether this instance is read only.
        */
@@ -106617,6 +106964,14 @@ declare global {
        * @returns Universe with filter applied
        */
       zeroDte(): T;
+      /**
+       * Constructs ContractSecurityFilterUniverse
+       */
+      protected constructor();
+      /**
+       * Constructs ContractSecurityFilterUniverse
+       */
+      protected constructor(allData: Iterable<Arg<TData>>, localTime: Date);
     }
     interface ContractSecurityFilterUniverse<T, TData> extends Iterable<TData> { toArray(): TData[]; }
     /**
@@ -112322,6 +112677,7 @@ declare global {
        * @deprecated This method is deprecated. Use Evaluate(OptionPriceModelParameters parameters) instead.
        */
       evaluate(security: Security, slice: Slice, contract: OptionContract): OptionPriceModelResult;
+      protected constructor();
     }
     /**
      * Defines the parameters for `Evaluate`
@@ -114426,11 +114782,11 @@ declare global {
       /**
        * The option exchange hours
        */
-      protected readonly exchangeHours: SecurityExchangeHours;
+      protected get exchangeHours(): SecurityExchangeHours;
       /**
        * The option security type
        */
-      protected readonly securityType: SecurityType;
+      protected get securityType(): SecurityType;
       /**
        * Not supported: the chain filters only ever select contracts that are already in the chain
        */
@@ -114481,11 +114837,11 @@ declare global {
       /**
        * The option exchange hours
        */
-      protected readonly exchangeHours: SecurityExchangeHours;
+      protected get exchangeHours(): SecurityExchangeHours;
       /**
        * The option security type
        */
-      protected readonly securityType: SecurityType;
+      protected get securityType(): SecurityType;
       /**
        * Creates a new instance of the data type for the given symbol
        * @returns A data instance for the given symbol
@@ -115438,6 +115794,11 @@ declare global {
        * and message creation.
        */
       protected static unableToConverge(currentMarginDifference: number | IndicatorBase, lastMarginDifference: number | IndicatorBase, groupUnit: IPositionGroup, portfolio: SecurityPortfolioManager, positionGroupQuantity: number | IndicatorBase, targetMargin: number | IndicatorBase, currentMargin: number | IndicatorBase, absUnitMargin: number | IndicatorBase, error: any | null): [boolean, any | null];
+      /**
+       * Initializes a new instance of the `PositionGroupBuyingPowerModel` class
+       * @param requiredFreeBuyingPowerPercent The percentage of portfolio buying power to leave as a buffer
+       */
+      protected constructor(requiredFreeBuyingPowerPercent?: number | IndicatorBase);
     }
     /**
      * Provides methods aimed at reducing the noise introduced from having result/parameter types for each method.
@@ -115905,7 +116266,7 @@ declare global {
       /**
        * Gets the number of position groups in this collection
        */
-      readonly count: number;
+      get count(): number;
       /**
        * Gets the set of currently resolved position groups
        */
@@ -116970,6 +117331,11 @@ declare global {
        * Gets the security related to this event
        */
       readonly security: Security;
+      /**
+       * Initializes a new instance of the `SecurityEventArgs` class
+       * @param security The security
+       */
+      protected constructor(security: Security);
     }
     /**
      * Base exchange class providing information and helper tools for reading the current exchange situation
@@ -117425,7 +117791,7 @@ declare global {
        * Count of the number of securities in the collection.
        * IDictionary implementation
        */
-      readonly count: number;
+      get count(): number;
       /**
        * Flag indicating if the internal array is read only.
        * IDictionary implementation
@@ -117621,7 +117987,7 @@ declare global {
        * Count the securities objects in the portfolio.
        * IDictionary implementation calling the underlying Securities collection
        */
-      readonly count: number;
+      get count(): number;
       /**
        * Boolean flag indicating we have any holdings in the portfolio.
        * Assumes no asset can have $0 price and uses the sum of total holdings value
@@ -118414,6 +118780,11 @@ declare global {
        * @returns True if market was retrieved, false otherwise
        */
       tryGetMarket(symbol: string, securityType: SecurityType, market: string | null): [boolean, string | null];
+      /**
+       * Initialize a new instance of `SymbolPropertiesDatabase` using the given file
+       * @param file File to read from
+       */
+      protected constructor(file: string);
     }
     /**
      * Manages the algorithm's collection of universes
@@ -118910,7 +119281,7 @@ declare global {
       /**
        * Color the series
        */
-      color: any;
+      color: Color;
       /**
        * Shape or symbol for the marker in a scatter plot
        */
@@ -118979,7 +119350,7 @@ declare global {
        * @param unit Unit of the series
        * @param color Color of the series
        */
-      constructor(name: string, type: SeriesType, unit: string, color: any);
+      constructor(name: string, type: SeriesType, unit: string, color: Color);
       /**
        * Constructor method for Chart Series
        * @param name Name of the chart series
@@ -118988,7 +119359,7 @@ declare global {
        * @param color Color of the series
        * @param symbol Symbol for the marker in a scatter plot series
        */
-      constructor(name: string, type: SeriesType, unit: string, color: any, symbol?: ScatterMarkerSymbol);
+      constructor(name: string, type: SeriesType, unit: string, color: Color, symbol?: ScatterMarkerSymbol);
     }
     /**
      * A type capable of taking a chart and resampling using a linear interpolation strategy
@@ -121603,7 +121974,7 @@ declare global {
       /**
        * Gets the number of elements contained in the dictionary
        */
-      readonly count: number;
+      get count(): number;
       /**
        * The dictionary instance
        */
@@ -121923,19 +122294,25 @@ declare global {
      * A `JsonConverter` implementation that serializes a `Color` as a string.
      * If Color is empty, string is also empty and vice-versa. Meaning that color is autogen.
      */
-    class ColorJsonConverter extends TypeChangeJsonConverter<any, string> {
+    class ColorJsonConverter extends TypeChangeJsonConverter<Color, string> {
       /**
        * Converts a .NET Color to a hexadecimal as a string
        * @param value The input value to be converted before serialization
        * @returns Hexadecimal number as a string. If .NET Color is null, returns default #000000
        */
-      protected convert(value: any): string;
+      protected convert(value: Color): string;
       /**
        * Converts the input string to a .NET Color object
        * @param value The deserialized value that needs to be converted to T
        * @returns The converted value
        */
-      protected convert(value: string): any;
+      protected convert(value: string): Color;
+      /**
+       * Convert the input value to a value to be serialized
+       * @param value The input value to be converted before serialization
+       * @returns A new instance of TResult that is to be serialized
+       */
+      protected convert(value: any): any;
       constructor();
     }
     /**
@@ -123980,6 +124357,7 @@ declare global {
        * @param serializer The calling serializer.
        */
       writeJson(writer: any, value: any, serializer: any): void;
+      protected constructor();
     }
     /**
      * Provides methods for validating strings following a certain format, such as an email address
@@ -124037,6 +124415,11 @@ declare global {
        * so it won't block the process from terminating even if not disposed
        */
       dispose(): void;
+      /**
+       * Creates a new instance, which internally launches a new worker thread
+       * `Dispose`
+       */
+      protected constructor();
     }
     /**
      * Provides extension methods for the XML to LINQ types
@@ -124390,7 +124773,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Gets the lower acceleration band  (Low * (1 - Width * (High - Low)/ (High + Low)))
        */
@@ -124458,7 +124841,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Required period, in data points, for the indicator to be ready and fully initialized.
        */
@@ -124495,7 +124878,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Required period, in data points, for the indicator to be ready and fully initialized.
        */
@@ -124551,7 +124934,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Required period, in data points, for the indicator to be ready and fully initialized.
        */
@@ -124605,6 +124988,10 @@ declare global {
        * @returns An IndicatorResult object including the status of the indicator
        */
       protected validateAndComputeNextValue(input: any): IndicatorResult;
+      /**
+       * Initializes a new instance of the `AdvanceDeclineRatio` class
+       */
+      protected constructor(name: string, computeSub: (arg0: Enumerable<TradeBar>) => number | IndicatorBase, computeMain: (arg0: number, arg1: number) => number | IndicatorBase);
     }
     interface AdvanceDeclineIndicator extends Iterable<IndicatorDataPoint> { toArray(): IndicatorDataPoint[]; }
     /**
@@ -124644,7 +125031,7 @@ declare global {
       /**
        * Gets a flag indicating when the indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Required period, in data points, for the indicator to be ready and fully initialized.
        */
@@ -124744,7 +125131,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Required period, in data points, for the indicator to be ready and fully initialized.
        */
@@ -124869,7 +125256,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Required period, in data points, for the indicator to be ready and fully initialized.
        */
@@ -124929,7 +125316,7 @@ declare global {
       /**
        * Gets a flag indicating when the indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Required period, in data points, for the indicator to be ready and fully initialized.
        */
@@ -124993,7 +125380,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Fitted MA parameters (θ terms).
        */
@@ -125005,7 +125392,7 @@ declare global {
       /**
        * Required period, in data points, for the indicator to be ready and fully initialized.
        */
-      readonly warmUpPeriod: number;
+      get warmUpPeriod(): number;
       /**
        * Forecasts the series of the fitted model one point ahead.
        * @param input The input given to the indicator
@@ -125066,7 +125453,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Gets the index of the Minus Directional Indicator
        */
@@ -125121,7 +125508,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Required period, in data points, for the indicator to be ready and fully initialized.
        */
@@ -125162,7 +125549,7 @@ declare global {
       /**
        * Indicates whether the indicator has enough data to start producing valid results.
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * The number of periods needed to fully initialize the AR indicator.
        */
@@ -125210,7 +125597,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Gets the true range which is the more volatile calculation to be smoothed by this indicator
        */
@@ -125266,7 +125653,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Gets the indicator's slow period moving average.
        */
@@ -125317,7 +125704,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Required period, in data points, for the indicator to be ready and fully initialized.
        */
@@ -125351,7 +125738,11 @@ declare global {
      * This type is more of a shim/typedef to reduce the need to refer to things as IndicatorBase<IBaseDataBar>
      */
     abstract class BarIndicator extends IndicatorsIndicatorBase<IBaseDataBar> {
-
+      /**
+       * Creates a new TradeBarIndicator with the specified name
+       * @param name The name of this indicator
+       */
+      protected constructor(name: string);
     }
     interface BarIndicator extends Iterable<IndicatorDataPoint> { toArray(): IndicatorDataPoint[]; }
     /**
@@ -125369,7 +125760,7 @@ declare global {
       /**
        * Gets a flag indicating when the indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Computes the beta value of the target in relation with the reference
        * using the target and reference returns
@@ -125421,7 +125812,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Gets the lower Bollinger band (middleBand - k * stdDev)
        */
@@ -125523,7 +125914,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Required period, in data points, for the indicator to be ready and fully initialized.
        */
@@ -125586,7 +125977,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Computes the next value of this indicator from the given state
        * @param window The window of data held in this indicator
@@ -125634,7 +126025,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Computes the next value of this indicator from the given state
        * @param window The window of data held in this indicator
@@ -125687,7 +126078,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Computes the next value of this indicator from the given state
        * @param window The window of data held in this indicator
@@ -125852,6 +126243,12 @@ declare global {
        * @param tradeBar The input candle
        */
       protected static getUpperShadow(tradeBar: IBaseDataBar): number;
+      /**
+       * Creates a new `CandlestickPattern` with the specified name
+       * @param name The name of this indicator
+       * @param period The number of data points to hold in the window
+       */
+      protected constructor(name: string, period: number);
     }
     interface CandlestickPattern extends Iterable<IndicatorDataPoint> { toArray(): IndicatorDataPoint[]; }
     /**
@@ -125866,7 +126263,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Computes the next value of this indicator from the given state
        * @param window The window of data held in this indicator
@@ -125918,7 +126315,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Computes the next value of this indicator from the given state
        * @param window The window of data held in this indicator
@@ -125967,7 +126364,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Computes the next value of this indicator from the given state
        * @param window The window of data held in this indicator
@@ -126019,7 +126416,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Computes the next value of this indicator from the given state
        * @param window The window of data held in this indicator
@@ -126073,7 +126470,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Computes the next value of this indicator from the given state
        * @param window The window of data held in this indicator
@@ -126125,7 +126522,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Computes the next value of this indicator from the given state
        * @param window The window of data held in this indicator
@@ -126175,7 +126572,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Computes the next value of this indicator from the given state
        * @param window The window of data held in this indicator
@@ -126224,7 +126621,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Computes the next value of this indicator from the given state
        * @param window The window of data held in this indicator
@@ -126274,7 +126671,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Computes the next value of this indicator from the given state
        * @param window The window of data held in this indicator
@@ -126334,7 +126731,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Computes the next value of this indicator from the given state
        * @param window The window of data held in this indicator
@@ -126393,7 +126790,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Computes the next value of this indicator from the given state
        * @param window The window of data held in this indicator
@@ -126443,7 +126840,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Computes the next value of this indicator from the given state
        * @param window The window of data held in this indicator
@@ -126494,7 +126891,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Computes the next value of this indicator from the given state
        * @param window The window of data held in this indicator
@@ -126545,7 +126942,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Computes the next value of this indicator from the given state
        * @param window The window of data held in this indicator
@@ -126595,7 +126992,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Computes the next value of this indicator from the given state
        * @param window The window of data held in this indicator
@@ -126645,7 +127042,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Computes the next value of this indicator from the given state
        * @param window The window of data held in this indicator
@@ -126694,7 +127091,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Computes the next value of this indicator from the given state
        * @param window The window of data held in this indicator
@@ -126746,7 +127143,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Computes the next value of this indicator from the given state
        * @param window The window of data held in this indicator
@@ -126802,7 +127199,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Computes the next value of this indicator from the given state
        * @param window The window of data held in this indicator
@@ -126852,7 +127249,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Computes the next value of this indicator from the given state
        * @param window The window of data held in this indicator
@@ -126904,7 +127301,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Computes the next value of this indicator from the given state
        * @param window The window of data held in this indicator
@@ -126954,7 +127351,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Computes the next value of this indicator from the given state
        * @param window The window of data held in this indicator
@@ -127005,7 +127402,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Computes the next value of this indicator from the given state
        * @param window The window of data held in this indicator
@@ -127054,7 +127451,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Computes the next value of this indicator from the given state
        * @param window The window of data held in this indicator
@@ -127104,7 +127501,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Computes the next value of this indicator from the given state
        * @param window The window of data held in this indicator
@@ -127155,7 +127552,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Computes the next value of this indicator from the given state
        * @param window The window of data held in this indicator
@@ -127203,7 +127600,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Computes the next value of this indicator from the given state
        * @param window The window of data held in this indicator
@@ -127251,7 +127648,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Computes the next value of this indicator from the given state
        * @param window The window of data held in this indicator
@@ -127299,7 +127696,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Computes the next value of this indicator from the given state
        * @param window The window of data held in this indicator
@@ -127355,7 +127752,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Required period, in data points, for the indicator to be ready and fully initialized.
        */
@@ -127413,7 +127810,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Computes the next value of this indicator from the given state
        * @param window The window of data held in this indicator
@@ -127467,7 +127864,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Computes the next value of this indicator from the given state
        * @param window The window of data held in this indicator
@@ -127527,7 +127924,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Computes the next value of this indicator from the given state
        * @param window The window of data held in this indicator
@@ -127583,7 +127980,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Computes the next value of this indicator from the given state
        * @param window The window of data held in this indicator
@@ -127634,7 +128031,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Computes the next value of this indicator from the given state
        * @param window The window of data held in this indicator
@@ -127683,7 +128080,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Computes the next value of this indicator from the given state
        * @param window The window of data held in this indicator
@@ -127735,7 +128132,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Required period, in data points, for the indicator to be ready and fully initialized.
        */
@@ -127789,7 +128186,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Computes the next value of this indicator from the given state
        * @param window The window of data held in this indicator
@@ -127840,7 +128237,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Computes the next value of this indicator from the given state
        * @param window The window of data held in this indicator
@@ -127889,7 +128286,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Computes the next value of this indicator from the given state
        * @param window The window of data held in this indicator
@@ -127938,7 +128335,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Computes the next value of this indicator from the given state
        * @param window The window of data held in this indicator
@@ -127992,7 +128389,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Computes the next value of this indicator from the given state
        * @param window The window of data held in this indicator
@@ -128043,7 +128440,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Computes the next value of this indicator from the given state
        * @param window The window of data held in this indicator
@@ -128093,7 +128490,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Computes the next value of this indicator from the given state
        * @param window The window of data held in this indicator
@@ -128146,7 +128543,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Computes the next value of this indicator from the given state
        * @param window The window of data held in this indicator
@@ -128198,7 +128595,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Computes the next value of this indicator from the given state
        * @param window The window of data held in this indicator
@@ -128249,7 +128646,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Computes the next value of this indicator from the given state
        * @param window The window of data held in this indicator
@@ -128301,7 +128698,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Computes the next value of this indicator from the given state
        * @param window The window of data held in this indicator
@@ -128351,7 +128748,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Computes the next value of this indicator from the given state
        * @param window The window of data held in this indicator
@@ -128399,7 +128796,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Computes the next value of this indicator from the given state
        * @param window The window of data held in this indicator
@@ -128453,7 +128850,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Computes the next value of this indicator from the given state
        * @param window The window of data held in this indicator
@@ -128505,7 +128902,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Computes the next value of this indicator from the given state
        * @param window The window of data held in this indicator
@@ -128553,7 +128950,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Computes the next value of this indicator from the given state
        * @param window The window of data held in this indicator
@@ -128605,7 +129002,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Computes the next value of this indicator from the given state
        * @param window The window of data held in this indicator
@@ -128656,7 +129053,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Computes the next value of this indicator from the given state
        * @param window The window of data held in this indicator
@@ -128707,7 +129104,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Computes the next value of this indicator from the given state
        * @param window The window of data held in this indicator
@@ -128756,7 +129153,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Computes the next value of this indicator from the given state
        * @param window The window of data held in this indicator
@@ -128811,7 +129208,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Required period, in data points, for the indicator to be ready and fully initialized.
        */
@@ -128872,7 +129269,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Gets the long stop of ChandeKrollStop.
        */
@@ -128931,7 +129328,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Required period, in data points, for the indicator to be ready and fully initialized.
        */
@@ -128981,7 +129378,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Required period, in data points, for the indicator to be ready and fully initialized.
        */
@@ -129031,7 +129428,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Gets the type of moving average
        */
@@ -129090,7 +129487,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Gets the 'left' indicator for the delegate
        */
@@ -129169,7 +129566,7 @@ declare global {
        * Gets a value indicating whether the indicator is ready for use.
        * The indicator is ready when all its components (RSI, SRSI, and PriceChangeRatios) are ready.
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Gets the warm-up period required for the indicator to be ready.
        * This is the maximum period of all components (RSI, SRSI, and PriceChangeRatios).
@@ -129215,7 +129612,7 @@ declare global {
       /**
        * Gets true since the ConstantIndicator is always ready to return the same value
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Computes the next value of this indicator from the given state
        * @param input The input given to the indicator
@@ -129243,7 +129640,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Required period, in data points, for the indicator to be ready and fully initialized.
        */
@@ -129305,7 +129702,7 @@ declare global {
       /**
        * Gets a flag indicating when the indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Computes the correlation value using symbols' values
        * correlation values are assigned into _correlation property
@@ -129347,7 +129744,7 @@ declare global {
       /**
        * Gets a flag indicating when the indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Computes the covariance value of the target in relation with the reference
        * using the target and reference returns
@@ -129409,7 +129806,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * The signal of each asset whose information coefficient this indicator measures
        */
@@ -129497,7 +129894,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Required period, in data points, for the indicator to be ready and fully initialized.
        */
@@ -129540,7 +129937,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Required period, in data points, for the indicator to be ready and fully initialized.
        */
@@ -129660,7 +130057,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Required period, in data points, for the indicator to be ready and fully initialized.
        */
@@ -129711,7 +130108,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Required period, in data points, for the indicator to be ready and fully initialized.
        */
@@ -129756,7 +130153,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Gets the lower band of the Donchian Channel.
        */
@@ -129823,7 +130220,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Required period, in data points, for the indicator to be ready and fully initialized.
        */
@@ -129879,6 +130276,17 @@ declare global {
        * Symbol of the target used
        */
       protected readonly targetSymbol: QCSymbol;
+      /**
+       * Initializes the dual symbol indicator.
+       * 
+       * The constructor accepts a target symbol and a reference symbol. It also initializes
+       * the time zones for both symbols and checks if they are different.
+       * @param name The name of the indicator.
+       * @param targetSymbol The symbol of the target asset.
+       * @param referenceSymbol The symbol of the reference asset.
+       * @param period The period (number of data points) over which to calculate the indicator.
+       */
+      protected constructor(name: string, targetSymbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, referenceSymbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number);
     }
     interface DualSymbolIndicator<TInput> extends Iterable<IndicatorDataPoint> { toArray(): IndicatorDataPoint[]; }
     /**
@@ -129894,7 +130302,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Required period, in data points, for the indicator to be ready and fully initialized.
        */
@@ -129943,7 +130351,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Required period, in data points, for the indicator to be ready and fully initialized.
        */
@@ -130004,7 +130412,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Computes the next value of this indicator from the given state
        * @param input The input given to the indicator
@@ -130051,7 +130459,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Required period, in data points, for the indicator to be ready and fully initialized.
        */
@@ -130098,7 +130506,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Required period, in data points, for the indicator to be ready and fully initialized.
        */
@@ -130141,7 +130549,7 @@ declare global {
       /**
        * Returns whether the indicator will return valid results
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Required period, in data points, for the indicator to be ready and fully initialized.
        */
@@ -130190,7 +130598,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Computes the next value of this indicator from the given state
        * @param input The input given to the indicator
@@ -130377,7 +130785,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Gets the Heikin-Ashi Low
        */
@@ -130435,7 +130843,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Imaginary (quadrature) part of complex number component of price values
        */
@@ -130485,7 +130893,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Required period, in data points, for the indicator to be ready and fully initialized.
        */
@@ -130529,7 +130937,7 @@ declare global {
       /**
        * Indicates whether the indicator has enough data to produce a valid result.
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Gets the period over which the indicator is calculated.
        */
@@ -130598,7 +131006,7 @@ declare global {
       /**
        * Returns true if all of the sub-components of the Ichimoku indicator are ready
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * The Kijun-sen component of the Ichimoku indicator
        */
@@ -130689,7 +131097,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Required period, in data points, for the indicator to be ready and fully initialized
        */
@@ -130805,7 +131213,11 @@ declare global {
      * Indicators can be used to filter and transform data into a new, more informative form.
      */
     abstract class Indicator extends IndicatorsIndicatorBase<IndicatorDataPoint> {
-
+      /**
+       * Initializes a new instance of the Indicator class using the specified name.
+       * @param name The name of this indicator
+       */
+      protected constructor(name: string);
     }
     interface Indicator extends Iterable<IndicatorDataPoint> { toArray(): IndicatorDataPoint[]; }
     /**
@@ -130821,7 +131233,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Gets a name for this indicator
        */
@@ -130872,6 +131284,15 @@ declare global {
        * @returns True if this indicator is ready, false otherwise
        */
       update(input: IBaseData): boolean;
+      /**
+       * Initializes a new instance of the Indicator class.
+       */
+      protected constructor();
+      /**
+       * Initializes a new instance of the Indicator class using the specified name.
+       * @param name The name of this indicator
+       */
+      protected constructor(name: string);
     }
     interface IndicatorBase extends Iterable<IndicatorDataPoint> { toArray(): IndicatorDataPoint[]; }
     /**
@@ -130927,6 +131348,11 @@ declare global {
        * @returns An IndicatorResult object including the status of the indicator
        */
       protected validateAndComputeNextValue(input: Arg<T>): IndicatorResult;
+      /**
+       * Initializes a new instance of the Indicator class using the specified name.
+       * @param name The name of this indicator
+       */
+      protected constructor(name: string);
     }
     interface IndicatorsIndicatorBase<T> extends Iterable<IndicatorDataPoint> { toArray(): IndicatorDataPoint[]; }
     /**
@@ -131193,7 +131619,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Required period, in data points, for the indicator to be ready and fully initialized.
        */
@@ -131228,7 +131654,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Computes the next value of this indicator from the given state.
        * NOTE: This must be overridden since it's abstract in the base, but
@@ -131325,7 +131751,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Computes the next value of this indicator from the given state
        * @param window The window for the input history
@@ -131375,7 +131801,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Gets the lower band of the channel
        */
@@ -131437,7 +131863,7 @@ declare global {
       /**
        * Gets a value indicating whether the indicator is ready and has enough data.
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Gets the public signal line (EMA of KVO)
        */
@@ -131485,7 +131911,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Gets the type of moving average
        */
@@ -131798,7 +132224,7 @@ declare global {
       /**
        * Gets a flag indicating when the indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Price where the most trading occurred (Point of Control(POC))
        * This price is MarketProfile.Current.Value
@@ -131862,6 +132288,14 @@ declare global {
        * Resets this indicator to its initial state
        */
       reset(): void;
+      /**
+       * Creates a new MarketProfile indicator with the specified period
+       * @param name The name of this indicator
+       * @param period The period of this indicator
+       * @param valueAreaVolumePercentage The percentage of volume contained in the value area
+       * @param priceRangeRoundOff How many digits you want to round and the precision. i.e 0.01 rounds to two digits exactly. 0.05 by default.
+       */
+      protected constructor(name: string, period: number, valueAreaVolumePercentage?: number | IndicatorBase, priceRangeRoundOff?: number | IndicatorBase);
     }
     interface MarketProfile extends Iterable<IndicatorDataPoint> { toArray(): IndicatorDataPoint[]; }
     /**
@@ -131874,7 +132308,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Required period, in data points, for the indicator to be ready and fully initialized.
        */
@@ -131917,7 +132351,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * The number of periods since the maximum value was encountered
        */
@@ -131978,7 +132412,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Required period, in data points, for the indicator to be ready and fully initialized.
        * The two periods share a bar: EMASlow is fed by ADDifference and only
@@ -132040,7 +132474,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * The McClellan Oscillator is a market breadth indicator which was developed by Sherman and Marian McClellan. It is based on the difference between the number of advancing and declining periods.
        */
@@ -132111,7 +132545,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Required period, in data points, for the indicator to be ready and fully initialized.
        */
@@ -132160,7 +132594,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Gets the mean used to compute the deviation
        */
@@ -132222,7 +132656,7 @@ declare global {
       /**
        * Returns whether the indicator has enough data to be used (ready to calculate values).
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Gets the number of periods required for warming up the indicator.
        * 33 periods are sufficient for the MAMA to provide stable and accurate results,
@@ -132270,7 +132704,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Required period, in data points, for the indicator to be ready and fully initialized.
        */
@@ -132313,7 +132747,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Required period, in data points, for the indicator to be ready and fully initialized.
        */
@@ -132354,7 +132788,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * The number of periods since the minimum value was encountered
        */
@@ -132402,7 +132836,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Required period, in data points, for the indicator to be ready and fully initialized.
        */
@@ -132470,7 +132904,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Required period, in data points, for the indicator to be ready and fully initialized.
        */
@@ -132561,7 +132995,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * The sum of negative money flow to compute money flow ratio
        */
@@ -132625,7 +133059,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Gets the signal of the MACD
        */
@@ -132729,7 +133163,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * The time zone of this indicator's values, so that the values of assets of different exchange time zones share
        * one clock: the exchange time zone of the first symbol given at construction
@@ -132775,6 +133209,16 @@ declare global {
        * Resets this indicator to its initial state
        */
       reset(): void;
+      /**
+       * Initializes the dual symbol indicator.
+       * 
+       * The constructor accepts a target symbol and a reference symbol. It also initializes
+       * the time zones for both symbols and checks if they are different.
+       * @param name The name of the indicator.
+       * @param symbols The symbols the indicator works on .
+       * @param period The period (number of data points) over which to calculate the indicator.
+       */
+      protected constructor(name: string, symbols: Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>, period: number);
     }
     interface MultiSymbolIndicator<TInput> extends Iterable<IndicatorDataPoint> { toArray(): IndicatorDataPoint[]; }
     /**
@@ -132836,7 +133280,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * List of assets that reached new high
        */
@@ -132880,6 +133324,10 @@ declare global {
        * @returns A new value for this indicator
        */
       protected validateAndComputeNextValue(input: Arg<T>): IndicatorResult;
+      /**
+       * Initializes a new instance of the `NewHighsNewLows`1` class
+       */
+      protected constructor(name: string, period: number);
     }
     interface IndicatorsNewHighsNewLows<T> extends Iterable<IndicatorDataPoint> { toArray(): IndicatorDataPoint[]; }
     /**
@@ -132891,7 +133339,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Required period, in data points, for the indicator to be ready and fully initialized.
        */
@@ -132936,7 +133384,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Required period, in data points, for the indicator to be ready and fully initialized.
        */
@@ -133003,7 +133451,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Calculate the greek of the option
        */
@@ -133017,6 +133465,39 @@ declare global {
        * Resets this indicator and all sub-indicators
        */
       reset(): void;
+      /**
+       * Initializes a new instance of the OptionGreeksIndicatorBase class
+       * @param name The name of this indicator
+       * @param option The option to be tracked
+       * @param riskFreeRateModel Risk-free rate model
+       * @param dividendYieldModel Dividend yield model
+       * @param mirrorOption The mirror option for parity calculation
+       * @param optionModel The option pricing model used to estimate the Greek
+       * @param ivModel The option pricing model used to estimate IV
+       */
+      protected constructor(name: string, option: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, riskFreeRateModel: IRiskFreeInterestRateModel, dividendYieldModel: IDividendYieldModel, mirrorOption?: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, optionModel?: OptionPricingModelType | null, ivModel?: OptionPricingModelType | null);
+      /**
+       * Initializes a new instance of the OptionGreeksIndicatorBase class
+       * @param name The name of this indicator
+       * @param option The option to be tracked
+       * @param riskFreeRateModel Risk-free rate model
+       * @param dividendYield Dividend yield, as a constant
+       * @param mirrorOption The mirror option for parity calculation
+       * @param optionModel The option pricing model used to estimate the Greek
+       * @param ivModel The option pricing model used to estimate IV
+       */
+      protected constructor(name: string, option: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, riskFreeRateModel: IRiskFreeInterestRateModel, dividendYield?: number | IndicatorBase, mirrorOption?: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, optionModel?: OptionPricingModelType | null, ivModel?: OptionPricingModelType | null);
+      /**
+       * Initializes a new instance of the OptionGreeksIndicatorBase class
+       * @param name The name of this indicator
+       * @param option The option to be tracked
+       * @param riskFreeRate Risk-free rate, as a constant
+       * @param dividendYield Dividend yield, as a constant
+       * @param mirrorOption The mirror option for parity calculation
+       * @param optionModel The option pricing model used to estimate the Greek
+       * @param ivModel The option pricing model used to estimate IV
+       */
+      protected constructor(name: string, option: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, riskFreeRate?: number | IndicatorBase, dividendYield?: number | IndicatorBase, mirrorOption?: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, optionModel?: OptionPricingModelType | null, ivModel?: OptionPricingModelType | null);
     }
     interface OptionGreeksIndicatorBase extends Iterable<IndicatorDataPoint> { toArray(): IndicatorDataPoint[]; }
     /**
@@ -133112,6 +133593,17 @@ declare global {
        * Resets this indicator and all sub-indicators
        */
       reset(): void;
+      /**
+       * Initializes a new instance of the OptionIndicatorBase class
+       * @param name The name of this indicator
+       * @param option The option to be tracked
+       * @param riskFreeRateModel Risk-free rate model
+       * @param dividendYieldModel Dividend yield model
+       * @param mirrorOption The mirror option for parity calculation
+       * @param optionModel The option pricing model used to estimate the Greek/IV
+       * @param period The lookback period of volatility
+       */
+      protected constructor(name: string, option: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, riskFreeRateModel: IRiskFreeInterestRateModel, dividendYieldModel: IDividendYieldModel, mirrorOption?: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, optionModel?: OptionPricingModelType | null, period?: number);
     }
     interface OptionIndicatorBase extends Iterable<IndicatorDataPoint> { toArray(): IndicatorDataPoint[]; }
     /**
@@ -133149,7 +133641,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Required period, in data points, for the indicator to be ready and fully initialized.
        */
@@ -133279,7 +133771,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Required period, in data points, for the indicator to be ready and fully initialized.
        */
@@ -133378,7 +133870,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * The warm-up period necessary before the PSO indicator is considered ready.
        */
@@ -133425,7 +133917,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Required period, in data points, for the indicator to be ready and fully initialized
        */
@@ -133461,7 +133953,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized.
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Required period, in data points, for the indicator to be ready and fully initialized.
        * Our formula is Period + 1 because we need to fill the window and have one removed before
@@ -133592,7 +134084,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Gets the linear regression
        */
@@ -133655,7 +134147,7 @@ declare global {
       /**
        * Gets a flag indicating when the indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Required period, in data points, for the indicator to be ready and fully initialized.
        * This indicator is ready once it has seen `period` complete days of data, so the number of data points
@@ -133703,7 +134195,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Gets the Long Term SMA with 3 x Period of RMA
        */
@@ -133764,7 +134256,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Gets the type of indicator used to compute AverageGain and AverageLoss
        */
@@ -133834,7 +134326,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * A signal line which behaves like a slowed version of the RVI.
        */
@@ -133881,7 +134373,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Resets this indicator to its initial state
        */
@@ -133902,6 +134394,10 @@ declare global {
        * Resets this indicator to its initial state
        */
       reset(): void;
+      /**
+       * Initializes the signal term.
+       */
+      protected constructor(name: string);
     }
     interface RelativeVigorIndexSignal extends Iterable<IndicatorDataPoint> { toArray(): IndicatorDataPoint[]; }
     /**
@@ -134016,7 +134512,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Required period, in data points, for the indicator to be ready and fully initialized.
        */
@@ -134057,7 +134553,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Required period, in data points, for the indicator to be ready and fully initialized.
        */
@@ -134112,7 +134608,7 @@ declare global {
       /**
        * Returns whether the indicator is properly initialized with data
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Indicator to store the numerator of the Sharpe ratio calculation
        */
@@ -134184,7 +134680,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * A rolling sum for computing the average for the given period
        */
@@ -134234,7 +134730,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Gets the OnBalanceVolume which is the more volatile calculation to be smoothed by this indicator
        */
@@ -134333,7 +134829,7 @@ declare global {
        * Indicates whether the indicator is ready and has enough data for computation.
        * The indicator is ready when both the Bollinger Bands and the Average True Range are ready.
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * The Keltner Channels indicator used to calculate the upper, lower, and middle channels.
        */
@@ -134439,7 +134935,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Gets the value of the Slow Stochastic given Period D.
        */
@@ -134499,7 +134995,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Gets the %K output
        */
@@ -134616,7 +135112,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Required period, in data points, for the indicator to be ready and fully initialized.
        */
@@ -134677,7 +135173,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Gets the Two Pole High Pass Filter sub-indicator
        */
@@ -134734,7 +135230,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Required period, in data points, for the indicator to be ready and fully initialized.
        */
@@ -134781,7 +135277,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * The warm-up period necessary before the TDD indicator is considered ready.
        */
@@ -134966,7 +135462,7 @@ declare global {
       /**
        * Required period, in data points, for the indicator to be ready and fully initialized.
        */
-      readonly warmUpPeriod: number;
+      get warmUpPeriod(): number;
       /**
        * "Integration" constants
        */
@@ -135001,6 +135497,11 @@ declare global {
        * @returns A list such that index i returns the series for i+1 lags
        */
       static laggedSeries(p: number, series: Iterable<number>, includeT?: boolean): number[][];
+      /**
+       * A constructor for a basic Time Series indicator.
+       * @param name The name of this indicator
+       */
+      protected constructor(name: string);
     }
     interface TimeSeriesIndicator extends Iterable<IndicatorDataPoint> { toArray(): IndicatorDataPoint[]; }
     /**
@@ -135019,7 +135520,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * The signal whose information coefficient this indicator measures
        */
@@ -135087,7 +135588,7 @@ declare global {
        * for checking for pre-requisite price flips and for comparing the current close price
        * to the close price 4 bars ago (used in the setup logic).
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Gets the current resistance price calculated during a Tom Demark Sequential buy setup.
        * This is the highest high of the 9-bar setup and can act as a resistance level.
@@ -135158,7 +135659,11 @@ declare global {
      * This type is more of a shim/typedef to reduce the need to refer to things as IndicatorBase<TradeBar>
      */
     abstract class TradeBarIndicator extends IndicatorsIndicatorBase<TradeBar> {
-
+      /**
+       * Creates a new TradeBarIndicator with the specified name
+       * @param name The name of this indicator
+       */
+      protected constructor(name: string);
     }
     interface TradeBarIndicator extends Iterable<IndicatorDataPoint> { toArray(): IndicatorDataPoint[]; }
     /**
@@ -135171,7 +135676,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Required period, in data points, for the indicator to be ready and fully initialized.
        */
@@ -135217,7 +135722,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Required period, in data points, for the indicator to be ready and fully initialized.
        */
@@ -135260,7 +135765,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Required period, in data points, for the indicator to be ready and fully initialized.
        * We have 3 EMAs chained on base period so every _period points starts the next EMA,
@@ -135308,7 +135813,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Required period, in data points, for the indicator to be ready and fully initialized.
        */
@@ -135352,7 +135857,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Gets the signal line for the TSI indicator
        */
@@ -135405,7 +135910,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Required period, in data points, for the indicator to be ready and fully initialized.
        */
@@ -135450,7 +135955,7 @@ declare global {
       /**
        * Gets a flag indicating when the indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Required period, in data points, for the indicator to be ready and fully initialized.
        */
@@ -135508,7 +136013,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Required period, in data points, for the indicator to be ready and fully initialized.
        */
@@ -135698,7 +136203,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Identity indicator for price
        */
@@ -135759,7 +136264,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Required period, in data points, for the indicator to be ready and fully initialized.
        */
@@ -135803,7 +136308,7 @@ declare global {
       /**
        * Indicates whether this indicator is fully ready and all buffers have been filled.
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Gets the Negative Vortex Indicator, which reflects negative trend movements.
        */
@@ -135877,7 +136382,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized.
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Gets the signal line (WT2): a simple moving average of `ChannelIndexAverage`.
        */
@@ -135939,7 +136444,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized.
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Required period, in data points, for the indicator to be ready and fully initialized.
        */
@@ -135981,7 +136486,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Required period, in data points, for the indicator to be ready and fully initialized.
        */
@@ -136062,7 +136567,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized.
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Required period, in data points, for the indicator to be ready and fully initialized.
        */
@@ -136110,7 +136615,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Gets the Maximum indicator
        */
@@ -136160,7 +136665,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Computes the next value for this indicator from the given state.
        * @param window The window of data held in this indicator
@@ -136201,7 +136706,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Gets the period of this window indicator
        */
@@ -136227,6 +136732,12 @@ declare global {
        * Resets this indicator to its initial state
        */
       reset(): void;
+      /**
+       * Initializes a new instance of the WindowIndicator class
+       * @param name The name of this indicator
+       * @param period The number of data points to hold in the window
+       */
+      protected constructor(name: string, period: number);
     }
     interface WindowIndicator<T> extends Iterable<IndicatorDataPoint> { toArray(): IndicatorDataPoint[]; }
     /**
@@ -136238,7 +136749,7 @@ declare global {
       /**
        * Gets a flag indicating when this indicator is ready and fully initialized
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Required period, in data points, for the indicator to be ready and fully initialized.
        */
@@ -136295,7 +136806,7 @@ declare global {
        * Indicates whether the indicator has enough data to produce meaningful output.
        * The indicator is considered "ready" when the number of samples exceeds the minimum trend length.
        */
-      readonly isReady: boolean;
+      get isReady(): boolean;
       /**
        * Stores the most recent low pivot value in the ZigZag calculation.
        * Updated whenever a valid low pivot is identified.
@@ -136576,6 +137087,10 @@ declare global {
        * Helper method to determine if a contract is expired for the requested date
        */
       protected static isContractExpired(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, date: Date): boolean;
+      /**
+       * Initializes a new instance of the `BacktestingChainProvider` class
+       */
+      protected constructor();
     }
     /**
      * An implementation of `IFutureChainProvider` that reads the list of contracts from open interest zip data files
@@ -136751,6 +137266,7 @@ declare global {
        * @returns True if should download
        */
       protected needToDownload(filePath: string): boolean;
+      protected constructor();
     }
     /**
      * A base class for implementations of the `ISubscriptionDataSourceReader`
@@ -136791,6 +137307,10 @@ declare global {
        * @returns An `IEnumerable`1` that contains the data in the source
        */
       read(source: SubscriptionDataSource): Iterable<BaseData>;
+      /**
+       * Creates a new instance
+       */
+      protected constructor(dataCacheProvider: IDataCacheProvider, isLiveMode: boolean, objectStore: IObjectStore);
     }
     /**
      * An implementation of `IFutureChainProvider` that will cache by date future contracts returned by another future chain provider.
@@ -138493,6 +139013,16 @@ declare global {
        * Sets the enumerator to its initial position, which is before the first element in the collection.
        */
       reset(): void;
+      /**
+       * Initializes a new instance of the `SynchronizingEnumerator`1` class
+       * @param enumerators The enumerators to be synchronized. NOTE: Assumes the same time zone for all data
+       */
+      protected constructor(...enumerators: any[]);
+      /**
+       * Initializes a new instance of the `SynchronizingEnumerator`1` class
+       * @param enumerators The enumerators to be synchronized. NOTE: Assumes the same time zone for all data
+       */
+      protected constructor(enumerators: Iterable<any>);
     }
     /**
      * Represents an enumerator capable of synchronizing other slice enumerators in time.
@@ -140192,6 +140722,7 @@ declare global {
        * @param weightFunc The weight function. Work will be sorted in ascending order based on this weight
        */
       queueWork(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, workFunc: (arg0: number) => boolean, weightFunc: () => number): void;
+      protected constructor();
     }
     /**
      * File provider implements optimized zip archives caching facility. Cache is thread safe.
@@ -140318,7 +140849,7 @@ declare global {
       /**
        * Gets the total number of data points emitted by this history provider
        */
-      readonly dataPointCount: number;
+      get dataPointCount(): number;
       /**
        * Gets the history for the requested securities
        * @param requests The historical data requests
@@ -140341,7 +140872,7 @@ declare global {
       /**
        * Gets the total number of data points emitted by this history provider
        */
-      readonly dataPointCount: number;
+      get dataPointCount(): number;
       /**
        * Gets the history for the requested securities
        * @param requests The historical data requests
@@ -140380,6 +140911,7 @@ declare global {
        * @returns An enumerable of the slices of data covering the span specified in each request
        */
       getHistory(requests: Iterable<HistoryRequest>, sliceTimeZone: DateTimeZone): Iterable<Slice>;
+      protected constructor();
     }
     /**
      * Implements a History provider that always returns an IEnumerable of Slice with prices following a sine function
@@ -140388,7 +140920,7 @@ declare global {
       /**
        * Gets the total number of data points emitted by this history provider
        */
-      readonly dataPointCount: number;
+      get dataPointCount(): number;
       /**
        * Gets the history for the requested securities
        * @param requests The historical data requests
@@ -140446,7 +140978,7 @@ declare global {
       /**
        * Gets the total number of data points emitted by this history provider
        */
-      readonly dataPointCount: number;
+      get dataPointCount(): number;
       /**
        * The market hours database
        */
@@ -140467,6 +140999,7 @@ declare global {
        * @returns The security exchange with appropriate market hours.
        */
       protected static getSecurityExchange(exchange: SecurityExchange, dataType: ManagedType, symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string): SecurityExchange;
+      protected constructor();
     }
     /**
      * Helper class to initialize a Lean engine
@@ -140621,7 +141154,8 @@ declare global {
        * Flag indicating the handler thread is completely finished and ready to dispose.
        * this doesn't run as its own thread
        */
-      isActive: boolean;
+      get isActive(): boolean;
+      set isActive(value: boolean);
       /**
        * Adds the specified event to the schedule
        * @param scheduledEvent The event to be scheduled, including the date/times the event fires and the callback
@@ -140665,7 +141199,8 @@ declare global {
       /**
        * Thread status flag.
        */
-      isActive: boolean;
+      get isActive(): boolean;
+      set isActive(value: boolean);
       /**
        * The isolator limit result provider instance
        */
@@ -140723,6 +141258,7 @@ declare global {
        * Adds EndOfDayEvents
        */
       setup(algorithm: IAlgorithm, job: AlgorithmNodePacket, resultHandler: IResultHandler, api: IApi, isolatorLimitProvider: IIsolatorLimitResultProvider): void;
+      protected constructor();
     }
     /**
      * Real time event handler, trigger functions at regular or pretimed intervals
@@ -140762,7 +141298,8 @@ declare global {
       /**
        * Boolean flag indicating thread state.
        */
-      isActive: boolean;
+      get isActive(): boolean;
+      set isActive(value: boolean);
       /**
        * Gets the current market hours database instance
        */
@@ -141005,14 +141542,14 @@ declare global {
       /**
        * Gets the description of the slow algorithm issue.
        */
-      readonly issue: string;
+      get issue(): string;
       /**
        * Gets the severity weight for the algorithm speed analysis. High enough to run before the
        * order-response error analyses in the in-run chain: this analysis drives the user's decision
        * to stop a slow backtest, and it is one of the cheapest in the set, so it should not be the
        * one skipped when the time limit or the failed-analyses cap truncates a run.
        */
-      readonly weight: number;
+      get weight(): number;
       /**
        * The recent-to-initial throughput ratio under which throughput is reported as degrading.
        */
@@ -141097,11 +141634,11 @@ declare global {
       /**
        * Gets a description of the warm-up period ordering violation.
        */
-      readonly issue: string;
+      get issue(): string;
       /**
        * Gets the priority weight for this analysis.
        */
-      readonly weight: number;
+      get weight(): number;
       /**
        * Gets solutions suggesting moving orders out of the warm-up period.
        */
@@ -141122,7 +141659,7 @@ declare global {
       /**
        * Gets a short (3–8 word) description of why the analysis was triggered.
        */
-      readonly issue: string;
+      get issue(): string;
       /**
        * Whether this analysis can also run while the backtest is still in progress, against a
        * snapshot of the intermediate results. Most analyses read only the result snapshot, so
@@ -141134,7 +141671,7 @@ declare global {
       /**
        * Gets the severity/impact weight (0–100). Higher values run first and rank higher in results.
        */
-      readonly weight: number;
+      get weight(): number;
       /**
        * Filters `responses` to those with solutions,
        * prefixes the class name, and returns a flat list.
@@ -141156,6 +141693,7 @@ declare global {
        * Wraps a single `Analysis` in a one-element read-only list.
        */
       protected singleResponse(sample: any, count: number | null, solutions?: Iterable<string>): ManagedList<Analysis>;
+      protected constructor();
     }
     /**
      * Detects brokerage-model-refused-to-submit-order errors and dispatches to
@@ -141169,11 +141707,11 @@ declare global {
       /**
        * Gets a description of the brokerage-refused-to-submit-order issue.
        */
-      readonly issue: string;
+      get issue(): string;
       /**
        * Gets the priority weight for this analysis.
        */
-      readonly weight: number;
+      get weight(): number;
       /**
        * Overrides the log-based default from `MessageAnalysis` to scan order events instead.
        */
@@ -141208,11 +141746,11 @@ declare global {
       /**
        * Gets a description of the brokerage-refused-to-update-order issue.
        */
-      readonly issue: string;
+      get issue(): string;
       /**
        * Gets the priority weight for this analysis.
        */
-      readonly weight: number;
+      get weight(): number;
       /**
        * Overrides the log-based default from `MessageAnalysis` to scan order events instead.
        */
@@ -141245,7 +141783,7 @@ declare global {
       /**
        * Gets the description indicating that the strategy underperformed the benchmark during crisis events.
        */
-      readonly issue: string;
+      get issue(): string;
       /**
        * This analysis compares the equity and benchmark curves, which are only built for the final analysis.
        */
@@ -141253,7 +141791,7 @@ declare global {
       /**
        * Gets the severity weight for crisis event underperformance analysis.
        */
-      readonly weight: number;
+      get weight(): number;
       /**
        * Runs the crisis events analysis against the provided backtest parameters.
        */
@@ -141281,11 +141819,11 @@ declare global {
       /**
        * Gets a description of the premature European option exercise issue.
        */
-      readonly issue: string;
+      get issue(): string;
       /**
        * Gets the priority weight for this analysis.
        */
-      readonly weight: number;
+      get weight(): number;
       /**
        * Gets solutions for verifying option style and expiry before exercising.
        */
@@ -141303,11 +141841,11 @@ declare global {
       /**
        * Gets a description of the exceeded maximum orders issue.
        */
-      readonly issue: string;
+      get issue(): string;
       /**
        * Gets the priority weight for this analysis.
        */
-      readonly weight: number;
+      get weight(): number;
       /**
        * Gets solutions for upgrading the account tier or reducing order count.
        */
@@ -141321,11 +141859,11 @@ declare global {
       /**
        * Gets a description of the exceeded shortable quantity issue.
        */
-      readonly issue: string;
+      get issue(): string;
       /**
        * Gets the priority weight for this analysis.
        */
-      readonly weight: number;
+      get weight(): number;
       /**
        * Runs the exceeds shortable quantity analysis against the provided backtest parameters.
        */
@@ -141347,11 +141885,11 @@ declare global {
       /**
        * Gets a description of the exchange-not-open ordering issue.
        */
-      readonly issue: string;
+      get issue(): string;
       /**
        * Gets the priority weight for this analysis.
        */
-      readonly weight: number;
+      get weight(): number;
       /**
        * Runs the exchange not open analysis against the provided backtest parameters.
        */
@@ -141373,7 +141911,7 @@ declare global {
       /**
        * Gets the description of the flat equity curve issue.
        */
-      readonly issue: string;
+      get issue(): string;
       /**
        * This analysis scans the equity curve, which is only built for the final analysis.
        */
@@ -141381,7 +141919,7 @@ declare global {
       /**
        * Gets the severity weight for the flat equity curve analysis.
        */
-      readonly weight: number;
+      get weight(): number;
       /**
        * Runs the flat equity curve analysis against the provided backtest parameters.
        */
@@ -141405,11 +141943,11 @@ declare global {
       /**
        * Gets a description of the zero Forex conversion rate issue.
        */
-      readonly issue: string;
+      get issue(): string;
       /**
        * Gets the priority weight for this analysis.
        */
-      readonly weight: number;
+      get weight(): number;
       /**
        * Gets solutions suggesting investigation of missing data.
        */
@@ -141427,11 +141965,11 @@ declare global {
       /**
        * Description of the delisted-security insight emission issue detected by this analysis.
        */
-      readonly issue: string;
+      get issue(): string;
       /**
        * Relative weight indicating the severity of emitting insights for delisted securities.
        */
-      readonly weight: number;
+      get weight(): number;
       /**
        * Returns suggested solutions for avoiding insight emissions on delisted securities.
        */
@@ -141449,11 +141987,11 @@ declare global {
       /**
        * Gets a description of the insufficient buying power issue.
        */
-      readonly issue: string;
+      get issue(): string;
       /**
        * Gets the priority weight for this analysis.
        */
-      readonly weight: number;
+      get weight(): number;
       /**
        * Gets solutions for ensuring sufficient margin or adjusting the buying power buffer.
        */
@@ -141471,11 +142009,11 @@ declare global {
       /**
        * Description of the margin-call issue detected by this analysis.
        */
-      readonly issue: string;
+      get issue(): string;
       /**
        * Relative weight indicating the severity of margin-call events.
        */
-      readonly weight: number;
+      get weight(): number;
       /**
        * Returns suggested solutions for preventing or handling margin calls.
        */
@@ -141493,11 +142031,11 @@ declare global {
       /**
        * Gets a description of the MOC order submitted too late issue.
        */
-      readonly issue: string;
+      get issue(): string;
       /**
        * Gets the priority weight for this analysis.
        */
-      readonly weight: number;
+      get weight(): number;
       /**
        * Gets solutions for adjusting MOC order timing or the submission time buffer.
        */
@@ -141515,11 +142053,11 @@ declare global {
       /**
        * Gets a description of the market-on-open during regular hours issue.
        */
-      readonly issue: string;
+      get issue(): string;
       /**
        * Gets the priority weight for this analysis.
        */
-      readonly weight: number;
+      get weight(): number;
       /**
        * Gets solutions for placing market-on-open orders outside regular hours.
        */
@@ -141531,8 +142069,8 @@ declare global {
      */
     class TradingOutsideRegularHoursNotSupportedAnalysis extends MessageAnalysis {
       protected readonly expectedMessageText: string[];
-      readonly issue: string;
-      readonly weight: number;
+      get issue(): string;
+      get weight(): number;
       protected solutions(language: Language): Iterable<string>;
       constructor();
     }
@@ -141541,8 +142079,8 @@ declare global {
      */
     class UnsupportedOrderTypeWithLinkToSupportedTypesAnalysis extends MessageAnalysis {
       protected readonly expectedMessageText: string[];
-      readonly issue: string;
-      readonly weight: number;
+      get issue(): string;
+      get weight(): number;
       protected solutions(_: Language): Iterable<string>;
       constructor();
     }
@@ -141551,8 +142089,8 @@ declare global {
      */
     class StopMarketOrdersNoLongerSupportedAnalysis extends MessageAnalysis {
       protected readonly expectedMessageText: string[];
-      readonly issue: string;
-      readonly weight: number;
+      get issue(): string;
+      get weight(): number;
       protected solutions(_: Language): Iterable<string>;
       constructor();
     }
@@ -141561,8 +142099,8 @@ declare global {
      */
     class InvalidOrderQuantityAnalysis extends MessageAnalysis {
       protected readonly expectedMessageText: string[];
-      readonly issue: string;
-      readonly weight: number;
+      get issue(): string;
+      get weight(): number;
       protected solutions(language: Language): Iterable<string>;
       constructor();
     }
@@ -141571,8 +142109,8 @@ declare global {
      */
     class InvalidOrderSizeAnalysis extends MessageAnalysis {
       protected readonly expectedMessageText: string[];
-      readonly issue: string;
-      readonly weight: number;
+      get issue(): string;
+      get weight(): number;
       protected solutions(_: Language): Iterable<string>;
       constructor();
     }
@@ -141581,8 +142119,8 @@ declare global {
      */
     class NoDataForSymbolAnalysis extends MessageAnalysis {
       protected readonly expectedMessageText: string[];
-      readonly issue: string;
-      readonly weight: number;
+      get issue(): string;
+      get weight(): number;
       protected solutions(_: Language): Iterable<string>;
       constructor();
     }
@@ -141591,8 +142129,8 @@ declare global {
      */
     class OrderUpdateNotSupportedAnalysis extends MessageAnalysis {
       protected readonly expectedMessageText: string[];
-      readonly issue: string;
-      readonly weight: number;
+      get issue(): string;
+      get weight(): number;
       protected solutions(_: Language): Iterable<string>;
       constructor();
     }
@@ -141601,8 +142139,8 @@ declare global {
      */
     class UnsupportedCrossZeroByOrderTypeAnalysis extends MessageAnalysis {
       protected readonly expectedMessageText: string[];
-      readonly issue: string;
-      readonly weight: number;
+      get issue(): string;
+      get weight(): number;
       protected solutions(_: Language): Iterable<string>;
       constructor();
     }
@@ -141611,8 +142149,8 @@ declare global {
      */
     class UnsupportedCrossZeroOrderUpdateAnalysis extends MessageAnalysis {
       protected readonly expectedMessageText: string[];
-      readonly issue: string;
-      readonly weight: number;
+      get issue(): string;
+      get weight(): number;
       protected solutions(_: Language): Iterable<string>;
       constructor();
     }
@@ -141622,8 +142160,8 @@ declare global {
      */
     class UnsupportedMarketOnOpenOrderTimeAnalysis extends MessageAnalysis {
       protected readonly expectedMessageText: string[];
-      readonly issue: string;
-      readonly weight: number;
+      get issue(): string;
+      get weight(): number;
       protected solutions(_: Language): Iterable<string>;
       constructor();
     }
@@ -141632,8 +142170,8 @@ declare global {
      */
     class UnsupportedMarketOnOpenOrdersForFutureAndFutureOptionsAnalysis extends MessageAnalysis {
       protected readonly expectedMessageText: string[];
-      readonly issue: string;
-      readonly weight: number;
+      get issue(): string;
+      get weight(): number;
       protected solutions(_: Language): Iterable<string>;
       constructor();
     }
@@ -141642,8 +142180,8 @@ declare global {
      */
     class UnsupportedOrderTypeAnalysis extends MessageAnalysis {
       protected readonly expectedMessageText: string[];
-      readonly issue: string;
-      readonly weight: number;
+      get issue(): string;
+      get weight(): number;
       protected solutions(_: Language): Iterable<string>;
       constructor();
     }
@@ -141652,8 +142190,8 @@ declare global {
      */
     class UnsupportedSecurityTypeAnalysis extends MessageAnalysis {
       protected readonly expectedMessageText: string[];
-      readonly issue: string;
-      readonly weight: number;
+      get issue(): string;
+      get weight(): number;
       protected solutions(_: Language): Iterable<string>;
       constructor();
     }
@@ -141662,8 +142200,8 @@ declare global {
      */
     class UnsupportedTimeInForceAnalysis extends MessageAnalysis {
       protected readonly expectedMessageText: string[];
-      readonly issue: string;
-      readonly weight: number;
+      get issue(): string;
+      get weight(): number;
       protected solutions(_: Language): Iterable<string>;
       constructor();
     }
@@ -141672,8 +142210,8 @@ declare global {
      */
     class InvalidForexOrderSizeAnalysis extends MessageAnalysis {
       protected readonly expectedMessageText: string[];
-      readonly issue: string;
-      readonly weight: number;
+      get issue(): string;
+      get weight(): number;
       protected solutions(_: Language): Iterable<string>;
       constructor();
     }
@@ -141683,8 +142221,8 @@ declare global {
      */
     class UnsupportedExerciseForIndexAndCashSettledOptionsAnalysis extends MessageAnalysis {
       protected readonly expectedMessageText: string[];
-      readonly issue: string;
-      readonly weight: number;
+      get issue(): string;
+      get weight(): number;
       protected solutions(_: Language): Iterable<string>;
       constructor();
     }
@@ -141716,14 +142254,15 @@ declare global {
        */
       run(messages: Iterable<string>, language: Language): Iterable<Analysis>;
       protected solutions(language: Language): Iterable<string>;
+      protected constructor();
     }
     /**
      * Detects RBI brokerage model rejections due to an unsupported order type.
      */
     class RbiUnsupportedOrderTypeAnalysis extends MessageAnalysis {
       protected readonly expectedMessageText: string[];
-      readonly issue: string;
-      readonly weight: number;
+      get issue(): string;
+      get weight(): number;
       protected solutions(_: Language): Iterable<string>;
       constructor();
     }
@@ -141732,8 +142271,8 @@ declare global {
      */
     class ExtendedMarketHoursTradingNotSupportedOutsideExtendedSessionAnalysis extends MessageAnalysis {
       protected readonly expectedMessageText: string[];
-      readonly issue: string;
-      readonly weight: number;
+      get issue(): string;
+      get weight(): number;
       protected solutions(language: Language): Iterable<string>;
       constructor();
     }
@@ -141742,8 +142281,8 @@ declare global {
      */
     class IncorrectOrderQuantityAnalysis extends MessageAnalysis {
       protected readonly expectedMessageText: string[];
-      readonly issue: string;
-      readonly weight: number;
+      get issue(): string;
+      get weight(): number;
       protected solutions(_: Language): Iterable<string>;
       constructor();
     }
@@ -141752,8 +142291,8 @@ declare global {
      */
     class SellShortOrderLastPriceBelow5Analysis extends MessageAnalysis {
       protected readonly expectedMessageText: string[];
-      readonly issue: string;
-      readonly weight: number;
+      get issue(): string;
+      get weight(): number;
       protected solutions(_: Language): Iterable<string>;
       constructor();
     }
@@ -141762,8 +142301,8 @@ declare global {
      */
     class ShortOrderIsGtcAnalysis extends MessageAnalysis {
       protected readonly expectedMessageText: string[];
-      readonly issue: string;
-      readonly weight: number;
+      get issue(): string;
+      get weight(): number;
       protected solutions(_: Language): Iterable<string>;
       constructor();
     }
@@ -141772,8 +142311,8 @@ declare global {
      */
     class TradierUnsupportedSecurityTypeAnalysis extends MessageAnalysis {
       protected readonly expectedMessageText: string[];
-      readonly issue: string;
-      readonly weight: number;
+      get issue(): string;
+      get weight(): number;
       protected solutions(_: Language): Iterable<string>;
       constructor();
     }
@@ -141782,8 +142321,8 @@ declare global {
      */
     class UnsupportedTimeInForceTypeAnalysis extends MessageAnalysis {
       protected readonly expectedMessageText: string[];
-      readonly issue: string;
-      readonly weight: number;
+      get issue(): string;
+      get weight(): number;
       protected solutions(_: Language): Iterable<string>;
       constructor();
     }
@@ -141793,8 +142332,8 @@ declare global {
      */
     class InvalidStopLimitOrderLimitPriceAnalysis extends MessageAnalysis {
       protected readonly expectedMessageText: string[];
-      readonly issue: string;
-      readonly weight: number;
+      get issue(): string;
+      get weight(): number;
       protected solutions(_: Language): Iterable<string>;
       constructor();
     }
@@ -141804,8 +142343,8 @@ declare global {
      */
     class InvalidStopLimitOrderPriceAnalysis extends MessageAnalysis {
       protected readonly expectedMessageText: string[];
-      readonly issue: string;
-      readonly weight: number;
+      get issue(): string;
+      get weight(): number;
       protected solutions(_: Language): Iterable<string>;
       constructor();
     }
@@ -141815,8 +142354,8 @@ declare global {
      */
     class InvalidStopMarketOrderPriceAnalysis extends MessageAnalysis {
       protected readonly expectedMessageText: string[];
-      readonly issue: string;
-      readonly weight: number;
+      get issue(): string;
+      get weight(): number;
       protected solutions(_: Language): Iterable<string>;
       constructor();
     }
@@ -141825,8 +142364,8 @@ declare global {
      */
     class WolverineUnsupportedOrderTypeAnalysis extends MessageAnalysis {
       protected readonly expectedMessageText: string[];
-      readonly issue: string;
-      readonly weight: number;
+      get issue(): string;
+      get weight(): number;
       protected solutions(_: Language): Iterable<string>;
       constructor();
     }
@@ -141838,7 +142377,7 @@ declare global {
       /**
        * Gets the description of the overly optimistic equity curve issue.
        */
-      readonly issue: string;
+      get issue(): string;
       /**
        * This analysis runs simulations over the equity curve, which is only built for the final analysis.
        */
@@ -141846,7 +142385,7 @@ declare global {
       /**
        * Gets the severity weight for the Monte Carlo percentile analysis.
        */
-      readonly weight: number;
+      get weight(): number;
       /**
        * Runs the Monte Carlo percentile analysis against the provided backtest parameters.
        */
@@ -141870,11 +142409,11 @@ declare global {
       /**
        * Gets a description of the non-tradable security ordering issue.
        */
-      readonly issue: string;
+      get issue(): string;
       /**
        * Gets the priority weight for this analysis.
        */
-      readonly weight: number;
+      get weight(): number;
       /**
        * Gets solutions for checking the IsTradable flag before placing orders.
        */
@@ -141892,11 +142431,11 @@ declare global {
       /**
        * Gets a description of the option order during stock split issue.
        */
-      readonly issue: string;
+      get issue(): string;
       /**
        * Gets the priority weight for this analysis.
        */
-      readonly weight: number;
+      get weight(): number;
       /**
        * Gets solutions for checking underlying split events before placing option orders.
        */
@@ -141910,7 +142449,7 @@ declare global {
       /**
        * Gets the description of the extended market hours fill issue.
        */
-      readonly issue: string;
+      get issue(): string;
       /**
        * This analysis reads the algorithm's securities, which are not safe to access while it runs.
        */
@@ -141918,7 +142457,7 @@ declare global {
       /**
        * Gets the severity weight for the extended market hours analysis.
        */
-      readonly weight: number;
+      get weight(): number;
       /**
        * Runs the extended market hours order fill analysis against the provided backtest parameters.
        */
@@ -141944,11 +142483,11 @@ declare global {
       /**
        * Gets a description of the order quantity below lot size issue.
        */
-      readonly issue: string;
+      get issue(): string;
       /**
        * Gets the priority weight for this analysis.
        */
-      readonly weight: number;
+      get weight(): number;
       /**
        * Gets solutions for validating order quantity against the lot size.
        */
@@ -141966,11 +142505,11 @@ declare global {
       /**
        * Gets a description of the zero order quantity issue.
        */
-      readonly issue: string;
+      get issue(): string;
       /**
        * Gets the priority weight for this analysis.
        */
-      readonly weight: number;
+      get weight(): number;
       /**
        * Gets solutions for ensuring non-zero order quantities or increasing starting cash.
        */
@@ -142006,6 +142545,7 @@ declare global {
        * text fragments and returns results with solutions when matches are found.
        */
       run(messages: Iterable<string>, language: Language): Iterable<Analysis>;
+      protected constructor();
     }
     /**
      * Warns when too many numeric parameters are detected in the algorithm.
@@ -142014,7 +142554,7 @@ declare global {
       /**
        * Gets the description of the excessive parameter count issue.
        */
-      readonly issue: string;
+      get issue(): string;
       /**
        * This analysis reads the algorithm's parameters, and its overfitting-risk warning is only
        * meaningful for the completed run.
@@ -142023,7 +142563,7 @@ declare global {
       /**
        * Gets the severity weight for the parameter count analysis.
        */
-      readonly weight: number;
+      get weight(): number;
       /**
        * Runs the parameter count analysis against the provided backtest parameters.
        */
@@ -142044,7 +142584,7 @@ declare global {
       /**
        * Gets the description of the underperformance relative to benchmark issue.
        */
-      readonly issue: string;
+      get issue(): string;
       /**
        * This analysis compares the equity and benchmark curves, which are only built for the final analysis.
        */
@@ -142052,7 +142592,7 @@ declare global {
       /**
        * Gets the severity weight for the benchmark comparison analysis.
        */
-      readonly weight: number;
+      get weight(): number;
       /**
        * Runs the performance relative to benchmark analysis against the provided backtest parameters.
        */
@@ -142080,11 +142620,11 @@ declare global {
       /**
        * Gets the description of the detected margin under-utilisation issue.
        */
-      readonly issue: string;
+      get issue(): string;
       /**
        * Gets the severity weight for this margin usage analysis.
        */
-      readonly weight: number;
+      get weight(): number;
       /**
        * Runs the portfolio margin usage analysis against the provided backtest parameters.
        */
@@ -142110,11 +142650,11 @@ declare global {
       /**
        * Gets the description of the non-positive portfolio equity issue.
        */
-      readonly issue: string;
+      get issue(): string;
       /**
        * Gets the severity weight for this portfolio value analysis.
        */
-      readonly weight: number;
+      get weight(): number;
       /**
        * Runs the portfolio value positivity analysis against the provided backtest parameters.
        */
@@ -142138,11 +142678,11 @@ declare global {
       /**
        * Gets a description of the zero security price ordering issue.
        */
-      readonly issue: string;
+      get issue(): string;
       /**
        * Gets the priority weight for this analysis.
        */
-      readonly weight: number;
+      get weight(): number;
       /**
        * Gets solutions for seeding initial prices or investigating missing data.
        */
@@ -142163,7 +142703,7 @@ declare global {
       /**
        * Gets the description of the timeout issue.
        */
-      readonly issue: string;
+      get issue(): string;
       /**
        * A timeout runtime error terminates the backtest, so there is no in-progress run to analyze.
        */
@@ -142172,7 +142712,7 @@ declare global {
        * Gets the severity weight for this analysis. A timeout is a fatal error that terminated
        * the run, so it ranks above every non-fatal finding.
        */
-      readonly weight: number;
+      get weight(): number;
       /**
        * Runs the runtime error analysis against the provided backtest parameters.
        */
@@ -142194,11 +142734,11 @@ declare global {
       /**
        * Gets the description of the stale order fill issue.
        */
-      readonly issue: string;
+      get issue(): string;
       /**
        * Gets the severity weight for this stale fills analysis.
        */
-      readonly weight: number;
+      get weight(): number;
       /**
        * Runs the stale order fills analysis against the provided backtest parameters.
        */
@@ -142221,7 +142761,7 @@ declare global {
       /**
        * Gets the description of the statistical insignificance issue.
        */
-      readonly issue: string;
+      get issue(): string;
       /**
        * This analysis compares the equity and benchmark curves, which are only built for the final analysis.
        */
@@ -142229,7 +142769,7 @@ declare global {
       /**
        * Gets the severity weight for this statistical significance analysis.
        */
-      readonly weight: number;
+      get weight(): number;
       /**
        * Runs the statistical significance of daily returns analysis against the provided backtest parameters.
        */
@@ -142257,11 +142797,11 @@ declare global {
       /**
        * Gets the description of the TP/SL order handling issue.
        */
-      readonly issue: string;
+      get issue(): string;
       /**
        * Gets the severity weight for this TP/SL orders analysis.
        */
-      readonly weight: number;
+      get weight(): number;
       /**
        * Runs the take-profit and stop-loss orders analysis against the provided backtest parameters.
        */
@@ -142287,11 +142827,11 @@ declare global {
       /**
        * Gets a description of the excess-quantity option exercise issue.
        */
-      readonly issue: string;
+      get issue(): string;
       /**
        * Gets the priority weight for this analysis.
        */
-      readonly weight: number;
+      get weight(): number;
       /**
        * Gets solutions for capping the exercise quantity to what is actually held.
        */
@@ -142309,11 +142849,11 @@ declare global {
       /**
        * Gets a description of the short-position option exercise issue.
        */
-      readonly issue: string;
+      get issue(): string;
       /**
        * Gets the priority weight for this analysis.
        */
-      readonly weight: number;
+      get weight(): number;
       /**
        * Gets solutions for verifying the position direction before exercising an Option contract.
        */
@@ -142466,6 +143006,27 @@ declare global {
        * Null while the algorithm warms up, since the warm-up pace would skew the speed metrics.
        */
       protected takeSpeedSample(): AlgorithmSpeedSample | null;
+      /**
+       * Initializes a new instance of the `ResultsAnalyzer` class for the final
+       * analysis of a completed backtest. Use `CreateForFinalAnalysis` or
+       * `CreateForInRunAnalysis` to create instances.
+       * @param result The backtest result to analyze.
+       * @param algorithm The algorithm instance used for history requests and settings.
+       * @param language The programming language the algorithm is written in.
+       * @param logs The full list of log lines produced by the backtest.
+       * @param speedTracker The speed metrics tracked for the backtest, or null when speed is not tracked.
+       */
+      protected constructor(result: Result, algorithm: QCAlgorithm, language: Language, logs: Iterable<string>, speedTracker?: AlgorithmSpeedTracker);
+      /**
+       * Initializes a new instance of the `ResultsAnalyzer` class for in-run analysis
+       * of a backtest still in progress. Use `CreateForInRunAnalysis` to create instances.
+       * @param algorithm The algorithm instance used for history requests and settings.
+       * @param language The programming language the algorithm is written in.
+       * @param startTime The UTC time the backtest started, for the speed samples' elapsed time.
+       * @param performanceTrackingTool The engine's data point counters, for the speed samples.
+       * @param progressMonitor The backtest day-progress monitor, for the speed samples.
+       */
+      protected constructor(algorithm: QCAlgorithm, language: Language, startTime: Date, performanceTrackingTool: PerformanceTrackingTool, progressMonitor: BacktestProgressMonitor);
     }
     /**
      * Monitors and reports the progress of a backtest
@@ -143147,6 +143708,10 @@ declare global {
       protected updateAlgorithmEquity(): void;
       protected updateBenchmarkValue(time: Date, force?: boolean): void;
       protected updatePortfolioValues(time: Date, force?: boolean): void;
+      /**
+       * Creates a new instance
+       */
+      protected constructor();
     }
     /**
      * Helper to share deployment details with the user and the algorithm, see `AddDeploymentDetail`
@@ -144603,6 +145168,175 @@ declare global {
       nextJob(algorithmPath: string | null): [AlgorithmNodePacket, string | null];
       constructor();
     }
+    class Color {
+      readonly a: number;
+      static readonly AliceBlue: Color;
+      static readonly AntiqueWhite: Color;
+      static readonly Aqua: Color;
+      static readonly Aquamarine: Color;
+      static readonly Azure: Color;
+      readonly b: number;
+      static readonly Beige: Color;
+      static readonly Bisque: Color;
+      static readonly Black: Color;
+      static readonly BlanchedAlmond: Color;
+      static readonly Blue: Color;
+      static readonly BlueViolet: Color;
+      static readonly Brown: Color;
+      static readonly BurlyWood: Color;
+      static readonly CadetBlue: Color;
+      static readonly Chartreuse: Color;
+      static readonly Chocolate: Color;
+      static readonly Coral: Color;
+      static readonly CornflowerBlue: Color;
+      static readonly Cornsilk: Color;
+      static readonly Crimson: Color;
+      static readonly Cyan: Color;
+      static readonly DarkBlue: Color;
+      static readonly DarkCyan: Color;
+      static readonly DarkGoldenrod: Color;
+      static readonly DarkGray: Color;
+      static readonly DarkGreen: Color;
+      static readonly DarkKhaki: Color;
+      static readonly DarkMagenta: Color;
+      static readonly DarkOliveGreen: Color;
+      static readonly DarkOrange: Color;
+      static readonly DarkOrchid: Color;
+      static readonly DarkRed: Color;
+      static readonly DarkSalmon: Color;
+      static readonly DarkSeaGreen: Color;
+      static readonly DarkSlateBlue: Color;
+      static readonly DarkSlateGray: Color;
+      static readonly DarkTurquoise: Color;
+      static readonly DarkViolet: Color;
+      static readonly DeepPink: Color;
+      static readonly DeepSkyBlue: Color;
+      static readonly DimGray: Color;
+      static readonly DodgerBlue: Color;
+      static readonly Firebrick: Color;
+      static readonly FloralWhite: Color;
+      static readonly ForestGreen: Color;
+      static readonly Fuchsia: Color;
+      readonly g: number;
+      static readonly Gainsboro: Color;
+      static readonly GhostWhite: Color;
+      static readonly Gold: Color;
+      static readonly Goldenrod: Color;
+      static readonly Gray: Color;
+      static readonly Green: Color;
+      static readonly GreenYellow: Color;
+      static readonly Honeydew: Color;
+      static readonly HotPink: Color;
+      static readonly IndianRed: Color;
+      static readonly Indigo: Color;
+      readonly isEmpty: boolean;
+      readonly isKnownColor: boolean;
+      readonly isNamedColor: boolean;
+      readonly isSystemColor: boolean;
+      static readonly Ivory: Color;
+      static readonly Khaki: Color;
+      static readonly Lavender: Color;
+      static readonly LavenderBlush: Color;
+      static readonly LawnGreen: Color;
+      static readonly LemonChiffon: Color;
+      static readonly LightBlue: Color;
+      static readonly LightCoral: Color;
+      static readonly LightCyan: Color;
+      static readonly LightGoldenrodYellow: Color;
+      static readonly LightGray: Color;
+      static readonly LightGreen: Color;
+      static readonly LightPink: Color;
+      static readonly LightSalmon: Color;
+      static readonly LightSeaGreen: Color;
+      static readonly LightSkyBlue: Color;
+      static readonly LightSlateGray: Color;
+      static readonly LightSteelBlue: Color;
+      static readonly LightYellow: Color;
+      static readonly Lime: Color;
+      static readonly LimeGreen: Color;
+      static readonly Linen: Color;
+      static readonly Magenta: Color;
+      static readonly Maroon: Color;
+      static readonly MediumAquamarine: Color;
+      static readonly MediumBlue: Color;
+      static readonly MediumOrchid: Color;
+      static readonly MediumPurple: Color;
+      static readonly MediumSeaGreen: Color;
+      static readonly MediumSlateBlue: Color;
+      static readonly MediumSpringGreen: Color;
+      static readonly MediumTurquoise: Color;
+      static readonly MediumVioletRed: Color;
+      static readonly MidnightBlue: Color;
+      static readonly MintCream: Color;
+      static readonly MistyRose: Color;
+      static readonly Moccasin: Color;
+      readonly name: string;
+      static readonly NavajoWhite: Color;
+      static readonly Navy: Color;
+      static readonly OldLace: Color;
+      static readonly Olive: Color;
+      static readonly OliveDrab: Color;
+      static readonly Orange: Color;
+      static readonly OrangeRed: Color;
+      static readonly Orchid: Color;
+      static readonly PaleGoldenrod: Color;
+      static readonly PaleGreen: Color;
+      static readonly PaleTurquoise: Color;
+      static readonly PaleVioletRed: Color;
+      static readonly PapayaWhip: Color;
+      static readonly PeachPuff: Color;
+      static readonly Peru: Color;
+      static readonly Pink: Color;
+      static readonly Plum: Color;
+      static readonly PowderBlue: Color;
+      static readonly Purple: Color;
+      readonly r: number;
+      static readonly RebeccaPurple: Color;
+      static readonly Red: Color;
+      static readonly RosyBrown: Color;
+      static readonly RoyalBlue: Color;
+      static readonly SaddleBrown: Color;
+      static readonly Salmon: Color;
+      static readonly SandyBrown: Color;
+      static readonly SeaGreen: Color;
+      static readonly SeaShell: Color;
+      static readonly Sienna: Color;
+      static readonly Silver: Color;
+      static readonly SkyBlue: Color;
+      static readonly SlateBlue: Color;
+      static readonly SlateGray: Color;
+      static readonly Snow: Color;
+      static readonly SpringGreen: Color;
+      static readonly SteelBlue: Color;
+      static readonly Tan: Color;
+      static readonly Teal: Color;
+      static readonly Thistle: Color;
+      static readonly Tomato: Color;
+      static readonly Transparent: Color;
+      static readonly Turquoise: Color;
+      static readonly Violet: Color;
+      static readonly Wheat: Color;
+      static readonly White: Color;
+      static readonly WhiteSmoke: Color;
+      static readonly Yellow: Color;
+      static readonly YellowGreen: Color;
+      static readonly Empty: Color;
+      equals(obj: any): boolean;
+      equals(other: Color | any): boolean;
+      static fromArgb(argb: number): Color;
+      static fromArgb(alpha: number, red: number, green: number, blue: number): Color;
+      static fromArgb(alpha: number, baseColor: Color): Color;
+      static fromArgb(red: number, green: number, blue: number): Color;
+      static fromKnownColor(color: any): Color;
+      static fromName(name: string): Color;
+      getBrightness(): number;
+      getHashCode(): number;
+      getHue(): number;
+      getSaturation(): number;
+      toArgb(): number;
+      toKnownColor(): any;
+      toString(): string;
+    }
     /** The managed QuantConnect.Symbol class (also QCSymbol) */
     const Symbol: typeof QCSymbol;
   }
@@ -145483,6 +146217,8 @@ declare global {
   type CollectionSubscriptionDataSourceReader = Lean.CollectionSubscriptionDataSourceReader;
   const Collective2SignalExport: typeof Lean.Collective2SignalExport;
   type Collective2SignalExport = Lean.Collective2SignalExport;
+  const Color: typeof Lean.Color;
+  type Color = Lean.Color;
   const ColorJsonConverter: typeof Lean.ColorJsonConverter;
   type ColorJsonConverter = Lean.ColorJsonConverter;
   const ComboLegLimitOrder: typeof Lean.ComboLegLimitOrder;

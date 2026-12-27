@@ -56,7 +56,7 @@ namespace QuantConnect.Node.Bridge
             return $"{name}({string.Join(", ", method.GetParameters().Select(p => TypeName(p.ParameterType) + " " + p.Name))})";
         }
 
-        private static string TypeName(Type type)
+        internal static string TypeName(Type type)
         {
             if (type.IsByRef) return TypeName(type.GetElementType()) + "&";
             if (type.IsArray) return TypeName(type.GetElementType()) + "[]";

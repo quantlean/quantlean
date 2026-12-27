@@ -544,4 +544,116 @@ describe('strategies written by a user', () => {
     expect(end).toContain('active=2014-03-25:AIG,IWM,QQQ,SPY 2014-03-26:AAPL,BAC,IWM,SPY 2014-03-27:AIG,FB,IWM,SPY 2014-03-28:BAC,FB,IWM,SPY ');
     expect(r.field(end, 'securities')).toBe('BAC,FB,IWM,SPY');
   }, 180_000);
+  test('order edges workbench: zero and fractional quantities, unknown tickers, updating a filled order, cancelling twice, time in force', async () => {
+    const r = await runStrategy('OrderEdgesWorkbench');
+    ok(r);
+    const checks = Object.fromEntries(r.all(/^check /).map((l) => { const m = /^check (\w+)=(.*)$/.exec(l); return [m[1], m[2]]; }));
+    expect(checks).toMatchObject({
+      zeroQuantity: 'Invalid:-11', // OrderQuantityZero
+      fractionalEquity: 'Filled:1', // the quantity is rounded to the lot size
+      zeroLimitPrice: 'Submitted:0', // a zero limit price rests forever: accepted, never filled
+      unsubscribedTicker: 'ok:Invalid', unsubscribedSymbol: 'ok:Invalid',
+      lowercaseTicker: 'ok:Filled:IBM', stringHoldings: 'ok:1', historyByTicker: 'ok:3',
+      updateFilled: 'Filled:true:InvalidOrderStatus',
+      cancelTwice: 'true:false:RequestCanceled:0', // the second cancel is refused; the ticket's most recent response is the successful one
+      timeInForce: 'DayTimeInForce:GoodTilDateTimeInForce',
+      cancelOpenOrders: '4:4:cleanup', // every open order of the symbol, tagged with the reason
+    });
+    expect(r.find(/^end orders=/)).toBe('end orders=9 statuses=Canceled:5 Filled:4 open=0');
+  }, 180_000);
+
+  test('subscriptions workbench: the same ticker twice, a second resolution, extended hours without fill-forward, removing and re-adding a security', async () => {
+    const r = await runStrategy('SubscriptionsWorkbench');
+    ok(r);
+    const checks = r.all(/^check /);
+    expect(checks).toContain('check sameSecurity=true');
+    expect(checks).toContain('check resolutionChange=Minute subscriptions=Hour,Minute,Minute'); // the security keeps its first resolution; each addEquity adds a subscription (trade and quote)
+    expect(checks).toContain('check ibm leverage=3 fillForward=false,false extended=true,true');
+    expect(checks).toContain('check bac normalization=TotalReturn');
+    expect(checks).toContain('check count=3 total=7');
+    const end = r.find(/^end spyBars=/);
+    // IBM with extended hours gets the pre-market bars (and no fill-forward), BAC stops the day it is removed and comes back as the same symbol
+    expect(end).toContain('spyBars=780 ibmBars=877 preMarket=48 bacBars=510 barsAfterRemoval=0');
+    expect(end).toContain('removedAt=2013-10-07T12:00:00.000Z removed=true stillListed=true active=BAC,IBM,SPY');
+    expect(end).toContain('readdedAt=2013-10-08T10:00:00.000Z same=true active=IBM,SPY');
+  }, 180_000);
+
+  test('custom indicator workbench: TypeScript indicators on Indicator and TradeBarIndicator, warm-up through warmUpPeriod, reset, composition, a shadowed base property', async () => {
+    const r = await runStrategy('CustomIndicatorWorkbench');
+    ok(r);
+    // without warmUpPeriod LEAN cannot warm the indicator up (and says so); with it the JS indicator is warmed from history like LEAN's SMA
+    expect(r.find(/^warmed without period/)).toBe('warmed without period isReady=false samples=0 computed=0');
+    expect(r.find(/^warmable /)).toBe('warmable isReady=true samples=10 computed=10 value=145.9559 reference=145.9559 referenceSamples=10');
+    expect(r.find(/^indicatorHistory /)).toBe('indicatorHistory count=21 last=145.9559');
+    expect(r.find(/^types /)).toBe('types average=JsAverage managedName=js average isIndicator=true isIndicatorBase=true trueRangeIsBar=true');
+    // a JS field named like a virtual property of the base (window vs WindowBase.Window) is taken as its override: the error says so
+    expect(r.find(/^shadowing /)).toMatch(/^shadowing error: the member 'window' of the JS class JsShadowing overrides the managed property Indicator\.Window \(QuantConnect\.Indicators\.RollingWindow<QuantConnect\.Indicators\.IndicatorDataPoint>\) but holds a RollingWindow: rename the fi/); // cut at 220 characters by the fixture
+    const days = r.all(/^eod /);
+    expect(days).toHaveLength(2);
+    // the JS average is updated once per minute bar (379 on the 7th: no bar at 9:30), tracks the manual average, the hourly one gets the consolidated bars
+    expect(days[0]).toContain('average=145.0420 manual=145.0325 ready=true samples=379 computed=379 range=0.2421 rangeReady=true rangeComputed=379 trueRange=0.0865 trueRangeReady=true trueRangeComputed=379 hourly=145.3668 hourlySamples=6 smoothed=145.0722 smoothedReady=true updates=379');
+    expect(r.find(/^after reset/)).toBe('after reset ready=false samples=0 resets=1 value=0');
+    expect(days[1]).toContain('samples=390 computed=769');
+  }, 180_000);
+
+  test('data access workbench: every way of reading a Slice, ticks next to minute bars, quote bars, missing keys', async () => {
+    const r = await runStrategy('DataAccessWorkbench');
+    ok(r);
+    const checks = r.all(/^check /);
+    expect(checks).toContain('check first tick slice time=2013-10-07T09:30:00.072Z count=4 type=Trade price=135.78201988 quantity=268 exchange=ARCA time=2013-10-07T09:30:00.072Z barsInSlice=0 kinds=Quote,Trade');
+    expect(checks).toContain('check first time=2013-10-07T09:30:00.072Z utc=2013-10-07T13:30:00.072Z hasData=true count=1 keys=IBM');
+    expect(checks).toContain('check get(TradeBar)=SPY get(QuoteBar)=SPY');
+    expect(checks).toContain('check bars=SPY quoteBars=SPY ticks=0');
+    expect(checks).toContain('check get(symbol) type=TradeBar dataType=TradeBar period=1 endTime=2013-10-07T10:00:00.000Z time=2013-10-07T09:59:00.000Z isFillForward=false value=true');
+    expect(checks).toContain('check containsKey=true/false bars.containsKey=false tryGet=true:TradeBar/false:none');
+    expect(checks.find((c) => c.startsWith('check missing get='))).toMatch(/^check missing get=error:'MSFT 2T' wasn't found in the Slice object.* missing bars\.get=error:'MSFT 2T' wasn't found in the TradeBars object/);
+    expect(checks).toContain('check values=TradeBar allData=2'); // values: one per symbol (the trade bar); allData: trade and quote bar
+    expect(checks).toContain('check events splits=0 dividends=0 delistings=0 symbolChanged=0 marginInterest=0');
+    expect(checks.find((c) => c.startsWith('check quote '))).toMatch(/^check quote bid=145\.0065\d+ ask=145\.0151\d+ close=145\.0108\d+ spread=0\.0086 lastBidSize=6361 lastAskSize=1157$/);
+    expect(checks).toContain('check ticks in bar slice=false ticksSoFar=true');
+    expect(r.find(/^end slices=/)).toBe('end slices=57850 ticks=132104 fillForward=0');
+  }, 300_000);
+
+  test('error messages workbench: a throw in every callback site reaches the user with the TypeScript location', async () => {
+    const sites = {
+      initialize: [/^During the algorithm initialization, the following exception has occurred: Error: boom in initialize/, /ErrorMessagesWorkbench\.ts:38:11/, /ErrorMessagesWorkbench\.initialize \(.*ErrorMessagesWorkbench\.ts:21:\d+\)/],
+      scheduled: [/^Runtime Error: Error: boom in scheduled event/, /ErrorMessagesWorkbench\.ts:38:11/, /ErrorMessagesWorkbench\.ts:22:\d+/],
+      indicator: [/^Runtime Error: Error: boom in indicator updated handler/, /ErrorMessagesWorkbench\.ts:23:\d+/],
+      consolidator: [/^Runtime Error: Error: boom in consolidator handler/, /ErrorMessagesWorkbench\.ts:26:\d+/],
+      onData: [/^Runtime Error: Error: boom in onData/, /ErrorMessagesWorkbench\.onData \(.*ErrorMessagesWorkbench\.ts:41:\d+\)/],
+      typeError: [/^Runtime Error: Error: Cannot read properties of undefined \(reading 'property'\)/, /ErrorMessagesWorkbench\.ts:31:9/],
+      nonError: [/^Runtime Error: Error: non-Error value thrown: \{"code":42,"text":"a thrown object"\}/],
+    };
+    for (const [site, patterns] of Object.entries(sites)) {
+      const r = await runStrategy('ErrorMessagesWorkbench', { throwIn: site });
+      expect(r.runtimeError, site).not.toBeNull();
+      expect(r.summary.hasRuntimeError, site).toBe(true);
+      const message = String(r.runtimeError.Message).replace(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} /, '');
+      for (const p of patterns) expect(message, `${site}: ${message}`).toMatch(p);
+      expect(r.find(/^end site=/), site).toBeUndefined(); // the algorithm stopped
+    }
+    // a negative history request is not an error (LEAN returns no data)
+    const r = await runStrategy('ErrorMessagesWorkbench', { throwIn: 'managed' });
+    ok(r);
+    expect(r.find(/^end site=/)).toBe('end site=managed');
+  }, 600_000);
+  test('charting workbench: every plot form, typed series with a Color and a marker, candlesticks, plotIndicator, the charts of the result', async () => {
+    const r = await runStrategy('ChartingWorkbench');
+    ok(r);
+    expect(r.find(/^check addChartTwice=/)).toBe('check addChartTwice=ok:ok'); // a second chart of the same name is ignored
+    expect(r.find(/^end plots=/)).toBe('end plots=26'); // every 30 minutes over two days
+    const result = JSON.parse(fs.readFileSync(path.join(r.outputDir, 'ChartingWorkbench.json'), 'utf8'));
+    const series = (chart) => Object.fromEntries(Object.entries(result.charts[chart].series).map(([k, v]) => [k, { type: v.seriesType, points: v.values.length, unit: v.unit, color: v.color, marker: v.scatterMarkerSymbol }]));
+    expect(series('Workbench')).toEqual({
+      Close: { type: 0, points: 26, unit: '$', color: '', marker: 'none' },
+      Volume: { type: 3, points: 26, unit: '', color: '', marker: 'none' },
+      Marks: { type: 1, points: 4, unit: '$', color: '#FF0000', marker: 'triangle' }, // Color.Red and ScatterMarkerSymbol.Triangle
+      Candles: { type: 2, points: 26, unit: '$', color: undefined, marker: undefined }, // a CandlestickSeries fed with bars
+    });
+    expect(series('Indicators')).toEqual({ 'SMA(10,SPY_min)': { type: 0, points: 780, unit: '$', color: '', marker: 'none' }, 'EMA(10,SPY_min)': { type: 0, points: 780, unit: '$', color: '', marker: 'none' } });
+    expect(series('RSI')['RSI(14,Wilders,SPY_min)'].points).toBe(766); // 14 bars of warm-up
+    expect(Object.keys(series('Several')).sort()).toEqual(['EMA(10,SPY_min)', 'SMA(10,SPY_min)']);
+    expect(series('Named')).toEqual({ sma: { type: 0, points: 26, unit: '$', color: '', marker: 'none' } });
+    expect(series('Strategy Equity').Quick.points).toBe(26); // plot(name, value) lands in the Strategy Equity chart, as in LEAN
+  }, 180_000);
 });

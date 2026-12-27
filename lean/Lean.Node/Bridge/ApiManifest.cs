@@ -33,6 +33,7 @@ namespace QuantConnect.Node.Bridge
                     types.Add(DescribeType(type));
                 }
             }
+            foreach (var type in TypeRegistry.ExtraApiTypes) types.Add(DescribeType(type));
             var root = new JObject
             {
                 ["lean"] = Globals.Version,
@@ -105,13 +106,17 @@ namespace QuantConnect.Node.Bridge
             // protected members are part of the API for subclasses (ConstantAlphaModel.ShouldEmitInsight, QCAlgorithm.MarketHoursDatabase:
             // pythonnet exposes them to derived Python classes too); private/internal members are not
             static bool Visible(MethodBase m) => m != null && (m.IsPublic || m.IsFamily || m.IsFamilyOrAssembly);
+            // public constructors, and the protected ones a JS subclass calls through super(...) (an abstract base has only those)
             var ctors = new JArray();
-            if (!type.IsAbstract && !type.IsInterface)
+            if (!type.IsInterface)
             {
-                foreach (var ctor in type.GetConstructors(BindingFlags.Public | BindingFlags.Instance))
+                foreach (var ctor in type.GetConstructors(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance))
                 {
+                    if (!Visible(ctor)) continue;
                     if (ctor.GetParameters().Any(p => UsesPython(p.ParameterType)) || IsStubsIgnored(ctor)) continue;
-                    ctors.Add(new JObject { ["params"] = Params(ctor.GetParameters()), ["doc"] = XmlDocId.For(ctor) });
+                    var c = new JObject { ["params"] = Params(ctor.GetParameters()), ["doc"] = XmlDocId.For(ctor) };
+                    if (!ctor.IsPublic || type.IsAbstract) c["protected"] = true;
+                    ctors.Add(c);
                 }
             }
             obj["ctors"] = ctors;
@@ -198,6 +203,10 @@ namespace QuantConnect.Node.Bridge
                 if (!(getter ?? setter).IsPublic) p["protected"] = true;
                 if (getter != null) p["get"] = true;
                 if (setter != null) p["set"] = true;
+                // the typings declare an abstract property (and every override of it) as an accessor, so that a JS subclass
+                // implements it with get/set; a virtual one stays a property, which a subclass overrides with a field or an accessor
+                if ((getter ?? setter).IsAbstract) p["abstract"] = true;
+                if ((getter ?? setter).IsVirtual && !(getter ?? setter).IsFinal) p["virtual"] = true;
                 if (indexParams.Length > 0) p["indexParams"] = Params(indexParams);
                 var po = prop.GetCustomAttribute<ObsoleteAttribute>();
                 if (po != null) p["obsolete"] = po.Message ?? "";

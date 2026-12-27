@@ -39,6 +39,12 @@ namespace QuantConnect.Node.Bridge
         /// </summary>
         public static IEnumerable<Assembly> ApiAssemblies => LoadedApiAssemblies();
 
+        /// <summary>
+        /// BCL types outside the API assemblies that algorithms use as values of LEAN members and that the manifest describes like
+        /// LEAN's own types (System.Drawing.Color: Series.Color, Chart series of the Python API use Color.Red and the like)
+        /// </summary>
+        public static readonly Type[] ExtraApiTypes = { typeof(System.Drawing.Color) };
+
         private static IEnumerable<Assembly> LoadedApiAssemblies()
         {
             Runtime.EnsureAssembliesLoaded();
@@ -71,6 +77,7 @@ namespace QuantConnect.Node.Bridge
                 }
             }
             if (_byFullName.TryGetValue(fullName, out var found)) return found;
+            foreach (var extra in ExtraApiTypes) if (extra.FullName == fullName) return extra;
             return Type.GetType(fullName, false) ?? typeof(object).Assembly.GetType(fullName, false);
         }
     }

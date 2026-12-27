@@ -2489,6 +2489,23 @@
    ]
   },
   {
+   "type": "QuantConnect.Lean.Engine.DataFeeds.Enumerators.SynchronizingEnumerator`1",
+   "member": "#ctor",
+   "arity": 1,
+   "jsSignature": "sequence",
+   "hints": {
+    "0": {
+     "elements": [
+      "System.Collections.Generic.IEnumerator<T>"
+     ]
+    }
+   },
+   "overloads": [
+    "System.Collections.Generic.IEnumerable<System.Collections.Generic.IEnumerator<T>> enumerators",
+    "System.Collections.Generic.IEnumerator<T>[] enumerators"
+   ]
+  },
+  {
    "type": "QuantConnect.Lean.Engine.DataFeeds.Enumerators.SynchronizingSliceEnumerator",
    "member": "#ctor",
    "arity": 1,
