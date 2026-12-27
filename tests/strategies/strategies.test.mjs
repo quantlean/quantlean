@@ -878,4 +878,41 @@ describe('strategies written by a user', () => {
     expect(r.summary.createdProxies).toBeGreaterThan(50_000);
     expect(r.summary.liveHandles).toBeLessThan(30_000);
   }, 180_000);
+  test('files workbench: a strategy reading its own files through __dirname and import.meta.url, a helper module with Node built-ins', async () => {
+    const r = await runStrategy('FilesWorkbench');
+    ok(r);
+    expect(r.find(/^levels /)).toBe('levels dirname=2013-10-07:1,2013-10-08:2 meta=2013-10-07:1,2013-10-08:2');
+    expect(r.find(/^locations /)).toBe('locations sameDir=true helperUrlIsFile=true helperUrlEndsWith=true filename=FilesWorkbench.ts metaFilename=FilesWorkbench.ts');
+    expect(r.find(/^digest=/)).toBe('digest=b0e024513c2f cwdIsDir=true nodeVersion=true env=string');
+    expect(r.find(/^exists=/)).toBe('exists=true missing=false');
+  }, 180_000);
+
+  test('insights workbench: insights by hand, the manager with JS predicates, active and expired, cancel, group, clear, the generated event', async () => {
+    const r = await runStrategy('InsightsWorkbench');
+    ok(r);
+    expect(r.find(/^event /)).toBe('event isArray=true length=2 time=2013-10-07T14:00:00.000Z'); // GeneratedInsightsCollection.Insights is a C# array
+    expect(r.find(/^day1 emitted /)).toBe('day1 emitted total=4 active=4 up=0.01/0.8/manual/0.5/1 groupId=true id=object');
+    expect(r.find(/^day1 bySymbol /)).toBe('day1 bySymbol spy=2 down=1 hasActive=true/false');
+    expect(r.find(/^day2 active=/)).toBe('day2 active=IBM:Up:5,SPY:Flat:5,SPY:Up:1 expired=IBM:Down total=4');
+    expect(r.find(/^day2 scored=/)).toBe('day2 scored=none'); // no score function outside the alpha pipeline
+    expect(r.find(/^day2 afterCancel /)).toBe('day2 afterCancel active=IBM spyClose=2013-10-08T13:59|2013-10-08T13:59'); // cancelled: closed at the cancel time
+    // totalCount counts every insight ever added: removing the expired ones and clearing symbols do not lower it
+    expect(r.find(/^day3 removedExpired=/)).toBe('day3 removedExpired=3 left=4 active=1');
+    expect(r.find(/^day3 afterClear=/)).toBe('day3 afterClear=4');
+    expect(r.find(/^end generated=/)).toBe('end generated=4 orders=0');
+  }, 180_000);
+
+  test('security state workbench: price and cache before the first bar, a seeded price, exchange hours, the holdings through a round trip', async () => {
+    const r = await runStrategy('SecurityStateWorkbench');
+    ok(r);
+    expect(r.find(/^init /)).toBe('init price=0 hasData=false isTradable=true marketOpen=false exchangeOpen=false cacheData=true localTime=2013-10-07T00:00:00.000Z');
+    expect(r.find(/^seeded /)).toBe('seeded price=167.5 open=167 high=168 close=167.5 volume=1000 hasData=true cacheType=TradeBar');
+    expect(r.find(/^hours /)).toBe('hours nextOpen=2013-10-07T09:30:00.000Z nextClose=2013-10-07T16:00:00.000Z isOpenAt=true/false dateIsOpen=false');
+    expect(r.find(/^firstBar /)).toBe('firstBar time=2013-10-07T09:31:00.000Z price=144.773077904 bid=144.773077904 ask=144.78172417 bidSize=5089 marketOpen=true exchangeOpen=true invested=false quantity=0 avg=0');
+    // filled at the ask, one dollar of fees; the unrealized profit is against the last trade price
+    expect(r.find(/^bought /)).toBe('bought invested=true quantity=100 avg=144.78172417 cost=14478.17 value=14477.31 fees=1 unrealized=-1.86 isLong=true absoluteQuantity=100 cash=85520.83');
+    expect(r.find(/^noon /)).toBe('noon unrealized=64.71 percent=0.00447 price=145.447486652 lastTrade=0 totalUnrealized=64.71 holdingsValue=14544.75 equity=100065.58');
+    expect(r.find(/^sold /)).toBe('sold invested=false quantity=0 realized=63.71 lastTrade=65.71 profit=65.71 fees=2 saleVolume=29022 avg=0 totalProfit=65.71 totalFees=2 cash=100063.71');
+    expect(r.find(/^end price=/)).toBe('end price=144.755785372 hasData=true marketOpen=false exchangeOpen=false localTime=2013-10-07T16:00:00.000Z lastData=2013-10-07T16:00:00.000Z equity=100063.71');
+  }, 180_000);
 });

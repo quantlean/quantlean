@@ -244,10 +244,29 @@ namespace QuantConnect.Node.Bridge
         };
 
         /// <summary>Encodes a managed value for JS</summary>
+        /// <summary>
+        /// A result that goes to JS as a handle whatever its runtime type: an array returned by a member declared IEnumerable&lt;T&gt;
+        /// (Insight.Group, many LEAN members returning a T[] behind an interface) is an Enumerable proxy there, as the typings say,
+        /// not a JS array; a member declared T[] still gives a JS array.
+        /// </summary>
+        public sealed class Handled
+        {
+            public readonly object Value;
+            public Handled(object value) { Value = value; }
+        }
+
+        /// <summary>Wraps an array result whose declared type is not an array (nor object), see <see cref="Handled"/></summary>
+        public static object ByDeclaredType(object result, Type declared)
+        {
+            if (result is Array && declared != null && !declared.IsArray && declared != typeof(object)) return new Handled(result);
+            return result;
+        }
+
         public static object Encode(object value)
         {
             // a duck typed model goes back to JS as the JS object it came from (its managed wrapper is an implementation detail)
             if (value != null && JsSubclass.TryGetDuckJs(value, out var duckJs)) return duckJs;
+            if (value is Handled handled) return new[] { Tag.Ref, ObjectRegistry.Add(handled.Value), TypeRegistry.IdOf(handled.Value.GetType()) };
             switch (value)
             {
                 case null: return null;

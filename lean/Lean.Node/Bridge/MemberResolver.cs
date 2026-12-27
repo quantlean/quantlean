@@ -375,7 +375,7 @@ namespace QuantConnect.Node.Bridge
         {
             try
             {
-                return property.GetValue(target);
+                return Marshal.ByDeclaredType(property.GetValue(target), property.PropertyType);
             }
             catch (TargetInvocationException e) when (e.InnerException != null)
             {
@@ -510,7 +510,8 @@ namespace QuantConnect.Node.Bridge
                     for (var i = 0; i < parameters.Length; i++) if (parameters[i].ParameterType.IsByRef) tuple.Add(args[i]);
                     return tuple.ToArray();
                 }
-                return result;
+                // an array behind an IEnumerable<T> return stays a managed enumerable on the JS side (the typings' Enumerable<T>)
+                return Marshal.ByDeclaredType(result, (method as MethodInfo)?.ReturnType);
             }
             catch (TargetInvocationException e) when (e.InnerException != null)
             {
