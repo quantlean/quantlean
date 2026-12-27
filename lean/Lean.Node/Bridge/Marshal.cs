@@ -244,10 +244,29 @@ namespace QuantConnect.Node.Bridge
         };
 
         /// <summary>Encodes a managed value for JS</summary>
+        /// <summary>
+        /// A result that goes to JS as a handle whatever its runtime type: an array returned by a member declared IEnumerable&lt;T&gt;
+        /// (Insight.Group, many LEAN members returning a T[] behind an interface) is an Enumerable proxy there, as the typings say,
+        /// not a JS array; a member declared T[] still gives a JS array.
+        /// </summary>
+        public sealed class Handled
+        {
+            public readonly object Value;
+            public Handled(object value) { Value = value; }
+        }
+
+        /// <summary>Wraps an array result whose declared type is not an array (nor object), see <see cref="Handled"/></summary>
+        public static object ByDeclaredType(object result, Type declared)
+        {
+            if (result is Array && declared != null && !declared.IsArray && declared != typeof(object)) return new Handled(result);
+            return result;
+        }
+
         public static object Encode(object value)
         {
             // a duck typed model goes back to JS as the JS object it came from (its managed wrapper is an implementation detail)
             if (value != null && JsSubclass.TryGetDuckJs(value, out var duckJs)) return duckJs;
+            if (value is Handled handled) return new[] { Tag.Ref, ObjectRegistry.Add(handled.Value), TypeRegistry.IdOf(handled.Value.GetType()) };
             switch (value)
             {
                 case null: return null;
@@ -383,7 +402,8 @@ namespace QuantConnect.Node.Bridge
             switch (value)
             {
                 case double d:
-                    return TryConvertNumber(d, target, out result, out score);
+                    if (TryConvertNumber(d, target, out result, out score)) return true;
+                    return TryStringify(value, target, out result, out score);
                 case string s:
                     if (target.IsEnum)
                     {
@@ -402,9 +422,10 @@ namespace QuantConnect.Node.Bridge
                     }
                     return TryImplicit(value, valueType, target, out result, out score);
                 case bool:
-                    return false;
+                    return TryStringify(value, target, out result, out score);
                 case DateTime:
-                    return TryImplicit(value, valueType, target, out result, out score);
+                    if (TryImplicit(value, valueType, target, out result, out score)) return true;
+                    return TryStringify(value, target, out result, out score);
                 case Type t:
                     if (target == typeof(Type)) { result = t; score = 10; return true; }
                     return false;
@@ -428,7 +449,8 @@ namespace QuantConnect.Node.Bridge
                 case JSObject:
                     return false;
                 case JsEntries entries:
-                    return TryConvertEntries(entries, target, out result, out score);
+                    if (TryConvertEntries(entries, target, out result, out score)) return true;
+                    return TryStringify(value, target, out result, out score);
                 case JsDuck duck:
                     if (target.IsInterface || (target.IsAbstract && !target.IsSealed && target.GetConstructor(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic, null, Type.EmptyTypes, null) != null))
                     {
@@ -438,19 +460,81 @@ namespace QuantConnect.Node.Bridge
                     }
                     return false;
                 case HandleArray handles:
-                    return TryConvertSequence(handles.Items, target, out result, out score);
+                    if (TryConvertSequence(handles.Items, target, out result, out score)) return true;
+                    return TryStringify(value, target, out result, out score);
                 case double[] doubles:
-                    return TryConvertSequence(doubles.Cast<object>().ToArray(), target, out result, out score);
+                    if (TryConvertSequence(doubles.Cast<object>().ToArray(), target, out result, out score)) return true;
+                    return TryStringify(value, target, out result, out score);
                 case DateTime[] dates:
-                    return TryConvertSequence(dates.Cast<object>().ToArray(), target, out result, out score);
+                    if (TryConvertSequence(dates.Cast<object>().ToArray(), target, out result, out score)) return true;
+                    return TryStringify(value, target, out result, out score);
                 case string[] strings:
-                    return TryConvertSequence(strings, target, out result, out score);
+                    if (TryConvertSequence(strings, target, out result, out score)) return true;
+                    return TryStringify(value, target, out result, out score);
                 case byte[] bytes:
                     return TryConvertSequence(bytes.Cast<object>().ToArray(), target, out result, out score);
                 case object[] mixed:
-                    return TryConvertSequence(mixed, target, out result, out score);
+                    if (TryConvertSequence(mixed, target, out result, out score)) return true;
+                    return TryStringify(value, target, out result, out score);
                 default:
-                    return TryImplicit(value, valueType, target, out result, out score);
+                    if (TryImplicit(value, valueType, target, out result, out score)) return true;
+                    return TryStringify(value, target, out result, out score);
+            }
+        }
+
+        /// <summary>
+        /// The last resort for a string parameter: the text of the value, as Python's str() gives LEAN's Debug(PyObject) overloads.
+        /// `debug(true)`, `debug(3.5)`, `debug([1, 2])`, `debug({ a: 1 })` (JSON), `debug(bar)` (the managed ToString). The lowest
+        /// score, so that every other overload wins when one accepts the value.
+        /// </summary>
+        private static bool TryStringify(object value, Type target, out object result, out int score)
+        {
+            result = null;
+            score = 0;
+            if (target != typeof(string)) return false;
+            result = Stringify(value);
+            score = 1;
+            return true;
+        }
+
+        /// <summary>JS numbers arrive as doubles: an integral one is written as an integer in the JSON text (1, not 1.0)</summary>
+        private static object IntegralNumbers(object value)
+        {
+            switch (value)
+            {
+                case double d when Math.Abs(d % 1) < double.Epsilon && Math.Abs(d) < 9e15: return (long)d;
+                case string: return value;
+                case System.Collections.IDictionary dictionary:
+                {
+                    // the entries of a plain object or Map arrive as Dictionary<object, object>
+                    var copy = new Dictionary<string, object>();
+                    foreach (System.Collections.DictionaryEntry entry in dictionary) copy[entry.Key?.ToString() ?? "null"] = IntegralNumbers(entry.Value);
+                    return copy;
+                }
+                case System.Collections.IEnumerable sequence: return sequence.Cast<object>().Select(IntegralNumbers).ToList();
+                default: return value;
+            }
+        }
+
+        private static string Stringify(object value)
+        {
+            switch (value)
+            {
+                case null: return "null";
+                case string s: return s;
+                case bool b: return b ? "true" : "false";
+                case double d: return d.ToString("R", CultureInfo.InvariantCulture);
+                case DateTime dt: return dt.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture);
+                case JsEntries entries:
+                    return TryConvertEntries(entries, typeof(object), out var dictionary, out _)
+                        ? Newtonsoft.Json.JsonConvert.SerializeObject(IntegralNumbers(dictionary))
+                        : "{...}";
+                case HandleArray handles: return "[" + string.Join(", ", handles.Items.Select(Stringify)) + "]";
+                case double[] doubles: return "[" + string.Join(", ", doubles.Select(x => Stringify(x))) + "]";
+                case string[] strings: return "[" + string.Join(", ", strings) + "]";
+                case DateTime[] dates: return "[" + string.Join(", ", dates.Select(x => Stringify(x))) + "]";
+                case object[] mixed: return "[" + string.Join(", ", mixed.Select(Stringify)) + "]";
+                default: return value.ToString();
             }
         }
 

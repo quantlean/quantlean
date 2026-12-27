@@ -73,6 +73,51 @@ index 0000000..05a1666
 +        bool IsOnEndOfDaySymbolImplemented { get; }
 +    }
 +}
+diff --git a/Algorithm/QCAlgorithm.cs b/Algorithm/QCAlgorithm.cs
+index 6f48994..3cd162c 100644
+--- a/Algorithm/QCAlgorithm.cs
++++ b/Algorithm/QCAlgorithm.cs
+@@ -1815,7 +1815,7 @@ namespace QuantConnect.Algorithm
+             }
+ 
+             //2. Check future date
+-            var todayInAlgorithmTimeZone = DateTime.UtcNow.ConvertFromUtc(TimeZone).Date;
++            var todayInAlgorithmTimeZone = UtcNowProvider().ConvertFromUtc(TimeZone).Date;
+             if (start > todayInAlgorithmTimeZone)
+             {
+                 throw new ArgumentOutOfRangeException(nameof(start), "Please select start date less than today");
+@@ -1853,7 +1853,7 @@ namespace QuantConnect.Algorithm
+ 
+             //Validate:
+             //2. Check Range:
+-            var yesterdayInAlgorithmTimeZone = DateTime.UtcNow.ConvertFromUtc(TimeZone).Date.AddDays(-1);
++            var yesterdayInAlgorithmTimeZone = UtcNowProvider().ConvertFromUtc(TimeZone).Date.AddDays(-1);
+             if (end > yesterdayInAlgorithmTimeZone)
+             {
+                 end = yesterdayInAlgorithmTimeZone;
+@@ -3911,6 +3911,13 @@ namespace QuantConnect.Algorithm
+             return tradingDate.Value;
+         }
+ 
++        /// <summary>
++        /// The clock live mode reads "now" from: the start of a live algorithm (the end of its warm-up) and the date checks of
++        /// SetStartDate/SetEndDate. Real time by default; a host that drives a live deployment on a manual clock (a replay)
++        /// installs its own, otherwise a warm-up on replayed data would wait for the wall clock and never end.
++        /// </summary>
++        public static Func<DateTime> UtcNowProvider { get; set; } = () => DateTime.UtcNow;
++
+         /// <summary>
+         /// Helper method to set the start date during live trading
+         /// </summary>
+@@ -3920,7 +3927,7 @@ namespace QuantConnect.Algorithm
+             {
+                 throw new InvalidOperationException("SetLiveModeStartDate should only be called during live trading!");
+             }
+-            _start = DateTime.UtcNow.ConvertFromUtc(TimeZone);
++            _start = UtcNowProvider().ConvertFromUtc(TimeZone);
+             // startDate is set relative to the algorithm's timezone.
+             _startDate = _start.Date;
+             _endDate = QuantConnect.Time.EndOfTime;
 diff --git a/AlgorithmFactory/Python/Wrappers/AlgorithmPythonWrapper.cs b/AlgorithmFactory/Python/Wrappers/AlgorithmPythonWrapper.cs
 index a0014c5..e0da3e0 100644
 --- a/AlgorithmFactory/Python/Wrappers/AlgorithmPythonWrapper.cs
@@ -1804,6 +1849,22 @@ index 0000000..e69de29
 diff --git a/Tests/failed-data-requests-20261226174657649.txt b/Tests/failed-data-requests-20261226174657649.txt
 new file mode 100644
 index 0000000..e69de29
+diff --git a/Tests/failed-data-requests-20261226180819616.txt b/Tests/failed-data-requests-20261226180819616.txt
+new file mode 100644
+index 0000000..4a32634
+--- /dev/null
++++ b/Tests/failed-data-requests-20261226180819616.txt
+@@ -0,0 +1,2 @@
++equity/usa/universes/etf/spy.csv
++equity/usa/minute/spy/20130101_trade.zip
+diff --git a/Tests/failed-data-requests-20261226182011869.txt b/Tests/failed-data-requests-20261226182011869.txt
+new file mode 100644
+index 0000000..4a32634
+--- /dev/null
++++ b/Tests/failed-data-requests-20261226182011869.txt
+@@ -0,0 +1,2 @@
++equity/usa/universes/etf/spy.csv
++equity/usa/minute/spy/20130101_trade.zip
 diff --git a/ToolBox/CoarseUniverseGenerator/CoarseUniverseGeneratorProgram.cs b/ToolBox/CoarseUniverseGenerator/CoarseUniverseGeneratorProgram.cs
 index d3de07d..9f0a647 100644
 --- a/ToolBox/CoarseUniverseGenerator/CoarseUniverseGeneratorProgram.cs

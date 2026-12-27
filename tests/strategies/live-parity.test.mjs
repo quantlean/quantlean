@@ -1,0 +1,218 @@
+/**
+ * User-style strategies (tests/strategies/fixtures) run twice: as a backtest and as a live paper deployment on the replay
+ * data provider (fixtures/modules/replay.data.ts pushes the minute bars of the data folder on a manual clock). Prices
+ * differ by design (a backtest adjusts them, a live feed is raw), so the comparison masks decimal numbers and checks the
+ * shape of every debug line, plus a few lines that must be identical. What this finds is live-loop bugs: a warm-up that
+ * never ends, events that fire at other times, hooks that do not run.
+ */
+import path from 'node:path';
+import fs from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { describe, test, expect } from 'vitest';
+import { runEngineJob } from '../../lib/engine/backtest.mjs';
+import { buildEngineConfig, LIVE_ENGINE_DEFAULTS } from '../../lib/engine/config.mjs';
+import { dataFolder, runsRoot } from '../regression/helpers.mjs';
+
+const fixtures = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures');
+const repoRoot = path.resolve(fixtures, '..', '..', '..');
+const NOISE = /^(Launching analysis|Algorithm Id:|Your log was|Algorithm starting warm up|Algorithm finished warming up|New Order Event:|Paper Brokerage account)/;
+const strip = (m) => String(m ?? '').replace(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} /, '');
+/** decimal numbers become #: prices and values differ between adjusted and raw data, counts and times do not */
+export const mask = (line) => line.replace(/-?\d+\.\d+/g, '#');
+
+export async function runBoth(name, { start, end, parameters = {} }) {
+  const run = async (mode) => {
+    const outputDir = path.join(runsRoot, 'live-parity', `${name}-${Object.values(parameters).join('-') || 'default'}-${mode}`);
+    fs.rmSync(outputDir, { recursive: true, force: true });
+    fs.mkdirSync(outputDir, { recursive: true });
+    const config = buildEngineConfig({
+      dataFolder, outputDir, cacheDir: path.join(repoRoot, 'cache'), algorithmTypeName: name, parameters,
+      overrides: mode === 'live' ? { ...LIVE_ENGINE_DEFAULTS, 'debug-mode': false } : { 'debug-mode': false },
+    });
+    const debug = [];
+    let runtimeError = null;
+    const result = await runEngineJob({
+      config, job: mode, timeoutMs: 8 * 60 * 1000,
+      algorithm: { entry: path.join(fixtures, `${name}.ts`), className: name, projectDir: fixtures },
+      live: mode === 'live' ? { dataProvider: 'replay' } : undefined,
+      onPacket: (type, p) => {
+        if (type === 'Debug' && p?.Message && !NOISE.test(strip(p.Message))) debug.push(strip(p.Message));
+        if (type === 'RuntimeError') runtimeError = p?.Message ?? 'runtime error';
+      },
+    });
+    return { result, debug, runtimeError, find: (re) => debug.find((l) => re.test(l)), all: (re) => debug.filter((l) => re.test(l)) };
+  };
+  // the replay provider reads its window from the environment of the engine worker (copied at creation)
+  const previous = { start: process.env.QC_REPLAY_START, end: process.env.QC_REPLAY_END };
+  process.env.QC_REPLAY_START = start;
+  process.env.QC_REPLAY_END = end;
+  try {
+    const backtest = await run('backtest');
+    const live = await run('live');
+    return { backtest, live };
+  } finally {
+    for (const [k, v] of [['QC_REPLAY_START', previous.start], ['QC_REPLAY_END', previous.end]]) { if (v === undefined) delete process.env[k]; else process.env[k] = v; }
+  }
+}
+
+const completed = (r, what) => {
+  expect(r.runtimeError, `${what}: ${r.runtimeError}`).toBeNull();
+  expect(r.result.status, what).toBe('Completed');
+};
+
+describe('user strategies in a live paper deployment against the backtest', () => {
+  test('warm-up ends in live: by time span, by bar count, by daily bars', async () => {
+    for (const mode of ['span', 'bars', 'daily']) {
+      const { backtest, live } = await runBoth('LiveWarmupWorkbench', { start: '2013-10-07T00:00:00Z', end: '2013-10-08T00:00:00Z', parameters: { mode } });
+      completed(backtest, `backtest ${mode}`);
+      completed(live, `live ${mode}`);
+      // the warm-up data comes from the data folder in both; the live run then sees the replayed bars (780 over two days)
+      expect(live.find(/^warmup finished at /), `live ${mode}`).toBeDefined();
+      expect(backtest.find(/^end warm=/), `backtest ${mode}`).toMatch(/^end warm=\d+ bars=780 first=2013-10-07T09:31:00\.000Z$/);
+      expect(live.find(/^end warm=/), `live ${mode}`).toMatch(/^end warm=\d+ bars=780 first=2013-10-07T09:31:00\.000Z$/);
+    }
+  }, 20 * 60 * 1000);
+
+  test('events workbench: identical output', async () => {
+    const { backtest, live } = await runBoth('EventsWorkbench', { start: '2013-10-07T00:00:00Z', end: '2013-10-07T00:00:00Z' });
+    completed(backtest, 'backtest'); completed(live, 'live');
+    expect(live.debug).toEqual(backtest.debug);
+  }, 10 * 60 * 1000);
+
+  test('schedule workbench: every event fires at the same manual clock times', async () => {
+    const { backtest, live } = await runBoth('ScheduleWorkbench', { start: '2013-10-07T00:00:00Z', end: '2013-10-11T00:00:00Z' });
+    completed(backtest, 'backtest'); completed(live, 'live');
+    // two lines differ by construction: the warm-up ends at the deployment's start (midnight New York) rather than at the
+    // start of the algorithm day in Chicago time, and the one event after the close (15:45 Chicago) fires at the next hourly
+    // pulse of the replayed clock (the provider moves the clock by the hour outside the session)
+    const comparable = (r) => r.debug.filter((l) => !/^(end warmupBars=|fired on 2013-10-09 15:45)/.test(l));
+    expect(comparable(live)).toEqual(comparable(backtest));
+    expect(comparable(live).length).toBe(10);
+    const end = (r) => r.find(/^end warmupBars=/).replace(/ warmupFinishedAt=\S+/, '').replace(/ firstTrain=immediate \S+/, '');
+    expect(end(live)).toBe('end warmupBars=390 bars=1950 removedAfter=removable 2013-10-07T08:35:00.000Z trained=7 offsetHours=5');
+    expect(end(live)).toBe(end(backtest));
+    expect(live.find(/^end warmupBars=/)).toContain('warmupFinishedAt=2013-10-06T23:00:00.000Z|2013-10-07T04:00:00.000Z');
+    expect(live.find(/^fired on 2013-10-09 15:45/)).toBe('fired on 2013-10-09 15:45: 1 first=2013-10-09T16:00:00.000Z|2013-10-09T21:00:00.000Z last=2013-10-09T16:00:00.000Z|2013-10-09T21:00:00.000Z');
+  }, 15 * 60 * 1000);
+
+  test('orders workbench: the same orders, statuses and events; cash and fees differ with the prices only', async () => {
+    const { backtest, live } = await runBoth('OrdersWorkbench', { start: '2013-10-07T00:00:00Z', end: '2013-10-11T00:00:00Z' });
+    completed(backtest, 'backtest'); completed(live, 'live');
+    expect(live.debug.length).toBe(backtest.debug.length);
+    const end = (r) => r.find(/^end orders=/).replace(/ cash=.*$/, '');
+    expect(end(live)).toBe('end orders=15 tickets=12 statuses=Canceled:5 Filled:7 events=38 invested=false');
+    expect(end(live)).toBe(end(backtest));
+  }, 15 * 60 * 1000);
+
+  test('custom indicator workbench: the same samples and update counts', async () => {
+    const { backtest, live } = await runBoth('CustomIndicatorWorkbench', { start: '2013-10-07T00:00:00Z', end: '2013-10-08T00:00:00Z' });
+    completed(backtest, 'backtest'); completed(live, 'live');
+    const counts = (r) => r.all(/^eod /).map((l) => l.replace(/[a-zA-Z]+=-?\d+\.\d+/g, '').replace(/\s+/g, ' ').trim());
+    expect(counts(live)).toEqual(counts(backtest));
+    expect(counts(live)[0]).toContain('samples=379 computed=379');
+  }, 15 * 60 * 1000);
+  test('warm-up, history, inheritance, storage and charting workbenches: identical output', async () => {
+    const cases = [
+      ['WarmupWorkbench', '2013-10-08T00:00:00Z', '2013-10-09T00:00:00Z'],
+      ['HistoryWorkbench', '2013-10-08T00:00:00Z', '2013-10-09T00:00:00Z'],
+      ['InheritanceWorkbench', '2013-10-07T00:00:00Z', '2013-10-09T00:00:00Z'],
+      ['StorageWorkbench', '2013-10-07T00:00:00Z', '2013-10-11T00:00:00Z'],
+      ['ChartingWorkbench', '2013-10-07T00:00:00Z', '2013-10-08T00:00:00Z'],
+    ];
+    for (const [name, start, end] of cases) {
+      const { backtest, live } = await runBoth(name, { start, end });
+      completed(backtest, `backtest ${name}`); completed(live, `live ${name}`);
+      expect(live.debug, name).toEqual(backtest.debug);
+      expect(live.debug.length, name).toBeGreaterThan(1);
+    }
+  }, 30 * 60 * 1000);
+
+  test('order edges and proxy protocol workbenches: the same shape, prices aside', async () => {
+    let { backtest, live } = await runBoth('OrderEdgesWorkbench', { start: '2013-10-07T00:00:00Z', end: '2013-10-08T00:00:00Z' });
+    completed(backtest, 'backtest'); completed(live, 'live');
+    // the backtest warns about the map/factor files of a symbol the strategy orders without subscribing; live has no such pass
+    const comparable = backtest.debug.filter((l) => !/^(Due to numerical precision|The starting dates for the following symbols)/.test(l));
+    expect(live.debug.map(mask)).toEqual(comparable.map(mask));
+    ({ backtest, live } = await runBoth('ProxyProtocolWorkbench', { start: '2013-10-07T00:00:00Z', end: '2013-10-07T00:00:00Z' }));
+    completed(backtest, 'backtest'); completed(live, 'live');
+    // a backtest adjusts the volume with the price (Adjusted mode); the two bar lines are compared by shape only
+    const bar = (l) => /^check bar(String|Json)=/.test(l);
+    expect(live.debug.filter((l) => !bar(l)).map(mask)).toEqual(backtest.debug.filter((l) => !bar(l)).map(mask));
+    expect(live.debug.length).toBe(35);
+    expect(live.find(/^check barString=/)).toMatch(/^check barString=SPY: O: \d+\.\d+ H: \d+\.\d+ L: \d+\.\d+ C: \d+\.\d+ V: \d+$/);
+  }, 20 * 60 * 1000);
+
+  test('duck models and portfolio workbenches: what live changes by construction', async () => {
+    // LEAN's live transaction handler warns about an order over the shortable quantity and lets the brokerage decide; a
+    // backtest refuses it (ExceedsShortableQuantity, -31)
+    let { backtest, live } = await runBoth('DuckModelsWorkbench', { start: '2013-10-07T00:00:00Z', end: '2013-10-09T00:00:00Z' });
+    completed(backtest, 'backtest'); completed(live, 'live');
+    expect(backtest.find(/^end volUpdates=/)).toContain(' refused=Invalid:-31 ');
+    expect(live.find(/^end volUpdates=/)).toContain(' refused=Filled:0 ');
+    expect(live.find(/^Warning: Order exceeds shortable quantity/)).toBe('Warning: Order exceeds shortable quantity 50 for Symbol SPY requested -200)');
+    expect(live.find(/^end volUpdates=/)).toMatch(/^end volUpdates=2340 rateCalls=1 /); // the model calls that follow the data agree
+    // the margin call model is Null in live (LEAN), so the fee model is not asked at every step for margin call orders
+    ({ backtest, live } = await runBoth('PortfolioWorkbench', { start: '2013-10-07T00:00:00Z', end: '2013-10-11T00:00:00Z' }));
+    completed(backtest, 'backtest'); completed(live, 'live');
+    expect(backtest.find(/^leverage /)).toBe('leverage spy=4 ibm=2 bac=1 marginCallModel=DefaultMarginCallModel');
+    expect(live.find(/^leverage /)).toBe('leverage spy=4 ibm=2 bac=1 marginCallModel=NullMarginCallModel');
+    expect(live.find(/^day5 /)).toMatch(/^day5 invested=false cash=\d+ tpv=\d+ closedTrades=\d+ orders=8 filled=7$/);
+  }, 20 * 60 * 1000);
+});
+
+describe('user code that throws in a live deployment', () => {
+  test('a throw in onData, in a scheduled event and in initialize ends the deployment with the same runtime error as the backtest', async () => {
+    for (const site of ['onData', 'scheduled', 'initialize']) {
+      const { backtest, live } = await runBoth('ErrorMessagesWorkbench', { start: '2013-10-07T00:00:00Z', end: '2013-10-07T00:00:00Z', parameters: { throwIn: site } });
+      for (const [mode, r] of [['backtest', backtest], ['live', live]]) {
+        expect(r.runtimeError, `${mode} ${site}`).not.toBeNull();
+        expect(r.result.hasRuntimeError || r.result.status === 'RuntimeError', `${mode} ${site}: ${r.result.status}`).toBe(true);
+        expect(r.result.status, `${mode} ${site}`).not.toBe('Completed');
+        expect(r.find(/^end site=/), `${mode} ${site}`).toBeUndefined();
+      }
+      // the backtesting result handler joins the stack with ' | ', the live one keeps the newlines: compare the first line
+      const text = (r) => String(r.runtimeError).replace(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} /, '').split('\n')[0].split(' | ')[0].trim();
+      expect(text(live), `${site}\n live: ${live.runtimeError}\n backtest: ${backtest.runtimeError}`).toBe(text(backtest));
+      expect(String(live.runtimeError), site).toMatch(/ErrorMessagesWorkbench\.ts:\d+:\d+/);
+    }
+  }, 15 * 60 * 1000);
+});
+
+describe('a user strategy on a JavaScript brokerage on the real clock', () => {
+  test('warm-up with no history, a tick consolidator, a two-second schedule, history() and an order on the simulated exchange', async () => {
+    const name = 'LiveSimWorkbench';
+    const brokerageFile = path.join(repoRoot, 'tests', 'live', 'fixtures', 'sim-project', 'modules', 'sim.brokerage.ts');
+    const outputDir = path.join(runsRoot, 'live-parity', `${name}-sim`);
+    fs.rmSync(outputDir, { recursive: true, force: true });
+    fs.mkdirSync(outputDir, { recursive: true });
+    const config = buildEngineConfig({
+      dataFolder, outputDir, cacheDir: path.join(repoRoot, 'cache'), algorithmTypeName: name, parameters: {},
+      overrides: { ...LIVE_ENGINE_DEFAULTS, 'live-mode-brokerage': 'JsBrokerage', 'js-brokerage': brokerageFile, 'js-brokerage-name': 'Sim Exchange', 'transaction-handler': 'QuantConnect.Node.Live.NodeBrokerageTransactionHandler', 'live-step-interval': 100, 'debug-mode': false },
+    });
+    const saved = { QC_SIM_SCENARIO: process.env.QC_SIM_SCENARIO, QC_SIM_DURATION_MS: process.env.QC_SIM_DURATION_MS };
+    delete process.env.QC_SIM_SCENARIO;
+    process.env.QC_SIM_DURATION_MS = '8000'; // the exchange stops the deployment after eight seconds
+    const debug = [];
+    let runtimeError = null;
+    let result;
+    try {
+      result = await runEngineJob({
+        config, job: 'live', timeoutMs: 3 * 60 * 1000,
+        algorithm: { entry: path.join(fixtures, `${name}.ts`), className: name, projectDir: fixtures },
+        live: { brokerage: { file: brokerageFile, settings: { 'sim-latency-ms': '30', 'sim-api-key': 'demo' } } },
+        onPacket: (type, p) => { if (type === 'Debug' && p?.Message) debug.push(strip(p.Message)); if (type === 'RuntimeError') runtimeError = p?.Message ?? 'runtime error'; },
+      });
+    } finally {
+      for (const [k, v] of Object.entries(saved)) { if (v === undefined) delete process.env[k]; else process.env[k] = v; }
+    }
+    expect(runtimeError).toBeNull();
+    expect(result.status).toBe('Completed');
+    // the warm-up window (five minutes before now) has no data anywhere: the warm-up ends when the first live tick arrives
+    expect(debug.find((l) => /^init /.test(l))).toMatch(/^init liveMode=true isWarmingUp=true history=0 startDate=\d{4}-\d{2}-\d{2} utcNowYear=\d{4}$/);
+    const end = debug.find((l) => /^end /.test(l));
+    expect(end).toMatch(/^end ticks=\d+ consolidated=\d+ emaReady=true scheduled=\d+ warmupFinished=true firstTickAfterWarmup=true ordered=true invested=true$/);
+    // the two-second schedule is also fired for the warm-up window as the clock catches up (LEAN scans past events), then live
+    expect(Number(/scheduled=(\d+)/.exec(end)[1])).toBeGreaterThan(140);
+    expect(debug.filter((l) => /^order 1 /.test(l))).toEqual(['order 1 Submitted 0', 'order 1 Filled 0.1']);
+  }, 5 * 60 * 1000);
+});

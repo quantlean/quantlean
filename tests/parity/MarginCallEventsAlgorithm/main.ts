@@ -23,7 +23,7 @@ export class MarginCallEventsAlgorithm extends QCAlgorithm {
     }
   }
 
-  onMarginCall(requests: Lean.ManagedList<SubmitOrderRequest>) {
+  onMarginCall(requests: ManagedList<SubmitOrderRequest>) {
     let newQuantity: any;
     for (const order of requests.toArray()) { // a snapshot: the list is modified in the loop (requests.ToList() in the C# version)
       newQuantity = py.int((order.quantity * 1.1));

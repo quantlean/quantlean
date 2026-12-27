@@ -24,7 +24,7 @@ const PRELUDE = `
     /** What a parameter declared as a type parameter accepts: a Symbol-typed key also takes a ticker string or a Security */
     type Arg<T> = T extends QCSymbol ? QCSymbol | string | Security : T;
     /** A managed type passed as a value: a proxy class (TradeBar, SimpleMovingAverage, …) or an enum object */
-    type ManagedType<T = unknown> = (abstract new (...args: any[]) => T) | { readonly [key: string]: unknown };
+    type ManagedType<T = unknown> = (abstract new (...args: any[]) => T) | { readonly prototype: T } | { readonly [key: string]: unknown };
     /** System.TimeSpan as exposed by the bridge (a managed struct proxy) */
     class TimeSpan {
       constructor(ticks: number);
@@ -153,6 +153,15 @@ export function emitTypings(manifest, docs) {
   if (manifest.leanNamespace.Symbol) out.push(`    /** The managed QuantConnect.Symbol class (also QCSymbol) */\n    const Symbol: typeof ${tsName.get(manifest.leanNamespace.Symbol)};`);
   out.push('  }');
   out.push('');
+  // the helper types of the prelude at global scope too, so that a strategy can annotate a selector parameter or an override
+  // (`(constituents: Enumerable<ETFConstituentUniverse>) => ...`, `onMarginCall(requests: ManagedList<SubmitOrderRequest>)`)
+  out.push('  /** A managed IEnumerable<T> (see Lean.Enumerable) */\n  type Enumerable<T> = Lean.Enumerable<T>;');
+  out.push('  type ManagedCollection<T> = Lean.ManagedCollection<T>;');
+  out.push('  type ManagedList<T> = Lean.ManagedList<T>;');
+  out.push('  type ManagedDictionary<K, V> = Lean.ManagedDictionary<K, V>;');
+  out.push('  type KeyValuePair<K, V> = Lean.KeyValuePair<K, V>;');
+  out.push('  type ManagedEvent<F extends (...args: any[]) => any> = Lean.ManagedEvent<F>;');
+  out.push('  type ManagedType<T = unknown> = Lean.ManagedType<T>;');
   for (const g of manifest.globals) {
     const t = byFull.get(g.fullName);
     if (!t) {
@@ -363,7 +372,15 @@ function emitType(t, ctx) {
     if (inherited && ref(inherited.type, ctx, 'return', new Set()) !== type) return;
     const doc = jsdoc(indent + '  ', p.doc, ctx, p.obsolete !== undefined ? { deprecated: p.obsolete } : {});
     const readonly = p.get && !p.set ? 'readonly ' : '';
-    body.push(`${doc}${indent}  ${p.protected && !isInterface ? 'protected ' : ''}${isStatic ? 'static ' : ''}${readonly}${n}: ${type};`);
+    const modifiers = `${p.protected && !isInterface ? 'protected ' : ''}${isStatic ? 'static ' : ''}`;
+    // an abstract property (IndicatorBase.IsReady) is declared as an accessor, and so is every override of it down the hierarchy
+    // (TypeScript refuses a property over an accessor and the reverse): a JS subclass implements it with `get isReady()`
+    if (!isStatic && !isInterface && (p.abstract || (inherited && inheritedAbstract(ancestors, p.name)))) {
+      if (p.get) body.push(`${doc}${indent}  ${modifiers}get ${n}(): ${type};`);
+      if (p.set) body.push(`${p.get ? '' : doc}${indent}  ${modifiers}set ${n}(value: ${type});`);
+      return;
+    }
+    body.push(`${doc}${indent}  ${modifiers}${readonly}${n}: ${type};`);
   };
 
   for (const p of t.props ?? []) {
@@ -465,9 +482,12 @@ function emitType(t, ctx) {
       const nestedName = ctx.tsName.get(n.n);
       if (nestedName && !seen.has(n.name)) { seen.set(n.name, 'type'); body.push(`${indent}  static readonly ${n.name}: typeof ${nestedName};`); }
     }
-    for (const c of t.ctors ?? []) {
+    // a protected constructor (every constructor of an abstract class) is reachable through super(...) from a JS subclass only;
+    // TypeScript gives all overloads of a constructor one accessibility, so a class with public constructors lists only those
+    const ctors = (t.ctors ?? []).some((c) => !c.protected) ? (t.ctors ?? []).filter((c) => !c.protected) : (t.ctors ?? []);
+    for (const c of ctors) {
       const doc = jsdoc(indent + '  ', c.doc, ctx, { params: c.params, returns: false });
-      body.push(`${doc}${indent}  constructor(${params(c.params, ctx, tps)});`);
+      body.push(`${doc}${indent}  ${c.protected ? 'protected ' : ''}constructor(${params(c.params, ctx, tps)});`);
     }
   }
 
@@ -523,6 +543,11 @@ function ancestorsOf(t, ctx) {
   if (t.base) visit(ctx.byFull.get(t.base.n));
   if (t.kind === 'interface') for (const i of t.interfaces ?? []) visit(ctx.byFull.get(i.n));
   return result;
+}
+
+/** whether the property is abstract in any ancestor (the declaration the accessor form must follow) */
+function inheritedAbstract(ancestors, name) {
+  return ancestors.some((a) => (a.props ?? []).some((x) => x.name === name && !x.indexParams && x.abstract));
 }
 
 function inheritedProperty(ancestors, name) {

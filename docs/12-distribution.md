@@ -70,3 +70,5 @@ A user installing the package from npm gets `runtime/` in the tarball; they do n
 - Verified on Linux x64 (this container). macOS/Windows: the bundle is platform-independent (wasm + JS), paths in `lib/` are built with `path.join`, the types symlink on Windows is a junction; but `tests/dist` was not run on those OSes.
 - `npm install -g` pulls `@babel/*` from the registry — an offline installation is impossible without a mirror.
 - Publishing to the registry (`npm publish`) was not performed: it needs the maintainer's account.
+
+The workflow's concurrency group is the ref with `cancel-in-progress: true`: dispatching a run while one is in progress on the same branch cancels the earlier one, so wait for a run to finish before dispatching the next.

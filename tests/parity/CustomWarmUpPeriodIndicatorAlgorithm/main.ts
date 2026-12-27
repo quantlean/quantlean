@@ -94,7 +94,8 @@ class CSMAWithWarmUp extends CSMANotWarmUp {
 /** Simple moving average that tracks its own ready flag and sample count */
 class CustomSMA extends JsIndicator {
   value = 0;
-  isReady = false;
+  private _isReady = false;
+  get isReady(): boolean { return this._isReady; } // IsReady is abstract in IndicatorBase: the typings declare it as an accessor
   private readonly queue: number[] = [];
   private readonly period: number;
 
@@ -109,7 +110,7 @@ class CustomSMA extends JsIndicator {
     if (this.queue.length > this.period) this.queue.pop();
     const count = this.queue.length;
     this.value = this.queue.reduce((a, b) => a + b, 0) / count;
-    if (count === this.period) this.isReady = true;
+    if (count === this.period) this._isReady = true;
     return this.isReady;
   }
 }

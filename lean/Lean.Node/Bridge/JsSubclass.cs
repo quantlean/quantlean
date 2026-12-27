@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using System.Reflection.Emit;
+using QuantConnect.Indicators;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices.JavaScript;
 
@@ -252,7 +253,23 @@ namespace QuantConnect.Node.Bridge
         {
             var binding = BindingOf(self);
             var result = Marshal.DecodeJsResult(Marshal.GuardJsCall(() => Host.GetMember(binding.Js, jsName)));
-            return Convert<R>(result, jsName);
+            if (result == null) return default;
+            if (Marshal.TryConvert(result, typeof(R), out var converted, out _)) return (R)converted;
+            // a JS field named like a virtual property of the managed base (`private window = new RollingWindow(...)` in a class
+            // extending Indicator, whose WindowBase.Window is virtual) is taken as the override of that property; say so
+            var baseName = self.GetType().BaseType?.Name ?? self.GetType().Name;
+            throw new InvalidCastException($"the member '{jsName}' of the JS class {self.GetType().Name} overrides the managed property {baseName}.{MemberResolver.ToPascal(jsName)} ({MemberResolver.TypeName(typeof(R))}) but holds a {result.GetType().Name}: rename the field (for example _{jsName}) or return a {MemberResolver.TypeName(typeof(R))}");
+        }
+
+        /// <summary>
+        /// IIndicatorWarmUpPeriodProvider.WarmUpPeriod of an emitted indicator: the JS member `warmUpPeriod` when the class has
+        /// one, else 0 (LEAN then warns that the indicator cannot be warmed up, as it does for any indicator without a period).
+        /// </summary>
+        public static int WarmUpPeriodOf(object self)
+        {
+            var binding = BindingOf(self);
+            if (binding == null || !binding.Has("warmUpPeriod")) return 0;
+            return GetProperty<int>(self, "warmUpPeriod");
         }
 
         public static void SetProperty(object self, string jsName, object value)
@@ -291,6 +308,7 @@ namespace QuantConnect.Node.Bridge
             if (baseType.IsInterface) builder.AddInterfaceImplementation(baseType);
 
             EmitConstructors(builder, parent);
+            EmitWarmUpPeriod(builder, parent);
 
             var overloadCounts = new Dictionary<string, HashSet<int>>();
             var methods = OverridableMethods(baseType).ToList();
@@ -313,6 +331,27 @@ namespace QuantConnect.Node.Bridge
                 EmitMethod(builder, method, js, arity);
             }
             return builder.CreateType();
+        }
+
+        /// <summary>
+        /// A JS indicator gets IIndicatorWarmUpPeriodProvider like LEAN's PythonIndicator, so WarmUpIndicator() and the warm-up of
+        /// RegisterIndicator() work for it when the class declares `warmUpPeriod`
+        /// </summary>
+        private static void EmitWarmUpPeriod(TypeBuilder builder, Type parent)
+        {
+            if (!typeof(IndicatorBase).IsAssignableFrom(parent) || typeof(IIndicatorWarmUpPeriodProvider).IsAssignableFrom(parent)) return;
+            builder.AddInterfaceImplementation(typeof(IIndicatorWarmUpPeriodProvider));
+            var interfaceGetter = typeof(IIndicatorWarmUpPeriodProvider).GetProperty(nameof(IIndicatorWarmUpPeriodProvider.WarmUpPeriod)).GetGetMethod();
+            var property = builder.DefineProperty(nameof(IIndicatorWarmUpPeriodProvider.WarmUpPeriod), PropertyAttributes.None, typeof(int), Type.EmptyTypes);
+            var getter = builder.DefineMethod("get_" + nameof(IIndicatorWarmUpPeriodProvider.WarmUpPeriod),
+                MethodAttributes.Public | MethodAttributes.Virtual | MethodAttributes.HideBySig | MethodAttributes.SpecialName | MethodAttributes.NewSlot | MethodAttributes.Final,
+                typeof(int), Type.EmptyTypes);
+            var il = getter.GetILGenerator();
+            il.Emit(OpCodes.Ldarg_0);
+            il.Emit(OpCodes.Call, typeof(JsSubclass).GetMethod(nameof(WarmUpPeriodOf)));
+            il.Emit(OpCodes.Ret);
+            property.SetGetMethod(getter);
+            builder.DefineMethodOverride(getter, interfaceGetter);
         }
 
         private static string Sanitize(string name) => new string((name ?? "JsClass").Where(char.IsLetterOrDigit).ToArray()) is { Length: > 0 } s ? s : "JsClass";
