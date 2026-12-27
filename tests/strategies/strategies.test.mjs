@@ -1097,4 +1097,15 @@ describe('strategies written by a user', () => {
       expect(r.find(/^end /), mode).toBe(`end mode=${mode} selections=2 added=IWM:IWM RV0PWMLXVHPH,QQQ:QQQ RIWIV7K5Z9LX,SPY:SPY R735QTJ8XC9X`);
     }
   }, 300_000);
+  test('daily mixed workbench (LEAN DailyAlgorithm): a year of daily SPY next to hourly IBM, indicators by ticker with a moving average type and Field selectors, tryGetValue for the missing bar', async () => {
+    const r = await runStrategy('DailyMixedWorkbench');
+    ok(r);
+    expect(r.find(/^end /)).toBe('end firstReady=2013-02-20 noIbm=7 actions=147 orders=80 ibm=172 macd=2.4806 signal=2.2920 ema=136.6904 emaSamples=1755');
+  }, 180_000);
+
+  test('regression channel workbench (LEAN RegressionChannelAlgorithm): a daily indicator on a minute subscription, a chart built up front, plots from onEndOfDay', async () => {
+    const r = await runStrategy('RegressionChannelWorkbench');
+    ok(r);
+    expect(r.find(/^end /)).toBe('end ready=true upper=148.50 lower=146.75 slope=2.0448 plots={"buy":1,"sell":1,"upper":10} orders=2 qty=-688 series=Buy:Scatter,LowerChannel:Line,Regression:Line,Sell:Scatter,UpperChannel:Line');
+  }, 180_000);
 });
