@@ -1018,4 +1018,23 @@ describe('strategies written by a user', () => {
     expect(r.find(/^events /)).toContain('Filled GOOG  151224C00742500 -1@0 Automatic Exercise. Underlying: 748.5400. Loss: -900 | Filled GOOG 100@742.5 Option Exercise');
     expect(r.find(/^end holdings=/)).toBe('end holdings=GOOG  151224C00742500:2,GOOG  151224C00750000:1,GOOG  151224C00755000:-3,GOOG  151224P00742500:1,GOOG  151224P00755000:-1,GOOG:100 orders=8 combos=6');
   }, 240_000);
+  test('corporate actions workbench: the AAPL 7:1 split and a dividend on daily bars in Raw and Adjusted modes, the slice objects and callbacks, history across the split', async () => {
+    const raw = await runStrategy('CorporateActionsWorkbench', { mode: 'raw' });
+    ok(raw);
+    expect(raw.find(/^mode /)).toBe('mode raw normalization=Raw sumOfDividends=0');
+    // the dividend lands as cash; the split warning comes the day before with the holdings untouched; on the split day 100 shares
+    // become 699 (the fraction of a share is paid in cash) and the average price divides by seven
+    expect(raw.find(/^events /)).toBe('events bought 2014-05-01 at 591.48 | onDividends 1 | dividend 2014-05-08 3.29 ref=592.33 cash=941039.00 | onSplits Warning | split 2014-06-06 Warning factor=0.1428572 ref=647.35 qty=100 avg=592.89 price=647.35 | onSplits SplitOccurred | split 2014-06-09 SplitOccurred factor=0.1428572 ref=645.57 qty=699 avg=84.70 price=92.224322604');
+    expect(raw.find(/^beforeSplit /)).toBe('beforeSplit qty=100 avg=592.89 value=64557 close=645.57');
+    expect(raw.find(/^history /)).toBe('history 06-05:647.35,06-06:645.57,06-09:93.70,06-10:94.25 raw 06-05:647.35,06-06:645.57,06-09:93.70,06-10:94.25');
+    expect(raw.find(/^end /)).toBe('end qty=699 avg=84.70 value=63805 price=91.28 cash=941131.20 profit=328');
+
+    const adjusted = await runStrategy('CorporateActionsWorkbench', { mode: 'adjusted' });
+    ok(adjusted);
+    expect(adjusted.find(/^mode /)).toBe('mode adjusted normalization=Adjusted sumOfDividends=0');
+    // adjusted bars: the split and the dividend are still announced in the slice, but holdings, cash and prices do not jump
+    expect(adjusted.find(/^events /)).toMatch(/^events bought 2014-05-01 at 18\.93\d+ \| onDividends 1 \| dividend 2014-05-08 3\.29 ref=592\.33 cash=998101\.38 \| onSplits Warning \| split 2014-06-06 Warning factor=0\.1428572 ref=647\.35 qty=100 avg=18\.98 price=20\.83\d+ \| onSplits SplitOccurred \| split 2014-06-09 SplitOccurred factor=0\.1428572 ref=645\.57 qty=100 avg=18\.98 price=20\.77\d+$/);
+    expect(adjusted.find(/^history /)).toBe('history 06-05:20.84,06-06:20.78,06-09:21.11,06-10:21.23 raw 06-05:647.35,06-06:645.57,06-09:93.70,06-10:94.25'); // the raw request ignores the subscription's mode
+    expect(adjusted.find(/^end /)).toMatch(/^end qty=100 avg=18\.98 value=2056 price=20\.56\d+ cash=998101\.38 profit=-1$/);
+  }, 240_000);
 });
