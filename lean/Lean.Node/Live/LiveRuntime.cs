@@ -52,6 +52,9 @@ namespace QuantConnect.Node.Live
             _steps = 0;
             _gate = null;
             NodeMessagingHandler.HasRuntimeError = false;
+            // the algorithm's "now" (the end of its warm-up, the date checks) follows the live clock: real time, or the manual
+            // clock of a replayed deployment
+            QuantConnect.Algorithm.QCAlgorithm.UtcNowProvider = () => LiveClock.UtcNow;
             _systemHandlers = new LeanEngineSystemHandlers(new NodeJobQueue(), new NodeApi(), new NodeMessagingHandler(), new NodeLeanManager());
             _systemHandlers.Initialize();
             _job = _systemHandlers.JobQueue.NextJob(out var assemblyPath);

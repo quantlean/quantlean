@@ -20,6 +20,7 @@ namespace QuantConnect.Node.Live
     {
         private LiveTimeProvider _frontierTimeProvider;
         private bool _newDataAvailable;
+        private bool _warmupIdle;
         private DateTime _lastPulse = DateTime.MinValue;
 
         public override ITimeProvider TimeProvider => LiveClock.Instance;
@@ -65,6 +66,15 @@ namespace QuantConnect.Node.Live
                         yield return null;
                         continue;
                     }
+                    // warm-up runs as fast as the warm-up enumerators deliver, but once they are exhausted and nothing new was
+                    // pushed, the frontier (which follows the subscriptions during warm-up) cannot move: hand control back to the
+                    // host instead of spinning, so that the data provider can push the data that ends the warm-up
+                    if (Algorithm.IsWarmingUp && _warmupIdle && !_newDataAvailable)
+                    {
+                        _warmupIdle = false;
+                        yield return null;
+                        continue;
+                    }
                     _lastPulse = pulse;
                     _newDataAvailable = false;
                 }
@@ -86,6 +96,8 @@ namespace QuantConnect.Node.Live
                 }
 
                 if (timeSlice == null || cancellationToken.IsCancellationRequested) break;
+
+                _warmupIdle = Algorithm.IsWarmingUp && !timeSlice.IsTimePulse && timeSlice.Data.Count == 0 && timeSlice.SecurityChanges == SecurityChanges.None;
 
                 if (ShouldEmitWarmupEndPulse(timeSlice))
                 {

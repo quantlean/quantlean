@@ -1,0 +1,114 @@
+/**
+ * User-style strategies (tests/strategies/fixtures) run twice: as a backtest and as a live paper deployment on the replay
+ * data provider (fixtures/modules/replay.data.ts pushes the minute bars of the data folder on a manual clock). Prices
+ * differ by design (a backtest adjusts them, a live feed is raw), so the comparison masks decimal numbers and checks the
+ * shape of every debug line, plus a few lines that must be identical. What this finds is live-loop bugs: a warm-up that
+ * never ends, events that fire at other times, hooks that do not run.
+ */
+import path from 'node:path';
+import fs from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { describe, test, expect } from 'vitest';
+import { runEngineJob } from '../../lib/engine/backtest.mjs';
+import { buildEngineConfig, LIVE_ENGINE_DEFAULTS } from '../../lib/engine/config.mjs';
+import { dataFolder, runsRoot } from '../regression/helpers.mjs';
+
+const fixtures = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures');
+const repoRoot = path.resolve(fixtures, '..', '..', '..');
+const NOISE = /^(Launching analysis|Algorithm Id:|Your log was|Algorithm starting warm up|Algorithm finished warming up|New Order Event:|Paper Brokerage account)/;
+const strip = (m) => String(m ?? '').replace(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} /, '');
+/** decimal numbers become #: prices and values differ between adjusted and raw data, counts and times do not */
+export const mask = (line) => line.replace(/-?\d+\.\d+/g, '#');
+
+export async function runBoth(name, { start, end, parameters = {} }) {
+  const run = async (mode) => {
+    const outputDir = path.join(runsRoot, 'live-parity', `${name}-${Object.values(parameters).join('-') || 'default'}-${mode}`);
+    fs.rmSync(outputDir, { recursive: true, force: true });
+    fs.mkdirSync(outputDir, { recursive: true });
+    const config = buildEngineConfig({
+      dataFolder, outputDir, cacheDir: path.join(repoRoot, 'cache'), algorithmTypeName: name, parameters,
+      overrides: mode === 'live' ? { ...LIVE_ENGINE_DEFAULTS, 'debug-mode': false } : { 'debug-mode': false },
+    });
+    const debug = [];
+    let runtimeError = null;
+    const result = await runEngineJob({
+      config, job: mode, timeoutMs: 8 * 60 * 1000,
+      algorithm: { entry: path.join(fixtures, `${name}.ts`), className: name, projectDir: fixtures },
+      live: mode === 'live' ? { dataProvider: 'replay' } : undefined,
+      onPacket: (type, p) => {
+        if (type === 'Debug' && p?.Message && !NOISE.test(strip(p.Message))) debug.push(strip(p.Message));
+        if (type === 'RuntimeError') runtimeError = p?.Message ?? 'runtime error';
+      },
+    });
+    return { result, debug, runtimeError, find: (re) => debug.find((l) => re.test(l)), all: (re) => debug.filter((l) => re.test(l)) };
+  };
+  // the replay provider reads its window from the environment of the engine worker (copied at creation)
+  const previous = { start: process.env.QC_REPLAY_START, end: process.env.QC_REPLAY_END };
+  process.env.QC_REPLAY_START = start;
+  process.env.QC_REPLAY_END = end;
+  try {
+    const backtest = await run('backtest');
+    const live = await run('live');
+    return { backtest, live };
+  } finally {
+    for (const [k, v] of [['QC_REPLAY_START', previous.start], ['QC_REPLAY_END', previous.end]]) { if (v === undefined) delete process.env[k]; else process.env[k] = v; }
+  }
+}
+
+const completed = (r, what) => {
+  expect(r.runtimeError, `${what}: ${r.runtimeError}`).toBeNull();
+  expect(r.result.status, what).toBe('Completed');
+};
+
+describe('user strategies in a live paper deployment against the backtest', () => {
+  test('warm-up ends in live: by time span, by bar count, by daily bars', async () => {
+    for (const mode of ['span', 'bars', 'daily']) {
+      const { backtest, live } = await runBoth('LiveWarmupWorkbench', { start: '2013-10-07T00:00:00Z', end: '2013-10-08T00:00:00Z', parameters: { mode } });
+      completed(backtest, `backtest ${mode}`);
+      completed(live, `live ${mode}`);
+      // the warm-up data comes from the data folder in both; the live run then sees the replayed bars (780 over two days)
+      expect(live.find(/^warmup finished at /), `live ${mode}`).toBeDefined();
+      expect(backtest.find(/^end warm=/), `backtest ${mode}`).toMatch(/^end warm=\d+ bars=780 first=2013-10-07T09:31:00\.000Z$/);
+      expect(live.find(/^end warm=/), `live ${mode}`).toMatch(/^end warm=\d+ bars=780 first=2013-10-07T09:31:00\.000Z$/);
+    }
+  }, 20 * 60 * 1000);
+
+  test('events workbench: identical output', async () => {
+    const { backtest, live } = await runBoth('EventsWorkbench', { start: '2013-10-07T00:00:00Z', end: '2013-10-07T00:00:00Z' });
+    completed(backtest, 'backtest'); completed(live, 'live');
+    expect(live.debug).toEqual(backtest.debug);
+  }, 10 * 60 * 1000);
+
+  test('schedule workbench: every event fires at the same manual clock times', async () => {
+    const { backtest, live } = await runBoth('ScheduleWorkbench', { start: '2013-10-07T00:00:00Z', end: '2013-10-11T00:00:00Z' });
+    completed(backtest, 'backtest'); completed(live, 'live');
+    // two lines differ by construction: the warm-up ends at the deployment's start (midnight New York) rather than at the
+    // start of the algorithm day in Chicago time, and the one event after the close (15:45 Chicago) fires at the next hourly
+    // pulse of the replayed clock (the provider moves the clock by the hour outside the session)
+    const comparable = (r) => r.debug.filter((l) => !/^(end warmupBars=|fired on 2013-10-09 15:45)/.test(l));
+    expect(comparable(live)).toEqual(comparable(backtest));
+    expect(comparable(live).length).toBe(10);
+    const end = (r) => r.find(/^end warmupBars=/).replace(/ warmupFinishedAt=\S+/, '').replace(/ firstTrain=immediate \S+/, '');
+    expect(end(live)).toBe('end warmupBars=390 bars=1950 removedAfter=removable 2013-10-07T08:35:00.000Z trained=7 offsetHours=5');
+    expect(end(live)).toBe(end(backtest));
+    expect(live.find(/^end warmupBars=/)).toContain('warmupFinishedAt=2013-10-06T23:00:00.000Z|2013-10-07T04:00:00.000Z');
+    expect(live.find(/^fired on 2013-10-09 15:45/)).toBe('fired on 2013-10-09 15:45: 1 first=2013-10-09T16:00:00.000Z|2013-10-09T21:00:00.000Z last=2013-10-09T16:00:00.000Z|2013-10-09T21:00:00.000Z');
+  }, 15 * 60 * 1000);
+
+  test('orders workbench: the same orders, statuses and events; cash and fees differ with the prices only', async () => {
+    const { backtest, live } = await runBoth('OrdersWorkbench', { start: '2013-10-07T00:00:00Z', end: '2013-10-11T00:00:00Z' });
+    completed(backtest, 'backtest'); completed(live, 'live');
+    expect(live.debug.length).toBe(backtest.debug.length);
+    const end = (r) => r.find(/^end orders=/).replace(/ cash=.*$/, '');
+    expect(end(live)).toBe('end orders=15 tickets=12 statuses=Canceled:5 Filled:7 events=38 invested=false');
+    expect(end(live)).toBe(end(backtest));
+  }, 15 * 60 * 1000);
+
+  test('custom indicator workbench: the same samples and update counts', async () => {
+    const { backtest, live } = await runBoth('CustomIndicatorWorkbench', { start: '2013-10-07T00:00:00Z', end: '2013-10-08T00:00:00Z' });
+    completed(backtest, 'backtest'); completed(live, 'live');
+    const counts = (r) => r.all(/^eod /).map((l) => l.replace(/[a-zA-Z]+=-?\d+\.\d+/g, '').replace(/\s+/g, ' ').trim());
+    expect(counts(live)).toEqual(counts(backtest));
+    expect(counts(live)[0]).toContain('samples=379 computed=379');
+  }, 15 * 60 * 1000);
+});
