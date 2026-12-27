@@ -132,6 +132,10 @@ describe('ClientLoader', () => {
     expect(pickAlgorithmClass({ A, x: 1 }, { QCAlgorithm: Q })).toBe(A);
     expect(pickAlgorithmClass({ A, B }, { QCAlgorithm: Q, className: 'B' })).toBe(B);
     expect(() => pickAlgorithmClass({ A, B }, { QCAlgorithm: Q })).toThrow(/algorithm-type-name/);
+    // CommonJS `module.exports = Strategy`: the module object is the class
+    expect(pickAlgorithmClass(A, { QCAlgorithm: Q })).toBe(A);
+    expect(pickAlgorithmClass(A, { QCAlgorithm: Q, className: 'A' })).toBe(A);
+    expect(() => pickAlgorithmClass(A, { QCAlgorithm: Q, className: 'B' })).toThrow(/does not export a class named 'B'/);
   });
 
   test('missing module error names the importer', () => {

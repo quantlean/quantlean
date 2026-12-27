@@ -532,3 +532,7 @@ Done on the back of the numbers: **binding metadata is read once per method.** `
 ## Addendum: round 19 (intraday custom data, a default export)
 
 `IntradayCustomDataWorkbench` (54 fixtures with `DefaultExportWorkbench`): minute rows of a user's own CSV from the object store through two `JsData` types, one setting only `time` (LEAN takes it as the end time, so the row arrives at that minute with the SPY bar) and one setting `endTime` a minute later (arrives then, also after the close), `defaultResolution` Minute, `supportedResolutions`, `isSparseData`; custom data is not filled forward by default (LEAN's `AddData` default). `DefaultExportWorkbench`: the strategy as the module's default export, as the loader documents. No bug in either.
+
+## Addendum: round 20 (plain JavaScript entry files)
+
+`EsModuleWorkbench.mjs` and `CommonJsWorkbench.cjs` (56 fixtures): the strategy in a plain ES module with a named export and in CommonJS. **Bug:** `module.exports = Strategy` was refused with "defines class ... but does not export it": `pickAlgorithmClass` looked at `exports.default` and the named exports, never at the module object itself. The loader now takes the module object when it is a class extending `QCAlgorithm` (and matches `algorithm-type-name` when one is set); the `.mjs` form worked. The strategies suite now picks a fixture's entry by extension (`.ts`, `.mjs`, `.cjs`).

@@ -22,7 +22,8 @@ export async function runStrategy(name, parameters = {}, overrides = {}) {
   const log = [];
   const result = await runBacktest({
     config,
-    algorithm: { entry: path.join(fixtures, `${name}.ts`) },
+    // the fixture is TypeScript unless it is one of the plain JavaScript entry forms (.mjs, .cjs)
+    algorithm: { entry: ['.ts', '.mjs', '.cjs'].map((e) => path.join(fixtures, name + e)).find((f) => fs.existsSync(f)) },
     onLog: (level, message) => log.push(`${level}: ${message}`),
     onPacket: (type, packet) => packets.push({ type, packet }),
   });
@@ -990,4 +991,12 @@ describe('strategies written by a user', () => {
     ok(r);
     expect(r.find(/^end bars=/)).toBe('end bars=7 class=DefaultExportWorkbench');
   }, 180_000);
+  test('plain JavaScript entry files: an ES module (.mjs) with a named export and a CommonJS module (.cjs) with module.exports = Strategy', async () => {
+    const es = await runStrategy('EsModuleWorkbench');
+    ok(es);
+    expect(es.find(/^end bars=/)).toBe('end bars=7 file=EsModuleWorkbench.mjs');
+    const cjs = await runStrategy('CommonJsWorkbench');
+    ok(cjs);
+    expect(cjs.find(/^end bars=/)).toBe('end bars=7 inspect=Symbol(SPY) module=object');
+  }, 240_000);
 });
