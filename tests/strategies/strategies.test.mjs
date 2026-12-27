@@ -1037,4 +1037,28 @@ describe('strategies written by a user', () => {
     expect(adjusted.find(/^history /)).toBe('history 06-05:20.84,06-06:20.78,06-09:21.11,06-10:21.23 raw 06-05:647.35,06-06:645.57,06-09:93.70,06-10:94.25'); // the raw request ignores the subscription's mode
     expect(adjusted.find(/^end /)).toMatch(/^end qty=100 avg=18\.98 value=2056 price=20\.56\d+ cash=998101\.38 profit=-1$/);
   }, 240_000);
+  test('time zone workbench: an algorithm in Tokyo, London and New York against New York data: time, utcTime, bar times, scheduled events, exchange hours', async () => {
+    const tokyo = await runStrategy('TimeZoneWorkbench', { zone: 'tokyo' });
+    ok(tokyo);
+    // the algorithm day 2013-10-08 in Tokyo starts at 11:00 New York on the 7th: the first bar is the 10:59 bar of the 7th
+    expect(tokyo.find(/^line init /)).toBe('line init time=10-08T00:00 utc=10-07T15:00 zone=Asia/Tokyo start=10-08T00:00 end=10-08T23:59');
+    expect(tokyo.find(/^line firstBar /)).toBe('line firstBar time=10-08T00:00 utc=10-07T15:00 barTime=10-07T10:59 barEnd=10-07T11:00 sliceTime=10-08T00:00 sliceUtc=10-07T15:00');
+    expect(tokyo.find(/^line exchange /)).toBe('line exchange open=true isOpenNow=true localTime=10-07T11:00 nextClose=10-07T16:00');
+    // at(10, 0) is Tokyo time; at(10, 0, NewYork) and the market-relative rules follow New York; end of day is the exchange's
+    expect(tokyo.find(/^fired /)).toBe('fired midnight 10-08T00:00 | endOfDay SPY 10-08T04:50 | close-1 10-08T04:59 | at10 10-08T10:00 | open+1 10-08T22:31 utc=10-08T13:31 | at10NY 10-08T23:00 utc=10-08T14:00 | midnight 10-09T00:00');
+    expect(tokyo.find(/^end /)).toBe('end time=10-09T00:00 utc=10-08T15:00');
+
+    const london = await runStrategy('TimeZoneWorkbench', { zone: 'london' });
+    ok(london);
+    expect(london.find(/^line init /)).toBe('line init time=10-08T00:00 utc=10-07T23:00 zone=Europe/London start=10-08T00:00 end=10-08T23:59'); // set by name
+    expect(london.find(/^line firstBar /)).toBe('line firstBar time=10-08T14:31 utc=10-08T13:31 barTime=10-08T09:30 barEnd=10-08T09:31 sliceTime=10-08T14:31 sliceUtc=10-08T13:31');
+    expect(london.find(/^fired /)).toBe('fired midnight 10-08T00:00 | at10 10-08T10:00 | open+1 10-08T14:31 utc=10-08T13:31 | at10NY 10-08T15:00 utc=10-08T14:00 | endOfDay SPY 10-08T20:50 | close-1 10-08T20:59');
+    expect(london.find(/^end /)).toBe('end time=10-08T21:00 utc=10-08T20:00');
+
+    const newYork = await runStrategy('TimeZoneWorkbench', { zone: 'newyork' });
+    ok(newYork);
+    expect(newYork.find(/^line init /)).toBe('line init time=10-08T00:00 utc=10-08T04:00 zone=America/New_York start=10-08T00:00 end=10-08T23:59');
+    expect(newYork.find(/^fired /)).toBe('fired midnight 10-08T00:00 | open+1 10-08T09:31 utc=10-08T13:31 | at10 10-08T10:00 | at10NY 10-08T10:00 utc=10-08T14:00 | endOfDay SPY 10-08T15:50 | close-1 10-08T15:59');
+    expect(newYork.find(/^end /)).toBe('end time=10-08T16:00 utc=10-08T20:00');
+  }, 300_000);
 });

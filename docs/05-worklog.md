@@ -544,3 +544,7 @@ Done on the back of the numbers: **binding metadata is read once per method.** `
 ## Addendum: round 22 (corporate actions)
 
 `CorporateActionsWorkbench` (58 fixtures): AAPL's 7:1 split of 2014-06-09 and the dividend of 2014-05-08 on daily bars, in Raw mode (the dividend as cash, the split warning the day before, 100 shares to 699 with the fraction paid in cash, the average price divided by seven) and in Adjusted mode (the events are announced, nothing jumps), `onSplits`/`onDividends`, the `Split`/`Dividend` objects of the slice, history across the split in the subscription's mode and with an explicit Raw mode. Everything as LEAN does it; one thing to know is that daily bars end at the close, so the "day before the split" is the bar whose time is that day at 16:00. No bug.
+
+## Addendum: round 23 (the algorithm time zone)
+
+`TimeZoneWorkbench` (59 fixtures): `setTimeZone(TimeZones.Tokyo)`, `setTimeZone('Europe/London')` and the default against SPY minute data. `time`, `utcTime`, `startDate`/`endDate`, the bar and slice times, `exchange.hours` from the security's local time, `at(10, 0)` in the algorithm's zone against `at(10, 0, TimeZones.NewYork)`, `afterMarketOpen`/`beforeMarketClose`, `midnight`, `onEndOfDay`. Every value is what LEAN gives (a Tokyo day of the 8th begins at 11:00 New York on the 7th, so the first bar of that day is the 10:59 bar of the 7th). No bug.
