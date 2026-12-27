@@ -206,6 +206,8 @@ The Node hook (`Module._extensions['.ts']` + retrying `_resolveFilename` over th
 
 **Addendum (strategies suite round 10).** A step also ends when the algorithm created `backtest-step-handles` managed handles since the last one (25000 by default). A coarse fundamental universe hands the strategy ~7000 `Fundamental` objects per daily slice, and a selector that reads two members of each creates ~20000 proxies a day: with a step every 2000 slices nothing would be released for 2000 trading days. `NodeBacktestSynchronizer` reads `ObjectRegistry.Count` after every slice (O(1)) and yields the parking `null` early.
 
+**Addendum (round 14).** A step also ends at the first slice of a new day (`NodeBacktestSynchronizer`): the host's event loop turns at least daily, so a timer or a promise a strategy leaves behind runs at a known moment (between the last slice of its day and the first of the next) instead of never in a short backtest.
+
 **Consequences.** Backtest memory is bounded by live proxies rather than by the number of slices; `RegressionAlgorithm` is removed from `known-failures.json`; `tests/bridge` checks that handles are released between steps and that retained proxies remain valid. The price is a switch into the event loop every 2000 slices (microseconds) and a `gc()` for every 5000 proxies.
 
 ## ADR-26. AOT of the hot assemblies is the default runtime; the interpreter stays for development

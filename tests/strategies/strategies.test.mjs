@@ -915,4 +915,25 @@ describe('strategies written by a user', () => {
     expect(r.find(/^sold /)).toBe('sold invested=false quantity=0 realized=63.71 lastTrade=65.71 profit=65.71 fees=2 saleVolume=29022 avg=0 totalProfit=65.71 totalFees=2 cash=100063.71');
     expect(r.find(/^end price=/)).toBe('end price=144.755785372 hasData=true marketOpen=false exchangeOpen=false localTime=2013-10-07T16:00:00.000Z lastData=2013-10-07T16:00:00.000Z equity=100063.71');
   }, 180_000);
+  test('modern syntax workbench: private fields and methods, static blocks, as-const enums, satisfies, override, WeakMap/WeakRef, structuredClone and JSON of proxies', async () => {
+    const r = await runStrategy('ModernSyntaxWorkbench');
+    ok(r);
+    expect(r.find(/^setup /)).toBe('setup ready=true side=long step=1 describe=base SPY / built#1 weights=0.5/0.25 first=SPY rest=0');
+    expect(r.find(/^cache /)).toBe('cache weakMap=cached weakRef=true optional=true nullish=none'); // a proxy is a stable object: WeakMap and WeakRef work
+    // structuredClone of a proxy gives a hollow object (no own keys to copy), JSON.stringify the managed JSON
+    expect(r.find(/^clone /)).toBe('clone structured=ok:object json=ok:{"value":"SPY","id":"SPY R735QTJ8XC9X","permtick":"SPY"} spread=ok:0 entries=ok:0 proto=Equity');
+    expect(r.find(/^groupBy=/)).toBe('groupBy=Equity:2 at=SPY generic=SPY');
+    expect(r.find(/^end side=/)).toBe('end side=short step=2 invested=true instances=1 tag=built#1');
+  }, 180_000);
+
+  test('async misuse workbench: timers, promises and async methods left behind run between steps, at the earliest at the next day', async () => {
+    const r = await runStrategy('AsyncMisuseWorkbench');
+    ok(r);
+    // scheduled at 10:00 of the 7th; the step ends with the day, so the callbacks run with the clock at the last slice of the
+    // 7th (16:00); the order they place outside the step is accepted, becomes a market-on-open and fills the next morning
+    expect(r.find(/^end scheduledAt=/)).toBe('end scheduledAt=2013-10-07T10:00:00.000Z timer=timer time=2013-10-07T16:00:00.000Z utc=2013-10-07T20:00:00.000Z price=true order=status=Submitted id=1 promise=promise time=2013-10-07T16:00:00.000Z async=async time=2013-10-07T16:00:00.000Z log=ok:ok invested=true orders=1');
+    expect(r.all(/^order 1 /)).toEqual(['order 1 Submitted at 2013-10-07T16:00:00.000Z tag=from a timer', 'order 1 Filled at 2013-10-08T09:31:00.000Z tag=from a timer']);
+    expect(r.find(/^debug from a timer/)).toBe('debug from a timer at 2013-10-07T16:00:00.000Z');
+    expect(r.lines).toContain('log from an async method');
+  }, 180_000);
 });
