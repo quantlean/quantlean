@@ -1088,4 +1088,13 @@ describe('strategies written by a user', () => {
     expect(r.all(/^line removed /)).toEqual(['line removed 0 count=2 expected=2', 'line removed 1 count=1 expected=1', 'line removed 2 count=0 expected=0']);
     expect(r.find(/^end typed=/)).toBe('end typed={"trade":780,"quote":780,"tradeKeys":780,"allData":1560,"byString":780}');
   }, 180_000);
+  test('universe ids workbench: a selection function answering with security identifier strings, tickers, a mix, or Symbols; the empty selection at the start date', async () => {
+    for (const mode of ['ids', 'tickers', 'mixed', 'symbols']) {
+      const r = await runStrategy('UniverseIdsWorkbench', { mode });
+      ok(r);
+      expect(r.find(/^line empty /), mode).toBe('line empty 2014-03-24'); // the coarse rows of a date arrive at the next midnight
+      expect(r.find(/^line first /), mode).toBe('line first 2014-03-25 SPY=SPY R735QTJ8XC9X,IWM=IWM RV0PWMLXVHPH,QQQ=QQQ RIWIV7K5Z9LX');
+      expect(r.find(/^end /), mode).toBe(`end mode=${mode} selections=2 added=IWM:IWM RV0PWMLXVHPH,QQQ:QQQ RIWIV7K5Z9LX,SPY:SPY R735QTJ8XC9X`);
+    }
+  }, 300_000);
 });
