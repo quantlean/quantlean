@@ -591,3 +591,7 @@ A gap rather than a bug: the project `tsconfig.json` that `create-project` write
 ## Addendum: round 31 (generated data for other asset classes)
 
 `tests/cli/data.test.mjs` gains an end-to-end case for `quantlean data generate` beyond daily equities: minute crypto on Binance (trades and quotes, three days, two pairs) and minute forex on Oanda (quotes), then a backtest that subscribes both and buys the pair. Two things a user meets, both LEAN's rules rather than bugs: the generator takes only tickers the symbol properties database knows (`BTCUSDT`, not an invented pair; the error names the market), and a Binance cash account funded with `setCash(100000)` in USD cannot buy a USDT-quoted pair, so the order is refused and the strategy must `setCash('USDT', ...)`.
+
+## Addendum: round 32 (a ticker change)
+
+`ShareClassSplitWorkbench` (69 fixtures): Google's share class split of 2014-04-02 on daily data. `addEquity('GOOG')` at a 2014-03-25 start resolves through the map file named `goog.csv`, so the identifier is `GOOCV VP83T1ZUHROL` (the first ticker of that file) while `symbol.value` stays the permanent ticker `GOOG`; `addEquity('GOOCV')` is the same security. The `SymbolChangedEvent`s (GOOG to GOOCV on 03-27, GOOCV to GOOG on 04-03) reach `onSymbolChangedEvents` and `slice.symbolChangedEvents`, their `symbol` equals the dictionary key the strategy holds, the position of ten shares is carried across, `history` bars carry the ticker of their day. All LEAN behaviour (the same in C#); no bug.

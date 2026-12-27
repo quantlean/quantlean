@@ -1142,4 +1142,18 @@ describe('strategies written by a user', () => {
       expect(Number(r.field(end, 'barsPerSecond')), `${mode}: ${end}`).toBeGreaterThan(1500); // about 7000 here; a floor against a regression, not a benchmark
     }
   }, 600_000);
+  test('share class split workbench: the Google share class split of April 2014 on daily data, the ticker against the identifier, the events, a position carried across', async () => {
+    const r = await runStrategy('ShareClassSplitWorkbench');
+    ok(r);
+    // addEquity('GOOG') resolves by the map file named goog.csv, whose identifier is the first ticker in it (GOOCV); 'GOOCV' is the same security
+    expect(r.find(/^init /)).toBe('init goog value=GOOG sid=GOOCV VP83T1ZUHROL sidTicker=GOOCV | goocv value=GOOG sid=GOOCV VP83T1ZUHROL sidTicker=GOOCV');
+    expect(r.all(/^(hook|slice) /)).toEqual([
+      'hook GOOG->GOOCV',
+      'slice 2014-03-27 GOOG -> GOOCV symbol=GOOCV sameKey=true securityTicker=GOOG holdings=0',
+      'hook GOOCV->GOOG',
+      'slice 2014-04-03 GOOCV -> GOOG symbol=GOOG sameKey=true securityTicker=GOOG holdings=10',
+    ]);
+    expect(r.find(/^end /)).toBe('end googValue=GOOG googSecurityTicker=GOOG byNew=false byOld=true bars={"goog":11,"goocv":11} qty=10');
+    expect(r.find(/^history /)).toBe('history 11 GOOCV:2014-03-27:556.60700977 .. GOOG:2014-04-10:539.49322165'); // the bars carry the ticker of their day
+  }, 180_000);
 });
