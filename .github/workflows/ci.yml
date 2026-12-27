@@ -165,69 +165,70 @@ jobs:
 
   # The CLI, the engine host and the live loop on the other operating systems users install the package on: the fast suites
   # and a smoke of both regression corpora. Every step runs in bash (Git Bash on Windows) so the commands are the same.
-  test-os:
-    name: ${{ matrix.os }} (${{ matrix.suite.name }})
-    needs: build
-    if: ${{ !inputs.probe }}
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 120
-    strategy:
-      fail-fast: false
-      max-parallel: 3   # six macOS jobs at once: GitHub starts some without a runner and cancels them after 15 minutes
-      matrix:
-        os: [windows-latest, macos-latest]
-        suite:
-          - { name: cli, command: 'npx vitest run tests/cli' }
-          - { name: bridge, command: 'npx vitest run tests/bridge tests/typings tests/optimizer tests/strategies' }
-          - { name: live, command: 'npx vitest run tests/live' }
-          - { name: dist, command: 'npx vitest run tests/dist' }
-          - { name: examples, command: 'npx vitest run tests/examples', network: '1' }
-          - { name: regression-smoke, command: 'npx vitest run tests/regression/csharp.test.mjs tests/regression/typescript.test.mjs', regression: 'BasicTemplateAlgorithm,BasicTemplateFrameworkAlgorithm,BasicTemplateOptionsAlgorithm,BasicTemplateFuturesAlgorithm,BasicTemplateCryptoAlgorithm,BasicTemplateForexAlgorithm,BasicTemplateIndexAlgorithm,CustomDataRegressionAlgorithm' }
-    defaults:
-      run:
-        shell: bash
-    steps:
-      # the patches and LEAN's data files are LF; a Windows git converts text files unless told not to
-      - run: git config --global core.autocrlf false
-
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-
-      - run: npm ci
-
-      - name: Restore the LEAN sources (the data folder of the tests)
-        id: upstream
-        uses: actions/cache@v4
-        with:
-          path: lean/upstream
-          key: lean-upstream-${{ runner.os }}-${{ hashFiles('lean/patches/UPSTREAM', 'lean/patches/*.patch') }}
-
-      - name: Clone LEAN and apply the patches
-        if: steps.upstream.outputs.cache-hit != 'true'
-        run: node scripts/apply-patches.mjs
-
-      - uses: actions/download-artifact@v4
-        with:
-          name: runtime
-          path: runtime
-
-      - name: ${{ matrix.suite.name }}
-        run: ${{ matrix.suite.command }}
-        env:
-          CI: 'true'
-          QC_EXAMPLES_NETWORK: ${{ matrix.suite.network }}
-          QC_REGRESSION: ${{ matrix.suite.regression }}
-
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: test-results-${{ matrix.os }}-${{ matrix.suite.name }}
-          path: tests/.runs/junit.xml
-          if-no-files-found: ignore
+  # DISABLED: the macOS and Windows runners of this plan are often not provisioned: GitHub starts the job, runs no step and cancels it after 15 minutes. The matrix is kept here to re-enable by uncommenting.
+  #   test-os:
+  #     name: ${{ matrix.os }} (${{ matrix.suite.name }})
+  #     needs: build
+  #     if: ${{ !inputs.probe }}
+  #     runs-on: ${{ matrix.os }}
+  #     timeout-minutes: 120
+  #     strategy:
+  #       fail-fast: false
+  #       max-parallel: 3   # six macOS jobs at once: GitHub starts some without a runner and cancels them after 15 minutes
+  #       matrix:
+  #         os: [windows-latest, macos-latest]
+  #         suite:
+  #           - { name: cli, command: 'npx vitest run tests/cli' }
+  #           - { name: bridge, command: 'npx vitest run tests/bridge tests/typings tests/optimizer tests/strategies' }
+  #           - { name: live, command: 'npx vitest run tests/live' }
+  #           - { name: dist, command: 'npx vitest run tests/dist' }
+  #           - { name: examples, command: 'npx vitest run tests/examples', network: '1' }
+  #           - { name: regression-smoke, command: 'npx vitest run tests/regression/csharp.test.mjs tests/regression/typescript.test.mjs', regression: 'BasicTemplateAlgorithm,BasicTemplateFrameworkAlgorithm,BasicTemplateOptionsAlgorithm,BasicTemplateFuturesAlgorithm,BasicTemplateCryptoAlgorithm,BasicTemplateForexAlgorithm,BasicTemplateIndexAlgorithm,CustomDataRegressionAlgorithm' }
+  #     defaults:
+  #       run:
+  #         shell: bash
+  #     steps:
+  #       # the patches and LEAN's data files are LF; a Windows git converts text files unless told not to
+  #       - run: git config --global core.autocrlf false
+  #
+  #       - uses: actions/checkout@v4
+  #
+  #       - uses: actions/setup-node@v4
+  #         with:
+  #           node-version: 22
+  #           cache: npm
+  #
+  #       - run: npm ci
+  #
+  #       - name: Restore the LEAN sources (the data folder of the tests)
+  #         id: upstream
+  #         uses: actions/cache@v4
+  #         with:
+  #           path: lean/upstream
+  #           key: lean-upstream-${{ runner.os }}-${{ hashFiles('lean/patches/UPSTREAM', 'lean/patches/*.patch') }}
+  #
+  #       - name: Clone LEAN and apply the patches
+  #         if: steps.upstream.outputs.cache-hit != 'true'
+  #         run: node scripts/apply-patches.mjs
+  #
+  #       - uses: actions/download-artifact@v4
+  #         with:
+  #           name: runtime
+  #           path: runtime
+  #
+  #       - name: ${{ matrix.suite.name }}
+  #         run: ${{ matrix.suite.command }}
+  #         env:
+  #           CI: 'true'
+  #           QC_EXAMPLES_NETWORK: ${{ matrix.suite.network }}
+  #           QC_REGRESSION: ${{ matrix.suite.regression }}
+  #
+  #       - uses: actions/upload-artifact@v4
+  #         if: always()
+  #         with:
+  #           name: test-results-${{ matrix.os }}-${{ matrix.suite.name }}
+  #           path: tests/.runs/junit.xml
+  #           if-no-files-found: ignore
 
   # Diagnostics on demand (workflow_dispatch with probe=true): one engine run on Windows with every file system call traced.
   nunit:
@@ -280,49 +281,51 @@ jobs:
             tests/.runs/nunit/fixtures/*.xml
           retention-days: 7
 
-  probe:
-    name: Windows file system probe
-    needs: build
-    if: ${{ inputs.probe }}
-    runs-on: windows-latest
-    timeout-minutes: 30
-    defaults:
-      run:
-        shell: bash
-    steps:
-      - run: git config --global core.autocrlf false
+  # DISABLED with the OS matrix: a Windows runner job, kept to re-enable by uncommenting.
+  #   probe:
+  #     name: Windows file system probe
+  #     needs: build
+  #     if: ${{ inputs.probe }}
+  #     runs-on: windows-latest
+  #     timeout-minutes: 30
+  #     defaults:
+  #       run:
+  #         shell: bash
+  #     steps:
+  #       - run: git config --global core.autocrlf false
+  #
+  #       - uses: actions/checkout@v4
+  #
+  #       - uses: actions/setup-node@v4
+  #         with:
+  #           node-version: 22
+  #           cache: npm
+  #
+  #       - run: npm ci
+  #
+  #       - name: Restore the LEAN sources (the data folder of the tests)
+  #         id: upstream
+  #         uses: actions/cache@v4
+  #         with:
+  #           path: lean/upstream
+  #           key: lean-upstream-${{ runner.os }}-${{ hashFiles('lean/patches/UPSTREAM', 'lean/patches/*.patch') }}
+  #
+  #       - name: Clone LEAN and apply the patches
+  #         if: steps.upstream.outputs.cache-hit != 'true'
+  #         run: node scripts/apply-patches.mjs
+  #
+  #       - uses: actions/download-artifact@v4
+  #         with:
+  #           name: runtime
+  #           path: runtime
+  #
+  #       - name: Node file system behaviour with translated paths
+  #         run: node scripts/windows-fs-probe.mjs 2>&1 | tail -n 400
 
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-
-      - run: npm ci
-
-      - name: Restore the LEAN sources (the data folder of the tests)
-        id: upstream
-        uses: actions/cache@v4
-        with:
-          path: lean/upstream
-          key: lean-upstream-${{ runner.os }}-${{ hashFiles('lean/patches/UPSTREAM', 'lean/patches/*.patch') }}
-
-      - name: Clone LEAN and apply the patches
-        if: steps.upstream.outputs.cache-hit != 'true'
-        run: node scripts/apply-patches.mjs
-
-      - uses: actions/download-artifact@v4
-        with:
-          name: runtime
-          path: runtime
-
-      - name: Node file system behaviour with translated paths
-        run: node scripts/windows-fs-probe.mjs 2>&1 | tail -n 400
 
   publish:
     name: Publish to npm (version tags)
-    needs: [build, test, test-os, nunit]
+    needs: [build, test, nunit]   # test-os is disabled above
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     timeout-minutes: 15

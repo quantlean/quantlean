@@ -1,0 +1,16 @@
+{
+  "name": "quantlean-example-backtest-cached-sentiment-api",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A paid REST API (news sentiment z-scores, one request per date) behind a disk cache in the object store: each date is requested once, backtests re-read the cache, and paper trading keeps appending with the same custom data class",
+  "type": "module",
+  "scripts": {
+    "setup": "quantlean init --language typescript",
+    "api": "node scripts/mock-api.mjs",
+    "backtest": "quantlean backtest .",
+    "paper": "quantlean live deploy . --brokerage \"Paper Trading\" --data-provider-live replay"
+  },
+  "dependencies": {
+    "quantlean": "file:../.."
+  }
+}
