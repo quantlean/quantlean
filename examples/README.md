@@ -49,6 +49,7 @@ npx quantlean backtest .
 | [backtest-report/](backtest-report/) | the HTML report | `report` (all options) |
 | [backtest-research/](backtest-research/) | QuantBook scripts and the REPL | `research --script --file` |
 | [backtest-custom-data/](backtest-custom-data/) | a custom data type (`JsData`) from a CSV | `backtest` |
+| [backtest-cached-sentiment-api/](backtest-cached-sentiment-api/) | a paid REST API (one request per date) behind an object-store cache as a custom data type; the same class in paper trading appends the day's row when the API publishes it | `backtest`, `live deploy --data-provider-live replay`, `live stop` |
 | [paper-replay/](paper-replay/) | paper trading on replayed bars, every live command | `live deploy` (all options), `live submit-order/update-order/cancel-order/add-security/command/liquidate/stop`, `logs --live`, `report --live-results`, `data download` |
 | [paper-yahoo-finance/](paper-yahoo-finance/) | an HTTP data adapter for Yahoo Finance: polling for paper trading, history for downloads | `data download --data-provider-historical`, `live deploy --data-provider-live` |
 | [paper-binance-vision/](paper-binance-vision/) | an HTTP data adapter for Binance Vision archives and polled klines | `data download`, `live deploy` |

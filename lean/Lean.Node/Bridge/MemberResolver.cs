@@ -401,11 +401,29 @@ namespace QuantConnect.Node.Bridge
         }
 
         /// <summary>Subscribes a JS function to an event</summary>
+        /// <summary>the delegates subscribed from JS, per target, by "event#functionId": what RemoveEventHandler unsubscribes</summary>
+        private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<object, Dictionary<string, Delegate>> Subscriptions = new();
+        private static readonly Dictionary<string, Delegate> StaticSubscriptions = new();
+
         public static void AddEventHandler(object target, Type type, string jsName, int functionId, bool isStatic)
         {
             var group = Resolve(type, jsName, isStatic);
             if (group.Event == null) throw new MissingMemberException(type.FullName, jsName);
-            group.Event.AddEventHandler(target, JsFunction.CreateDelegate(new Marshal.JsFunctionRef(functionId), group.Event.EventHandlerType));
+            var handler = JsFunction.CreateDelegate(new Marshal.JsFunctionRef(functionId), group.Event.EventHandlerType);
+            var subscriptions = isStatic || target == null ? StaticSubscriptions : Subscriptions.GetOrCreateValue(target);
+            subscriptions[$"{jsName}#{functionId}"] = handler;
+            group.Event.AddEventHandler(target, handler);
+        }
+
+        /// <summary>Unsubscribes the handler a JS function was subscribed with (`indicator.updated.remove(fn)`); no-op when it was not</summary>
+        public static bool RemoveEventHandler(object target, Type type, string jsName, int functionId, bool isStatic)
+        {
+            var group = Resolve(type, jsName, isStatic);
+            if (group.Event == null) throw new MissingMemberException(type.FullName, jsName);
+            var subscriptions = isStatic || target == null ? StaticSubscriptions : (Subscriptions.TryGetValue(target, out var known) ? known : null);
+            if (subscriptions == null || !subscriptions.Remove($"{jsName}#{functionId}", out var handler)) return false;
+            group.Event.RemoveEventHandler(target, handler);
+            return true;
         }
 
         /// <summary>Creates an instance picking the best constructor for the arguments</summary>
@@ -732,7 +750,10 @@ namespace QuantConnect.Node.Bridge
         {
             var signature = string.Join(", ", args.Select(Describe));
             var available = string.Join("\n  ", overloads.Select(m => $"{m.Name}({string.Join(", ", m.GetParameters().Select(p => p.ParameterType.Name + " " + p.Name))})"));
-            return $"No overload of {type.Name}.{name} accepts ({signature}). Available:\n  {available}";
+            // NaN or Infinity never converts to a decimal or an integer: say which argument it is, the signature alone reads as a plain Double
+            var nonFinite = args.Select((a, i) => a is double d && !double.IsFinite(d) ? $"argument {i + 1} is {(double.IsNaN(d) ? "NaN" : d > 0 ? "Infinity" : "-Infinity")}" : null).Where(x => x != null).ToList();
+            var hint = nonFinite.Count > 0 ? $" ({string.Join(", ", nonFinite)}: not a decimal or an integer)" : "";
+            return $"No overload of {type.Name}.{name} accepts ({signature}){hint}. Available:\n  {available}";
         }
 
         private sealed class MethodSignatureComparer : IEqualityComparer<MethodInfo>

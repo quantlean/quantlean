@@ -362,4 +362,186 @@ describe('strategies written by a user', () => {
     expect(end).toContain('tickers=2013-06-27:NWSA:NWSA 2013-06-28:NWSA:NWSA 2013-07-01:NWSA:FOXA 2013-07-02:NWSA:FOXA ');
     expect(end).toMatch(/byOld=true byNew=true qty=100 symbolNow=NWSA securityNow=NWSA orders=1$/);
   }, 180_000);
+
+  test('option strategies workbench: OptionStrategies factories as combo orders, legs and tickets, position groups, closing, optionChain()', async () => {
+    const r = await runStrategy('OptionStrategiesWorkbench');
+    ok(r);
+    expect(r.find(/^strategies /)).toBe('strategies underlying=752.33 atm=752.5 above=755 expiry=2015-12-24 straddle=Straddle legs=2 spread=Bull Call Spread legs=2 legRights=Call@752.5x1,Call@755x-1');
+    // one ticket per leg, the legs of a strategy share a group
+    expect(r.find(/^tickets /)).toBe('tickets straddle=2 ids=1,2 groupId=1 spread=2');
+    // two groups of two legs each, both under the option strategy margin model; the holdings add up leg by leg
+    expect(r.find(/^groups=/)).toBe('groups=2 descriptions=2leg:OptionStrategyPositionGroupBuyingPowerModel 2leg:OptionStrategyPositionGroupBuyingPowerModel positions=4 marginUsed=0 optionHoldings=GOOG  151224C00752500=3 GOOG  151224C00755000=-1 GOOG  151224P00752500=2');
+    expect(r.find(/^closing tickets/)).toBe('closing tickets=2');
+    // the helper returns the whole chain, the slice the filtered one
+    expect(r.find(/^optionChain helper/)).toBe('optionChain helper contracts=118 sliceContracts=16');
+    expect(r.find(/^end fills=/)).toMatch(/^end fills=6 optionHoldings=GOOG  151224C00752500=1 GOOG  151224C00755000=-1 groups=1 orders=6 equity=\d+$/);
+  }, 180_000);
+
+  test('consolidators workbench: tick count, Renko, classic Renko, volume Renko, range, a chain, an indicator with a selector, calendar, removal', async () => {
+    const r = await runStrategy('ConsolidatorsWorkbench');
+    ok(r);
+    expect(r.find(/^consolidators for/)).toBe('consolidators for IBM=4 for SPY=6');
+    const counts = Object.fromEntries(r.all(/^count /).map((l) => { const m = /^count (\S+)=(\d+) last=(.*)$/.exec(l); return [m[1], { count: Number(m[2]), last: m[3] }]; }));
+    // 390 minutes of IBM: 78 five-minute bars, 25 fifteen-minute bars made of them (the last one cut), 37 ten-minute bars before the removal
+    expect(counts['5m'].count).toBe(78);
+    expect(counts['15m']).toEqual({ count: 25, last: '2013-10-07T15:45:00.000Z period=15' });
+    expect(counts.removable).toEqual({ count: 37, last: '2013-10-07T15:40:00.000Z' });
+    expect(r.find(/^end highSma=/)).toMatch(/^end highSma=1\d\d\.\d\d samples=7 removed=2013-10-07 after 37$/);
+    // the tick-based ones: 483 bars of 500 trade ticks, twelve 30-minute quote bars, bricks and ranges
+    expect(counts.tick500.count).toBe(483);
+    expect(counts.tick500.last).toMatch(/^2013-10-07T15:59:5\d\.\d{3}Z o=\d+(\.\d+)? c=\d+(\.\d+)? v=\d+$/);
+    expect(counts.quote30m.count).toBe(12);
+    expect(counts.quote30m.last).toMatch(/^2013-10-07T15:30:00\.000Z bid=1\d\d\.\d+ ask=1\d\d\.\d+$/);
+    expect(counts.renko.count).toBeGreaterThan(3);
+    expect(counts.renko.last).toMatch(/ o=\d+(\.\d+)? c=\d+(\.\d+)? dir=[12]$/);
+    expect(counts.classicRenko.count).toBeGreaterThan(1);
+    expect(counts.volumeRenko.count).toBeGreaterThan(20);
+    expect(counts.volumeRenko.last).toMatch(/ v=2000000$/);
+    expect(counts.range.count).toBeGreaterThan(20);
+    expect(counts.weekly).toBeUndefined(); // the week does not end inside the backtest
+  }, 300_000);
+
+  test('history workbench: periods, spans and windows, slices of several symbols, quote and tick types, extended hours, last known prices', async () => {
+    const r = await runStrategy('HistoryWorkbench');
+    ok(r);
+    const init = r.find(/^init periods=/);
+    // ten bars end at the previous close; a span ending at midnight holds nothing (the market was closed); a window is by clock
+    expect(init).toContain('init periods=10 first=2013-10-07T15:51:00.000Z last=2013-10-07T16:00:00.000Z span=0 window=10 windowFirst=2013-10-07T09:32:00.000Z daily=3 dailyFirst=2013-10-03 dailyDefault=780 slices=5 sliceKeys=IBM+SPY quotes=5 ');
+    expect(init).toMatch(/ quoteBid=1\d\d\.\d+ ticks=\d{3,} tickTypes=Quote\+Trade typed=3 typedKeys=2 regular=5 extended=95 lastKnown=2 lastKnownTypes=QuoteBar\+TradeBar lastPrice=TradeBar:1\d\d\.\d+$/);
+    expect(r.find(/^ondata /)).toBe('ondata now=2013-10-08T10:00:00.000Z recentLast=2013-10-08T10:00:00.000Z recentFirst=2013-10-08T09:58:00.000Z dailyBoth=2 dailyKeys=IBM+SPY|IBM+SPY dataPoints>0=true');
+  }, 180_000);
+
+  test('warm-up workbench: by bar count, automatic indicator warm-up, the boundary, history and orders during the warm-up', async () => {
+    const r = await runStrategy('WarmupWorkbench');
+    ok(r);
+    expect(r.find(/^init autoRsi/)).toBe('init autoRsi.isReady=true samples=15 smaSpy.isReady=true warmupPeriod=Minute');
+    const end = r.find(/^end warmupBars=/);
+    // 120 minute bars before the start, the boundary at midnight, the first live bar at 09:31
+    expect(end).toContain('end warmupBars=121 firstWarmup=2013-10-07T14:00:00.000Z lastWarmup=2013-10-07T16:00:00.000Z finishedAt=2013-10-08T00:00:00.000Z firstBar=2013-10-08T09:31:00.000Z bars=780 ');
+    expect(end).toContain('readyAtStart=sma=true(101) ema=true(51) rsi=true(16) orderDuringWarmup=Invalid history=2 orders=1 invested=true');
+    expect(r.errors.some((e) => /not allowed in Initialize or during warm up: OrderRequest\.Submit/.test(e))).toBe(true);
+    // an indicator warmed from history at creation refuses the older warm-up replay (forward only): LEAN logs it
+    expect(r.log.some((l) => /forward only indicator: RSI\(14,Wilders,SPY_min\)/.test(l))).toBe(true);
+  }, 180_000);
+
+  test('index options workbench: the SPX index, the SPXW weekly chain, a 0DTE put, European style and cash settlement at expiry', async () => {
+    const r = await runStrategy('IndexOptionsWorkbench');
+    ok(r);
+    expect(r.find(/^index /)).toBe('index SPX type=Index tradable=false option=?SPXW canonical=true type=IndexOption underlying=SPX');
+    const contract = r.find(/^contract /);
+    expect(contract).toMatch(/^contract SPXW  210104P03800000 right=Put strike=3800 expiry=2021-01-04 underlying=3766\.63 style=European settlement=Cash multiplier=100 bid\/ask=\d+(\.\d+)?\/\d+(\.\d+)? iv=0\.\d{4} delta=-0\.\d{4} chain=6 expiries=2021-01-04,2021-01-06,2021-01-08$/);
+    // bought at the ask, settled in cash the next day at the index close: (3800 - 3700.65) * 100 - 3590 = 6345
+    expect(r.find(/^end events=/)).toBe('end events=Market:SPXW  210104P03800000:1@35.9: | OptionExercise:SPXW  210104P03800000:-1@0:Automatic Exercise. Underlying: 3700.65. Profit: +6345.00 holding=0 indexHolding=0 cashDelta=6345.00 spxPrice=3700.65 orders=2');
+  }, 180_000);
+
+  test('crypto futures workbench: coin- and stable-margined perpetuals on Binance, funding data, the margin model, fees in the settlement currency', async () => {
+    const r = await runStrategy('CryptoFuturesWorkbench');
+    ok(r);
+    expect(r.find(/^btc quote=/)).toBe('btc quote=USD base=BTC multiplier=100 lot=1 margin=BinanceCryptoFutureMarginModel leverage=25 interestModel=BinanceFutureMarginInterestRateModel | ada quote=USDT base=ADA multiplier=1 lot=1 | cashbook=USD:1000000,BTC:0.5,USDT:20000,ADA:0');
+    expect(r.find(/^prices btc=/)).toMatch(/^prices btc=17\d{3}(\.\d+)? ada=0\.3\d+ btcCash=0\.5 usdtCash=20000$/);
+    expect(r.find(/^holdings btc/)).toMatch(/^holdings btc qty=100 avg=17\d{3}(\.\d+)? unrealized=-?\d+\.\d{4} \| ada qty=-1000 avg=0\.3\d+ unrealized=-?\d+\.\d{4} marginUsed=\d+\.\d\d$/);
+    const end = r.find(/^end interest=/);
+    // funding rates arrived for both, the BTC fees are paid in BTC and the ADA fees in USDT, everything is flat at the end
+    expect(r.field(end, 'interest')).toBe('ADAUSDT=1,BTCUSD=3');
+    expect(end).toMatch(/fills=BTCUSD:100@17\d{3}(\.\d+)?:0\.000\d+BTC ADAUSDT:-1000@0\.3\d+:0\.\d+USDT ADAUSDT:1000@0\.3\d+:0\.\d+USDT BTCUSD:-100@17\d{3}(\.\d+)?:0\.000\d+BTC /);
+    expect(end).toMatch(/cashbook=USD:1000000\.0000,BTC:0\.5\d{3},USDT:\d+\.\d{4},ADA:0\.0000,BUSD:0\.0000 invested=false orders=4 fees=\d+\.\d\d$/);
+    expect(r.all(/interest cache mismatch/)).toEqual([]);
+  }, 180_000);
+
+  test('future options workbench: a gold future contract and an option on it by explicit symbols, the chain the data folder lists', async () => {
+    const r = await runStrategy('FutureOptionsWorkbench');
+    ok(r);
+    expect(r.find(/^future /)).toBe('future GC28J20 expiry=2020-04-28 multiplier=100 chain=Put@1545/2020-02-25,Call@1600/2020-02-25,Put@1540/2020-03-26,Call@1650/2020-03-26');
+    expect(r.find(/^option /)).toBe('option OG    200225C01600000 right=Call strike=1600 expiry=2020-02-25 underlying=GC28J20 style=American settlement=PhysicalDelivery multiplier=100 type=FutureOption');
+    // the option quotes arrive but the sample folder has no April gold trades at that hour: the engine holds the option
+    // data back (no underlying price), so the contract has no price and the order is refused; LEAN logs why
+    expect(r.find(/^first quote/)).toMatch(/^first quote 2020-01-06T15:01:00\.000Z bid=0\.1 ask=20\.4 price=0 underlyingPrice=0$/);
+    expect(r.errors.some((e) => /OG    200225C01600000: The security does not have an accurate price/.test(e))).toBe(true);
+    expect(r.log.some((l) => /Option underlying GetLastData returned null/.test(l))).toBe(true);
+    expect(r.find(/^end quotes=/)).toBe('end quotes=120 holding=0 avg=0 value=0 securities=2 orders=0');
+  }, 180_000);
+
+  test('inheritance workbench: a base strategy under the strategy, models subclassed twice, a protected hook returning a Map, super through a JS middle class', async () => {
+    const r = await runStrategy('InheritanceWorkbench');
+    ok(r);
+    const end = r.find(/^end notes=/);
+    // the loader picked the leaf (BaseStrategy is exported too); base and leaf each ran their part of initialize and the end hook
+    expect(end).toContain('end notes=configure ran, alpha=MomentumAlpha(30) isMomentum=true isAlphaModel=true pcmIsEqualWeighting=true | configured by InheritanceWorkbench | base end bars=1170 ');
+    // every insight passed through both JS levels; the protected hook ran for every rebalance and its Map became the weights (half of equal)
+    expect(r.field(end, 'updates')).toBe('1170');
+    expect(r.field(end, 'decorated')).toBe(r.field(end, 'insights'));
+    expect(Number(r.field(end, 'insights'))).toBeGreaterThan(20);
+    expect(Number(r.field(end, 'hookCalls'))).toBeGreaterThan(20);
+    expect(Number(r.field(end, 'targetsSeen'))).toBeGreaterThan(Number(r.field(end, 'hookCalls')));
+    expect(r.field(end, 'weights')).toBe('IBM=0.25,SPY=0.25');
+    expect(Number(r.field(end, 'orders'))).toBeGreaterThan(10);
+  }, 180_000);
+
+  test('duck models workbench: plain classes as volatility, risk-free rate, settlement, shortable and margin interest models', async () => {
+    const r = await runStrategy('DuckModelsWorkbench');
+    ok(r);
+    expect(r.find(/^installed/)).toBe('installed vol=RollingVolatility settlement=NextDaySettlement shortable=LimitedShortable interest=CountingMarginInterest rate=0.0425 volAtStart=0');
+    // the engine reads the JS property back, the same object the strategy holds; the shortable limit refuses the big short (-31)
+    expect(r.find(/^day2 /)).toMatch(/^day2 volatility=0\.\d{4} securityVol=true updates=840 settled=\d+\.\d\d unsettled=0\.00 shortableQty=50$/);
+    expect(r.find(/^end volUpdates=/)).toMatch(/^end volUpdates=2340 rateCalls=\d+ applied=2 scans>0=true shortableAsks=\d+ interestCalls=\d+ refused=Invalid:-31 cash=\d+\.\d\d orders=3 invested=false$/);
+  }, 180_000);
+
+  test('marshalling workbench: numbers at the edges, bigint, Sets, null against undefined, Symbol identity, unicode, read-only writes', async () => {
+    const r = await runStrategy('MarshallingWorkbench');
+    ok(r);
+    const checks = Object.fromEntries(r.all(/^check /).map((l) => { const m = /^check ([\w>]+)=(.*)$/.exec(l); return [m[1], m[2]]; }));
+    expect(checks).toMatchObject({
+      cash: '1000000000000', bigintCash: '500000', symbolIdentity: 'true', mapBySymbol: 'yes', symbolString: 'SPY', symbolEqualsString: 'true',
+      timeSpanHours: '36', timeSpanAdd: '90', dateMin: 'true', startDate: '2013-10-07T00:00:00.000Z', unicodeTag: 'logged',
+      nullOptional: 'object', undefinedOptional: 'object', setToIterable: '2', arrayToParams: '2', groupArray: '1',
+      hugeQuantity: 'ok:Invalid', negativeZero: 'ok:0', decimalRoundTrip: '0.3', longVolume: 'number', enumByName: 'Daily',
+      barVolumeType: 'number', 'barVolume>0': 'true', slicePropertyAccess: 'true', sliceKeysCount: '2', kvpIteration: 'IBM:number,SPY:number',
+      liquidateArray: '0', tagUnicode: 'ünïcödé 🚀', readonlyWrite: '0.9/0.25',
+    });
+    expect(checks.nanToDecimal).toMatch(/^error:No overload of QCAlgorithm\.LimitOrder accepts \(Symbol, Double, Double\) \(argument 3 is NaN: not a decimal or an integer\)/);
+    expect(checks.infinityToDecimal).toMatch(/\(argument 3 is Infinity: not a decimal or an integer\)/);
+    expect(checks.nestedArrays).toMatch(/^error:Cannot pass a mixed array/);
+    expect(Number(checks.priceDecimals)).toBeGreaterThan(2);
+    expect(r.lines).toContain('ünïcödé 🚀 ∑ 日本');
+  }, 180_000);
+
+  test('events workbench: several handlers, removing one, sender and data arguments, consolidator, indicator and insight events', async () => {
+    const r = await runStrategy('EventsWorkbench');
+    ok(r);
+    // the first handler stops at noon when it is removed (150 of the 390 updates), the second sees them all; the consolidator
+    // handler got the consolidator as sender 13 times, the indicator handler a dated point 150 times
+    expect(r.find(/^end first=/)).toBe('end first=150 removedAfter=150 second=390 senderOk=163 consolidated=13 insightsEvents=1 samples=390');
+  }, 180_000);
+
+  test('proxy protocol workbench: a managed proxy as a JavaScript value', async () => {
+    const r = await runStrategy('ProxyProtocolWorkbench');
+    ok(r);
+    const checks = Object.fromEntries(r.all(/^check /).map((l) => { const m = /^check (\w+)=(.*)$/.exec(l); return [m[1], m[2]]; }));
+    expect(checks).toMatchObject({
+      string: 'SPY', template: 'SPY', json: 'ok:{"value":"SPY","id":"SPY R735QTJ8XC9X","permtick":"SPY"}', jsonSecurity: 'ok:{}', typeof: 'object',
+      instanceofEquity: 'true', instanceofSecurity: 'true', instanceofQCSymbol: 'true', notInstanceofOption: 'false',
+      // one managed object, one proxy: identity holds for the same object, not for an equal one created again
+      sameProxy: 'true', equalsOther: 'true', tripleEqualsCreated: 'false',
+      // members resolve lazily: `in` and Object.keys do not see them, a wrong name is undefined, [] is not the indexer
+      inOperator: 'false', inUnknown: 'false', unknownMember: 'undefined', keys: 'ok:0', isArrayList: 'false', indexBracket: 'undefined', getByString: 'SPY',
+      hasSecurity: 'true', spreadDictionary: '1', valuesArray: '1', constructorName: 'Equity', symbolProps: 'SPY/usa/Equity/1998-01-02',
+      dateIsDate: 'true', timeSpanType: 'TimeSpan', enumValue: '2:number', staticConst: 'usa:string', nullReturn: 'false',
+      sliceInstance: 'true', barsType: 'TradeBars', sameBarTwice: 'true',
+    });
+    expect(checks.barString).toMatch(/^SPY: O: \d+\.\d+ H: \d+\.\d+ L: \d+\.\d+ C: \d+\.\d+ V: \d+$/);
+    expect(checks.barJson).toMatch(/^ok:\{"Volume":\d+,"Open":\d+\.\d+,"High":/);
+    expect(checks.orderEventString).toMatch(/^1: OrderId: 1 \(BrokerId: 1\) Filled Market order for 1 unit/);
+  }, 180_000);
+
+  test('universe models workbench: the dollar volume selector, a scheduled selection lambda and a manual model side by side', async () => {
+    const r = await runStrategy('UniverseModelsWorkbench');
+    ok(r);
+    expect(r.find(/^universes=/)).toBe('universes=1 types=FundamentalUniverseFactory'); // the selection models add theirs after initialize
+    const end = r.find(/^end scheduled=/);
+    // the scheduled lambda ran every day; the three sources add and remove together; the manual SPY stays
+    expect(r.field(end, 'scheduled')).toBe('2014-03-25,2014-03-26,2014-03-27,2014-03-28');
+    expect(end).toContain('changes=2014-03-25:+AIG,IWM,QQQ,SPY:- 2014-03-26:+AAPL,BAC:-AIG,QQQ 2014-03-27:+AIG,FB:-AAPL,BAC 2014-03-28:+BAC:-AIG ');
+    expect(end).toContain('active=2014-03-25:AIG,IWM,QQQ,SPY 2014-03-26:AAPL,BAC,IWM,SPY 2014-03-27:AIG,FB,IWM,SPY 2014-03-28:BAC,FB,IWM,SPY ');
+    expect(r.field(end, 'securities')).toBe('BAC,FB,IWM,SPY');
+  }, 180_000);
 });

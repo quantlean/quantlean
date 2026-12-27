@@ -1,0 +1,5 @@
+{
+  "algorithm-language": "TypeScript",
+  "parameters": {},
+  "description": "A paid REST API (news sentiment z-scores, one request per date) behind a disk cache in the object store: each date is requested once, backtests re-read the cache, and paper trading keeps appending with the same custom data class"
+}
