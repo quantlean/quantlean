@@ -49,7 +49,8 @@ export class DataAccessWorkbench extends QCAlgorithm {
     this.checks.push(`get(symbol) type=${spy.constructor.name} dataType=${MarketDataType[spy.dataType]} period=${spy.period.totalMinutes} endTime=${spy.endTime.toISOString()} time=${spy.time.toISOString()} isFillForward=${spy.isFillForward} value=${spy.value === spy.close}`);
     const missing = QCSymbol.create('MSFT', SecurityType.Equity, Market.USA);
     this.checks.push(`containsKey=${data.containsKey(this.spy)}/${data.containsKey(missing)} bars.containsKey=${data.bars.containsKey(missing)} tryGet=${this.tryGet(data, this.spy)}/${this.tryGet(data, missing)}`);
-    this.checks.push(`missing get=${this.attempt(() => data.get(missing))} missing bars.get=${this.attempt(() => data.bars.get(missing))}`);
+    // get(key) is dict.get: null for a missing key, or the default given as the second argument; LEAN's getValue is TryGetValue and answers null too
+    this.checks.push(`missing get=${this.attempt(() => data.get(missing))} missing bars.get=${this.attempt(() => data.bars.get(missing))} default=${this.attempt(() => (data.bars.get as unknown as (s: QCSymbol, d: string) => unknown)(missing, 'none'))} securities=${this.attempt(() => this.securities.get(missing))} getValue=${this.attempt(() => data.bars.getValue(missing))}`);
     this.checks.push(`values=${[...data.values].map((v) => v.constructor.name).sort().join(',')} allData=${data.allData.toArray().length}`);
     this.checks.push(`events splits=${data.splits.count} dividends=${data.dividends.count} delistings=${data.delistings.count} symbolChanged=${data.symbolChangedEvents.count} marginInterest=${data.marginInterestRates.count}`);
     const quote = data.quoteBars.get(this.spy);

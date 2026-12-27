@@ -607,7 +607,7 @@ describe('strategies written by a user', () => {
     expect(checks).toContain('check bars=SPY quoteBars=SPY ticks=0');
     expect(checks).toContain('check get(symbol) type=TradeBar dataType=TradeBar period=1 endTime=2013-10-07T10:00:00.000Z time=2013-10-07T09:59:00.000Z isFillForward=false value=true');
     expect(checks).toContain('check containsKey=true/false bars.containsKey=false tryGet=true:TradeBar/false:none');
-    expect(checks.find((c) => c.startsWith('check missing get='))).toMatch(/^check missing get=error:'MSFT 2T' wasn't found in the Slice object.* missing bars\.get=error:'MSFT 2T' wasn't found in the TradeBars object/);
+    expect(checks).toContain('check missing get=ok:null missing bars.get=ok:null default=ok:none securities=ok:null getValue=ok:null'); // get() of a missing key is null (dict.get), get(key, default) the default
     expect(checks).toContain('check values=TradeBar allData=2'); // values: one per symbol (the trade bar); allData: trade and quote bar
     expect(checks).toContain('check events splits=0 dividends=0 delistings=0 symbolChanged=0 marginInterest=0');
     expect(checks.find((c) => c.startsWith('check quote '))).toMatch(/^check quote bid=145\.0065\d+ ask=145\.0151\d+ close=145\.0108\d+ spread=0\.0086 lastBidSize=6361 lastAskSize=1157$/);
@@ -1108,18 +1108,19 @@ describe('strategies written by a user', () => {
     ok(r);
     expect(r.find(/^end /)).toBe('end ready=true upper=148.50 lower=146.75 slope=2.0448 plots={"buy":1,"sell":1,"upper":10} orders=2 qty=-688 series=Buy:Scatter,LowerChannel:Line,Regression:Line,Sell:Scatter,UpperChannel:Line');
   }, 180_000);
-  test('hook styles workbench: an arrow-function field, a hook put on the instance in the constructor, hooks inherited from two base classes; console output next to this.log/error', async () => {
+  test('hook styles workbench: an arrow-function field, a hook on the instance, hooks inherited from two base classes, the C# and Python spellings of a hook; console output next to this.log/error', async () => {
     const r = await runStrategy('HookStylesWorkbench');
     ok(r);
     expect(r.all(/^note /)).toEqual([
-      'note endOfDay(grandparent) SPY 2013-10-04', // the warm-up day
+      'note OnSecuritiesChanged(pascal) added=1',
+      'note on_end_of_day(grandparent) SPY 2013-10-04', // the warm-up day
       'note warmupFinished(instance)',
       'note orderEvent(parent) Submitted', // a market order fills inside marketOrder() in a backtest, before onData goes on
       'note orderEvent(parent) Filled',
       'note onData(arrow) ordered at 10:00',
-      'note endOfDay(grandparent) SPY 2013-10-07',
+      'note on_end_of_day(grandparent) SPY 2013-10-07',
     ]);
-    expect(r.find(/^end /)).toBe('end notes=6 orders=1');
+    expect(r.find(/^end /)).toBe('end notes=7 orders=1');
     expect(r.lines.some((l) => l === 'this.log from initialize')).toBe(true); // the log file, without the time stamp
     expect(r.errors.some((l) => /this\.error from initialize/.test(l))).toBe(true);
   }, 180_000);

@@ -1,9 +1,10 @@
 // The ways a user writes the hooks: a method, an arrow-function class field (to bind `this`), a hook defined on a base
-// class two levels up, a hook added to the instance in the constructor; and console output
-// from a strategy (console.log/warn/error) next to this.log/debug/error.
+// class two levels up, a hook added to the instance in the constructor, the C# spelling (OnSecuritiesChanged) and the
+// Python spelling (on_end_of_day); and console output from a strategy (console.log/warn/error) next to this.log/debug/error.
 abstract class Grandparent extends QCAlgorithm {
   protected notes: string[] = [];
-  onEndOfDay(symbol: QCSymbol): void { this.notes.push(`endOfDay(grandparent) ${symbol.value} ${this.time.toISOString().slice(0, 10)}`); }
+  // the Python spelling of onEndOfDay(symbol); the declared parameter count still picks the overload
+  on_end_of_day(symbol: QCSymbol): void { this.notes.push(`on_end_of_day(grandparent) ${symbol.value} ${this.time.toISOString().slice(0, 10)}`); }
 }
 
 abstract class Parent extends Grandparent {
@@ -17,6 +18,8 @@ export class HookStylesWorkbench extends Parent {
     super();
     // a hook put on the instance in the constructor
     (this as unknown as Record<string, unknown>).onWarmupFinished = () => { this.notes.push('warmupFinished(instance)'); };
+    // the C# spelling of a hook
+    (this as unknown as Record<string, unknown>).OnSecuritiesChanged = (changes: SecurityChanges) => { this.notes.push(`OnSecuritiesChanged(pascal) added=${changes.addedSecurities.count}`); };
   }
 
   // an arrow-function field, not a prototype method

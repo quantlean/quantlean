@@ -312,9 +312,19 @@ namespace QuantConnect.Node.Bridge
             {
                 if (jsName == "get")
                 {
-                    if (TryBind(group.Indexers.Select(i => i.GetGetMethod()).Where(m => m != null), args, out var getter, out var getterArgs))
+                    // get(key) is Python's dict.get and JS Map.get: a missing key gives the default (undefined, or the second
+                    // argument) instead of the indexer's KeyNotFoundException; getValue(key) and tryGetValue keep LEAN's behaviour
+                    var keyArgs = args.Length == 2 ? new[] { args[0] } : args;
+                    if (TryBind(group.Indexers.Select(i => i.GetGetMethod()).Where(m => m != null), keyArgs, out var getter, out var getterArgs))
                     {
-                        return Call(getter, target, getterArgs);
+                        try
+                        {
+                            return Call(getter, target, getterArgs);
+                        }
+                        catch (KeyNotFoundException)
+                        {
+                            return args.Length == 2 ? args[1] : null;
+                        }
                     }
                 }
                 else if (jsName == "set")

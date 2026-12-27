@@ -15,7 +15,7 @@ export class YahooPaper extends QCAlgorithm {
 
   onData(data: Slice): void {
     for (const symbol of this.symbols) {
-      if (!data.bars.containsKey(symbol)) continue; // .get() of a missing key throws, like the C# indexer
+      if (!data.bars.containsKey(symbol)) continue; // .get() of a missing key would give null, like dict.get
       const bar = data.bars.get(symbol);
       this.bars++;
       if (this.liveMode || this.bars % 10 === 0) this.debug(`${bar.endTime.toISOString()} ${symbol.value} O=${bar.open} H=${bar.high} L=${bar.low} C=${bar.close} V=${bar.volume}`);
