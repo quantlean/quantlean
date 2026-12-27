@@ -111,4 +111,51 @@ describe('user strategies in a live paper deployment against the backtest', () =
     expect(counts(live)).toEqual(counts(backtest));
     expect(counts(live)[0]).toContain('samples=379 computed=379');
   }, 15 * 60 * 1000);
+  test('warm-up, history, inheritance, storage and charting workbenches: identical output', async () => {
+    const cases = [
+      ['WarmupWorkbench', '2013-10-08T00:00:00Z', '2013-10-09T00:00:00Z'],
+      ['HistoryWorkbench', '2013-10-08T00:00:00Z', '2013-10-09T00:00:00Z'],
+      ['InheritanceWorkbench', '2013-10-07T00:00:00Z', '2013-10-09T00:00:00Z'],
+      ['StorageWorkbench', '2013-10-07T00:00:00Z', '2013-10-11T00:00:00Z'],
+      ['ChartingWorkbench', '2013-10-07T00:00:00Z', '2013-10-08T00:00:00Z'],
+    ];
+    for (const [name, start, end] of cases) {
+      const { backtest, live } = await runBoth(name, { start, end });
+      completed(backtest, `backtest ${name}`); completed(live, `live ${name}`);
+      expect(live.debug, name).toEqual(backtest.debug);
+      expect(live.debug.length, name).toBeGreaterThan(1);
+    }
+  }, 30 * 60 * 1000);
+
+  test('order edges and proxy protocol workbenches: the same shape, prices aside', async () => {
+    let { backtest, live } = await runBoth('OrderEdgesWorkbench', { start: '2013-10-07T00:00:00Z', end: '2013-10-08T00:00:00Z' });
+    completed(backtest, 'backtest'); completed(live, 'live');
+    // the backtest warns about the map/factor files of a symbol the strategy orders without subscribing; live has no such pass
+    const comparable = backtest.debug.filter((l) => !/^(Due to numerical precision|The starting dates for the following symbols)/.test(l));
+    expect(live.debug.map(mask)).toEqual(comparable.map(mask));
+    ({ backtest, live } = await runBoth('ProxyProtocolWorkbench', { start: '2013-10-07T00:00:00Z', end: '2013-10-07T00:00:00Z' }));
+    completed(backtest, 'backtest'); completed(live, 'live');
+    // a backtest adjusts the volume with the price (Adjusted mode); the two bar lines are compared by shape only
+    const bar = (l) => /^check bar(String|Json)=/.test(l);
+    expect(live.debug.filter((l) => !bar(l)).map(mask)).toEqual(backtest.debug.filter((l) => !bar(l)).map(mask));
+    expect(live.debug.length).toBe(35);
+    expect(live.find(/^check barString=/)).toMatch(/^check barString=SPY: O: \d+\.\d+ H: \d+\.\d+ L: \d+\.\d+ C: \d+\.\d+ V: \d+$/);
+  }, 20 * 60 * 1000);
+
+  test('duck models and portfolio workbenches: what live changes by construction', async () => {
+    // LEAN's live transaction handler warns about an order over the shortable quantity and lets the brokerage decide; a
+    // backtest refuses it (ExceedsShortableQuantity, -31)
+    let { backtest, live } = await runBoth('DuckModelsWorkbench', { start: '2013-10-07T00:00:00Z', end: '2013-10-09T00:00:00Z' });
+    completed(backtest, 'backtest'); completed(live, 'live');
+    expect(backtest.find(/^end volUpdates=/)).toContain(' refused=Invalid:-31 ');
+    expect(live.find(/^end volUpdates=/)).toContain(' refused=Filled:0 ');
+    expect(live.find(/^Warning: Order exceeds shortable quantity/)).toBe('Warning: Order exceeds shortable quantity 50 for Symbol SPY requested -200)');
+    expect(live.find(/^end volUpdates=/)).toMatch(/^end volUpdates=2340 rateCalls=1 /); // the model calls that follow the data agree
+    // the margin call model is Null in live (LEAN), so the fee model is not asked at every step for margin call orders
+    ({ backtest, live } = await runBoth('PortfolioWorkbench', { start: '2013-10-07T00:00:00Z', end: '2013-10-11T00:00:00Z' }));
+    completed(backtest, 'backtest'); completed(live, 'live');
+    expect(backtest.find(/^leverage /)).toBe('leverage spy=4 ibm=2 bac=1 marginCallModel=DefaultMarginCallModel');
+    expect(live.find(/^leverage /)).toBe('leverage spy=4 ibm=2 bac=1 marginCallModel=NullMarginCallModel');
+    expect(live.find(/^day5 /)).toMatch(/^day5 invested=false cash=\d+ tpv=\d+ closedTrades=\d+ orders=8 filled=7$/);
+  }, 20 * 60 * 1000);
 });
