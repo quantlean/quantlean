@@ -945,4 +945,15 @@ describe('strategies written by a user', () => {
     expect(r.summary.liveHandles).toBeLessThan(1_000);
     console.log(`long run: ${((Date.now() - started) / 1000).toFixed(1)} s, ${r.summary.createdProxies} proxies created, ${r.summary.liveHandles} live at the end`);
   }, 600_000);
+  test('bridge bench workbench: microseconds per crossing, a baseline with loose upper bounds', async () => {
+    const r = await runStrategy('BridgeBenchWorkbench');
+    ok(r);
+    const bench = Object.fromEntries(r.all(/^bench /).map((l) => { const m = /^bench (.+?) (\d+\.\d+) us\/op/.exec(l); return [m[1], Number(m[2])]; }));
+    expect(Object.keys(bench)).toHaveLength(17);
+    for (const [name, us] of Object.entries(bench)) console.log(`bench ${us.toFixed(2).padStart(7)} us  ${name}`);
+    // the development machine: property reads 3-5 us, calls without arguments 6-8 us, calls with a Symbol or string argument
+    // 13-20 us, a static factory 30 us; a CI runner is slower, so the bounds are an order of magnitude above a regression
+    for (const [name, us] of Object.entries(bench)) expect(us, name).toBeLessThan(name.startsWith('static call') ? 600 : 300);
+    expect(bench['method call, one handle (symbol.equals)']).toBeLessThan(20); // answered in JavaScript, no crossing
+  }, 300_000);
 });
