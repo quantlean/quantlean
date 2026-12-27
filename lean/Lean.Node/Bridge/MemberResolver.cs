@@ -401,11 +401,29 @@ namespace QuantConnect.Node.Bridge
         }
 
         /// <summary>Subscribes a JS function to an event</summary>
+        /// <summary>the delegates subscribed from JS, per target, by "event#functionId": what RemoveEventHandler unsubscribes</summary>
+        private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<object, Dictionary<string, Delegate>> Subscriptions = new();
+        private static readonly Dictionary<string, Delegate> StaticSubscriptions = new();
+
         public static void AddEventHandler(object target, Type type, string jsName, int functionId, bool isStatic)
         {
             var group = Resolve(type, jsName, isStatic);
             if (group.Event == null) throw new MissingMemberException(type.FullName, jsName);
-            group.Event.AddEventHandler(target, JsFunction.CreateDelegate(new Marshal.JsFunctionRef(functionId), group.Event.EventHandlerType));
+            var handler = JsFunction.CreateDelegate(new Marshal.JsFunctionRef(functionId), group.Event.EventHandlerType);
+            var subscriptions = isStatic || target == null ? StaticSubscriptions : Subscriptions.GetOrCreateValue(target);
+            subscriptions[$"{jsName}#{functionId}"] = handler;
+            group.Event.AddEventHandler(target, handler);
+        }
+
+        /// <summary>Unsubscribes the handler a JS function was subscribed with (`indicator.updated.remove(fn)`); no-op when it was not</summary>
+        public static bool RemoveEventHandler(object target, Type type, string jsName, int functionId, bool isStatic)
+        {
+            var group = Resolve(type, jsName, isStatic);
+            if (group.Event == null) throw new MissingMemberException(type.FullName, jsName);
+            var subscriptions = isStatic || target == null ? StaticSubscriptions : (Subscriptions.TryGetValue(target, out var known) ? known : null);
+            if (subscriptions == null || !subscriptions.Remove($"{jsName}#{functionId}", out var handler)) return false;
+            group.Event.RemoveEventHandler(target, handler);
+            return true;
         }
 
         /// <summary>Creates an instance picking the best constructor for the arguments</summary>

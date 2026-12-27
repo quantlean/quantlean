@@ -504,4 +504,44 @@ describe('strategies written by a user', () => {
     expect(Number(checks.priceDecimals)).toBeGreaterThan(2);
     expect(r.lines).toContain('ünïcödé 🚀 ∑ 日本');
   }, 180_000);
+
+  test('events workbench: several handlers, removing one, sender and data arguments, consolidator, indicator and insight events', async () => {
+    const r = await runStrategy('EventsWorkbench');
+    ok(r);
+    // the first handler stops at noon when it is removed (150 of the 390 updates), the second sees them all; the consolidator
+    // handler got the consolidator as sender 13 times, the indicator handler a dated point 150 times
+    expect(r.find(/^end first=/)).toBe('end first=150 removedAfter=150 second=390 senderOk=163 consolidated=13 insightsEvents=1 samples=390');
+  }, 180_000);
+
+  test('proxy protocol workbench: a managed proxy as a JavaScript value', async () => {
+    const r = await runStrategy('ProxyProtocolWorkbench');
+    ok(r);
+    const checks = Object.fromEntries(r.all(/^check /).map((l) => { const m = /^check (\w+)=(.*)$/.exec(l); return [m[1], m[2]]; }));
+    expect(checks).toMatchObject({
+      string: 'SPY', template: 'SPY', json: 'ok:{"value":"SPY","id":"SPY R735QTJ8XC9X","permtick":"SPY"}', jsonSecurity: 'ok:{}', typeof: 'object',
+      instanceofEquity: 'true', instanceofSecurity: 'true', instanceofQCSymbol: 'true', notInstanceofOption: 'false',
+      // one managed object, one proxy: identity holds for the same object, not for an equal one created again
+      sameProxy: 'true', equalsOther: 'true', tripleEqualsCreated: 'false',
+      // members resolve lazily: `in` and Object.keys do not see them, a wrong name is undefined, [] is not the indexer
+      inOperator: 'false', inUnknown: 'false', unknownMember: 'undefined', keys: 'ok:0', isArrayList: 'false', indexBracket: 'undefined', getByString: 'SPY',
+      hasSecurity: 'true', spreadDictionary: '1', valuesArray: '1', constructorName: 'Equity', symbolProps: 'SPY/usa/Equity/1998-01-02',
+      dateIsDate: 'true', timeSpanType: 'TimeSpan', enumValue: '2:number', staticConst: 'usa:string', nullReturn: 'false',
+      sliceInstance: 'true', barsType: 'TradeBars', sameBarTwice: 'true',
+    });
+    expect(checks.barString).toMatch(/^SPY: O: \d+\.\d+ H: \d+\.\d+ L: \d+\.\d+ C: \d+\.\d+ V: \d+$/);
+    expect(checks.barJson).toMatch(/^ok:\{"Volume":\d+,"Open":\d+\.\d+,"High":/);
+    expect(checks.orderEventString).toMatch(/^1: OrderId: 1 \(BrokerId: 1\) Filled Market order for 1 unit/);
+  }, 180_000);
+
+  test('universe models workbench: the dollar volume selector, a scheduled selection lambda and a manual model side by side', async () => {
+    const r = await runStrategy('UniverseModelsWorkbench');
+    ok(r);
+    expect(r.find(/^universes=/)).toBe('universes=1 types=FundamentalUniverseFactory'); // the selection models add theirs after initialize
+    const end = r.find(/^end scheduled=/);
+    // the scheduled lambda ran every day; the three sources add and remove together; the manual SPY stays
+    expect(r.field(end, 'scheduled')).toBe('2014-03-25,2014-03-26,2014-03-27,2014-03-28');
+    expect(end).toContain('changes=2014-03-25:+AIG,IWM,QQQ,SPY:- 2014-03-26:+AAPL,BAC:-AIG,QQQ 2014-03-27:+AIG,FB:-AAPL,BAC 2014-03-28:+BAC:-AIG ');
+    expect(end).toContain('active=2014-03-25:AIG,IWM,QQQ,SPY 2014-03-26:AAPL,BAC,IWM,SPY 2014-03-27:AIG,FB,IWM,SPY 2014-03-28:BAC,FB,IWM,SPY ');
+    expect(r.field(end, 'securities')).toBe('BAC,FB,IWM,SPY');
+  }, 180_000);
 });

@@ -433,3 +433,8 @@ No new engine bugs. Recorded: an index option's settlement is `exerciseSettlemen
 3. **Found and fixed (loader):** a file exporting a base strategy (`export abstract class BaseStrategy extends QCAlgorithm`) and the strategy built on it was refused as "several QCAlgorithm classes"; the leaf is the strategy.
 4. **Found and fixed (bridge):** `NaN` or `Infinity` for a decimal parameter produced a bare "no overload accepts (Symbol, Double, Double)"; the message names the non-finite argument.
 5. **Pinned:** JS over JS over managed models with `super` at each level, a protected hook (`determineTargetPercent`) returning a `Map`, duck-typed classes for five interfaces including one with a property (`IVolatilityModel.volatility`), bigint and trillion-size cash, Symbol identity as a Map key, unicode tags, `null` and `undefined` for optional arguments.
+
+## Addendum: strategies written by a user, sixth round (events, the proxy protocol, universe models)
+
+1. **Found and fixed (bridge):** a managed event could be subscribed from TypeScript but never unsubscribed (`add`/`subscribe` only). `remove(fn)` and `unsubscribe(fn)` take the same function off again: the resolver keeps the delegate it created per target and function.
+2. **Pinned:** how a proxy behaves as a JavaScript value (String, JSON, instanceof, identity, `in`, Object.keys, [] indexing), LEAN's `universe.dollarVolume.top(n)`, a `ScheduledUniverseSelectionModel` with a lambda and a `ManualUniverseSelectionModel` with its own settings side by side (the models' universes appear after initialize: `universeManager.count` is 1 there).

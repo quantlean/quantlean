@@ -100,10 +100,12 @@ const PRELUDE = `
       readonly key: K;
       readonly value: V;
     }
-    /** A managed event: obj.someEvent.add(handler) */
+    /** A managed event: obj.someEvent.add(handler); remove(handler) takes the same function off again */
     interface ManagedEvent<F extends (...args: any[]) => any> {
       add(handler: F): void;
       subscribe(handler: F): void;
+      remove(handler: F): boolean;
+      unsubscribe(handler: F): boolean;
     }
     /** NodaTime.DateTimeZone (TimeZones.NewYork, …) */
     interface DateTimeZone {

@@ -122,6 +122,14 @@ namespace QuantConnect.Node.Bridge
             MemberResolver.AddEventHandler(target, target.GetType(), member, functionId, false);
         }
 
+        /// <summary>Unsubscribes the handler subscribed with the same JS function (see MemberResolver.RemoveEventHandler)</summary>
+        [JSExport]
+        public static bool RemoveEventHandler(int handle, string member, int functionId)
+        {
+            var target = ObjectRegistry.Get(handle);
+            return MemberResolver.RemoveEventHandler(target, target.GetType(), member, functionId, false);
+        }
+
         /// <summary>Kind of the member on the object's runtime type (see <see cref="MemberResolver.Kind"/>)</summary>
         [JSExport]
         public static string MemberKind(int typeId, string member, bool isStatic)
