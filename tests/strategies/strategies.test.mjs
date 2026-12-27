@@ -362,4 +362,65 @@ describe('strategies written by a user', () => {
     expect(end).toContain('tickers=2013-06-27:NWSA:NWSA 2013-06-28:NWSA:NWSA 2013-07-01:NWSA:FOXA 2013-07-02:NWSA:FOXA ');
     expect(end).toMatch(/byOld=true byNew=true qty=100 symbolNow=NWSA securityNow=NWSA orders=1$/);
   }, 180_000);
+
+  test('option strategies workbench: OptionStrategies factories as combo orders, legs and tickets, position groups, closing, optionChain()', async () => {
+    const r = await runStrategy('OptionStrategiesWorkbench');
+    ok(r);
+    expect(r.find(/^strategies /)).toBe('strategies underlying=752.33 atm=752.5 above=755 expiry=2015-12-24 straddle=Straddle legs=2 spread=Bull Call Spread legs=2 legRights=Call@752.5x1,Call@755x-1');
+    // one ticket per leg, the legs of a strategy share a group
+    expect(r.find(/^tickets /)).toBe('tickets straddle=2 ids=1,2 groupId=1 spread=2');
+    // two groups of two legs each, both under the option strategy margin model; the holdings add up leg by leg
+    expect(r.find(/^groups=/)).toBe('groups=2 descriptions=2leg:OptionStrategyPositionGroupBuyingPowerModel 2leg:OptionStrategyPositionGroupBuyingPowerModel positions=4 marginUsed=0 optionHoldings=GOOG  151224C00752500=3 GOOG  151224C00755000=-1 GOOG  151224P00752500=2');
+    expect(r.find(/^closing tickets/)).toBe('closing tickets=2');
+    // the helper returns the whole chain, the slice the filtered one
+    expect(r.find(/^optionChain helper/)).toBe('optionChain helper contracts=118 sliceContracts=16');
+    expect(r.find(/^end fills=/)).toMatch(/^end fills=6 optionHoldings=GOOG  151224C00752500=1 GOOG  151224C00755000=-1 groups=1 orders=6 equity=\d+$/);
+  }, 180_000);
+
+  test('consolidators workbench: tick count, Renko, classic Renko, volume Renko, range, a chain, an indicator with a selector, calendar, removal', async () => {
+    const r = await runStrategy('ConsolidatorsWorkbench');
+    ok(r);
+    expect(r.find(/^consolidators for/)).toBe('consolidators for IBM=4 for SPY=6');
+    const counts = Object.fromEntries(r.all(/^count /).map((l) => { const m = /^count (\S+)=(\d+) last=(.*)$/.exec(l); return [m[1], { count: Number(m[2]), last: m[3] }]; }));
+    // 390 minutes of IBM: 78 five-minute bars, 25 fifteen-minute bars made of them (the last one cut), 37 ten-minute bars before the removal
+    expect(counts['5m'].count).toBe(78);
+    expect(counts['15m']).toEqual({ count: 25, last: '2013-10-07T15:45:00.000Z period=15' });
+    expect(counts.removable).toEqual({ count: 37, last: '2013-10-07T15:40:00.000Z' });
+    expect(r.find(/^end highSma=/)).toMatch(/^end highSma=1\d\d\.\d\d samples=7 removed=2013-10-07 after 37$/);
+    // the tick-based ones: 483 bars of 500 trade ticks, twelve 30-minute quote bars, bricks and ranges
+    expect(counts.tick500.count).toBe(483);
+    expect(counts.tick500.last).toMatch(/^2013-10-07T15:59:5\d\.\d{3}Z o=\d+(\.\d+)? c=\d+(\.\d+)? v=\d+$/);
+    expect(counts.quote30m.count).toBe(12);
+    expect(counts.quote30m.last).toMatch(/^2013-10-07T15:30:00\.000Z bid=1\d\d\.\d+ ask=1\d\d\.\d+$/);
+    expect(counts.renko.count).toBeGreaterThan(3);
+    expect(counts.renko.last).toMatch(/ o=\d+(\.\d+)? c=\d+(\.\d+)? dir=[12]$/);
+    expect(counts.classicRenko.count).toBeGreaterThan(1);
+    expect(counts.volumeRenko.count).toBeGreaterThan(20);
+    expect(counts.volumeRenko.last).toMatch(/ v=2000000$/);
+    expect(counts.range.count).toBeGreaterThan(20);
+    expect(counts.weekly).toBeUndefined(); // the week does not end inside the backtest
+  }, 300_000);
+
+  test('history workbench: periods, spans and windows, slices of several symbols, quote and tick types, extended hours, last known prices', async () => {
+    const r = await runStrategy('HistoryWorkbench');
+    ok(r);
+    const init = r.find(/^init periods=/);
+    // ten bars end at the previous close; a span ending at midnight holds nothing (the market was closed); a window is by clock
+    expect(init).toContain('init periods=10 first=2013-10-07T15:51:00.000Z last=2013-10-07T16:00:00.000Z span=0 window=10 windowFirst=2013-10-07T09:32:00.000Z daily=3 dailyFirst=2013-10-03 dailyDefault=780 slices=5 sliceKeys=IBM+SPY quotes=5 ');
+    expect(init).toMatch(/ quoteBid=1\d\d\.\d+ ticks=\d{3,} tickTypes=Quote\+Trade typed=3 typedKeys=2 regular=5 extended=95 lastKnown=2 lastKnownTypes=QuoteBar\+TradeBar lastPrice=TradeBar:1\d\d\.\d+$/);
+    expect(r.find(/^ondata /)).toBe('ondata now=2013-10-08T10:00:00.000Z recentLast=2013-10-08T10:00:00.000Z recentFirst=2013-10-08T09:58:00.000Z dailyBoth=2 dailyKeys=IBM+SPY|IBM+SPY dataPoints>0=true');
+  }, 180_000);
+
+  test('warm-up workbench: by bar count, automatic indicator warm-up, the boundary, history and orders during the warm-up', async () => {
+    const r = await runStrategy('WarmupWorkbench');
+    ok(r);
+    expect(r.find(/^init autoRsi/)).toBe('init autoRsi.isReady=true samples=15 smaSpy.isReady=true warmupPeriod=Minute');
+    const end = r.find(/^end warmupBars=/);
+    // 120 minute bars before the start, the boundary at midnight, the first live bar at 09:31
+    expect(end).toContain('end warmupBars=121 firstWarmup=2013-10-07T14:00:00.000Z lastWarmup=2013-10-07T16:00:00.000Z finishedAt=2013-10-08T00:00:00.000Z firstBar=2013-10-08T09:31:00.000Z bars=780 ');
+    expect(end).toContain('readyAtStart=sma=true(101) ema=true(51) rsi=true(16) orderDuringWarmup=Invalid history=2 orders=1 invested=true');
+    expect(r.errors.some((e) => /not allowed in Initialize or during warm up: OrderRequest\.Submit/.test(e))).toBe(true);
+    // an indicator warmed from history at creation refuses the older warm-up replay (forward only): LEAN logs it
+    expect(r.log.some((l) => /forward only indicator: RSI\(14,Wilders,SPY_min\)/.test(l))).toBe(true);
+  }, 180_000);
 });

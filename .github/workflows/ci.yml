@@ -173,6 +173,7 @@ jobs:
     timeout-minutes: 120
     strategy:
       fail-fast: false
+      max-parallel: 3   # six macOS jobs at once: GitHub starts some without a runner and cancels them after 15 minutes
       matrix:
         os: [windows-latest, macos-latest]
         suite:
