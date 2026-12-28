@@ -1416,4 +1416,26 @@ describe('strategies written by a user', () => {
     // quit at eleven: three half-hour bars from the tick consolidators, the indicator fed through one of them
     expect(r.find(/^end /)).toBe('end slices=189103 trades=38131 quotes=355594 counted=658781 suspicious=0 tradeBars=3 quoteBars=3 smaReady=true smaSamples=3 holdings=10');
   }, 300_000);
+  test('python spellings workbench: every override spelled the Python way on every kind of JS class the engine calls, including a property', async () => {
+    const r = await runStrategy('PythonSpellingsWorkbench');
+    ok(r);
+    const calls = Object.fromEntries(r.all(/^call /).map((l) => l.slice(5).split('=')).map(([k, v]) => [k, Number(v)]));
+    expect(calls).toEqual({
+      'algorithm.on_data': 782, 'algorithm.on_end_of_algorithm': 1, 'algorithm.on_order_event': 100,
+      'alpha.on_securities_changed': 2, 'alpha.update': 782,
+      'brokerage.can_submit_order': 51, 'brokerage.get_fee_model': 3,
+      'consolidator.on_data_consolidated': 26, 'consolidator.scan': 1414, 'consolidator.update': 780, // the wrapper calls the sealed base once per bar
+      'data.default_resolution': 1, 'data.get_source': 3, 'data.reader': 3,
+      'duckFee.get_order_fee': 466, 'fee.get_order_fee': 465, // the duck on SPY, the subclass through the brokerage model on the others
+      'execution.execute': 782, 'execution.on_securities_changed': 2,
+      'handler.handle_message': 1,
+      'indicator.compute_next_value': 780,
+      'initializer.initialize': 3,
+      'risk.manage_risk': 782,
+      'universe.create_universes': 1,
+    });
+    // the Python-spelled property answers both the engine (is_ready read as IsReady) and JS reading isReady on the instance
+    expect(r.find(/^state /)).toBe('state average=true:true:143.14 consolidated=26 points=2 filled=49 ibmFee=SnakeFee spyFee=DuckFee ticket=Filled invested=false fees=92.5');
+    expect(r.find(/^handler /)).toBe('handler SnakeHandler sameObject=true');
+  }, 180_000);
 });

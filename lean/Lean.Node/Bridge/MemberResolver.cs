@@ -145,6 +145,17 @@ namespace QuantConnect.Node.Bridge
             return Kind.Method;
         }
 
+        /// <summary>Whether the instance member is virtual (or abstract) and not sealed, so that an emitted JS subclass overrides it</summary>
+        public static bool IsOverridable(Type type, string jsName)
+        {
+            var group = Resolve(type, jsName, false);
+            if (group.IsEmpty) return false;
+            static bool Virt(MethodInfo m) => m != null && m.IsVirtual && !m.IsFinal;
+            if (group.Property != null) return Virt(group.Property.GetGetMethod(true)) || Virt(group.Property.GetSetMethod(true));
+            if (group.Field != null || group.Event != null) return false;
+            return group.Methods != null && group.Methods.Any(Virt);
+        }
+
         private static MemberGroup Resolve(Type type, string jsName, bool isStatic)
         {
             var byName = CacheFor(type, isStatic);
