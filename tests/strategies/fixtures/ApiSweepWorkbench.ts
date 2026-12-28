@@ -1,5 +1,5 @@
-// Reads every property and field, and calls every argument-less query method (get*/is*/has*/to*/can*), of the objects a
-// strategy holds, as the API manifest lists them, and sorts what throws into LEAN's own exceptions (fine: an equity has
+// Reads every property and field, and calls every argument-less query method (get*/is*/has*/to*/can*) and every query
+// taking one Symbol (isMarketOpen, shortable, CUSIP, fundamentals, the last known price), of the objects a strategy holds, as the API manifest lists them, and sorts what throws into LEAN's own exceptions (fine: an equity has
 // no strike price) and bridge failures (not fine: a member missing on the proxy, a conversion that fails, a bad handle).
 import manifest from '../../../api-manifest.json';
 
@@ -57,21 +57,23 @@ export class ApiSweepWorkbench extends QCAlgorithm {
         this.read(label, obj, lowerFirst(m.name), (r) => { if (r === 'ok') ok++; else if (r === 'lean') lean++; else bridge++; });
       }
       for (const m of t.methods) {
-        if (m.static || seen.has(m.name) || m.params.length !== 0 || !/^(get|is|has|to|can)[A-Z]/.test(m.name)) continue;
+        if (m.static || seen.has(m.name)) continue;
+        const symbolQuery = m.params.length === 1 && (m.params[0] as { type?: { n: string } }).type?.n === 'QuantConnect.Symbol' && !/^(On|Set|Remove|Liquidate|Add)/.test(m.name);
+        if (!(m.params.length === 0 && /^(get|is|has|to|can)[A-Z]/.test(m.name)) && !symbolQuery) continue;
         seen.add(m.name);
-        this.read(label, obj, lowerFirst(m.name), (r) => { if (r === 'ok') ok++; else if (r === 'lean') lean++; else bridge++; }, true);
+        this.read(label, obj, lowerFirst(m.name), (r) => { if (r === 'ok') ok++; else if (r === 'lean') lean++; else bridge++; }, true, symbolQuery ? [this.spy] : []);
       }
     }
     this.totals.members += ok + lean + bridge; this.totals.ok += ok; this.totals.leanErrors += lean; this.totals.bridgeErrors += bridge;
     this.report.push(`${label}(${chain[0].name}): ok=${ok} lean=${lean} bridge=${bridge}`);
   }
 
-  private read(label: string, obj: object, name: string, tally: (r: 'ok' | 'lean' | 'bridge') => void, call = false): void {
+  private read(label: string, obj: object, name: string, tally: (r: 'ok' | 'lean' | 'bridge') => void, call = false, args: unknown[] = []): void {
     try {
       const value = (obj as Record<string, unknown>)[name];
       if (call) {
         if (typeof value !== 'function') throw new TypeError(`${name} is not a function`);
-        (value as () => unknown).call(obj);
+        (value as (...a: unknown[]) => unknown).apply(obj, args);
       } else if (value === undefined) {
         throw new TypeError(`${name} read as undefined`);
       }

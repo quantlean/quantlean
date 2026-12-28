@@ -1156,13 +1156,13 @@ describe('strategies written by a user', () => {
     expect(r.find(/^end /)).toBe('end googValue=GOOG googSecurityTicker=GOOG byNew=false byOld=true bars={"goog":11,"goocv":11} qty=10');
     expect(r.find(/^history /)).toBe('history 11 GOOCV:2014-03-27:556.60700977 .. GOOG:2014-04-10:539.49322165'); // the bars carry the ticker of their day
   }, 180_000);
-  test('api sweep workbench: every property, field and argument-less query method of 31 objects a strategy holds, read through the bridge', async () => {
+  test('api sweep workbench: every property, field, argument-less query and Symbol query of 31 objects a strategy holds, read through the bridge', async () => {
     const r = await runStrategy('ApiSweepWorkbench');
     ok(r);
     const totals = JSON.parse(r.find(/^end /).slice(4));
     expect(totals.bridgeErrors, r.all(/^bridge /).join('\n')).toBe(0);
     expect(totals.objects).toBe(31);
-    expect(totals.members).toBeGreaterThan(450);
+    expect(totals.members).toBeGreaterThan(480);
     // what throws is LEAN's own rule: option-only members of an equity's symbol and identifier
     expect(r.all(/^lean /).map((l) => l.replace(/: .*/, ''))).toEqual(['lean symbol.canonical', 'lean securityIdentifier.optionRight', 'lean securityIdentifier.optionStyle', 'lean securityIdentifier.strikePrice', 'lean securityIdentifier.underlying']);
     expect(r.find(/^sweep algorithm/)).toMatch(/^sweep algorithm\(QCAlgorithm\): ok=\d+ lean=0 bridge=0$/);
