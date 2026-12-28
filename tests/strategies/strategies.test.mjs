@@ -1370,4 +1370,24 @@ describe('strategies written by a user', () => {
     const sector = await runStrategy('FrameworkModelSweepWorkbench', { sector: 'yes' });
     expect(sector.runtimeError?.Message ?? '').toContain('MaximumSectorExposureRiskManagementModel.OnSecuritiesChanged: Please select a portfolio selection model that selects securities with fundamental data');
   }, 600_000);
+  test('consolidator sweep workbench: every consolidator type attached to the minute subscription and emitting, the three volatility models', async () => {
+    const r = await runStrategy('ConsolidatorSweepWorkbench');
+    ok(r);
+    expect(r.find(/^end /)).toBe('end attached=18 emitting=17 refused=4 failed=1 calendarCalls=2');
+    const rows = Object.fromEntries(r.all(/^row /).map((l) => [l.slice(4, l.indexOf(':')), l.slice(l.indexOf(': ') + 2)]));
+    // two days of minute bars: 52 quarter hours, 26 blocks of thirty, 780 bars one by one, 14 market hours
+    expect(rows['TradeBarConsolidator']).toBe('emitted=52 consolidated=TradeBar working=none input=TradeBar output=TradeBar');
+    expect(rows['BaseDataConsolidator']).toBe('emitted=52 consolidated=TradeBar working=none input=BaseData output=TradeBar');
+    expect(rows['QuoteBarConsolidator']).toBe('emitted=52 consolidated=QuoteBar working=none input=QuoteBar output=QuoteBar'); // the equity subscription carries quotes too
+    expect(rows['TradeBarConsolidator(count)']).toBe('emitted=26 consolidated=TradeBar working=none input=TradeBar output=TradeBar');
+    expect(rows['TradeBarConsolidator(count,span)']).toBe('emitted=780 consolidated=TradeBar working=none input=TradeBar output=TradeBar');
+    expect(rows['MarketHourAwareConsolidator']).toBe('emitted=14 consolidated=TradeBar working=none input=TradeBar output=TradeBar');
+    expect(rows['SequentialConsolidator']).toBe('emitted=52 consolidated=TradeBar working=none input=TradeBar output=TradeBar');
+    expect(rows['TradeBarConsolidator(calendar)']).toBe('emitted=0 consolidated=none working=TradeBar input=TradeBar output=TradeBar'); // a week-long calendar from a JS function
+    for (const renko of ['RenkoConsolidator', 'WickedRenkoConsolidator', 'ClassicRenkoConsolidator', 'RangeConsolidator', 'ClassicRangeConsolidator', 'VolumeRenkoConsolidator', 'DollarVolumeRenkoConsolidator']) expect(rows[renko], renko).toMatch(/^emitted=[1-9]\d* consolidated=(Renko|Range|VolumeRenko)Bar working=\1Bar /);
+    // LEAN refuses an input type the subscription does not carry, and the classic renko with a non-classic type, in its words
+    expect(r.all(/^refused /).map((l) => l.replace(/^refused (\w+): .*input type: (\w+).*/, '$1=$2'))).toEqual(['DynamicDataConsolidator=DynamicData', 'OpenInterestConsolidator=Tick', 'TickConsolidator=Tick', 'TickQuoteBarConsolidator=Tick']);
+    expect(r.all(/^failed /)).toEqual(['failed ClassicRenkoConsolidator(type): Please use the new RenkoConsolidator type if RenkoType is not Classic']);
+    expect(r.find(/^volatility /)).toBe('volatility spy=StandardDeviationOfReturnsVolatilityModel:true ibm=RelativeStandardDeviationVolatilityModel:true indicator=true:780 base=0 requirements=0');
+  }, 180_000);
 });
