@@ -659,3 +659,7 @@ The sweeper module gained `sweepMethods`: every query method of an object, one c
 ## Addendum: round 47 (order overloads)
 
 `OrderOverloadSweepWorkbench` (81 fixtures) places every order helper through the numeric overloads a JS number reaches: an integer, a fractional quantity (LEAN rounds it to the lot size; a fraction below the lot size is an invalid order), a negative one, a ticker string and a security in place of the symbol, the asynchronous flag and a tag; 38 tickets, the market ones fill at the next bar, the resting ones far from the market stay submitted. No bridge failure. In the live replay the method sweeps of rounds 42 and 45 answer identically (live-parity).
+
+## Addendum: round 48 (every security model)
+
+`ModelSweepWorkbench` (82 fixtures) constructs every global implementation of the eight model interfaces a security carries (34 fee models, 6 fill, 5 slippage, 11 buying power, 4 settlement, 4 price variation, 4 margin interest rate, 7 data filters) with manifest-derived arguments, assigns each to the security for one minute and places a market order so the engine exercises the model during the fill; each reads back as the type assigned and 56 orders fill. Thirteen models refuse an equity in LEAN's words when asked directly first (crypto and Indian fee models, the futures options margin, the crypto future interest rates); three margin models cast the security inside LEAN's buying power check, which LEAN reports as "Error executing margin models" and leaves the order new, the same as natively. No bridge failure.

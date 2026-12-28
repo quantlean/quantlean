@@ -1303,4 +1303,25 @@ describe('strategies written by a user', () => {
     expect(r.find(/^row marketOrder zero:/)).toBe('row marketOrder zero: Market qty=0 status=Invalid tag=');
     expect(r.find(/^end /)).toMatch(/^end tickets=38 failed=0 holdings=\d+ Filled=18 Submitted=18 Invalid=2$/);
   }, 180_000);
+  test('model sweep workbench: every fee, fill, slippage, buying power, settlement, price variation, margin interest and data filter model constructed, assigned to the security and exercised by a fill', async () => {
+    const r = await runStrategy('ModelSweepWorkbench');
+    ok(r);
+    expect(r.find(/^queue /)).toBe('queue 74 models over 8 slots');
+    expect(r.all(/^bridge /)).toEqual([]);
+    const refused = r.all(/^lean /).map((l) => l.replace(/: .*/, '').replace('lean ', ''));
+    // models made for another asset class refuse an equity in LEAN's words: crypto and Indian fee models, the futures options margin, the crypto future interest rates
+    expect(refused).toEqual(['feeModel=BinanceCoinFuturesFeeModel', 'feeModel=BinanceFeeModel', 'feeModel=BinanceFuturesFeeModel', 'feeModel=BitfinexFeeModel', 'feeModel=BybitFeeModel', 'feeModel=BybitFuturesFeeModel', 'feeModel=KrakenFeeModel', 'feeModel=SamcoFeeModel', 'feeModel=ZerodhaFeeModel', 'buyingPowerModel=FuturesOptionsMarginModel', 'marginInterestRateModel=BinanceFutureMarginInterestRateModel', 'marginInterestRateModel=BybitFutureMarginInterestRateModel', 'marginInterestRateModel=dYdXFutureMarginInterestRateModel']);
+    expect(r.find(/^skipped /)).toBe('skipped slippageModel=MarketImpactSlippageModel'); // its constructor wants an algorithm
+    const rows = r.all(/^row /);
+    expect(rows.length).toBe(60);
+    for (const row of rows) expect(row, row).toMatch(/^row (\w+)=(\w+): readBack=\2 order=/); // what was assigned is what reads back
+    expect(rows.filter((l) => / order=Filled /.test(l)).length).toBe(56);
+    expect(r.find(/^row buyingPowerModel=CashBuyingPowerModel:/)).toContain('order=Invalid'); // a cash account refuses the margin the earlier fills used up
+    // the crypto future and option margin models cast the security and fail inside LEAN's margin check: the order stays new and the algorithm gets an error
+    expect(rows.filter((l) => / order=New /.test(l)).map((l) => l.replace(/^row buyingPowerModel=(\w+):.*/, '$1'))).toEqual(['BinanceCryptoFutureMarginModel', 'CryptoFutureMarginModel', 'OptionMarginModel']);
+    expect(r.errors.filter((l) => /Error executing margin models: Specified cast is not valid/.test(l)).length).toBe(3);
+    expect(r.find(/^row feeModel=InteractiveBrokersFeeModel:/)).toBe('row feeModel=InteractiveBrokersFeeModel: readBack=InteractiveBrokersFeeModel order=Filled fee=1');
+    expect(r.find(/^row feeModel=FeeModel:/)).toBe('row feeModel=FeeModel: readBack=FeeModel order=Filled fee=0');
+    expect(r.find(/^end /)).toBe('end rows=60 failed=13 skipped=1 left=0 readBackMismatch=0 filled=56 invalid=1 holdings=56');
+  }, 180_000);
 });
