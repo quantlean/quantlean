@@ -1,6 +1,7 @@
 // Replay data provider: pushes LEAN minute trade/quote bars of the subscribed equities from the data folder, driving the
-// engine on a manual clock (one step per minute bar, hourly pulses outside market hours). Used by tests/live and as the
-// template for custom live data providers (see docs/09-live.md).
+// engine on a manual clock (one step per minute bar, hourly pulses outside market hours and across days without data, the
+// day's subscriptions read once the clock has reached its midnight). Used by tests/live and as the template for custom
+// live data providers (see docs/09-live.md).
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { LeanDataProvider, readLeanCsv, zonedTimeToUtc } from 'quantlean/live';
@@ -8,6 +9,7 @@ import type { LiveEngine, LiveSubscription, TradeBarInput, QuoteBarInput, Histor
 
 const DAY = 86_400_000;
 const MINUTE = 60_000;
+const PULSE = Number(process.env.QC_REPLAY_PULSE_MINUTES ?? 10) * MINUTE; // clock pulses without data
 
 export default class ReplayDataProvider extends LeanDataProvider {
   clock = 'manual' as const;
@@ -27,13 +29,25 @@ export default class ReplayDataProvider extends LeanDataProvider {
 
   async start(): Promise<void> {
     let clock = zonedTimeToUtc(this.start_, 'America/New_York');
+    const pulseTo = (until: number) => {
+      // hourly pulses: the clock moves and the engine steps (scheduled events, universe selection at midnight) without data
+      for (let t = clock + PULSE; t <= until; t += PULSE) { this.engine.setTime(t); this.engine.step(); clock = t; }
+    };
     for (let day = this.start_; day <= this.end_; day += DAY) {
+      // the clock reaches the day's midnight before the day is read: a universe selection at midnight subscribes the
+      // securities the day will carry, so a universe-only strategy gets its bars too
+      const midnight = zonedTimeToUtc(day, 'America/New_York');
+      if (midnight > clock) pulseTo(midnight);
+      if (this.engine.state?.finished) return;
       const slots = this.loadDay(day);
-      if (!slots.size) continue;
+      if (!slots.size) {
+        // no subscription has data this day (a weekend, or nothing subscribed yet): the clock still crosses the day
+        pulseTo(zonedTimeToUtc(day + DAY, 'America/New_York') - PULSE);
+        continue;
+      }
       this.days++;
       const ends = [...slots.keys()].sort((a, b) => a - b);
-      // hourly pulses from the previous position to the first bar of the day
-      for (let t = clock + 3_600_000; t < ends[0]; t += 3_600_000) { this.engine.setTime(t); this.engine.step(); }
+      pulseTo(ends[0] - 1);
       for (const end of ends) {
         this.engine.setTime(end);
         for (const [id, data] of slots.get(end)!) {

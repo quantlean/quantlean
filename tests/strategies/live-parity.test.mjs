@@ -83,8 +83,8 @@ describe('user strategies in a live paper deployment against the backtest', () =
     const { backtest, live } = await runBoth('ScheduleWorkbench', { start: '2013-10-07T00:00:00Z', end: '2013-10-11T00:00:00Z' });
     completed(backtest, 'backtest'); completed(live, 'live');
     // two lines differ by construction: the warm-up ends at the deployment's start (midnight New York) rather than at the
-    // start of the algorithm day in Chicago time, and the one event after the close (15:45 Chicago) fires at the next hourly
-    // pulse of the replayed clock (the provider moves the clock by the hour outside the session)
+    // start of the algorithm day in Chicago time, and the one event after the close (15:45 Chicago) fires at the next pulse
+    // of the replayed clock (the provider moves the clock in ten-minute pulses outside the session)
     const comparable = (r) => r.debug.filter((l) => !/^(end warmupBars=|fired on 2013-10-09 15:45)/.test(l));
     expect(comparable(live)).toEqual(comparable(backtest));
     expect(comparable(live).length).toBe(10);
@@ -92,7 +92,7 @@ describe('user strategies in a live paper deployment against the backtest', () =
     expect(end(live)).toBe('end warmupBars=390 bars=1950 removedAfter=removable 2013-10-07T08:35:00.000Z trained=7 offsetHours=5');
     expect(end(live)).toBe(end(backtest));
     expect(live.find(/^end warmupBars=/)).toContain('warmupFinishedAt=2013-10-06T23:00:00.000Z|2013-10-07T04:00:00.000Z');
-    expect(live.find(/^fired on 2013-10-09 15:45/)).toBe('fired on 2013-10-09 15:45: 1 first=2013-10-09T16:00:00.000Z|2013-10-09T21:00:00.000Z last=2013-10-09T16:00:00.000Z|2013-10-09T21:00:00.000Z');
+    expect(live.find(/^fired on 2013-10-09 15:45/)).toBe('fired on 2013-10-09 15:45: 1 first=2013-10-09T15:50:00.000Z|2013-10-09T20:50:00.000Z last=2013-10-09T15:50:00.000Z|2013-10-09T20:50:00.000Z');
   }, 15 * 60 * 1000);
 
   test('orders workbench: the same orders, statuses and events; cash and fees differ with the prices only', async () => {
@@ -139,6 +139,16 @@ describe('user strategies in a live paper deployment against the backtest', () =
     const spanBacktest = backtest.debug.find((l) => /^span rows /.test(l));
     expect(spanBacktest.startsWith(spanLive)).toBe(true);
     expect(spanBacktest.slice(spanLive.length)).toBe(' | 16:01 level=5 time=16:00 end=16:01');
+  }, 10 * 60 * 1000);
+
+  test('universe workbench: a coarse universe selects the same symbols live, a day after each file and never on a Saturday', async () => {
+    const { backtest, live } = await runBoth('UniverseWorkbench', { start: '2014-03-24T00:00:00Z', end: '2014-04-04T00:00:00Z' });
+    completed(backtest, 'backtest'); completed(live, 'live');
+    const selections = (r) => /selections=(.*?) changes=/.exec(r.debug.find((l) => /^end selections=/.test(l)))[1];
+    // LEAN live reads the previous trading day's file after 06:00 UTC and lets no universe time pass on a Saturday: the
+    // selection the backtest makes on Saturday 2014-03-29 happens on Sunday in live; the picks are the same
+    expect(selections(live)).toBe(selections(backtest).replace('2014-03-29:', '2014-03-30:'));
+    expect(selections(live).split(' ')).toHaveLength(9);
   }, 10 * 60 * 1000);
 
   test('order edges and proxy protocol workbenches: the same shape, prices aside', async () => {
