@@ -20,7 +20,8 @@ How the pieces fit (see the comments in `modules/sentiment.ts`):
   refuses a wrong key, and answers 404 for dates after its "today", which `POST /admin/today` moves.
 
 What LEAN itself caches: a `RemoteFile` source (one URL for the whole series) is downloaded once per URL into
-`storage/cache` and reused by later backtests; a `Rest` source and `download()` are not cached, every call is a request.
+`storage/cache/remote-files` of the workspace (the file is named by the MD5 of the URL) and reused by later backtests, so a URL
+without the date in it is never refreshed until that file is deleted; a `Rest` source and `download()` are not cached, every call is a request.
 The pattern here is for an API billed per request where the rows must be assembled date by date.
 
 ## Run

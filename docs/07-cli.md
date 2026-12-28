@@ -126,6 +126,8 @@ Details — [11-optimize-data-build.md](11-optimize-data-build.md).
 | `research PROJECT [--script [--file FILE]]` | the wasm engine in the CLI process, LEAN globals, `qb = new QuantBook()`; a Node REPL with line-by-line TypeScript or running `research.ts` | instead of Jupyter Lab in Docker; `--port`, `--no-open`, `-d`, `--data-provider-historical`, `--image`, `--update` are ignored with a warning; `history` is by dates (the QuantBook clock = now) |
 | `report [--backtest-results FILE] [--live-results FILE] [--report-destination FILE] [--strategy-name/-version/-description] [--css] [--html] [--overwrite] [--pdf]` | HTML from a backtest result: the LEAN Report Creator template and CSS, SVG charts in JS; PDF via Playwright | no Docker; leverage/exposure/asset allocation come from the result series (see 13) |
 | `object-store get\|set\|list\|ls\|delete\|properties` | files of the workspace `storage/` in the `LocalObjectStore` layout | lean-cli's local commands only open the folder |
+
+The workspace `storage/cache` is the engine's `cache-location`: map and factor files the data provider downloads, and under `storage/cache/remote-files` the `RemoteFile` custom data sources, one file per URL named by its MD5 and kept across backtests (a URL without the date in it is never refreshed until the file is deleted). `Rest` sources and `download()` are not cached by the engine; `examples/backtest-cached-sentiment-api` and `tests/strategies/fixtures/modules/http-cache.ts` show a cache over the object store.
 | `library add PROJECT NAME [--version] [--no-local]` / `remove` | an npm package or a local folder in the project's `package.json` + `npm install` | instead of NuGet/PyPI |
 
 Details — [13-research-report-tools.md](13-research-report-tools.md).
