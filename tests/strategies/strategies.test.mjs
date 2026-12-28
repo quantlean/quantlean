@@ -1202,8 +1202,8 @@ describe('strategies written by a user', () => {
     expect(r.field(end, 'undefined')).toBe('0');
     expect(r.field(end, 'bridgeErrors'), r.all(/^bridge /).join('\n')).toBe('0');
     expect(r.field(end, 'missingGlobals')).toBe('0');
-    // what throws is the platform: process and drive statistics have no wasm implementation, the worker thread cannot start
-    expect(r.all(/^lean /).map((l) => l.replace(/: .*/, '')).sort()).toEqual(['lean OS.ApplicationMemoryUsed', 'lean OS.DriveSpaceRemaining', 'lean OS.DriveSpaceUsed', 'lean OS.DriveTotalSpace', 'lean WorkerThread.Instance']);
+    // what throws is the platform: the worker thread cannot start in wasm
+    expect(r.all(/^lean /).map((l) => l.replace(/: .*/, ''))).toEqual(['lean WorkerThread.Instance']); // the OS figures are patched for wasm (the managed heap, the root folder)
   }, 180_000);
   test('databases workbench: the market hours database iterated entry by entry (struct keys), exchange hours, the symbol properties database, the globals', async () => {
     const r = await runStrategy('DatabasesWorkbench');
@@ -1212,5 +1212,194 @@ describe('strategies written by a user', () => {
     expect(r.find(/^spy /)).toBe('spy tz=America/New_York regular=6.5 openMonday=true openSaturday=false thanksgiving=false earlyClose=2013-11-29T13:00:00.000Z es tz=America/New_York dataTz=UTC alwaysOpen=true');
     expect(r.find(/^spdb /)).toMatch(/^spdb equity lot=1 tick=0\.01 mult=1 desc= \| future lot=1 tick=0\.25 mult=50 quote=USD \| crypto lot=1e-8 tick=0\.01 market=BTC-USD \| forex lot=1 tick=0\.00001 pip=0\.0001 \| coinbasePairs=\d+ ethbtc=ETH\/BTC$/);
     expect(r.find(/^globals /)).toBe('globals dataFolder=true version=2.5.0.0 cache=true');
+  }, 180_000);
+  test('constructor sweep workbench: every global type of the indicator, data, order, security, framework and scheduling namespaces constructed with arguments derived from the manifest', async () => {
+    const r = await runStrategy('ConstructorSweepWorkbench');
+    ok(r);
+    const end = r.find(/^end candidates=/);
+    expect(Number(r.field(end, 'candidates'))).toBeGreaterThan(700);
+    expect(Number(r.field(end, 'created'))).toBeGreaterThan(540);
+    expect(r.field(end, 'bridgeErrors'), r.all(/^bridge /).join('\n')).toBe('0');
+    expect(r.field(end, 'noGlobal')).toBe('0');
+    // what refuses the sweep's arguments is LEAN's own rule: Greeks of an equity, an ARIMA period, exchanges of a made-up market, an empty order event's text
+    const lean = r.all(/^lean /).map((l) => l.replace(/^lean (\S+)\(.*/, '$1'));
+    expect(lean.sort()).toEqual(['AutoRegressiveIntegratedMovingAverage', 'CryptoExchange', 'CryptoFutureExchange', 'Delta', 'Gamma', 'GreeksIndicators', 'ImpliedVolatility', 'IntrinioEconomicData', 'OrderEvent', 'Rho', 'Theta', 'Vega'].sort());
+  }, 180_000);
+  test('method sweep workbench: every query method of QCAlgorithm called once per overload with manifest-derived arguments', async () => {
+    const r = await runStrategy('MethodSweepWorkbench');
+    ok(r);
+    const end = r.find(/^end calls=/);
+    expect(Number(r.field(end, 'calls'))).toBeGreaterThan(30);
+    expect(r.field(end, 'bridgeErrors'), r.all(/^bridge /).join('\n')).toBe('0');
+    // the futures chain methods refuse an equity symbol, in LEAN's words; everything else answers
+    expect(r.all(/^lean /).map((l) => l.replace(/^lean (\S+?)\(.*/, '$1')).sort()).toEqual(['FutureChain', 'FutureChains', 'FuturesChain', 'FuturesChains']);
+    expect(Number(r.field(end, 'ok'))).toBe(Number(r.field(end, 'calls')) - 4);
+  }, 180_000);
+  test('api sweep over JavaScript subclasses: a TypeScript indicator, a consolidator from scratch and a custom data point read as their managed base types', async () => {
+    const r = await runStrategy('ApiSweepSubclassWorkbench');
+    ok(r);
+    expect(r.find(/^state /)).toBe('state average=true:144.8924:390 consolidator=6:TradeBar pulse=3:3');
+    const totals = JSON.parse(r.find(/^end /).slice(4));
+    expect(totals.bridgeErrors, r.all(/^bridge /).join('\n')).toBe(0);
+    expect(totals.objects).toBe(7);
+    expect(totals.members).toBeGreaterThan(55);
+    expect(r.all(/^lean /).map((l) => l.replace(/: .*/, ''))).toEqual(['lean jsDataSymbol.canonical']); // a base data symbol has no canonical
+    expect(r.find(/^sweep jsIndicator\(/)).toBe('sweep jsIndicator(Indicator): ok=7 lean=0 bridge=0');
+    expect(r.find(/^sweep jsConsolidator\(/)).toBe('sweep jsConsolidator(JsConsolidator): ok=7 lean=0 bridge=0');
+  }, 180_000);
+  test('setter sweep workbench: every writable primitive property of the settings, universe settings, a security, a bar, a point and an insight written and read back', async () => {
+    const r = await runStrategy('SetterSweepWorkbench');
+    ok(r);
+    expect(r.all(/^bridge /)).toEqual([]);
+    expect(r.all(/^lean /)).toEqual([]);
+    expect(r.find(/^sweep settings:/)).toBe('sweep settings: written=20 roundTrips=20'); // including performanceSamplePeriod, which turns LEAN's performance tracking on
+    expect(r.find(/^sweep universeSettings:/)).toBe('sweep universeSettings: written=9 roundTrips=9');
+    expect(r.find(/^end /)).toBe('end {"written":46,"roundTrips":46,"mismatches":0}');
+  }, 180_000);
+  test('object method sweep workbench: every query method of the portfolio, securities, transactions, a security, a holding, the slice, a ticket, the hours, the cash book and the rules called with manifest-derived arguments', async () => {
+    const r = await runStrategy('ObjectMethodSweepWorkbench');
+    ok(r);
+    expect(r.all(/^bridge /)).toEqual([]);
+    expect(r.all(/^lean /)).toEqual([]);
+    const totals = JSON.parse(r.find(/^end /).slice(4));
+    expect(totals.members).toBeGreaterThan(80);
+    expect(totals.ok).toBe(totals.members);
+    expect(r.find(/^sweep hours\(/)).toBe('sweep hours(SecurityExchangeHours) methods: ok=13 lean=0 bridge=0 skipped=0');
+    expect(r.find(/^sweep dateRules\(/)).toMatch(/^sweep dateRules\(DateRules\) methods: ok=2\d lean=0 bridge=0 skipped=\d$/);
+  }, 180_000);
+  test('selector sweep workbench: every indicator helper with its optional selector function supplied, every event of held objects subscribed and unsubscribed', async () => {
+    const r = await runStrategy('SelectorSweepWorkbench');
+    ok(r);
+    expect(r.all(/^(bridge|lean) /)).toEqual([]);
+    const end = r.find(/^end /);
+    expect(Number(r.field(end, 'created'))).toBeGreaterThan(110);
+    expect(r.field(end, 'failed')).toBe('0');
+    expect(Number(r.field(end, 'ready'))).toBe(Number(r.field(end, 'created')) - 1);
+    expect(r.find(/^notReady /)).toBe('notReady RDV'); // relative daily volume wants ten complete days
+    expect(r.field(end, 'finite')).toBe(r.field(end, 'created'));
+    expect(Number(r.field(end, 'selectorCalls'))).toBeGreaterThan(90000); // every selector ran on every bar of two days
+    expect(r.find(/^kinds /)).toMatch(/^kinds IBaseDataBar=\d+ TradeBar=\d+ decimal=\d+ IBaseData=1$/);
+    expect(r.find(/^events /)).toBe('events algorithm.insightsGenerated:ok algorithm.nameUpdated:ok algorithm.tagsUpdated:ok securities.collectionChanged:ok indicator.updated:ok consolidator.dataConsolidated:ok universeManager.collectionChanged:ok');
+    expect(r.find(/^skipped /)).toBe('skipped D G IV R T Γ Δ Θ ρ'); // the option Greeks helpers have no selector of a kind we write
+  }, 180_000);
+  test('order overload sweep workbench: every order helper through integer, fractional and negative quantities, a ticker, a security, flags and tags', async () => {
+    const r = await runStrategy('OrderOverloadSweepWorkbench');
+    ok(r);
+    expect(r.all(/^failed /)).toEqual([]);
+    const rows = r.all(/^row /);
+    expect(rows.length).toBe(38);
+    // a fractional quantity is rounded to the lot size by LEAN, a negative one sells, every helper keeps its tag
+    for (const helper of ['marketOrder', 'order', 'orderTyped', 'limitOrder', 'stopMarketOrder', 'stopLimitOrder', 'limitIfTouchedOrder', 'trailingStopOrder', 'trailingStopOrderWithStop', 'marketOnCloseOrder']) {
+      const [i, f, n] = ['int', 'fraction', 'negative'].map((q) => rows.find((l) => l.startsWith(`row ${helper} ${q}:`)));
+      expect(i.replace(' int', ''), helper).toBe(f.replace(' fraction', '').replace('-fraction', '-int'));
+      expect(n, helper).toContain('qty=-10 ');
+    }
+    expect(rows.filter((l) => / Market qty=10 status=Filled/.test(l)).length).toBe(10); // market orders fill on the next bar
+    expect(r.find(/^row buy fraction:/)).toBe('row buy fraction: Market qty=10 status=Filled tag=');
+    expect(r.find(/^row marketOrder ticker:/)).toBe('row marketOrder ticker: Market qty=10 status=Filled tag=ticker');
+    expect(r.find(/^row marketOrder security:/)).toBe('row marketOrder security: Market qty=10 status=Filled tag=security');
+    expect(r.find(/^row setHoldings:/)).toMatch(/^row setHoldings: Market qty=\d{3} status=Filled tag=holdings$/);
+    expect(r.find(/^row order negative fraction:/)).toBe('row order negative fraction: Market qty=-0.4 status=Invalid tag='); // below the lot size
+    expect(r.find(/^row marketOrder zero:/)).toBe('row marketOrder zero: Market qty=0 status=Invalid tag=');
+    expect(r.find(/^end /)).toMatch(/^end tickets=38 failed=0 holdings=\d+ Filled=18 Submitted=18 Invalid=2$/);
+  }, 180_000);
+  test('model sweep workbench: every fee, fill, slippage, buying power, settlement, price variation, margin interest and data filter model constructed, assigned to the security and exercised by a fill', async () => {
+    const r = await runStrategy('ModelSweepWorkbench');
+    ok(r);
+    expect(r.find(/^queue /)).toBe('queue 74 models over 8 slots');
+    expect(r.all(/^bridge /)).toEqual([]);
+    const refused = r.all(/^lean /).map((l) => l.replace(/: .*/, '').replace('lean ', ''));
+    // models made for another asset class refuse an equity in LEAN's words: crypto and Indian fee models, the futures options margin, the crypto future interest rates
+    expect(refused).toEqual(['feeModel=BinanceCoinFuturesFeeModel', 'feeModel=BinanceFeeModel', 'feeModel=BinanceFuturesFeeModel', 'feeModel=BitfinexFeeModel', 'feeModel=BybitFeeModel', 'feeModel=BybitFuturesFeeModel', 'feeModel=KrakenFeeModel', 'feeModel=SamcoFeeModel', 'feeModel=ZerodhaFeeModel', 'buyingPowerModel=FuturesOptionsMarginModel', 'marginInterestRateModel=BinanceFutureMarginInterestRateModel', 'marginInterestRateModel=BybitFutureMarginInterestRateModel', 'marginInterestRateModel=dYdXFutureMarginInterestRateModel']);
+    expect(r.find(/^skipped /)).toBe('skipped slippageModel=MarketImpactSlippageModel'); // its constructor wants an algorithm
+    const rows = r.all(/^row /);
+    expect(rows.length).toBe(60);
+    for (const row of rows) expect(row, row).toMatch(/^row (\w+)=(\w+): readBack=\2 order=/); // what was assigned is what reads back
+    expect(rows.filter((l) => / order=Filled /.test(l)).length).toBe(56);
+    expect(r.find(/^row buyingPowerModel=CashBuyingPowerModel:/)).toContain('order=Invalid'); // a cash account refuses the margin the earlier fills used up
+    // the crypto future and option margin models cast the security and fail inside LEAN's margin check: the order stays new and the algorithm gets an error
+    expect(rows.filter((l) => / order=New /.test(l)).map((l) => l.replace(/^row buyingPowerModel=(\w+):.*/, '$1'))).toEqual(['BinanceCryptoFutureMarginModel', 'CryptoFutureMarginModel', 'OptionMarginModel']);
+    expect(r.errors.filter((l) => /Error executing margin models: Specified cast is not valid/.test(l)).length).toBe(3);
+    expect(r.find(/^row feeModel=InteractiveBrokersFeeModel:/)).toBe('row feeModel=InteractiveBrokersFeeModel: readBack=InteractiveBrokersFeeModel order=Filled fee=1');
+    expect(r.find(/^row feeModel=FeeModel:/)).toBe('row feeModel=FeeModel: readBack=FeeModel order=Filled fee=0');
+    expect(r.find(/^end /)).toBe('end rows=60 failed=13 skipped=1 left=0 readBackMismatch=0 filled=56 invalid=1 holdings=56');
+  }, 180_000);
+  test('brokerage model sweep workbench: every brokerage model constructed, asked every query of the interface for the equity and installed', async () => {
+    const r = await runStrategy('BrokerageModelSweepWorkbench');
+    ok(r);
+    expect(r.all(/^bridge /)).toEqual([]);
+    expect(r.all(/^skipped /)).toEqual([]);
+    const rows = r.all(/^row /);
+    expect(rows.length).toBe(39);
+    for (const row of rows) expect(row, row).toMatch(/ fill=EquityFillModel .* benchmark=(Security|Func)Benchmark .* defaultMarkets=\d+/);
+    expect(r.find(/^row InteractiveBrokersBrokerageModel /)).toContain('fee=InteractiveBrokersFeeModel fill=EquityFillModel slippage=NullSlippageModel buyingPower=SecurityMarginModel settlement=ImmediateSettlementModel interest=NullMarginInterestRateModel shortable=NullShortableProvider leverage=2 requiredFree=0 benchmark=FuncBenchmark submit=true submitLimit=true execute=true update=true');
+    expect(r.find(/^row InteractiveBrokersBrokerageModel /)).toContain('install=true installedFee=InteractiveBrokersFeeModel:true');
+    // cash-only brokerages take a cash account; the crypto brokerages refuse an equity order in LEAN's words
+    for (const cash of ['BinanceUSBrokerageModel', 'CoinbaseBrokerageModel', 'GDAXBrokerageModel']) expect(r.find(new RegExp(`^row ${cash} `)), cash).toContain('account=Cash');
+    expect(rows.filter((l) => / submit=false:NotSupported/.test(l)).length).toBe(16);
+    // LEAN's refusals: Bitfinex and Bybit models made for crypto, and the Coinbase install, where LEAN restores the equity's saved leverage of two on the cash model
+    expect(r.all(/^lean /).map((l) => l.replace(/: .*/, '').replace('lean ', ''))).toEqual(['BitfinexBrokerageModel.buyingPower', 'BitfinexBrokerageModel.leverage', 'BitfinexBrokerageModel.install', 'BybitBrokerageModel.fee', 'BybitBrokerageModel.install', 'CoinbaseBrokerageModel.install']);
+    expect(r.find(/^lean CoinbaseBrokerageModel.install/)).toContain('CashBuyingPowerModel does not allow setting leverage');
+    expect(r.find(/^end /)).toBe('end models=39 failed=6 skipped=0 bridge=0 installedMismatch=0 submitRefused=16');
+  }, 180_000);
+  test('framework model sweep workbench: every LEAN alpha and risk model at once, each portfolio construction and execution model in turn', async () => {
+    const base = await runStrategy('FrameworkModelSweepWorkbench');
+    ok(base);
+    expect(base.find(/^models /)).toBe('models alpha=CompositeAlphaModel construction=EqualWeightingPortfolioConstructionModel execution=ImmediateExecutionModel risk=CompositeRiskManagementModel universe=ManualUniverseSelectionModel');
+    const end = base.find(/^end /);
+    expect(end).toMatch(/^end generated=1948 insights=\d+ filled=666 invested=true securities=2 spy=3134 ibm=3320$/);
+    expect(Number(base.field(end, 'insights'))).toBeGreaterThan(1948); // seven alphas over five days, the constant one every bar
+    const expectations = {
+      'construction=AccumulativeInsight': /filled=3424 invested=true .* spy=600 ibm=1271$/,
+      'construction=RiskParity': /filled=10 invested=true .* spy=4129 ibm=2939$/,
+      'construction=MeanReversion': /filled=1102 invested=true .* spy=0 ibm=6508$/,
+      'construction=InsightWeighting': /filled=0 invested=false/, // LEAN's alphas emit no weights
+      'execution=StandardDeviation': /filled=5 invested=true .* spy=410 ibm=-292$/,
+      'execution=Vwap': /filled=523 invested=true .* spy=-3331 ibm=-3510$/,
+      'execution=Spread': /filled=665 invested=true .* spy=3134 ibm=3320$/,
+    };
+    for (const [parameter, pattern] of Object.entries(expectations)) {
+      const [key, value] = parameter.split('=');
+      const r = await runStrategy('FrameworkModelSweepWorkbench', { [key]: value });
+      ok(r);
+      expect(r.find(/^end /), parameter).toMatch(pattern);
+    }
+    // LEAN's own refusals, in its words
+    const meanVariance = await runStrategy('FrameworkModelSweepWorkbench', { construction: 'MeanVariance' });
+    expect(meanVariance.runtimeError?.Message ?? '').toContain("MeanVarianceOptimizationPortfolioConstructionModel does not accept 'null' as Insight.Magnitude");
+    const sector = await runStrategy('FrameworkModelSweepWorkbench', { sector: 'yes' });
+    expect(sector.runtimeError?.Message ?? '').toContain('MaximumSectorExposureRiskManagementModel.OnSecuritiesChanged: Please select a portfolio selection model that selects securities with fundamental data');
+  }, 600_000);
+  test('consolidator sweep workbench: every consolidator type attached to the minute subscription and emitting, the three volatility models', async () => {
+    const r = await runStrategy('ConsolidatorSweepWorkbench');
+    ok(r);
+    expect(r.find(/^end /)).toBe('end attached=18 emitting=17 refused=4 failed=1 calendarCalls=2');
+    const rows = Object.fromEntries(r.all(/^row /).map((l) => [l.slice(4, l.indexOf(':')), l.slice(l.indexOf(': ') + 2)]));
+    // two days of minute bars: 52 quarter hours, 26 blocks of thirty, 780 bars one by one, 14 market hours
+    expect(rows['TradeBarConsolidator']).toBe('emitted=52 consolidated=TradeBar working=none input=TradeBar output=TradeBar');
+    expect(rows['BaseDataConsolidator']).toBe('emitted=52 consolidated=TradeBar working=none input=BaseData output=TradeBar');
+    expect(rows['QuoteBarConsolidator']).toBe('emitted=52 consolidated=QuoteBar working=none input=QuoteBar output=QuoteBar'); // the equity subscription carries quotes too
+    expect(rows['TradeBarConsolidator(count)']).toBe('emitted=26 consolidated=TradeBar working=none input=TradeBar output=TradeBar');
+    expect(rows['TradeBarConsolidator(count,span)']).toBe('emitted=780 consolidated=TradeBar working=none input=TradeBar output=TradeBar');
+    expect(rows['MarketHourAwareConsolidator']).toBe('emitted=14 consolidated=TradeBar working=none input=TradeBar output=TradeBar');
+    expect(rows['SequentialConsolidator']).toBe('emitted=52 consolidated=TradeBar working=none input=TradeBar output=TradeBar');
+    expect(rows['TradeBarConsolidator(calendar)']).toBe('emitted=0 consolidated=none working=TradeBar input=TradeBar output=TradeBar'); // a week-long calendar from a JS function
+    for (const renko of ['RenkoConsolidator', 'WickedRenkoConsolidator', 'ClassicRenkoConsolidator', 'RangeConsolidator', 'ClassicRangeConsolidator', 'VolumeRenkoConsolidator', 'DollarVolumeRenkoConsolidator']) expect(rows[renko], renko).toMatch(/^emitted=[1-9]\d* consolidated=(Renko|Range|VolumeRenko)Bar working=\1Bar /);
+    // LEAN refuses an input type the subscription does not carry, and the classic renko with a non-classic type, in its words
+    expect(r.all(/^refused /).map((l) => l.replace(/^refused (\w+): .*input type: (\w+).*/, '$1=$2'))).toEqual(['DynamicDataConsolidator=DynamicData', 'OpenInterestConsolidator=Tick', 'TickConsolidator=Tick', 'TickQuoteBarConsolidator=Tick']);
+    expect(r.all(/^failed /)).toEqual(['failed ClassicRenkoConsolidator(type): Please use the new RenkoConsolidator type if RenkoType is not Classic']);
+    expect(r.find(/^volatility /)).toBe('volatility spy=StandardDeviationOfReturnsVolatilityModel:true ibm=RelativeStandardDeviationVolatilityModel:true indicator=true:780 base=0 requirements=0');
+  }, 180_000);
+  test('universe model sweep workbench: LEAN universe selection models side by side on the coarse fundamental window', async () => {
+    const r = await runStrategy('UniverseModelSweepWorkbench');
+    ok(r);
+    expect(r.find(/^end /)).toBe('end universes=13 securities=57 active=57 addedDistinct=58 removed=2');
+    const members = r.all(/^member /).map((l) => l.slice(7));
+    // the fundamental universes carry a GUID in their name; their types and sizes are what matters
+    const fundamental = members.filter((m) => m.startsWith('fundamental-')).map((m) => m.replace(/^fundamental-\d+:/, '')).sort();
+    expect(fundamental).toEqual(['CoarseFundamentalUniverse=0', 'CoarseFundamentalUniverse=2', 'FineFundamentalFilteredUniverse=0', 'FineFundamentalFilteredUniverse=0', 'FundamentalUniverseFactory=2']); // the EMA cross and the coarse top two; QC500 and the fine model find no fine data in the sample
+    expect(members.filter((m) => !m.startsWith('fundamental-')).map((m) => m.replace(/--?\d+=/, '='))).toEqual(['composite-custom-equity-usa=1', 'custom-equity-usa=1', 'everyday_midnight=1', 'inception-equity-usa=2', 'manual-universe-selection-model-equity-usa=1', 'qc-energy-etf-basket-equity-usa=19', 'qc-metals-etf-basket-equity-usa=13', 'qc-technology-etf-basket-equity-usa=16']);
+    expect(r.find(/^calls /)).toBe('calls coarse=4 compositeCustom=5 custom=5 fine=4 fineCoarse=4 fineRows0=4 fundamental=4 scheduled=4'); // every JS selector called once per day, the fine one with nothing to filter
+    expect(r.find(/^added /)).toBe('added SPY=1 AAPL=0 IBM=1 BAC=1 AIG=2 GOOG=1 NFLX=1 FAKE=0 XLE=1 XLK=1 GLD=1'); // the inception dates admit SPY and BAC and not the 2015 ticker, the custom model toggles AIG by day parity
   }, 180_000);
 });

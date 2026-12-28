@@ -121,6 +121,9 @@ describe('user strategies in a live paper deployment against the backtest', () =
       // daily custom data from the object store: every row of the file reaches the live algorithm (the ObjectStore fast-forward patch)
       ['CustomDataWorkbench', '2013-10-07T00:00:00Z', '2013-10-11T00:00:00Z'],
       ['SymbolsWorkbench', '2013-10-07T00:00:00Z', '2013-10-07T00:00:00Z'],
+      ['ApiSweepWorkbench', '2013-10-07T00:00:00Z', '2013-10-07T00:00:00Z'], // every manifest member of 31 objects reads the same way live
+      ['ObjectMethodSweepWorkbench', '2013-10-07T00:00:00Z', '2013-10-07T00:00:00Z'], // every query method of fourteen held objects answers the same way live
+      ['MethodSweepWorkbench', '2013-10-07T00:00:00Z', '2013-10-07T00:00:00Z'], // every query method of the algorithm (history included) answers the same way live
       ['InsightsWorkbench', '2013-10-07T00:00:00Z', '2013-10-09T00:00:00Z'],
       ['FilesWorkbench', '2013-10-07T00:00:00Z', '2013-10-07T00:00:00Z'],
     ];
