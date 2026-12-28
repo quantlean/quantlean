@@ -70,8 +70,37 @@ export class Sweeper {
       tally('ok');
     } catch (e) {
       const message = String((e as Error)?.message ?? e).split('\n')[0];
-      if (BRIDGE_ERROR.test(message)) { this.bridgeErrors.push(`${label}.${name}: ${message.slice(0, 140)}`); tally('bridge'); } else { this.leanErrors.push(`${label}.${name}: ${message.slice(0, 100)}`); tally('lean'); }
+      const where = label.includes('(') ? label : `${label}.${name}`;
+      if (BRIDGE_ERROR.test(message)) { this.bridgeErrors.push(`${where}: ${message.slice(0, 140)}`); tally('bridge'); } else { this.leanErrors.push(`${where}: ${message.slice(0, 100)}`); tally('lean'); }
     }
+  }
+
+  /**
+   * Calls every query method of an object (one call per distinct required-parameter list) whose required parameters can be
+   * made from a symbol, numbers, dates, spans, day-of-week and enum members; setters, removals and orders are left alone.
+   */
+  sweepMethods(label: string, obj: object | null | undefined, fullName: string, supply: (type: { n?: string; a?: { n?: string }[] }, name: string) => unknown): void {
+    if (obj == null) { this.report.push(`${label}: null`); return; }
+    const chain = this.typeChain(obj, fullName);
+    const seen = new Set<string>();
+    let ok = 0, lean = 0, bridge = 0, skipped = 0;
+    const tally = (r: 'ok' | 'lean' | 'bridge') => { if (r === 'ok') ok++; else if (r === 'lean') lean++; else bridge++; };
+    const short = (t: { n?: string; a?: { n?: string }[] }): string => (t.n ?? 'T').split('.').pop()! + (t.a ? `<${t.a.map((a) => short(a)).join(',')}>` : '');
+    for (const t of chain) {
+      for (const m of t.methods) {
+        if (m.static || /^(Set|On|Add|Remove|Clear|Process|Apply|Copy|Update|Cancel|Liquidate|Merge|Try(Set|Invoke)|Dispose|Reset|Scan)/.test(m.name)) continue;
+        const required = (m.params as { name: string; type: { n?: string; a?: { n?: string }[] }; optional?: boolean }[]).filter((p) => !p.optional);
+        if (!required.length) continue; // the argument-less ones are the property sweep's
+        const signature = `${m.name}(${required.map((p) => short(p.type)).join(',')})`;
+        if (seen.has(signature)) continue;
+        seen.add(signature);
+        const args = required.map((p) => supply(p.type, p.name));
+        if (args.some((a) => a === undefined)) { skipped++; continue; }
+        this.read(`${label}.${signature}`, obj, lowerFirst(m.name), tally, true, args);
+      }
+    }
+    this.totals.members += ok + lean + bridge; this.totals.ok += ok; this.totals.leanErrors += lean; this.totals.bridgeErrors += bridge;
+    this.report.push(`${label}(${chain[0]?.name ?? '?'}) methods: ok=${ok} lean=${lean} bridge=${bridge} skipped=${skipped}`);
   }
 
   print(algorithm: QCAlgorithm): void {

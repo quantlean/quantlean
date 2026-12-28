@@ -1256,4 +1256,15 @@ describe('strategies written by a user', () => {
     expect(r.find(/^sweep universeSettings:/)).toBe('sweep universeSettings: written=9 roundTrips=9');
     expect(r.find(/^end /)).toBe('end {"written":46,"roundTrips":46,"mismatches":0}');
   }, 180_000);
+  test('object method sweep workbench: every query method of the portfolio, securities, transactions, a security, a holding, the slice, a ticket, the hours, the cash book and the rules called with manifest-derived arguments', async () => {
+    const r = await runStrategy('ObjectMethodSweepWorkbench');
+    ok(r);
+    expect(r.all(/^bridge /)).toEqual([]);
+    expect(r.all(/^lean /)).toEqual([]);
+    const totals = JSON.parse(r.find(/^end /).slice(4));
+    expect(totals.members).toBeGreaterThan(80);
+    expect(totals.ok).toBe(totals.members);
+    expect(r.find(/^sweep hours\(/)).toBe('sweep hours(SecurityExchangeHours) methods: ok=13 lean=0 bridge=0 skipped=0');
+    expect(r.find(/^sweep dateRules\(/)).toMatch(/^sweep dateRules\(DateRules\) methods: ok=2\d lean=0 bridge=0 skipped=\d$/);
+  }, 180_000);
 });
