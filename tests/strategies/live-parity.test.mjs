@@ -79,6 +79,17 @@ describe('user strategies in a live paper deployment against the backtest', () =
     expect(live.debug).toEqual(backtest.debug);
   }, 10 * 60 * 1000);
 
+  test('consolidator and selector sweeps: every consolidator emits the same counts and every indicator helper reads the same in the live replay (raw prices)', async () => {
+    // brick-sized consolidators (renko, range, volume renko) depend on the price scale: the live feed is raw, so the backtest is asked for raw prices too
+    const consolidators = await runBoth('ConsolidatorSweepWorkbench', { start: '2013-10-07T00:00:00Z', end: '2013-10-08T00:00:00Z', parameters: { normalization: 'raw' } });
+    completed(consolidators.backtest, 'backtest'); completed(consolidators.live, 'live');
+    expect(consolidators.live.debug).toEqual(consolidators.backtest.debug);
+    expect(consolidators.live.find(/^end /)).toBe('end attached=18 emitting=17 refused=4 failed=1 calendarCalls=2');
+    const selectors = await runBoth('SelectorSweepWorkbench', { start: '2013-10-07T00:00:00Z', end: '2013-10-08T00:00:00Z' });
+    completed(selectors.backtest, 'backtest'); completed(selectors.live, 'live');
+    expect(selectors.live.debug).toEqual(selectors.backtest.debug);
+  }, 15 * 60 * 1000);
+
   test('schedule workbench: every event fires at the same manual clock times', async () => {
     const { backtest, live } = await runBoth('ScheduleWorkbench', { start: '2013-10-07T00:00:00Z', end: '2013-10-11T00:00:00Z' });
     completed(backtest, 'backtest'); completed(live, 'live');
