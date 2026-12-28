@@ -59,6 +59,8 @@ export class MyProject extends QCAlgorithm {
 
 Every LEAN type is a global: nothing to import. `import { QCAlgorithm } from 'quantlean'` works when you want explicit imports.
 
+Two conventions worth knowing. A `Date` crossing into the engine is read by its UTC fields, which are the algorithm's wall clock: write `new Date(Date.UTC(2013, 9, 7))` or use the `(year, month, day)` overloads, because `new Date(2013, 9, 7)` is local midnight and lands on the previous day east of Greenwich. Members answer to their Python spelling too (`this.set_holdings`, `Resolution.MINUTE`, `data.bars[symbol]`), so a port from QuantConnect's Python can keep its lines; the typings stay camelCase.
+
 ## Commands
 
 The CLI follows lean-cli. `quantlean --help` lists the commands, `quantlean COMMAND --help` the options of each.
