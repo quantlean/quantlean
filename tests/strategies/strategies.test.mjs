@@ -1324,4 +1324,22 @@ describe('strategies written by a user', () => {
     expect(r.find(/^row feeModel=FeeModel:/)).toBe('row feeModel=FeeModel: readBack=FeeModel order=Filled fee=0');
     expect(r.find(/^end /)).toBe('end rows=60 failed=13 skipped=1 left=0 readBackMismatch=0 filled=56 invalid=1 holdings=56');
   }, 180_000);
+  test('brokerage model sweep workbench: every brokerage model constructed, asked every query of the interface for the equity and installed', async () => {
+    const r = await runStrategy('BrokerageModelSweepWorkbench');
+    ok(r);
+    expect(r.all(/^bridge /)).toEqual([]);
+    expect(r.all(/^skipped /)).toEqual([]);
+    const rows = r.all(/^row /);
+    expect(rows.length).toBe(39);
+    for (const row of rows) expect(row, row).toMatch(/ fill=EquityFillModel .* benchmark=(Security|Func)Benchmark .* defaultMarkets=\d+/);
+    expect(r.find(/^row InteractiveBrokersBrokerageModel /)).toContain('fee=InteractiveBrokersFeeModel fill=EquityFillModel slippage=NullSlippageModel buyingPower=SecurityMarginModel settlement=ImmediateSettlementModel interest=NullMarginInterestRateModel shortable=NullShortableProvider leverage=2 requiredFree=0 benchmark=FuncBenchmark submit=true submitLimit=true execute=true update=true');
+    expect(r.find(/^row InteractiveBrokersBrokerageModel /)).toContain('install=true installedFee=InteractiveBrokersFeeModel:true');
+    // cash-only brokerages take a cash account; the crypto brokerages refuse an equity order in LEAN's words
+    for (const cash of ['BinanceUSBrokerageModel', 'CoinbaseBrokerageModel', 'GDAXBrokerageModel']) expect(r.find(new RegExp(`^row ${cash} `)), cash).toContain('account=Cash');
+    expect(rows.filter((l) => / submit=false:NotSupported/.test(l)).length).toBe(16);
+    // LEAN's refusals: Bitfinex and Bybit models made for crypto, and the Coinbase install, where LEAN restores the equity's saved leverage of two on the cash model
+    expect(r.all(/^lean /).map((l) => l.replace(/: .*/, '').replace('lean ', ''))).toEqual(['BitfinexBrokerageModel.buyingPower', 'BitfinexBrokerageModel.leverage', 'BitfinexBrokerageModel.install', 'BybitBrokerageModel.fee', 'BybitBrokerageModel.install', 'CoinbaseBrokerageModel.install']);
+    expect(r.find(/^lean CoinbaseBrokerageModel.install/)).toContain('CashBuyingPowerModel does not allow setting leverage');
+    expect(r.find(/^end /)).toBe('end models=39 failed=6 skipped=0 bridge=0 installedMismatch=0 submitRefused=16');
+  }, 180_000);
 });
