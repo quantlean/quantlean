@@ -1435,6 +1435,8 @@ describe('strategies written by a user', () => {
     expect(r.find(/^segments /)).toBe('segments 29: PreMarket:04:00:00-09:30:00 Market:09:30:00-13:00:00');
     expect(r.find(/^holidays /)).toBe('holidays total=293 dates=true in window: 11-28 earlyCloses: 11-29@13:00:00');
     expect(r.find(/^tradeable /)).toBe('tradeable 11-25,11-26,11-27,11-29,12-02,12-03 dates=true eachDay=11-27,11-28,11-29,11-30');
+    // the dates of a date rule and the UTC event times of a time rule read as Dates, the order types of a brokerage model as enum numbers
+    expect(r.find(/^rule /)).toBe('rule dates=11-25,11-26,11-27,11-29,12-02,12-03 eventTimes=11-27T20:50,11-29T17:50 orderTypes=ComboLegLimit,ComboLimit,ComboMarket,Limit,LimitIfTouched,Market,MarketOnClose,MarketOnOpen,OptionExercise,StopLimit,StopMarket,TrailingStop');
     expect(r.find(/^bars /)).toBe('bars 11-25T16:00 11-26T16:00 11-27T16:00 11-29T13:00 12-02T16:00 12-03T16:00'); // the half day's bar ends at 13:00
     const fired = r.all(/^fired /).map((l) => l.slice(6));
     expect(fired.filter((f) => f.startsWith('close-10'))).toEqual(['close-10 11-25T15:50', 'close-10 11-26T15:50', 'close-10 11-27T15:50', 'close-10 11-29T12:50', 'close-10 12-02T15:50', 'close-10 12-03T15:50']);

@@ -24,6 +24,11 @@ export class HolidaysWorkbench extends QCAlgorithm {
     const holidays = [...hours.holidays];
     const inWindow = (d: Date) => d >= day(25) && d <= new Date(Date.UTC(2013, 11, 3));
     this.debug(`holidays total=${holidays.length} dates=${holidays.every((d) => d instanceof Date)} in window: ${holidays.filter(inWindow).map((d) => d.toISOString().slice(5, 10)).join(',')} earlyCloses: ${[...hours.earlyCloses].filter(([d]) => inWindow(d as Date)).map(([d, t]) => `${(d as Date).toISOString().slice(5, 10)}@${t}`).join(',')}`);
+    // more collections of value types: the dates of a date rule, the event times of a time rule, a brokerage model's order types (an enum)
+    const ruleDates = [...this.dateRules.everyDay(this.spy).getDates(day(25), new Date(Date.UTC(2013, 11, 3)))];
+    const eventTimes = [...this.timeRules.beforeMarketClose(this.spy, 10).createUtcEventTimes([day(27), day(29)])];
+    const orderTypes = [...(new InteractiveBrokersBrokerageModel() as unknown as { supportedOrderTypes: Iterable<number> }).supportedOrderTypes].map((t) => OrderType[t]).sort(); // protected in the typings, readable at run time
+    this.debug(`rule dates=${ruleDates.map((d) => d.toISOString().slice(5, 10)).join(',')} eventTimes=${eventTimes.map((d) => d.toISOString().slice(5, 16)).join(',')} orderTypes=${orderTypes.join(',')}`);
     const tradeable = [...Time.eachTradeableDay(this.securities.get(this.spy), day(25), new Date(Date.UTC(2013, 11, 3)))];
     this.debug(`tradeable ${tradeable.map((d) => d.toISOString().slice(5, 10)).join(',')} dates=${tradeable.every((d) => d instanceof Date)} eachDay=${[...Time.eachDay(day(27), day(30))].map((d) => d.toISOString().slice(5, 10)).join(',')}`);
   }
