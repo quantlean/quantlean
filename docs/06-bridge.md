@@ -68,6 +68,8 @@ The LEAN engine cast `IAlgorithm` to `AlgorithmPythonWrapper` in 4 places (`Brok
 
 **Caches keyed by `Type` compare by reference.** Mono's `Type.Equals`/`GetHashCode` go through metadata comparisons that cost as much as the call they were meant to save; runtime `Type` objects are canonical, so `MemberResolver`, `Marshal`, `TypeRegistry`, `JsSubclass` and `JsFunction` use `ReferenceEqualityComparer` (or a reference comparer over a tuple of types) for every `Type`- or `MethodBase`-keyed dictionary.
 
+**Enum defaults.** Reflection reports the default of an enum parameter (`Resolution? resolution = Resolution.Daily`) as the raw integer constant; `TryBind` converts it with `Enum.ToObject` before `Invoke`, which otherwise refuses an `Int32` for an enum or nullable-enum slot (`asi`/`si` were the helpers that hit it).
+
 A property getter that throws (`spy.id.strikePrice` of an equity identifier: LEAN's "OptionRight is only defined for option symbols") surfaces its own exception: `MemberResolver.ReadProperty` unwraps the `TargetInvocationException` of reflection like the method and constructor paths do, so the user never sees "Exception has been thrown by the target of an invocation".
 
 ## Object lifetime

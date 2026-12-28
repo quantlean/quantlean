@@ -1177,4 +1177,19 @@ describe('strategies written by a user', () => {
     expect(totals.members).toBeGreaterThan(430);
     expect(r.find(/^sweep greeks/)).toBe('sweep greeks(Greeks): ok=8 lean=0 bridge=0');
   }, 180_000);
+  test('indicator sweep workbench: every indicator helper of QCAlgorithm created through the bridge with plausible arguments, ready with a finite value after two days', async () => {
+    const r = await runStrategy('IndicatorSweepWorkbench');
+    ok(r);
+    const end = r.find(/^end helpers=/);
+    expect(Number(r.field(end, 'helpers'))).toBeGreaterThan(120);
+    expect(r.field(end, 'skipped')).toBe('0');
+    expect(r.field(end, 'created')).toBe(String(Number(r.field(end, 'helpers')) - Number(r.field(end, 'failed'))));
+    expect(r.field(end, 'finite')).toBe(r.field(end, 'created'));
+    expect(Number(r.field(end, 'created')) - Number(r.field(end, 'ready'))).toBeLessThanOrEqual(1); // RDV wants more than two days
+    expect(r.find(/^nonFinite /)).toBe('nonFinite ');
+    // the only helpers that refuse an equity are the option Greeks and implied volatility (LEAN's rule, in LEAN's words)
+    const failed = r.all(/^failed /);
+    expect(failed.map((l) => l.replace(/^failed (\S+)\(spy\): .*/, '$1')).sort()).toEqual(['D', 'G', 'IV', 'R', 'T', 'V', 'Γ', 'Δ', 'Θ', 'ρ'].sort());
+    for (const l of failed) expect(l).toMatch(/OptionStyle is only defined for SecurityType\.Option/);
+  }, 240_000);
 });
