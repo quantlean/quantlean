@@ -111,13 +111,15 @@ describe('user strategies in a live paper deployment against the backtest', () =
     expect(counts(live)).toEqual(counts(backtest));
     expect(counts(live)[0]).toContain('samples=379 computed=379');
   }, 15 * 60 * 1000);
-  test('warm-up, history, inheritance, storage and charting workbenches: identical output', async () => {
+  test('warm-up, history, inheritance, storage, charting and daily custom data workbenches: identical output', async () => {
     const cases = [
       ['WarmupWorkbench', '2013-10-08T00:00:00Z', '2013-10-09T00:00:00Z'],
       ['HistoryWorkbench', '2013-10-08T00:00:00Z', '2013-10-09T00:00:00Z'],
       ['InheritanceWorkbench', '2013-10-07T00:00:00Z', '2013-10-09T00:00:00Z'],
       ['StorageWorkbench', '2013-10-07T00:00:00Z', '2013-10-11T00:00:00Z'],
       ['ChartingWorkbench', '2013-10-07T00:00:00Z', '2013-10-08T00:00:00Z'],
+      // daily custom data from the object store: every row of the file reaches the live algorithm (the ObjectStore fast-forward patch)
+      ['CustomDataWorkbench', '2013-10-07T00:00:00Z', '2013-10-11T00:00:00Z'],
     ];
     for (const [name, start, end] of cases) {
       const { backtest, live } = await runBoth(name, { start, end });
@@ -126,6 +128,18 @@ describe('user strategies in a live paper deployment against the backtest', () =
       expect(live.debug.length, name).toBeGreaterThan(1);
     }
   }, 30 * 60 * 1000);
+
+  test('intraday custom data workbench: minute rows of the object store arrive live as in the backtest, up to the replay end', async () => {
+    const { backtest, live } = await runBoth('IntradayCustomDataWorkbench', { start: '2013-10-07T00:00:00Z', end: '2013-10-07T00:00:00Z' });
+    completed(backtest, 'backtest'); completed(live, 'live');
+    expect(live.debug.find((l) => /^subscriptions /.test(l))).toBe(backtest.debug.find((l) => /^subscriptions /.test(l)));
+    expect(live.debug.find((l) => /^pulse rows /.test(l))).toBe(backtest.debug.find((l) => /^pulse rows /.test(l)));
+    // the row that ends at 16:01 is behind the replay's last push at the close: the live list is the backtest's without it
+    const spanLive = live.debug.find((l) => /^span rows /.test(l));
+    const spanBacktest = backtest.debug.find((l) => /^span rows /.test(l));
+    expect(spanBacktest.startsWith(spanLive)).toBe(true);
+    expect(spanBacktest.slice(spanLive.length)).toBe(' | 16:01 level=5 time=16:00 end=16:01');
+  }, 10 * 60 * 1000);
 
   test('order edges and proxy protocol workbenches: the same shape, prices aside', async () => {
     let { backtest, live } = await runBoth('OrderEdgesWorkbench', { start: '2013-10-07T00:00:00Z', end: '2013-10-08T00:00:00Z' });

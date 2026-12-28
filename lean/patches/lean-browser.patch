@@ -1218,6 +1218,23 @@ index a2d7d91..b8b486e 100644
                      }
  
                      if (!handled)
+diff --git a/Engine/DataFeeds/Enumerators/Factories/LiveCustomDataSubscriptionEnumeratorFactory.cs b/Engine/DataFeeds/Enumerators/Factories/LiveCustomDataSubscriptionEnumeratorFactory.cs
+index 8115a68..e6f5980 100644
+--- a/Engine/DataFeeds/Enumerators/Factories/LiveCustomDataSubscriptionEnumeratorFactory.cs
++++ b/Engine/DataFeeds/Enumerators/Factories/LiveCustomDataSubscriptionEnumeratorFactory.cs
+@@ -246,8 +246,11 @@ namespace QuantConnect.Lean.Engine.DataFeeds.Enumerators.Factories
+ 
+         private bool SourceRequiresFastForward(SubscriptionDataSource source)
+         {
++            // quantlean: an object store source is a file too (custom data kept in the workspace's storage/); without the
++            // fast forward the reader stops at the first row behind the frontier and newer rows never arrive
+             return source.TransportMedium == SubscriptionTransportMedium.LocalFile
+-                || source.TransportMedium == SubscriptionTransportMedium.RemoteFile;
++                || source.TransportMedium == SubscriptionTransportMedium.RemoteFile
++                || source.TransportMedium == SubscriptionTransportMedium.ObjectStore;
+         }
+ 
+         private static TimeSpan GetMinimumTimeBetweenCalls(TimeSpan increment, TimeSpan minimumInterval)
 diff --git a/Engine/DataFeeds/LiveOptionChainProvider.cs b/Engine/DataFeeds/LiveOptionChainProvider.cs
 index 57bf2ac..2e63003 100644
 --- a/Engine/DataFeeds/LiveOptionChainProvider.cs
