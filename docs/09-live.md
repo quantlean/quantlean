@@ -54,6 +54,10 @@ Replay of 2013-10-07…11 on `ReplayParity` (SPY minute, `setHoldings 0.5` on th
 - `Portfolio.MarginCallModel = Null` in live (as in LEAN) — margin calls are not modelled.
 - `live-mode` `SynchronousProcessing`: `BacktestingTransactionHandler` in live with `PaperBrokerage` (`ConcurrencyEnabled`) would go to the thread pool — `NodeLiveTransactionHandler` forces synchronous processing; the order of order events is the same as in the backtest.
 
+- **Brokerage model checks on updates.** `BrokerageTransactionHandler.HandleUpdateOrderRequest` consults `BrokerageModel.CanUpdateOrder` only when `!LiveMode`: in a deployment the brokerage itself accepts or refuses an update (the paper brokerage accepts), so a model that refuses updates in the backtest does not refuse them live (`BrokerageModelsWorkbench`).
+- **Fee model calls.** The backtest result handler samples the unrealized profit on every time slice, and `SecurityHolding.TotalCloseProfit` asks the fee model for the cost of closing the position each time (an order with id 0); the live result handler samples on its own clock, so a strategy counting fee model calls sees a few live and hundreds in the backtest (`ModelsWorkbench`); the fees of the real orders are the same.
+- **Coarse universes.** Selection runs with the previous trading day's file after 06:00 UTC and never on a Saturday (see above); the picks are the same.
+
 ## CLI
 
 ```

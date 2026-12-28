@@ -194,6 +194,40 @@ describe('user strategies in a live paper deployment against the backtest', () =
     expect(live.find(/^end highSma=/)).toMatch(/^end highSma=\d+\.\d+ samples=7 removed=2013-10-07 after 37$/);
   }, 20 * 60 * 1000);
 
+  test('optionals and models workbenches: identical but for a price-level quantity and the fee estimates of the backtest sampler', async () => {
+    let { backtest, live } = await runBoth('OptionalsWorkbench', { start: '2013-10-07T00:00:00Z', end: '2013-10-09T00:00:00Z' });
+    completed(backtest, 'backtest Optionals'); completed(live, 'live Optionals');
+    const quantity = (l) => l.replace(/^check percentTarget=ok:PortfolioTarget:\d+$/, 'check percentTarget=ok:PortfolioTarget:#'); // 10 percent of the portfolio in shares: a price level
+    expect(live.debug.map(quantity)).toEqual(backtest.debug.map(quantity));
+    expect(live.debug).toHaveLength(21);
+
+    ({ backtest, live } = await runBoth('ModelsWorkbench', { start: '2013-10-07T00:00:00Z', end: '2013-10-09T00:00:00Z' }));
+    completed(backtest, 'backtest Models'); completed(live, 'live Models');
+    const others = (r) => r.debug.filter((l) => !/^end fills=/.test(l));
+    expect(others(live)).toEqual(others(backtest));
+    // the fills, fees and slippage of the real orders are the same; the backtest result handler also asks the fee model for the cost of
+    // closing the position on every bar (SecurityHolding.TotalCloseProfit behind the unrealized profit it samples), the live one does not
+    const fills = (r) => /^end (fills=.*?) feeCalls=/.exec(r.find(/^end fills=/))[1];
+    expect(fills(live)).toBe(fills(backtest));
+    expect(fills(live)).toBe('fills=1:PartiallyFilled:100:0 1:Filled:100:16.77 3:Filled:40:3.66 4:Filled:-40:3.59 5:PartiallyFilled:-100:0 5:Filled:-100:16.56');
+    const byRealOrder = (r) => r.find(/^end fills=/).match(/\b[1-9]\d*:\w+=\d+/g).join(',');
+    expect(byRealOrder(live)).toBe(byRealOrder(backtest));
+    expect(live.find(/^end fills=/)).toMatch(/ feeCalls=10 /);
+    expect(backtest.find(/^end fills=/)).toMatch(/[ ,]0:None=\d{4},/);
+  }, 20 * 60 * 1000);
+
+  test('brokerage models workbench: the same checks live, except that LEAN consults the brokerage model about an update in backtests only', async () => {
+    const { backtest, live } = await runBoth('BrokerageModelsWorkbench', { start: '2013-10-07T00:00:00Z', end: '2013-10-07T00:00:00Z' });
+    completed(backtest, 'backtest'); completed(live, 'live');
+    const others = (r) => r.debug.filter((l) => !/^check updateProcessed=/.test(l));
+    expect(others(live)).toEqual(others(backtest));
+    expect(others(live)).toHaveLength(13);
+    // BrokerageTransactionHandler.HandleUpdateOrderRequest asks BrokerageModel.CanUpdateOrder when !LiveMode: live, the brokerage itself
+    // answers, and the paper brokerage accepts the update, so the request succeeds and the ticket carries the new quantity
+    expect(backtest.find(/^check updateProcessed=/)).toMatch(/^check updateProcessed=true:BrokerageModelRefusedToUpdateOrder:.*:quantity=10:status=Canceled$/);
+    expect(live.find(/^check updateProcessed=/)).toBe('check updateProcessed=false:None:null:quantity=20:status=Canceled');
+  }, 10 * 60 * 1000);
+
   test('order edges and proxy protocol workbenches: the same shape, prices aside', async () => {
     let { backtest, live } = await runBoth('OrderEdgesWorkbench', { start: '2013-10-07T00:00:00Z', end: '2013-10-08T00:00:00Z' });
     completed(backtest, 'backtest'); completed(live, 'live');
