@@ -1213,4 +1213,16 @@ describe('strategies written by a user', () => {
     expect(r.find(/^spdb /)).toMatch(/^spdb equity lot=1 tick=0\.01 mult=1 desc= \| future lot=1 tick=0\.25 mult=50 quote=USD \| crypto lot=1e-8 tick=0\.01 market=BTC-USD \| forex lot=1 tick=0\.00001 pip=0\.0001 \| coinbasePairs=\d+ ethbtc=ETH\/BTC$/);
     expect(r.find(/^globals /)).toBe('globals dataFolder=true version=2.5.0.0 cache=true');
   }, 180_000);
+  test('constructor sweep workbench: every global type of the indicator, data, order, security, framework and scheduling namespaces constructed with arguments derived from the manifest', async () => {
+    const r = await runStrategy('ConstructorSweepWorkbench');
+    ok(r);
+    const end = r.find(/^end candidates=/);
+    expect(Number(r.field(end, 'candidates'))).toBeGreaterThan(700);
+    expect(Number(r.field(end, 'created'))).toBeGreaterThan(540);
+    expect(r.field(end, 'bridgeErrors'), r.all(/^bridge /).join('\n')).toBe('0');
+    expect(r.field(end, 'noGlobal')).toBe('0');
+    // what refuses the sweep's arguments is LEAN's own rule: Greeks of an equity, an ARIMA period, exchanges of a made-up market, an empty order event's text
+    const lean = r.all(/^lean /).map((l) => l.replace(/^lean (\S+)\(.*/, '$1'));
+    expect(lean.sort()).toEqual(['AutoRegressiveIntegratedMovingAverage', 'CryptoExchange', 'CryptoFutureExchange', 'Delta', 'Gamma', 'GreeksIndicators', 'ImpliedVolatility', 'IntrinioEconomicData', 'OrderEvent', 'Rho', 'Theta', 'Vega'].sort());
+  }, 180_000);
 });
