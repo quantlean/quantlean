@@ -62,6 +62,22 @@ describe('external APIs from a strategy', () => {
     expect(r.find(/^latest values=/)).toBe('latest values=1,1,1,1,1'); // the copy from the first backtest
   }, 300_000);
 
+  test('the edges of download(): a redirect is followed, gzip is decoded, unicode survives, 204 and failures are empty strings with a log line', async () => {
+    const r = await runStrategy('HttpEdgesWorkbench');
+    ok(r);
+    expect(r.find(/^redirect: /)).toMatch(/^redirect: ok len=59 .*price.*110/);
+    expect(r.find(/^gzip: /)).toMatch(/^gzip: ok len=\d+ .*gzip.*true/);
+    expect(r.find(/^unicode: /)).toBe('unicode: ok len=25 "name,note\\nSPY,caf\u00e9 \u65e5\u672c \ud83d\ude80\\n"');
+    expect(r.find(/^empty204: /)).toBe('empty204: ok len=0 ""');
+    expect(r.find(/^binary: /)).toMatch(/^binary: ok len=6 /); // a string, as download() is: bytes that are not UTF-8 become replacement characters
+    expect(r.find(/^space: /)).toMatch(/^space: ok len=59 /);
+    expect(r.find(/^encoded: /)).toMatch(/^encoded: ok len=59 /);
+    expect(r.find(/^unicodeHeader: /)).toMatch(/^unicodeHeader: ok len=36 .*ok.*true/);
+    expect(r.find(/^closedPort: /)).toBe('closedPort: ok len=0 ""');
+    expect(r.find(/^badUrl: /)).toBe('badUrl: ok len=0 ""');
+    expect(r.log.filter((l) => /download failed for (http:\/\/127\.0\.0\.1:9\/nothing|not a url)/.test(l)).length).toBe(2);
+  }, 300_000);
+
   test('a time-to-live of zero asks the API on every read; a fresh cache folder fetches the remote files again', async () => {
     await server.reset();
     const fresh = { 'object-store-root': path.join(shared, 'store-ttl0'), 'cache-location': path.join(shared, 'cache-fresh') };

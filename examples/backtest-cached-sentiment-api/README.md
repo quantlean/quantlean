@@ -100,6 +100,21 @@ cat storage/sentiment/SPY/2013-10-09.csv
 kill "$(cat api.pid)"
 ```
 
+## A generic cache for any GET
+
+`modules/http-cache.ts` is the same idea without the custom data type: `CachedHttp` keeps every answer of `download()` in the object
+store under its URL with the algorithm's UTC time, and serves it again until it is older than the time-to-live (`ttl: null` keeps it for
+good, `TimeSpan.Zero` caches nothing). The clock is the algorithm's, so a backtest asks each URL once and a later backtest over the same
+dates asks nothing, while in live trading the time-to-live is a real age. An empty answer (an HTTP error, logged by the engine) is not
+stored, so a row the API does not have yet is asked again next time.
+
+```ts
+import { CachedHttp } from './modules/http-cache';
+const api = new CachedHttp(this, { ttl: TimeSpan.fromHours(6), headers: { 'X-Api-Key': this.getParameter('api-key', '') } });
+const quote = api.getJson<{ price: number }>(`${base}/quote/SPY/${this.time.toISOString().slice(0, 10)}`);
+this.debug(`requests=${api.requests} hits=${api.hits}`);
+```
+
 ## Against a real API
 
 Point `SENTIMENT_API_URL`/`SENTIMENT_API_KEY` at the vendor (a `.env` in the project is loaded by the CLI), adapt the URL

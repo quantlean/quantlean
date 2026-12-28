@@ -3,6 +3,7 @@
 // request count (`served`) so that a strategy can tell a cached answer from a fresh one.
 import { Worker, isMainThread, parentPort } from 'node:worker_threads';
 import http from 'node:http';
+import zlib from 'node:zlib';
 
 export function startApiServer() {
   return new Promise((resolve) => {
@@ -49,6 +50,11 @@ if (!isMainThread) {
       return json(200, { ok: true, served, apiKey: req.headers['x-api-key'] ?? null });
     }
     if (path === '/fail') return json(500, { error: 'boom' });
+    if (path === '/redirect') { res.writeHead(302, { location: `/quote/SPY/2013-10-07` }); return res.end(); }
+    if (path === '/gzip') { const body = zlib.gzipSync(JSON.stringify({ gzip: true, served })); res.writeHead(200, { 'content-type': 'application/json', 'content-encoding': 'gzip' }); return res.end(body); }
+    if (path === '/unicode') return text(200, 'name,note\nSPY,caf\u00e9 \u65e5\u672c \ud83d\ude80\n', { 'content-type': 'text/csv; charset=utf-8' });
+    if (path === '/empty') { res.writeHead(204); return res.end(); }
+    if (path === '/binary') { res.writeHead(200, { 'content-type': 'application/octet-stream' }); return res.end(Buffer.from([0, 255, 1, 254, 10, 13])); }
     if (path === '/slow') return setTimeout(() => json(200, { late: true }), 2000);
     return json(404, { error: 'no such route' });
   });
