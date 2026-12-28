@@ -1342,4 +1342,32 @@ describe('strategies written by a user', () => {
     expect(r.find(/^lean CoinbaseBrokerageModel.install/)).toContain('CashBuyingPowerModel does not allow setting leverage');
     expect(r.find(/^end /)).toBe('end models=39 failed=6 skipped=0 bridge=0 installedMismatch=0 submitRefused=16');
   }, 180_000);
+  test('framework model sweep workbench: every LEAN alpha and risk model at once, each portfolio construction and execution model in turn', async () => {
+    const base = await runStrategy('FrameworkModelSweepWorkbench');
+    ok(base);
+    expect(base.find(/^models /)).toBe('models alpha=CompositeAlphaModel construction=EqualWeightingPortfolioConstructionModel execution=ImmediateExecutionModel risk=CompositeRiskManagementModel universe=ManualUniverseSelectionModel');
+    const end = base.find(/^end /);
+    expect(end).toMatch(/^end generated=1948 insights=\d+ filled=666 invested=true securities=2 spy=3134 ibm=3320$/);
+    expect(Number(base.field(end, 'insights'))).toBeGreaterThan(1948); // seven alphas over five days, the constant one every bar
+    const expectations = {
+      'construction=AccumulativeInsight': /filled=3424 invested=true .* spy=600 ibm=1271$/,
+      'construction=RiskParity': /filled=10 invested=true .* spy=4129 ibm=2939$/,
+      'construction=MeanReversion': /filled=1102 invested=true .* spy=0 ibm=6508$/,
+      'construction=InsightWeighting': /filled=0 invested=false/, // LEAN's alphas emit no weights
+      'execution=StandardDeviation': /filled=5 invested=true .* spy=410 ibm=-292$/,
+      'execution=Vwap': /filled=523 invested=true .* spy=-3331 ibm=-3510$/,
+      'execution=Spread': /filled=665 invested=true .* spy=3134 ibm=3320$/,
+    };
+    for (const [parameter, pattern] of Object.entries(expectations)) {
+      const [key, value] = parameter.split('=');
+      const r = await runStrategy('FrameworkModelSweepWorkbench', { [key]: value });
+      ok(r);
+      expect(r.find(/^end /), parameter).toMatch(pattern);
+    }
+    // LEAN's own refusals, in its words
+    const meanVariance = await runStrategy('FrameworkModelSweepWorkbench', { construction: 'MeanVariance' });
+    expect(meanVariance.runtimeError?.Message ?? '').toContain("MeanVarianceOptimizationPortfolioConstructionModel does not accept 'null' as Insight.Magnitude");
+    const sector = await runStrategy('FrameworkModelSweepWorkbench', { sector: 'yes' });
+    expect(sector.runtimeError?.Message ?? '').toContain('MaximumSectorExposureRiskManagementModel.OnSecuritiesChanged: Please select a portfolio selection model that selects securities with fundamental data');
+  }, 600_000);
 });
