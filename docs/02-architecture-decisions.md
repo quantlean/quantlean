@@ -241,3 +241,13 @@ The Node hook (`Module._extensions['.ts']` + retrying `_resolveFilename` over th
 **Decision.** (2). `MemberResolver.SnakeToPascal` adds `TotalPortfolioValue` for `total_portfolio_value` and `GoodTilCanceled` for `GOOD_TIL_CANCELED` to the candidate names (the acronym fallback covers `add_cfd` → `AddCfd`); the proxy defines the member on the prototype under the spelling used, like any other name. Enum objects get a non-enumerable `MINUTE` next to `Minute`. The typings stay camelCase: a TypeScript strategy gets a type error on the Python spelling, a JavaScript port runs.
 
 **Consequences.** A name spelled with underscores that is a user's own field (`this._cache`) is unaffected: own properties win over the proxy, and names starting with an underscore are never converted. A Python-spelled member costs one resolver lookup on first use per type, then it is a prototype property. `PythonPortWorkbench.mjs` is a strategy kept in Python spelling throughout.
+
+## ADR-29. Indexers answer to bracket access
+
+**Context.** The other half of a Python port is indexing: `window[0]`, `data.bars[symbol]`, `self.securities["SPY"]`, `self.portfolio[symbol]`. The proxies exposed indexers as `get(key)` only; a bracket read of a name that is not a member fell through to `undefined`, silently.
+
+**Options.** (1) Leave `get(key)` as the only form. (2) Route a bracket read of a non-member string key to the indexer on types that have one. (3) A `Proxy` per instance intercepting every key, which would cost every member read.
+
+**Decision.** (2), in the lazy root prototype's `get` trap, after the member lookup and the dynamic-object paths: when the type has an indexer (`MemberKind(type, "get")` is a method), the key goes to it, a numeric string as a number. A Symbol key arrives as its string form, the ticker, which the bridge already turns back into the subscribed symbol; a key the dictionary lacks reads as `null`, as `get(key)` does. `in` is not supported: the `has` trap of a prototype proxy does not see the instance; `containsKey` stays the test.
+
+**Consequences.** An unknown member name on a dictionary type now reads as `null` instead of `undefined` (`data.bars.foo`); both are falsy. An index past a `RollingWindow`'s size grows the window, which is LEAN's own indexer and what Python does. Typings are unchanged: a TypeScript strategy indexes through `get(key)`, a JavaScript port may use brackets. `PythonIndexingWorkbench.mjs` reads each idiom next to its method form.

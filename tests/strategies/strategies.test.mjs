@@ -523,8 +523,9 @@ describe('strategies written by a user', () => {
       instanceofEquity: 'true', instanceofSecurity: 'true', instanceofQCSymbol: 'true', notInstanceofOption: 'false',
       // one managed object, one proxy: identity holds for the same object, not for an equal one created again
       sameProxy: 'true', equalsOther: 'true', tripleEqualsCreated: 'false',
-      // members resolve lazily: `in` and Object.keys do not see them, a wrong name is undefined, [] is not the indexer
-      inOperator: 'false', inUnknown: 'false', unknownMember: 'undefined', keys: 'ok:0', isArrayList: 'false', indexBracket: 'undefined', getByString: 'SPY',
+      // members resolve lazily: `in` and Object.keys do not see them; on a type with an indexer a bracket read of a non-member key goes
+      // to the indexer (ADR-29), so securities['SPY'] is the security and a wrong name reads as null, like get(key) of a missing key
+      inOperator: 'false', inUnknown: 'false', unknownMember: 'null', keys: 'ok:0', isArrayList: 'false', indexBracket: 'SPY', getByString: 'SPY',
       hasSecurity: 'true', spreadDictionary: '1', valuesArray: '1', constructorName: 'Equity', symbolProps: 'SPY/usa/Equity/1998-01-02',
       dateIsDate: 'true', timeSpanType: 'TimeSpan', enumValue: '2:number', staticConst: 'usa:string', nullReturn: 'false',
       sliceInstance: 'true', barsType: 'TradeBars', sameBarTwice: 'true',
@@ -1450,5 +1451,17 @@ describe('strategies written by a user', () => {
     expect(r.all(/^check end of day /).length).toBe(6); // two securities, the warm-up day included
     expect(r.find(/^fills /)).toBe('fills SPY:327:buy IBM:10:buy SPY:-327:sell');
     expect(r.find(/^end /)).toBe('end fired=2 invested=true value=true cash=true fees=true history=5 securities=2 ibm=10 total_fees_same=true');
+  }, 180_000);
+  test('python indexing workbench: bracket indexing of windows, slices, securities and the portfolio reads as the method form', async () => {
+    const r = await runStrategy('PythonIndexingWorkbench');
+    ok(r);
+    for (const idiom of ['window[0]', 'window[4]', 'bars[symbol]', 'bars[ticker]', 'slice[symbol]', 'quote_bars[symbol]', 'securities[ticker]', 'securities[symbol].holdings', 'portfolio[symbol]', 'quotes[0]']) {
+      expect(r.find(new RegExp(`^row ${idiom.replace(/[[\]().]/g, '\\$&')}=`)), idiom).toMatch(/=true:/);
+    }
+    expect(r.find(/^row portfolio\[symbol\]=/)).toBe('row portfolio[symbol]=true:343');
+    expect(r.find(/^row missing=/)).toBe('row missing=null typo=null ibmInSlice=true'); // a key the dictionary lacks reads as null, like get(key)
+    expect(r.find(/^row beyond=/)).toBe('row beyond=null grown=8 count=5 ready=true'); // LEAN's rolling window grows for an index past its size, as in Python
+    expect(r.find(/^row in=/)).toBe('row in=false containsKey=true'); // `in` is not supported, containsKey is
+    expect(r.find(/^end /)).toBe('end rows=14 invested=true spy=true');
   }, 180_000);
 });
