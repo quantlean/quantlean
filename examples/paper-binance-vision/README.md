@@ -21,7 +21,7 @@ Download January 2024 hourly klines of two pairs and backtest on them (network):
 <!-- test: network -->
 <!-- test: expect /Successfully ran/ -->
 ```bash
-npx quantlean data download --data-provider-historical binance --ticker BTCUSDT,ETHUSDT --resolution Hour --security-type Crypto --market binance --start 20240101 --end 20240201 --overwrite -y
+npx quantlean data download --data-provider-historical binance --ticker BTCUSDT,ETHUSDT --resolution Hour --security-type Crypto --market binance --start 20240101 --end 20240201 --overwrite --retries 5 --retry-delay 2000 -y
 npx quantlean backtest .
 ```
 
@@ -42,5 +42,5 @@ market data only, so order execution needs a brokerage module (see `../live-rest
 
 ## CLI reference used
 
-- `quantlean data download --data-provider-historical MODULE --ticker A,B --resolution Hour --security-type Crypto --market binance --start yyyyMMdd --end yyyyMMdd --overwrite -y`
+- `quantlean data download --data-provider-historical MODULE --ticker A,B --resolution Hour --security-type Crypto --market binance --start yyyyMMdd --end yyyyMMdd --overwrite --retries N --retry-delay MS -y`: the chunks a provider answered are kept in `data/.quantlean-download.json`, so a second run asks nothing unless `--overwrite`; a failing request (Binance Vision answers 429 under load) is retried `--retries` times with an exponential delay from `--retry-delay`
 - `quantlean live deploy PROJECT --brokerage "Paper Trading" --data-provider-live MODULE --live-cash-balance USDT:N --output DIRECTORY --detach --verbose`
