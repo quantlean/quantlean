@@ -17,8 +17,10 @@ export class ConsolidatorSweepWorkbench extends QCAlgorithm {
   initialize(): void {
     this.setStartDate(2013, 10, 7);
     this.setEndDate(2013, 10, 8);
-    const spy = this.addEquity('SPY', Resolution.Minute);
-    const ibm = this.addEquity('IBM', Resolution.Minute);
+    // raw prices on request: the live feed is always raw, so a brick-sized consolidator only compares when the backtest is too
+    const normalization = this.getParameter('normalization', 'adjusted') === 'raw' ? DataNormalizationMode.Raw : DataNormalizationMode.Adjusted;
+    const spy = this.addEquity('SPY', Resolution.Minute, Market.USA, true, 1, false, normalization);
+    const ibm = this.addEquity('IBM', Resolution.Minute, Market.USA, true, 1, false, normalization);
     this.spy = spy.symbol;
     this.ibm = ibm.symbol;
     const weekly = (dt: Date): CalendarInfo => { this.calendarCalls++; const start = new Date(Date.UTC(dt.getUTCFullYear(), dt.getUTCMonth(), dt.getUTCDate() - ((dt.getUTCDay() + 6) % 7))); return new CalendarInfo(start, TimeSpan.fromDays(7)); };

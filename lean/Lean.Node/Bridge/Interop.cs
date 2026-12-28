@@ -137,6 +137,13 @@ namespace QuantConnect.Node.Bridge
             return MemberResolver.MemberKind(TypeRegistry.Get(typeId), member, isStatic);
         }
 
+        /// <summary>Whether an instance member is virtual (or abstract) and not sealed: a JS subclass can override it</summary>
+        [JSExport]
+        public static bool IsOverridable(int typeId, string member)
+        {
+            return MemberResolver.IsOverridable(TypeRegistry.Get(typeId), member);
+        }
+
         /// <summary>Type id of a nested public type reached as a static member (Futures.Indices); 0 when there is none</summary>
         [JSExport]
         public static int NestedType(int typeId, string member)
