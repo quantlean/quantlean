@@ -1156,4 +1156,61 @@ describe('strategies written by a user', () => {
     expect(r.find(/^end /)).toBe('end googValue=GOOG googSecurityTicker=GOOG byNew=false byOld=true bars={"goog":11,"goocv":11} qty=10');
     expect(r.find(/^history /)).toBe('history 11 GOOCV:2014-03-27:556.60700977 .. GOOG:2014-04-10:539.49322165'); // the bars carry the ticker of their day
   }, 180_000);
+  test('api sweep workbench: every property, field, argument-less query and Symbol query of 31 objects a strategy holds, read through the bridge', async () => {
+    const r = await runStrategy('ApiSweepWorkbench');
+    ok(r);
+    const totals = JSON.parse(r.find(/^end /).slice(4));
+    expect(totals.bridgeErrors, r.all(/^bridge /).join('\n')).toBe(0);
+    expect(totals.objects).toBe(31);
+    expect(totals.members).toBeGreaterThan(480);
+    // what throws is LEAN's own rule: option-only members of an equity's symbol and identifier
+    expect(r.all(/^lean /).map((l) => l.replace(/: .*/, ''))).toEqual(['lean symbol.canonical', 'lean securityIdentifier.optionRight', 'lean securityIdentifier.optionStyle', 'lean securityIdentifier.strikePrice', 'lean securityIdentifier.underlying']);
+    expect(r.find(/^sweep algorithm/)).toMatch(/^sweep algorithm\(QCAlgorithm\): ok=\d+ lean=0 bridge=0$/);
+  }, 180_000);
+  test('api sweep over derivatives: option chains, contracts, Greeks, option and future securities, a strategy, a crypto pair and its cash, read through the bridge', async () => {
+    const r = await runStrategy('ApiSweepDerivativesWorkbench');
+    ok(r);
+    const totals = JSON.parse(r.find(/^end /).slice(4));
+    expect(totals.bridgeErrors, r.all(/^bridge /).join('\n')).toBe(0);
+    expect(totals.leanErrors, r.all(/^lean /).join('\n')).toBe(0);
+    expect(totals.objects).toBe(21);
+    expect(totals.members).toBeGreaterThan(430);
+    expect(r.find(/^sweep greeks/)).toBe('sweep greeks(Greeks): ok=8 lean=0 bridge=0');
+  }, 180_000);
+  test('indicator sweep workbench: every indicator helper of QCAlgorithm created through the bridge with plausible arguments, ready with a finite value after two days', async () => {
+    const r = await runStrategy('IndicatorSweepWorkbench');
+    ok(r);
+    const end = r.find(/^end helpers=/);
+    expect(Number(r.field(end, 'helpers'))).toBeGreaterThan(120);
+    expect(r.field(end, 'skipped')).toBe('0');
+    expect(r.field(end, 'created')).toBe(String(Number(r.field(end, 'helpers')) - Number(r.field(end, 'failed'))));
+    expect(r.field(end, 'finite')).toBe(r.field(end, 'created'));
+    expect(Number(r.field(end, 'created')) - Number(r.field(end, 'ready'))).toBeLessThanOrEqual(1); // RDV wants more than two days
+    expect(r.find(/^nonFinite /)).toBe('nonFinite ');
+    // the only helpers that refuse an equity are the option Greeks and implied volatility (LEAN's rule, in LEAN's words)
+    const failed = r.all(/^failed /);
+    expect(failed.map((l) => l.replace(/^failed (\S+)\(spy\): .*/, '$1')).sort()).toEqual(['D', 'G', 'IV', 'R', 'T', 'V', 'Γ', 'Δ', 'Θ', 'ρ'].sort());
+    for (const l of failed) expect(l).toMatch(/OptionStyle is only defined for SecurityType\.Option/);
+  }, 240_000);
+  test('statics sweep workbench: every static property, field and enum member of every global type read through the bridge', async () => {
+    const r = await runStrategy('StaticsSweepWorkbench');
+    ok(r);
+    const end = r.find(/^end types=/);
+    expect(Number(r.field(end, 'types'))).toBeGreaterThan(190);
+    expect(Number(r.field(end, 'members'))).toBeGreaterThan(1000);
+    expect(Number(r.field(end, 'enumMembers'))).toBeGreaterThan(4000);
+    expect(r.field(end, 'undefined')).toBe('0');
+    expect(r.field(end, 'bridgeErrors'), r.all(/^bridge /).join('\n')).toBe('0');
+    expect(r.field(end, 'missingGlobals')).toBe('0');
+    // what throws is the platform: process and drive statistics have no wasm implementation, the worker thread cannot start
+    expect(r.all(/^lean /).map((l) => l.replace(/: .*/, '')).sort()).toEqual(['lean OS.ApplicationMemoryUsed', 'lean OS.DriveSpaceRemaining', 'lean OS.DriveSpaceUsed', 'lean OS.DriveTotalSpace', 'lean WorkerThread.Instance']);
+  }, 180_000);
+  test('databases workbench: the market hours database iterated entry by entry (struct keys), exchange hours, the symbol properties database, the globals', async () => {
+    const r = await runStrategy('DatabasesWorkbench');
+    ok(r);
+    expect(r.find(/^mhdb /)).toMatch(/^mhdb entries=\d{3} types=Base:1,Cfd:\d+,Crypto:\d+,CryptoFuture:\d+,Equity:2,Forex:\d+,Future:\d+,Index:\d+,IndexOption:\d+,Option:2 holidays=\d+ earlyCloses=\d+ lateOpens=\d+ bad=0 firstKey=usa\/Equity\/\[\*\] keyString=Equity-usa-\[\*\]$/);
+    expect(r.find(/^spy /)).toBe('spy tz=America/New_York regular=6.5 openMonday=true openSaturday=false thanksgiving=false earlyClose=2013-11-29T13:00:00.000Z es tz=America/New_York dataTz=UTC alwaysOpen=true');
+    expect(r.find(/^spdb /)).toMatch(/^spdb equity lot=1 tick=0\.01 mult=1 desc= \| future lot=1 tick=0\.25 mult=50 quote=USD \| crypto lot=1e-8 tick=0\.01 market=BTC-USD \| forex lot=1 tick=0\.00001 pip=0\.0001 \| coinbasePairs=\d+ ethbtc=ETH\/BTC$/);
+    expect(r.find(/^globals /)).toBe('globals dataFolder=true version=2.5.0.0 cache=true');
+  }, 180_000);
 });

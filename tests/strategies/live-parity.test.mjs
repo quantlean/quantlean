@@ -120,6 +120,9 @@ describe('user strategies in a live paper deployment against the backtest', () =
       ['ChartingWorkbench', '2013-10-07T00:00:00Z', '2013-10-08T00:00:00Z'],
       // daily custom data from the object store: every row of the file reaches the live algorithm (the ObjectStore fast-forward patch)
       ['CustomDataWorkbench', '2013-10-07T00:00:00Z', '2013-10-11T00:00:00Z'],
+      ['SymbolsWorkbench', '2013-10-07T00:00:00Z', '2013-10-07T00:00:00Z'],
+      ['InsightsWorkbench', '2013-10-07T00:00:00Z', '2013-10-09T00:00:00Z'],
+      ['FilesWorkbench', '2013-10-07T00:00:00Z', '2013-10-07T00:00:00Z'],
     ];
     for (const [name, start, end] of cases) {
       const { backtest, live } = await runBoth(name, { start, end });
@@ -149,6 +152,80 @@ describe('user strategies in a live paper deployment against the backtest', () =
     // selection the backtest makes on Saturday 2014-03-29 happens on Sunday in live; the picks are the same
     expect(selections(live)).toBe(selections(backtest).replace('2014-03-29:', '2014-03-30:'));
     expect(selections(live).split(' ')).toHaveLength(9);
+  }, 10 * 60 * 1000);
+
+  test('subscriptions workbench: a security removed at noon and added back the next morning gets its bars live from the next minute on', async () => {
+    const { backtest, live } = await runBoth('SubscriptionsWorkbench', { start: '2013-10-07T00:00:00Z', end: '2013-10-08T00:00:00Z' });
+    completed(backtest, 'backtest'); completed(live, 'live');
+    const others = (r) => r.debug.filter((l) => !/^end spyBars=/.test(l));
+    expect(others(live)).toEqual(others(backtest));
+    const end = (r) => r.debug.find((l) => /^end spyBars=/.test(l));
+    // the feed starts pushing a security added at 10:00 with the next minute's bar; the backtest counts one bar more for it
+    expect(end(live)).toBe(end(backtest).replace('bacBars=510', 'bacBars=509'));
+    expect(end(live)).toContain('bacBars=509 barsAfterRemoval=0 removedAt=2013-10-07T12:00:00.000Z removed=true stillListed=true active=BAC,IBM,SPY readdedAt=2013-10-08T10:00:00.000Z same=true');
+  }, 10 * 60 * 1000);
+
+  test('security state, indicator, framework and consolidators workbenches: the same shape and counts, price levels aside', async () => {
+    // the live feed is raw, the backtest adjusted: every price-level field differs, dimensionless ones and counts agree
+    let { backtest, live } = await runBoth('SecurityStateWorkbench', { start: '2013-10-07T00:00:00Z', end: '2013-10-07T00:00:00Z' });
+    completed(backtest, 'backtest SecurityState'); completed(live, 'live SecurityState');
+    const volumes = (l) => mask(l).replace(/(bidSize|saleVolume)=\d+/g, '$1=#'); // sizes and volumes are adjusted with the price in a backtest
+    expect(live.debug.map(volumes)).toEqual(backtest.debug.map(volumes));
+    expect(live.debug.find((l) => /^sold /.test(l))).toMatch(/^sold invested=false quantity=0 realized=\d+\.\d+ lastTrade=\d+\.\d+ profit=\d+\.\d+ fees=2 /);
+
+    ({ backtest, live } = await runBoth('IndicatorWorkbench', { start: '2013-10-07T00:00:00Z', end: '2013-10-11T00:00:00Z' }));
+    completed(backtest, 'backtest Indicator'); completed(live, 'live Indicator');
+    const dimensionless = (r) => r.debug.filter((l) => /^eod /.test(l)).map((l) => l.match(/^eod \S+|rsi=\S+|adx=\S+|stoK=\S+/g).join(' '));
+    expect(dimensionless(live)).toEqual(dimensionless(backtest)); // RSI, ADX and the stochastic are ratios: the same on raw and adjusted prices
+    expect(dimensionless(live)).toHaveLength(5);
+    // the entry rule compares the close with the moving average and the RSI: raw and adjusted prices cross on different bars
+    expect(live.find(/^end updates=/)).toMatch(/^end updates=1950 smaReadyAt=2013-10-07T09:31:00.000Z invested=false orders=\d+$/);
+
+    ({ backtest, live } = await runBoth('FrameworkWorkbench', { start: '2013-10-07T00:00:00Z', end: '2013-10-11T00:00:00Z' }));
+    completed(backtest, 'backtest Framework'); completed(live, 'live Framework');
+    const counts = (r) => r.find(/^end alphaUpdates=/).replace(/ executionOrders=\d+ orders=\d+/, '');
+    expect(counts(live)).toBe(counts(backtest)); // the execution model rounds target quantities with the price: a few orders more or less
+    expect(counts(live)).toBe('end alphaUpdates=1950 emitted=185 seen=185 total=185 active=8 pcmCalls=1950 riskTriggered=0 securities=3 invested=true');
+
+    ({ backtest, live } = await runBoth('ConsolidatorsWorkbench', { start: '2013-10-07T00:00:00Z', end: '2013-10-07T00:00:00Z' }));
+    completed(backtest, 'backtest Consolidators'); completed(live, 'live Consolidators');
+    // the replay feed carries minute bars only: the tick, renko, range and quote-tick consolidators of the fixture have nothing live
+    for (const name of ['15m', '5m']) expect(live.find(new RegExp(`^count ${name}=`))).toBe(backtest.find(new RegExp(`^count ${name}=`)));
+    expect(live.find(/^end highSma=/)).toMatch(/^end highSma=\d+\.\d+ samples=7 removed=2013-10-07 after 37$/);
+  }, 20 * 60 * 1000);
+
+  test('optionals and models workbenches: identical but for a price-level quantity and the fee estimates of the backtest sampler', async () => {
+    let { backtest, live } = await runBoth('OptionalsWorkbench', { start: '2013-10-07T00:00:00Z', end: '2013-10-09T00:00:00Z' });
+    completed(backtest, 'backtest Optionals'); completed(live, 'live Optionals');
+    const quantity = (l) => l.replace(/^check percentTarget=ok:PortfolioTarget:\d+$/, 'check percentTarget=ok:PortfolioTarget:#'); // 10 percent of the portfolio in shares: a price level
+    expect(live.debug.map(quantity)).toEqual(backtest.debug.map(quantity));
+    expect(live.debug).toHaveLength(21);
+
+    ({ backtest, live } = await runBoth('ModelsWorkbench', { start: '2013-10-07T00:00:00Z', end: '2013-10-09T00:00:00Z' }));
+    completed(backtest, 'backtest Models'); completed(live, 'live Models');
+    const others = (r) => r.debug.filter((l) => !/^end fills=/.test(l));
+    expect(others(live)).toEqual(others(backtest));
+    // the fills, fees and slippage of the real orders are the same; the backtest result handler also asks the fee model for the cost of
+    // closing the position on every bar (SecurityHolding.TotalCloseProfit behind the unrealized profit it samples), the live one does not
+    const fills = (r) => /^end (fills=.*?) feeCalls=/.exec(r.find(/^end fills=/))[1];
+    expect(fills(live)).toBe(fills(backtest));
+    expect(fills(live)).toBe('fills=1:PartiallyFilled:100:0 1:Filled:100:16.77 3:Filled:40:3.66 4:Filled:-40:3.59 5:PartiallyFilled:-100:0 5:Filled:-100:16.56');
+    const byRealOrder = (r) => r.find(/^end fills=/).match(/\b[1-9]\d*:\w+=\d+/g).join(',');
+    expect(byRealOrder(live)).toBe(byRealOrder(backtest));
+    expect(live.find(/^end fills=/)).toMatch(/ feeCalls=10 /);
+    expect(backtest.find(/^end fills=/)).toMatch(/[ ,]0:None=\d{4},/);
+  }, 20 * 60 * 1000);
+
+  test('brokerage models workbench: the same checks live, except that LEAN consults the brokerage model about an update in backtests only', async () => {
+    const { backtest, live } = await runBoth('BrokerageModelsWorkbench', { start: '2013-10-07T00:00:00Z', end: '2013-10-07T00:00:00Z' });
+    completed(backtest, 'backtest'); completed(live, 'live');
+    const others = (r) => r.debug.filter((l) => !/^check updateProcessed=/.test(l));
+    expect(others(live)).toEqual(others(backtest));
+    expect(others(live)).toHaveLength(13);
+    // BrokerageTransactionHandler.HandleUpdateOrderRequest asks BrokerageModel.CanUpdateOrder when !LiveMode: live, the brokerage itself
+    // answers, and the paper brokerage accepts the update, so the request succeeds and the ticket carries the new quantity
+    expect(backtest.find(/^check updateProcessed=/)).toMatch(/^check updateProcessed=true:BrokerageModelRefusedToUpdateOrder:.*:quantity=10:status=Canceled$/);
+    expect(live.find(/^check updateProcessed=/)).toBe('check updateProcessed=false:None:null:quantity=20:status=Canceled');
   }, 10 * 60 * 1000);
 
   test('order edges and proxy protocol workbenches: the same shape, prices aside', async () => {

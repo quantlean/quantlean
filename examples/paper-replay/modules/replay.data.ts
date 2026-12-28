@@ -39,12 +39,16 @@ export default class ReplayDataProvider extends LeanDataProvider {
       const midnight = zonedTimeToUtc(day, ZONE);
       if (midnight > clock) pulseTo(midnight);
       if (this.engine.state?.finished) return;
-      const slots = this.loadDay(day);
+      let slots = this.loadDay(day);
       if (!slots.size) { pulseTo(zonedTimeToUtc(day + DAY, ZONE) - PULSE); continue; } // a weekend, or nothing subscribed yet
       this.days++;
-      const ends = [...slots.keys()].sort((a, b) => a - b);
+      let ends = [...slots.keys()].sort((a, b) => a - b);
       pulseTo(ends[0] - 1);
-      for (const end of ends) {
+      let subscribed = this.subscriptions.size;
+      let lastEnd = ends[0];
+      for (let i = 0; i < ends.length; i++) {
+        const end = ends[i];
+        lastEnd = end;
         this.engine.setTime(end);
         for (const [id, data] of slots.get(end)!) {
           if (data.trade.length) this.pushTradeBars(id, data.trade, { exchangeTime: true });
@@ -53,8 +57,15 @@ export default class ReplayDataProvider extends LeanDataProvider {
         }
         this.engine.step();
         if (this.engine.state?.finished) return;
+        if (this.subscriptions.size !== subscribed) {
+          // a security added (or removed) during the day: like a real feed, its bars start (or stop) from this minute on
+          subscribed = this.subscriptions.size;
+          slots = this.loadDay(day);
+          ends = [...slots.keys()].filter((e) => e > end).sort((a, b) => a - b);
+          i = -1;
+        }
       }
-      clock = ends[ends.length - 1];
+      clock = lastEnd;
       await new Promise((r) => setImmediate(r)); // let the host deliver logs and commands between days
     }
     this.engine.log(`replay: pushed ${this.bars} bar slots over ${this.days} days`);

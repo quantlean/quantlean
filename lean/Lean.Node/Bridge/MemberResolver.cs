@@ -683,9 +683,18 @@ namespace QuantConnect.Node.Bridge
                     else if (parameters[i].HasDefaultValue)
                     {
                         converted[i] = parameters[i].DefaultValue;
-                        if (converted[i] == null && parameters[i].ParameterType.IsValueType && Nullable.GetUnderlyingType(parameters[i].ParameterType) == null)
+                        var parameterType = parameters[i].ParameterType;
+                        var underlying = Nullable.GetUnderlyingType(parameterType);
+                        if (converted[i] == null && parameterType.IsValueType && underlying == null)
                         {
-                            converted[i] = Activator.CreateInstance(parameters[i].ParameterType);
+                            converted[i] = Activator.CreateInstance(parameterType);
+                        }
+                        // reflection reports the default of an enum parameter (`Resolution? resolution = Resolution.Daily`) as the raw
+                        // integer constant, which Invoke refuses to pass into the enum (or nullable enum) slot
+                        var enumType = (underlying ?? parameterType).IsEnum ? underlying ?? parameterType : null;
+                        if (enumType != null && converted[i] != null && !(converted[i].GetType().IsEnum))
+                        {
+                            converted[i] = Enum.ToObject(enumType, converted[i]);
                         }
                         score += 1;
                     }
