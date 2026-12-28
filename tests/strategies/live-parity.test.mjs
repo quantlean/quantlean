@@ -120,6 +120,9 @@ describe('user strategies in a live paper deployment against the backtest', () =
       ['ChartingWorkbench', '2013-10-07T00:00:00Z', '2013-10-08T00:00:00Z'],
       // daily custom data from the object store: every row of the file reaches the live algorithm (the ObjectStore fast-forward patch)
       ['CustomDataWorkbench', '2013-10-07T00:00:00Z', '2013-10-11T00:00:00Z'],
+      ['SymbolsWorkbench', '2013-10-07T00:00:00Z', '2013-10-07T00:00:00Z'],
+      ['InsightsWorkbench', '2013-10-07T00:00:00Z', '2013-10-09T00:00:00Z'],
+      ['FilesWorkbench', '2013-10-07T00:00:00Z', '2013-10-07T00:00:00Z'],
     ];
     for (const [name, start, end] of cases) {
       const { backtest, live } = await runBoth(name, { start, end });
@@ -150,6 +153,46 @@ describe('user strategies in a live paper deployment against the backtest', () =
     expect(selections(live)).toBe(selections(backtest).replace('2014-03-29:', '2014-03-30:'));
     expect(selections(live).split(' ')).toHaveLength(9);
   }, 10 * 60 * 1000);
+
+  test('subscriptions workbench: a security removed at noon and added back the next morning gets its bars live from the next minute on', async () => {
+    const { backtest, live } = await runBoth('SubscriptionsWorkbench', { start: '2013-10-07T00:00:00Z', end: '2013-10-08T00:00:00Z' });
+    completed(backtest, 'backtest'); completed(live, 'live');
+    const others = (r) => r.debug.filter((l) => !/^end spyBars=/.test(l));
+    expect(others(live)).toEqual(others(backtest));
+    const end = (r) => r.debug.find((l) => /^end spyBars=/.test(l));
+    // the feed starts pushing a security added at 10:00 with the next minute's bar; the backtest counts one bar more for it
+    expect(end(live)).toBe(end(backtest).replace('bacBars=510', 'bacBars=509'));
+    expect(end(live)).toContain('bacBars=509 barsAfterRemoval=0 removedAt=2013-10-07T12:00:00.000Z removed=true stillListed=true active=BAC,IBM,SPY readdedAt=2013-10-08T10:00:00.000Z same=true');
+  }, 10 * 60 * 1000);
+
+  test('security state, indicator, framework and consolidators workbenches: the same shape and counts, price levels aside', async () => {
+    // the live feed is raw, the backtest adjusted: every price-level field differs, dimensionless ones and counts agree
+    let { backtest, live } = await runBoth('SecurityStateWorkbench', { start: '2013-10-07T00:00:00Z', end: '2013-10-07T00:00:00Z' });
+    completed(backtest, 'backtest SecurityState'); completed(live, 'live SecurityState');
+    const volumes = (l) => mask(l).replace(/(bidSize|saleVolume)=\d+/g, '$1=#'); // sizes and volumes are adjusted with the price in a backtest
+    expect(live.debug.map(volumes)).toEqual(backtest.debug.map(volumes));
+    expect(live.debug.find((l) => /^sold /.test(l))).toMatch(/^sold invested=false quantity=0 realized=\d+\.\d+ lastTrade=\d+\.\d+ profit=\d+\.\d+ fees=2 /);
+
+    ({ backtest, live } = await runBoth('IndicatorWorkbench', { start: '2013-10-07T00:00:00Z', end: '2013-10-11T00:00:00Z' }));
+    completed(backtest, 'backtest Indicator'); completed(live, 'live Indicator');
+    const dimensionless = (r) => r.debug.filter((l) => /^eod /.test(l)).map((l) => l.match(/^eod \S+|rsi=\S+|adx=\S+|stoK=\S+/g).join(' '));
+    expect(dimensionless(live)).toEqual(dimensionless(backtest)); // RSI, ADX and the stochastic are ratios: the same on raw and adjusted prices
+    expect(dimensionless(live)).toHaveLength(5);
+    // the entry rule compares the close with the moving average and the RSI: raw and adjusted prices cross on different bars
+    expect(live.find(/^end updates=/)).toMatch(/^end updates=1950 smaReadyAt=2013-10-07T09:31:00.000Z invested=false orders=\d+$/);
+
+    ({ backtest, live } = await runBoth('FrameworkWorkbench', { start: '2013-10-07T00:00:00Z', end: '2013-10-11T00:00:00Z' }));
+    completed(backtest, 'backtest Framework'); completed(live, 'live Framework');
+    const counts = (r) => r.find(/^end alphaUpdates=/).replace(/ executionOrders=\d+ orders=\d+/, '');
+    expect(counts(live)).toBe(counts(backtest)); // the execution model rounds target quantities with the price: a few orders more or less
+    expect(counts(live)).toBe('end alphaUpdates=1950 emitted=185 seen=185 total=185 active=8 pcmCalls=1950 riskTriggered=0 securities=3 invested=true');
+
+    ({ backtest, live } = await runBoth('ConsolidatorsWorkbench', { start: '2013-10-07T00:00:00Z', end: '2013-10-07T00:00:00Z' }));
+    completed(backtest, 'backtest Consolidators'); completed(live, 'live Consolidators');
+    // the replay feed carries minute bars only: the tick, renko, range and quote-tick consolidators of the fixture have nothing live
+    for (const name of ['15m', '5m']) expect(live.find(new RegExp(`^count ${name}=`))).toBe(backtest.find(new RegExp(`^count ${name}=`)));
+    expect(live.find(/^end highSma=/)).toMatch(/^end highSma=\d+\.\d+ samples=7 removed=2013-10-07 after 37$/);
+  }, 20 * 60 * 1000);
 
   test('order edges and proxy protocol workbenches: the same shape, prices aside', async () => {
     let { backtest, live } = await runBoth('OrderEdgesWorkbench', { start: '2013-10-07T00:00:00Z', end: '2013-10-08T00:00:00Z' });
