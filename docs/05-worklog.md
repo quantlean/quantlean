@@ -627,3 +627,7 @@ Nine more fixtures run live against their backtest. Identical: `SymbolsWorkbench
 ## Addendum: round 39 (every static member of every global)
 
 `StaticsSweepWorkbench` (73 fixtures) walks the manifest's globals and reads every static property and field (`Market.USA`, `TimeZones.NewYork`, `Futures.Indices.SP500EMini`, `Currencies.USD`, `OptionPriceModels.QuantLib`, `TimeSpan.Zero`, `Color.Red`, ...) and every enum member: 206 types, 1131 statics and 4725 enum members, none undefined, no bridge failure. The five static getters that throw are the platform's: `OS.ApplicationMemoryUsed`, the three `OS.Drive*` figures and `WorkerThread.Instance` have no implementation in wasm.
+
+## Addendum: round 40 (LEAN's databases from a strategy)
+
+`DatabasesWorkbench` (74 fixtures): `MarketHoursDatabase.fromDataFolder()` iterated entry by entry (552 entries, a dictionary with `SecurityDatabaseKey` struct keys, read as `KeyValuePair` proxies with `key.market`/`key.securityType`/`key.symbol` and the key's `ToString`), the exchange hours of SPY (Thanksgiving closed, the early close after it at 13:00), the ES entry's data time zone, `SecurityExchangeHours.alwaysOpen`; `SymbolPropertiesDatabase.fromDataFolder()` for an equity, a future (multiplier 50, tick 0.25), a crypto pair (lot 1e-8, market ticker BTC-USD) and a forex pair, the 970 Coinbase pairs listed, `Crypto.decomposeCurrencyPair` with its out parameters; `Globals`. The run creates about five thousand proxies and frees them at the step's end. No bug.

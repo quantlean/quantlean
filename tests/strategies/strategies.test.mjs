@@ -1205,4 +1205,12 @@ describe('strategies written by a user', () => {
     // what throws is the platform: process and drive statistics have no wasm implementation, the worker thread cannot start
     expect(r.all(/^lean /).map((l) => l.replace(/: .*/, '')).sort()).toEqual(['lean OS.ApplicationMemoryUsed', 'lean OS.DriveSpaceRemaining', 'lean OS.DriveSpaceUsed', 'lean OS.DriveTotalSpace', 'lean WorkerThread.Instance']);
   }, 180_000);
+  test('databases workbench: the market hours database iterated entry by entry (struct keys), exchange hours, the symbol properties database, the globals', async () => {
+    const r = await runStrategy('DatabasesWorkbench');
+    ok(r);
+    expect(r.find(/^mhdb /)).toMatch(/^mhdb entries=\d{3} types=Base:1,Cfd:\d+,Crypto:\d+,CryptoFuture:\d+,Equity:2,Forex:\d+,Future:\d+,Index:\d+,IndexOption:\d+,Option:2 holidays=\d+ earlyCloses=\d+ lateOpens=\d+ bad=0 firstKey=usa\/Equity\/\[\*\] keyString=Equity-usa-\[\*\]$/);
+    expect(r.find(/^spy /)).toBe('spy tz=America/New_York regular=6.5 openMonday=true openSaturday=false thanksgiving=false earlyClose=2013-11-29T13:00:00.000Z es tz=America/New_York dataTz=UTC alwaysOpen=true');
+    expect(r.find(/^spdb /)).toMatch(/^spdb equity lot=1 tick=0\.01 mult=1 desc= \| future lot=1 tick=0\.25 mult=50 quote=USD \| crypto lot=1e-8 tick=0\.01 market=BTC-USD \| forex lot=1 tick=0\.00001 pip=0\.0001 \| coinbasePairs=\d+ ethbtc=ETH\/BTC$/);
+    expect(r.find(/^globals /)).toBe('globals dataFolder=true version=2.5.0.0 cache=true');
+  }, 180_000);
 });
