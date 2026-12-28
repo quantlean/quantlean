@@ -67,8 +67,8 @@ describe('error paths', () => {
     const { summary, debug } = await run('ErrorSitesAlgorithm', { 'error-site': 'caught-managed' });
     expect(summary.hasRuntimeError).toBe(false);
     expect(summary.status).toBe('Completed');
-    // debug lines carry the algorithm time; the managed message (KeyNotFoundException of the securities collection) is in the JS error
-    expect(debug(/caught: /)).toMatch(/caught: .*(not found|was not found|Symbol)/i);
+    // debug lines carry the algorithm time; the managed message (the markets lookup) is in the JS error
+    expect(debug(/caught: /)).toMatch(/caught: .*wasn't found in the markets lookup/);
     expect(debug(/caught=\d+ invested=/)).toMatch(/caught=1 invested=true/);
   }, 180_000);
 

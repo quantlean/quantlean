@@ -1,6 +1,7 @@
 // Simulated exchange brokerage (tests/live and the template of docs/10-brokerage.md): random walk ticks every 100 ms on the
 // real clock, REST-like latency on orders, fills with a 0.1% fee, scripted disconnects (QC_SIM_SCENARIO=disconnect:<at ms>:<for ms|never>)
-// and an automatic stop after QC_SIM_DURATION_MS.
+// and an automatic stop after QC_SIM_DURATION_MS. State the account already has when the algorithm deploys (a restart):
+// QC_SIM_CASH=<usd>, QC_SIM_HOLDINGS=<ticker>:<quantity>:<averagePrice>[,...], QC_SIM_OPEN_ORDER=<ticker>:<quantity>:<limitPrice>.
 import { LeanBrokerage } from 'quantlean/live';
 import type { LiveSubscription, OrderSnapshot, HoldingSnapshot, CashAmountInput, SymbolSnapshot } from 'quantlean/types/live';
 
@@ -36,10 +37,26 @@ export default class SimBrokerage extends LeanBrokerage {
 
   private get latency(): number { return Number(this.settings['sim-latency-ms'] ?? 40); }
 
+  private crypto(ticker: string): SymbolSnapshot { return { value: ticker, market: 'coinbase', securityType: 'Crypto' }; }
+
   async connect(): Promise<void> {
     if (this.settings['sim-api-key'] === 'bad') throw new Error('invalid API key');
     await delay(this.latency);
     this.connected = true;
+    // the account as the exchange has it before this deployment
+    if (process.env.QC_SIM_CASH) this.cash = Number(process.env.QC_SIM_CASH);
+    for (const spec of (process.env.QC_SIM_HOLDINGS ?? '').split(',').filter(Boolean)) {
+      const [ticker, quantity, averagePrice] = spec.split(':');
+      this.positions.set(ticker, { symbol: this.crypto(ticker), quantity: Number(quantity), averagePrice: Number(averagePrice) });
+    }
+    const open = process.env.QC_SIM_OPEN_ORDER;
+    if (open && this.orders.size === 0) {
+      const [ticker, quantity, limitPrice] = open.split(':');
+      const brokerId = `sim-${this.nextBrokerId++}`;
+      // an order LEAN does not know (id 0): LEAN gives it an id of its own when it loads the open orders
+      const snapshot: OrderSnapshot = { id: 0, brokerIds: [brokerId], symbol: this.crypto(ticker), type: 'Limit', quantity: Number(quantity), limitPrice: Number(limitPrice), status: 'Submitted', time: Date.now() - 60_000, tag: 'from the exchange' };
+      this.orders.set(-1, { snapshot, brokerId, open: true });
+    }
     this.log(`connected to ${this.endpoint.rest}${this.isTestnet ? ' (testnet)' : ' (live)'} with key ${this.settings['sim-api-key']?.length ?? 0} chars, latency ${this.latency} ms`);
   }
 
@@ -57,7 +74,8 @@ export default class SimBrokerage extends LeanBrokerage {
 
   async getAccountHoldings(): Promise<HoldingSnapshot[]> {
     await delay(this.latency);
-    return [...this.positions.values()].filter((p) => p.quantity !== 0).map((p) => ({ symbol: p.symbol, quantity: p.quantity, averagePrice: p.averagePrice, marketPrice: this.price, currency: 'USD' }));
+    // the exchange quotes BTCUSD only; another coin is marked at its average price
+    return [...this.positions.values()].filter((p) => p.quantity !== 0).map((p) => ({ symbol: p.symbol, quantity: p.quantity, averagePrice: p.averagePrice, marketPrice: p.symbol.value === 'BTCUSD' ? this.price : p.averagePrice, currency: 'USD' }));
   }
 
   async getOpenOrders(): Promise<OrderSnapshot[]> {
@@ -75,9 +93,14 @@ export default class SimBrokerage extends LeanBrokerage {
     return true;
   }
 
+  /** an order by LEAN id, or by the exchange's own id for one that was open before this deployment */
+  private find(order: OrderSnapshot): SimOrder | undefined {
+    return this.orders.get(order.id) ?? [...this.orders.values()].find((o) => order.brokerIds.includes(o.brokerId));
+  }
+
   async updateOrder(order: OrderSnapshot): Promise<boolean> {
     await delay(this.latency);
-    const existing = this.orders.get(order.id);
+    const existing = this.find(order);
     if (!existing?.open) return false;
     existing.snapshot = order;
     this.emitOrderEvent({ orderId: order.id, status: 'UpdateSubmitted', message: 'updated' });
@@ -86,10 +109,10 @@ export default class SimBrokerage extends LeanBrokerage {
 
   async cancelOrder(order: OrderSnapshot): Promise<boolean> {
     await delay(this.latency);
-    const existing = this.orders.get(order.id);
+    const existing = this.find(order);
     if (!existing?.open) return false;
     existing.open = false;
-    this.emitOrderEvent({ orderId: order.id, status: 'Canceled', message: 'canceled' });
+    this.emitOrderEvent({ orderId: order.id, brokerIds: [existing.brokerId], status: 'Canceled', message: `canceled (brokerIds in the request: ${order.brokerIds.join('/') || 'none'})` });
     return true;
   }
 

@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Threading;
 using QuantConnect.Configuration;
@@ -41,8 +42,19 @@ namespace QuantConnect.Node.Providers
         {
             var inStep = 0;
             var handlesAtStepStart = Bridge.ObjectRegistry.Count;
+            var day = DateTime.MinValue;
             foreach (var timeSlice in base.StreamData(cancellationToken))
             {
+                // a step also ends at the first slice of a new day: the host's event loop turns at least daily, so a timer or a
+                // promise a strategy left behind runs at a known moment (the next day) and progress is reported per day
+                var newDay = timeSlice != null && timeSlice.Time.Date != day && day != DateTime.MinValue;
+                if (timeSlice != null) day = timeSlice.Time.Date;
+                if (newDay && inStep > 0)
+                {
+                    inStep = 0;
+                    yield return null;
+                    handlesAtStepStart = Bridge.ObjectRegistry.Count;
+                }
                 yield return timeSlice;
                 Slices++;
                 if (++inStep >= _stepSlices || Bridge.ObjectRegistry.Count - handlesAtStepStart >= _stepHandles)

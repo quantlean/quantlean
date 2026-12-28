@@ -83,8 +83,8 @@ describe('user strategies in a live paper deployment against the backtest', () =
     const { backtest, live } = await runBoth('ScheduleWorkbench', { start: '2013-10-07T00:00:00Z', end: '2013-10-11T00:00:00Z' });
     completed(backtest, 'backtest'); completed(live, 'live');
     // two lines differ by construction: the warm-up ends at the deployment's start (midnight New York) rather than at the
-    // start of the algorithm day in Chicago time, and the one event after the close (15:45 Chicago) fires at the next hourly
-    // pulse of the replayed clock (the provider moves the clock by the hour outside the session)
+    // start of the algorithm day in Chicago time, and the one event after the close (15:45 Chicago) fires at the next pulse
+    // of the replayed clock (the provider moves the clock in ten-minute pulses outside the session)
     const comparable = (r) => r.debug.filter((l) => !/^(end warmupBars=|fired on 2013-10-09 15:45)/.test(l));
     expect(comparable(live)).toEqual(comparable(backtest));
     expect(comparable(live).length).toBe(10);
@@ -92,7 +92,7 @@ describe('user strategies in a live paper deployment against the backtest', () =
     expect(end(live)).toBe('end warmupBars=390 bars=1950 removedAfter=removable 2013-10-07T08:35:00.000Z trained=7 offsetHours=5');
     expect(end(live)).toBe(end(backtest));
     expect(live.find(/^end warmupBars=/)).toContain('warmupFinishedAt=2013-10-06T23:00:00.000Z|2013-10-07T04:00:00.000Z');
-    expect(live.find(/^fired on 2013-10-09 15:45/)).toBe('fired on 2013-10-09 15:45: 1 first=2013-10-09T16:00:00.000Z|2013-10-09T21:00:00.000Z last=2013-10-09T16:00:00.000Z|2013-10-09T21:00:00.000Z');
+    expect(live.find(/^fired on 2013-10-09 15:45/)).toBe('fired on 2013-10-09 15:45: 1 first=2013-10-09T15:50:00.000Z|2013-10-09T20:50:00.000Z last=2013-10-09T15:50:00.000Z|2013-10-09T20:50:00.000Z');
   }, 15 * 60 * 1000);
 
   test('orders workbench: the same orders, statuses and events; cash and fees differ with the prices only', async () => {
@@ -111,13 +111,15 @@ describe('user strategies in a live paper deployment against the backtest', () =
     expect(counts(live)).toEqual(counts(backtest));
     expect(counts(live)[0]).toContain('samples=379 computed=379');
   }, 15 * 60 * 1000);
-  test('warm-up, history, inheritance, storage and charting workbenches: identical output', async () => {
+  test('warm-up, history, inheritance, storage, charting and daily custom data workbenches: identical output', async () => {
     const cases = [
       ['WarmupWorkbench', '2013-10-08T00:00:00Z', '2013-10-09T00:00:00Z'],
       ['HistoryWorkbench', '2013-10-08T00:00:00Z', '2013-10-09T00:00:00Z'],
       ['InheritanceWorkbench', '2013-10-07T00:00:00Z', '2013-10-09T00:00:00Z'],
       ['StorageWorkbench', '2013-10-07T00:00:00Z', '2013-10-11T00:00:00Z'],
       ['ChartingWorkbench', '2013-10-07T00:00:00Z', '2013-10-08T00:00:00Z'],
+      // daily custom data from the object store: every row of the file reaches the live algorithm (the ObjectStore fast-forward patch)
+      ['CustomDataWorkbench', '2013-10-07T00:00:00Z', '2013-10-11T00:00:00Z'],
     ];
     for (const [name, start, end] of cases) {
       const { backtest, live } = await runBoth(name, { start, end });
@@ -126,6 +128,28 @@ describe('user strategies in a live paper deployment against the backtest', () =
       expect(live.debug.length, name).toBeGreaterThan(1);
     }
   }, 30 * 60 * 1000);
+
+  test('intraday custom data workbench: minute rows of the object store arrive live as in the backtest, up to the replay end', async () => {
+    const { backtest, live } = await runBoth('IntradayCustomDataWorkbench', { start: '2013-10-07T00:00:00Z', end: '2013-10-07T00:00:00Z' });
+    completed(backtest, 'backtest'); completed(live, 'live');
+    expect(live.debug.find((l) => /^subscriptions /.test(l))).toBe(backtest.debug.find((l) => /^subscriptions /.test(l)));
+    expect(live.debug.find((l) => /^pulse rows /.test(l))).toBe(backtest.debug.find((l) => /^pulse rows /.test(l)));
+    // the row that ends at 16:01 is behind the replay's last push at the close: the live list is the backtest's without it
+    const spanLive = live.debug.find((l) => /^span rows /.test(l));
+    const spanBacktest = backtest.debug.find((l) => /^span rows /.test(l));
+    expect(spanBacktest.startsWith(spanLive)).toBe(true);
+    expect(spanBacktest.slice(spanLive.length)).toBe(' | 16:01 level=5 time=16:00 end=16:01');
+  }, 10 * 60 * 1000);
+
+  test('universe workbench: a coarse universe selects the same symbols live, a day after each file and never on a Saturday', async () => {
+    const { backtest, live } = await runBoth('UniverseWorkbench', { start: '2014-03-24T00:00:00Z', end: '2014-04-04T00:00:00Z' });
+    completed(backtest, 'backtest'); completed(live, 'live');
+    const selections = (r) => /selections=(.*?) changes=/.exec(r.debug.find((l) => /^end selections=/.test(l)))[1];
+    // LEAN live reads the previous trading day's file after 06:00 UTC and lets no universe time pass on a Saturday: the
+    // selection the backtest makes on Saturday 2014-03-29 happens on Sunday in live; the picks are the same
+    expect(selections(live)).toBe(selections(backtest).replace('2014-03-29:', '2014-03-30:'));
+    expect(selections(live).split(' ')).toHaveLength(9);
+  }, 10 * 60 * 1000);
 
   test('order edges and proxy protocol workbenches: the same shape, prices aside', async () => {
     let { backtest, live } = await runBoth('OrderEdgesWorkbench', { start: '2013-10-07T00:00:00Z', end: '2013-10-08T00:00:00Z' });
@@ -179,9 +203,10 @@ describe('user code that throws in a live deployment', () => {
 });
 
 describe('a user strategy on a JavaScript brokerage on the real clock', () => {
-  test('warm-up with no history, a tick consolidator, a two-second schedule, history() and an order on the simulated exchange', async () => {
-    const name = 'LiveSimWorkbench';
-    const brokerageFile = path.join(repoRoot, 'tests', 'live', 'fixtures', 'sim-project', 'modules', 'sim.brokerage.ts');
+  const brokerageFile = path.join(repoRoot, 'tests', 'live', 'fixtures', 'sim-project', 'modules', 'sim.brokerage.ts');
+
+  /** deploys a fixture on the simulated exchange for `durationMs` of real time, with the exchange's account state in `env` */
+  async function runSim(name, env = {}, durationMs = 8000) {
     const outputDir = path.join(runsRoot, 'live-parity', `${name}-sim`);
     fs.rmSync(outputDir, { recursive: true, force: true });
     fs.mkdirSync(outputDir, { recursive: true });
@@ -189,9 +214,11 @@ describe('a user strategy on a JavaScript brokerage on the real clock', () => {
       dataFolder, outputDir, cacheDir: path.join(repoRoot, 'cache'), algorithmTypeName: name, parameters: {},
       overrides: { ...LIVE_ENGINE_DEFAULTS, 'live-mode-brokerage': 'JsBrokerage', 'js-brokerage': brokerageFile, 'js-brokerage-name': 'Sim Exchange', 'transaction-handler': 'QuantConnect.Node.Live.NodeBrokerageTransactionHandler', 'live-step-interval': 100, 'debug-mode': false },
     });
-    const saved = { QC_SIM_SCENARIO: process.env.QC_SIM_SCENARIO, QC_SIM_DURATION_MS: process.env.QC_SIM_DURATION_MS };
-    delete process.env.QC_SIM_SCENARIO;
-    process.env.QC_SIM_DURATION_MS = '8000'; // the exchange stops the deployment after eight seconds
+    const keys = ['QC_SIM_SCENARIO', 'QC_SIM_DURATION_MS', 'QC_SIM_CASH', 'QC_SIM_HOLDINGS', 'QC_SIM_OPEN_ORDER'];
+    const saved = Object.fromEntries(keys.map((k) => [k, process.env[k]]));
+    for (const k of keys) delete process.env[k];
+    process.env.QC_SIM_DURATION_MS = String(durationMs); // the exchange stops the deployment
+    Object.assign(process.env, env);
     const debug = [];
     let runtimeError = null;
     let result;
@@ -205,6 +232,11 @@ describe('a user strategy on a JavaScript brokerage on the real clock', () => {
     } finally {
       for (const [k, v] of Object.entries(saved)) { if (v === undefined) delete process.env[k]; else process.env[k] = v; }
     }
+    return { result, debug, runtimeError };
+  }
+
+  test('warm-up with no history, a tick consolidator, a two-second schedule, history() and an order on the simulated exchange', async () => {
+    const { result, debug, runtimeError } = await runSim('LiveSimWorkbench');
     expect(runtimeError).toBeNull();
     expect(result.status).toBe('Completed');
     // the warm-up window (five minutes before now) has no data anywhere: the warm-up ends when the first live tick arrives
@@ -214,5 +246,19 @@ describe('a user strategy on a JavaScript brokerage on the real clock', () => {
     // the two-second schedule is also fired for the warm-up window as the clock catches up (LEAN scans past events), then live
     expect(Number(/scheduled=(\d+)/.exec(end)[1])).toBeGreaterThan(140);
     expect(debug.filter((l) => /^order 1 /.test(l))).toEqual(['order 1 Submitted 0', 'order 1 Filled 0.1']);
+  }, 5 * 60 * 1000);
+
+  test('a restart: cash, a position in the subscribed symbol, a position in a symbol never added and a foreign open order come from the exchange; the order is cancelled and the position liquidated', async () => {
+    const { result, debug, runtimeError } = await runSim('LiveRestartWorkbench', { QC_SIM_CASH: '50000', QC_SIM_HOLDINGS: 'BTCUSD:0.5:40000,ETHUSD:2:3000', QC_SIM_OPEN_ORDER: 'BTCUSD:0.1:10000' });
+    expect(runtimeError).toBeNull();
+    expect(result.status).toBe('Completed');
+    expect(debug.find((l) => /^init /.test(l))).toBe('init cash=100000 invested=false securities=BTCUSD'); // setCash before the exchange is asked
+    // after the setup: the exchange's cash, the inherited positions (ETHUSD added as an unrequested security at the price the exchange gave), the foreign order with a LEAN id
+    expect(debug.find((l) => /^warmupFinished /.test(l))).toBe('warmupFinished cash=50000 btc=0.5@40000 eth=2@3000 price=3000 securities=BTCUSD,ETHUSD');
+    expect(debug.find((l) => /^openOrders /.test(l))).toBe('openOrders 1:Limit:0.1@10000:Submitted:from the exchange:sim-1');
+    expect(debug.find((l) => /^cancel /.test(l))).toBe('cancel 1 status=CancelPending cancelRequested=true brokerId=sim-1');
+    expect(debug.filter((l) => /^order 1 /.test(l))).toEqual(['order 1 CancelPending 0 not mine', 'order 1 Canceled 0 not mine (canceled (brokerIds in the request: sim-1))']);
+    expect(debug.filter((l) => /^order 2 /.test(l))).toEqual(['order 2 Submitted 0 inherited position', 'order 2 Filled -0.5 inherited position (filled)']);
+    expect(debug.find((l) => /^end /.test(l))).toMatch(/^end btc=0 invested=true cash=\d+\.\d\d orders=2 open=0$/); // ETHUSD is still held; the cash depends on the random walk
   }, 5 * 60 * 1000);
 });

@@ -18,7 +18,7 @@ export class BinancePaper extends QCAlgorithm {
   }
 
   onData(data: Slice): void {
-    if (!data.bars.containsKey(this.btc)) return; // .get() of a missing key throws, like the C# indexer
+    if (!data.bars.containsKey(this.btc)) return; // .get() of a missing key would give null, like dict.get
     const btc = data.bars.get(this.btc);
     this.bars++;
     if (this.liveMode || this.bars % 24 === 0) this.debug(`${btc.endTime.toISOString()} BTCUSDT C=${btc.close} V=${btc.volume}${data.bars.containsKey(this.eth) ? ` ETHUSDT C=${data.bars.get(this.eth).close}` : ''}`);

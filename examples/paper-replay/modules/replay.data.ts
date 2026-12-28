@@ -1,8 +1,10 @@
 // Replay data provider: pushes the LEAN minute trade/quote bars of the subscribed equities from the data folder on a manual
-// clock (one engine step per minute bar, hourly pulses outside market hours). The engine time follows the data, so a paper
-// deployment replays a historical week with the live code path (PaperBrokerage, commands, live results).
+// clock (one engine step per minute bar, ten-minute pulses outside market hours and across days without data). The engine
+// time follows the data, so a paper deployment replays a historical week with the live code path (PaperBrokerage, commands,
+// live results).
 //   REPLAY_START / REPLAY_END  ISO dates of the exchange calendar days to replay (default 2013-10-07 .. 2013-10-11)
 //   REPLAY_HOLD=1              keep the deployment running after the last bar until `quantlean live stop`
+//   REPLAY_PULSE_MINUTES       minutes between clock pulses when there is no bar to push (default 10)
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { LeanDataProvider, readLeanCsv, zonedTimeToUtc } from 'quantlean/live';
@@ -10,6 +12,7 @@ import type { LiveEngine, LiveSubscription, TradeBarInput, QuoteBarInput, Histor
 
 const DAY = 86_400_000;
 const MINUTE = 60_000;
+const PULSE = Number(process.env.REPLAY_PULSE_MINUTES ?? 10) * MINUTE;
 const ZONE = 'America/New_York';
 
 export default class ReplayDataProvider extends LeanDataProvider {
@@ -29,12 +32,18 @@ export default class ReplayDataProvider extends LeanDataProvider {
 
   async start(): Promise<void> {
     let clock = zonedTimeToUtc(this.start_, ZONE);
+    // pulses: the clock moves and the engine steps (scheduled events, a universe selection at midnight) without data
+    const pulseTo = (until: number) => { for (let t = clock + PULSE; t <= until; t += PULSE) { this.engine.setTime(t); this.engine.step(); clock = t; } };
     for (let day = this.start_; day <= this.end_; day += DAY) {
+      // reach the day's midnight before reading it: a universe selection at midnight subscribes the securities the day carries
+      const midnight = zonedTimeToUtc(day, ZONE);
+      if (midnight > clock) pulseTo(midnight);
+      if (this.engine.state?.finished) return;
       const slots = this.loadDay(day);
-      if (!slots.size) continue;
+      if (!slots.size) { pulseTo(zonedTimeToUtc(day + DAY, ZONE) - PULSE); continue; } // a weekend, or nothing subscribed yet
       this.days++;
       const ends = [...slots.keys()].sort((a, b) => a - b);
-      for (let t = clock + 3_600_000; t < ends[0]; t += 3_600_000) { this.engine.setTime(t); this.engine.step(); } // hourly pulses overnight
+      pulseTo(ends[0] - 1);
       for (const end of ends) {
         this.engine.setTime(end);
         for (const [id, data] of slots.get(end)!) {

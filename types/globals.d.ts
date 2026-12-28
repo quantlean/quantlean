@@ -69,7 +69,9 @@ declare global {
       readonly count: number;
       readonly keys: Enumerable<K>;
       readonly values: Enumerable<V>;
+      /** the value, or null for a missing key (dict.get); get(key, default) gives the default */
       get(key: K): V;
+      get<D>(key: K, defaultValue: D): V | D;
       set(key: K, value: V): void;
       has(key: K): boolean;
       containsKey(key: K): boolean;
@@ -12209,6 +12211,7 @@ declare global {
        */
       readonly count: number;
       get(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string): ManagedList<Insight>;
+      get<D>(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, defaultValue: D): ManagedList<Insight> | D;
       set(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, value: ManagedList<Insight>): void;
       /**
        * The total insight count
@@ -12626,6 +12629,7 @@ declare global {
        */
       readonly isReadOnly: boolean;
       get(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string): IPortfolioTarget;
+      get<D>(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, defaultValue: D): IPortfolioTarget | D;
       set(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, value: IPortfolioTarget): void;
       /**
        * Gets the symbol keys for this collection
@@ -82984,6 +82988,7 @@ declare global {
        */
       readonly current: ManagedList<IndicatorDataPoint>;
       get(name: string): ManagedList<IndicatorDataPoint>;
+      get<D>(name: string, defaultValue: D): ManagedList<IndicatorDataPoint> | D;
     }
     interface IndicatorHistory extends Iterable<IndicatorDataPoints> { toArray(): IndicatorDataPoints[]; }
     /**
@@ -83512,6 +83517,7 @@ declare global {
      */
     class DataDictionary<T> extends BaseExtendedDictionary<QCSymbol, T> {
       get(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string): T;
+      get<D>(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, defaultValue: D): T | D;
       set(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, value: T): void;
       /**
        * Gets or sets the time associated with this collection of data
@@ -84486,6 +84492,7 @@ declare global {
      */
     class OptionChains extends BaseChains<OptionChain, OptionContract, OptionContracts> {
       get(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string): OptionChain;
+      get<D>(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, defaultValue: D): OptionChain | D;
       set(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, value: OptionChain): void;
       /**
        * Adds the specified symbol and chain to the dictionary, converting to canonical if needed.
@@ -86061,6 +86068,7 @@ declare global {
        */
       readonly hasData: boolean;
       get(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string): any;
+      get<D>(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, defaultValue: D): any | D;
       set(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, value: any): void;
       /**
        * Gets all the symbols in this slice
@@ -89624,6 +89632,7 @@ declare global {
        */
       readonly isReadOnly: boolean;
       get(key: Arg<TKey>): TValue;
+      get<D>(key: Arg<TKey>, defaultValue: D): TValue | D;
       set(key: Arg<TKey>, value: TValue): void;
       /**
        * Checks if the symbol is implicitly created from a string, in which case it is not in the symbol cache,
@@ -91287,6 +91296,7 @@ declare global {
        */
       readonly isReady: boolean;
       get(i: number): T;
+      get<D>(i: number, defaultValue: D): T | D;
       /**
        * Gets the most recently removed item from the window. This is the
        * piece of data that just 'fell off' as a result of the most recent
@@ -91377,6 +91387,7 @@ declare global {
        */
       readonly current: IndicatorDataPoint;
       get(name: string): IndicatorDataPoint;
+      get<D>(name: string, defaultValue: D): IndicatorDataPoint | D;
       /**
        * The indicator value at a given point
        */
@@ -91472,6 +91483,7 @@ declare global {
        */
       readonly isReady: boolean;
       get(i: number): T;
+      get<D>(i: number, defaultValue: D): T | D;
       set(i: number, value: T): void;
       /**
        * Gets the most recently removed item from the window. This is the
@@ -91522,6 +91534,7 @@ declare global {
        */
       static readonly DefaultWindowSize: number;
       get(i: number): T;
+      get<D>(i: number, defaultValue: D): T | D;
       /**
        * Gets the previous value, or default if fewer than two values have been produced.
        */
@@ -106385,6 +106398,7 @@ declare global {
        */
       readonly isReadOnly: boolean;
       get(symbol: string): Cash;
+      get<D>(symbol: string, defaultValue: D): Cash | D;
       set(symbol: string, value: Cash): void;
       /**
        * Gets the keys.
@@ -115877,6 +115891,7 @@ declare global {
        */
       readonly isOnlyDefaultGroups: boolean;
       get(key: PositionGroupKey): IPositionGroup;
+      get<D>(key: PositionGroupKey, defaultValue: D): IPositionGroup | D;
       /**
        * Gets the position groups' keys in this collection
        */
@@ -116282,6 +116297,7 @@ declare global {
        */
       readonly isOnlyDefaultGroups: boolean;
       get(key: PositionGroupKey): IPositionGroup;
+      get<D>(key: PositionGroupKey, defaultValue: D): IPositionGroup | D;
       set(key: PositionGroupKey, value: IPositionGroup): void;
       /**
        * Gets the single security position group buying power model to use
@@ -116635,6 +116651,7 @@ declare global {
        */
       isTradable: boolean;
       get(key: string): any;
+      get<D>(key: string, defaultValue: D): any | D;
       set(key: string, value: any): void;
       /**
        * Leverage for this Security.
@@ -117804,6 +117821,7 @@ declare global {
        */
       readonly isReadOnly: boolean;
       get(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string): Security;
+      get<D>(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, defaultValue: D): Security | D;
       set(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, value: Security): void;
       /**
        * List of the symbol-keys in the collection of securities.
@@ -118009,6 +118027,7 @@ declare global {
        */
       readonly isReadOnly: boolean;
       get(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string): SecurityHolding;
+      get<D>(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, defaultValue: D): SecurityHolding | D;
       set(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, value: SecurityHolding): void;
       /**
        * Symbol keys collection of the underlying assets in the portfolio.
@@ -118802,6 +118821,7 @@ declare global {
        */
       readonly activeSecurities: ReadOnlyExtendedDictionary<QCSymbol, Security>;
       get(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string): Universe;
+      get<D>(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, defaultValue: D): Universe | D;
       set(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, value: Universe): void;
       /**
        * Event fired when a universe is added or removed
@@ -121990,6 +122010,7 @@ declare global {
        */
       readonly isReadOnly: boolean;
       get(key: Arg<TKey>): TValue;
+      get<D>(key: Arg<TKey>, defaultValue: D): TValue | D;
       set(key: Arg<TKey>, value: TValue): void;
       /**
        * Gets a collection containing the keys of the dictionary
@@ -122237,6 +122258,7 @@ declare global {
        */
       readonly count: number;
       get(index: number): TDerived;
+      get<D>(index: number, defaultValue: D): TDerived | D;
       /**
        * Returns an enumerator that iterates through the collection.
        * @returns An enumerator that can be used to iterate through the collection.
@@ -123980,6 +124002,7 @@ declare global {
        */
       readonly isReadOnly: boolean;
       get(key: Arg<TKey>): TValue;
+      get<D>(key: Arg<TKey>, defaultValue: D): TValue | D;
       set(key: Arg<TKey>, value: TValue): void;
       /**
        * Adds an element with the provided key and value to the dictionary

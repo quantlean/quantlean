@@ -11,7 +11,7 @@ namespace QuantConnect.Node.Bridge
     public static class TypeRegistry
     {
         private static readonly List<Type> Types = new() { null };
-        private static readonly Dictionary<Type, int> Ids = new();
+        private static readonly Dictionary<Type, int> Ids = new(ReferenceEqualityComparer.Instance); // runtime Type objects are canonical
         private static Dictionary<string, Type> _byFullName;
 
         /// <summary>Gets (or assigns) the id of a type</summary>

@@ -9,8 +9,10 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { describe, test, expect, beforeAll, afterAll } from 'vitest';
 
-const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+const testsRoot = path.dirname(fileURLToPath(import.meta.url));
+const repoRoot = path.resolve(testsRoot, '..', '..');
 const bin = path.join(repoRoot, 'bin', 'quantlean.mjs');
+const dataFolder = process.env.QC_DATA_FOLDER ?? path.join(repoRoot, 'lean', 'upstream', 'Data');
 
 let workspace;
 let home;
@@ -230,5 +232,44 @@ describe('quantlean research', () => {
     expect(bad.code).toBe(1); // the process ends although the wasm runtime keeps timers alive
     expect(bad.stderr).toMatch(/boom in script/);
     expect(qc(['research', 'Rs', '--port', '9999', '--script']).stderr).toMatch(/--port is ignored/);
+  });
+
+  test('a research workbench on the full data folder: history in every form, indicators, option and future chains, fundamentals, universes, the object store', () => {
+    // the workspace's sample data is SPY only: point it at the repository's data folder for this script
+    const leanJson = path.join(workspace, 'lean.json');
+    const original = fs.readFileSync(leanJson, 'utf8');
+    fs.writeFileSync(leanJson, original.replace(/"data-folder":\s*"[^"]*"/, `"data-folder": ${JSON.stringify(dataFolder)}`));
+    try {
+      if (!fs.existsSync(path.join(workspace, 'Rs'))) expect(qc(['create-project', 'Rs']).code).toBe(0);
+      fs.copyFileSync(path.join(testsRoot, 'fixtures', 'research-workbench.ts'), path.join(workspace, 'Rs', 'workbench.ts'));
+      const r = qc(['research', 'Rs', '--script', '--file', 'workbench.ts']);
+      expect(r.code, r.out).toBe(0);
+      const checks = Object.fromEntries([...r.stdout.matchAll(/^check (\w+)=(.*)$/gm)].map((m) => [m[1], m[2]]));
+      expect(checks).toMatchObject({
+        clock: 'true liveMode=false securities=2',
+        dailyBars: '5:2013-10-07..2013-10-11',
+        slices: '5 keys=IBM,SPY',
+        minuteBars: '30 first=2013-10-07T09:30:00.000Z close=135.96863618',
+        periodsHistory: 'ok:0', // periods count back from today
+        quoteHistory: 'ok:5', tickHistory: 'ok:553',
+        indicatorManual: 'true 145.58',
+        ibmDaily: 'ok:5', ibmMinuteNoRes: 'ok:30', ibmMinuteWholeDay: 'ok:390', spyMinuteWholeDay: 'ok:390',
+        indicatorHistoryDates: 'ok:5 last=76.61', indicatorHistoryPeriods: 'ok:0', barIndicatorHistory: 'ok:5',
+        optionHistory: 'ok:slices=30 withChains=30 contracts=20',
+        futureHistoryNoFilter: 'ok:0', // the default contract filter is empty
+        futureHistory: 'ok:slices=30 withChains=30 contracts=2',
+        contractList: 'ES20Z13,ES21H14,ES20M14,ES19U14,ES19Z14',
+        fundamental: 'ok:3:DataDictionary`1,DataDictionary`1',
+        universeHistory: 'ok:2 days first=3 type=Fundamental',
+        objectStore: 'from research contains=true',
+        portfolio: 'cash=100000 invested=false',
+        securityPrice: '0 hasData=false',
+        orderInResearch: 'ok:Invalid',
+        setStartDate: 'ok:2013-10-07',
+      });
+      expect(r.stdout).toContain('symbol as text SPY IBM {"value":"SPY","id":"SPY R735QTJ8XC9X","permtick":"SPY"}');
+    } finally {
+      fs.writeFileSync(leanJson, original);
+    }
   });
 });

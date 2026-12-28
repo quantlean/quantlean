@@ -87,7 +87,9 @@ const PRELUDE = `
       readonly count: number;
       readonly keys: Enumerable<K>;
       readonly values: Enumerable<V>;
+      /** the value, or null for a missing key (dict.get); get(key, default) gives the default */
       get(key: K): V;
+      get<D>(key: K, defaultValue: D): V | D;
       set(key: K, value: V): void;
       has(key: K): boolean;
       containsKey(key: K): boolean;
@@ -388,7 +390,8 @@ function emitType(t, ctx) {
       // every indexer overload (this[Symbol], this[string]) becomes a get/set overload
       const key = params(p.indexParams, ctx, tps);
       const value = ref(p.type, ctx, 'return', tps);
-      if (p.get && !seen.has('get:' + key)) { seen.set('get', 'method'); seen.set('get:' + key, 'method'); body.push(`${indent}  get(${key}): ${value};`); }
+      // get(key) is dict.get at runtime: null for a missing key, or the default given as the second argument
+      if (p.get && !seen.has('get:' + key)) { seen.set('get', 'method'); seen.set('get:' + key, 'method'); body.push(`${indent}  get(${key}): ${value};`); body.push(`${indent}  get<D>(${key}, defaultValue: D): ${value} | D;`); }
       if (p.set && !seen.has('set:' + key)) { seen.set('set', 'method'); seen.set('set:' + key, 'method'); body.push(`${indent}  set(${key}, value: ${value}): void;`); }
       continue;
     }

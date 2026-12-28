@@ -23,7 +23,9 @@ npx quantlean backtest .
 
 Deploy detached with the paper brokerage, the replay data provider, an initial cash balance and position, a parameter
 override and the `live-paper` environment of `lean.json`; `REPLAY_HOLD=1` keeps the deployment alive after the last bar
-so commands can be sent to it (the replay of two days takes a minute or two):
+so commands can be sent to it (the replay of two days takes a minute or two). Outside the session, and on days without
+bars, the replayed clock moves in pulses of `REPLAY_PULSE_MINUTES` (default 10), so scheduled events and a universe
+selection at midnight run too:
 
 <!-- test: expect /Successfully started live trading/ -->
 ```bash

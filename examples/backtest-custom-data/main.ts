@@ -37,7 +37,7 @@ export class CustomDataStrategy extends QCAlgorithm {
 
   onData(data: Slice): void {
     const points = data.get(SentimentIndex);
-    if (points.containsKey(this.sentiment)) { // .get() of a missing key throws, like the C# indexer
+    if (points.containsKey(this.sentiment)) { // .get() of a missing key would give undefined, like Map.get
       const point = points.get(this.sentiment) as SentimentIndex;
       this.points++;
       this.debug(`${this.time.toISOString().slice(0, 10)} sentiment ${point.score} (${point.mentions} mentions)`);

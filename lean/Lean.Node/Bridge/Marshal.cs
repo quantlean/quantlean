@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 using System.Globalization;
 using System.Linq;
 using System.Reflection;
@@ -680,7 +681,15 @@ namespace QuantConnect.Node.Bridge
             return true;
         }
 
-        private static readonly Dictionary<(Type, Type, Type), MethodInfo> ConversionCache = new();
+        private sealed class TypeTripleComparer : IEqualityComparer<(Type, Type, Type)>
+        {
+            public static readonly TypeTripleComparer Instance = new();
+            public bool Equals((Type, Type, Type) a, (Type, Type, Type) b) => ReferenceEquals(a.Item1, b.Item1) && ReferenceEquals(a.Item2, b.Item2) && ReferenceEquals(a.Item3, b.Item3);
+            public int GetHashCode((Type, Type, Type) k) => HashCode.Combine(RuntimeHelpers.GetHashCode(k.Item1), RuntimeHelpers.GetHashCode(k.Item2), RuntimeHelpers.GetHashCode(k.Item3));
+        }
+
+        // reference comparison of the Type keys (see MemberResolver)
+        private static readonly Dictionary<(Type, Type, Type), MethodInfo> ConversionCache = new(TypeTripleComparer.Instance);
 
         private static MethodInfo FindConversion(Type declaring, Type from, Type to)
         {
