@@ -329,7 +329,9 @@ namespace QuantConnect.Node.Bridge
             {
                 return items.Select(i => Convert.ToDouble(i, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
             }
-            if (items.Any(i => i is DateTime || i is bool || i is Enum || i is char)) return items.Select(Marshal.Encode).ToArray();
+            // a chunk mixing objects with values the bridge turns into JS values (a List<object> of numbers and strings, a DateTime among
+            // nulls) goes element by element too; only a chunk of objects takes the compact handle array
+            if (items.Any(i => i is DateTime || i is bool || i is Enum || i is char || i is string || (i != null && IsNumeric(i)))) return items.Select(Marshal.Encode).ToArray();
             return Marshal.EncodeRefArray(items);
         }
 
