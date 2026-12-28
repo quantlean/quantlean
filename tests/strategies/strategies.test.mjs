@@ -1438,4 +1438,17 @@ describe('strategies written by a user', () => {
     expect(r.find(/^state /)).toBe('state average=true:true:143.14 consolidated=26 points=2 filled=49 ibmFee=SnakeFee spyFee=DuckFee ticket=Filled invested=false fees=92.5');
     expect(r.find(/^handler /)).toBe('handler SnakeHandler sameObject=true');
   }, 180_000);
+  test('python port workbench: a strategy kept in Python spelling throughout (snake_case members, UPPER_SNAKE enum members, Python hooks)', async () => {
+    const r = await runStrategy('PythonPortWorkbench');
+    ok(r);
+    expect(r.find(/^check enums /)).toBe('check enums true true true true true false'); // every Python enum member equals its camelCase twin and is not enumerated
+    expect(r.find(/^check settings /)).toBe('check settings 0.05 true tif=GoodTilCanceledTimeInForce same=true'); // the snake_case set reached the managed setter
+    expect(r.find(/^check start /)).toBe('check start 2013-10-07 2013-10-07 brokerage=InteractiveBrokersBrokerageModel warming=true');
+    expect(r.find(/^check warmup /)).toBe('check warmup finished at 2013-10-07T00:00:00.000Z fast_ready=true');
+    expect(r.find(/^check ordered /)).toBe('check ordered at 2013-10-07T10:08:00.000Z open=0 is_open=true');
+    expect(r.find(/^check liquidated /)).toBe('check liquidated tickets=1 holdings=0 avg=false');
+    expect(r.all(/^check end of day /).length).toBe(6); // two securities, the warm-up day included
+    expect(r.find(/^fills /)).toBe('fills SPY:327:buy IBM:10:buy SPY:-327:sell');
+    expect(r.find(/^end /)).toBe('end fired=2 invested=true value=true cash=true fees=true history=5 securities=2 ibm=10 total_fees_same=true');
+  }, 180_000);
 });
