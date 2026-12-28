@@ -1267,4 +1267,19 @@ describe('strategies written by a user', () => {
     expect(r.find(/^sweep hours\(/)).toBe('sweep hours(SecurityExchangeHours) methods: ok=13 lean=0 bridge=0 skipped=0');
     expect(r.find(/^sweep dateRules\(/)).toMatch(/^sweep dateRules\(DateRules\) methods: ok=2\d lean=0 bridge=0 skipped=\d$/);
   }, 180_000);
+  test('selector sweep workbench: every indicator helper with its optional selector function supplied, every event of held objects subscribed and unsubscribed', async () => {
+    const r = await runStrategy('SelectorSweepWorkbench');
+    ok(r);
+    expect(r.all(/^(bridge|lean) /)).toEqual([]);
+    const end = r.find(/^end /);
+    expect(Number(r.field(end, 'created'))).toBeGreaterThan(110);
+    expect(r.field(end, 'failed')).toBe('0');
+    expect(Number(r.field(end, 'ready'))).toBe(Number(r.field(end, 'created')) - 1);
+    expect(r.find(/^notReady /)).toBe('notReady RDV'); // relative daily volume wants ten complete days
+    expect(r.field(end, 'finite')).toBe(r.field(end, 'created'));
+    expect(Number(r.field(end, 'selectorCalls'))).toBeGreaterThan(90000); // every selector ran on every bar of two days
+    expect(r.find(/^kinds /)).toMatch(/^kinds IBaseDataBar=\d+ TradeBar=\d+ decimal=\d+ IBaseData=1$/);
+    expect(r.find(/^events /)).toBe('events algorithm.insightsGenerated:ok algorithm.nameUpdated:ok algorithm.tagsUpdated:ok securities.collectionChanged:ok indicator.updated:ok consolidator.dataConsolidated:ok universeManager.collectionChanged:ok');
+    expect(r.find(/^skipped /)).toBe('skipped D G IV R T Γ Δ Θ ρ'); // the option Greeks helpers have no selector of a kind we write
+  }, 180_000);
 });
