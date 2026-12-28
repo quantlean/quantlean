@@ -1225,4 +1225,14 @@ describe('strategies written by a user', () => {
     const lean = r.all(/^lean /).map((l) => l.replace(/^lean (\S+)\(.*/, '$1'));
     expect(lean.sort()).toEqual(['AutoRegressiveIntegratedMovingAverage', 'CryptoExchange', 'CryptoFutureExchange', 'Delta', 'Gamma', 'GreeksIndicators', 'ImpliedVolatility', 'IntrinioEconomicData', 'OrderEvent', 'Rho', 'Theta', 'Vega'].sort());
   }, 180_000);
+  test('method sweep workbench: every query method of QCAlgorithm called once per overload with manifest-derived arguments', async () => {
+    const r = await runStrategy('MethodSweepWorkbench');
+    ok(r);
+    const end = r.find(/^end calls=/);
+    expect(Number(r.field(end, 'calls'))).toBeGreaterThan(30);
+    expect(r.field(end, 'bridgeErrors'), r.all(/^bridge /).join('\n')).toBe('0');
+    // the futures chain methods refuse an equity symbol, in LEAN's words; everything else answers
+    expect(r.all(/^lean /).map((l) => l.replace(/^lean (\S+?)\(.*/, '$1')).sort()).toEqual(['FutureChain', 'FutureChains', 'FuturesChain', 'FuturesChains']);
+    expect(Number(r.field(end, 'ok'))).toBe(Number(r.field(end, 'calls')) - 4);
+  }, 180_000);
 });
