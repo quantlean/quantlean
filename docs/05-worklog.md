@@ -655,3 +655,7 @@ The sweeper module gained `sweepMethods`: every query method of an object, one c
 ## Addendum: round 46 (selectors and events)
 
 `SelectorSweepWorkbench` (80 fixtures) creates every indicator helper of `QCAlgorithm` with its optional `selector` supplied as a JS function, choosing per helper the overload with the fewest required parameters that takes one: 120 indicators over four delegate types (`Func<IBaseData, decimal>`, `Func<IBaseData, TradeBar>`, `Func<IBaseData, IBaseDataBar>`, `Func<IBaseData, IBaseData>`), about 97,000 selector calls over two days of minute bars, every indicator finite and all but the relative daily volume (ten complete days) ready. The same fixture subscribes and unsubscribes a JS handler on every event the manifest lists for the algorithm, the securities, an indicator, a consolidator, the universe manager (seven events). No failure.
+
+## Addendum: round 47 (order overloads)
+
+`OrderOverloadSweepWorkbench` (81 fixtures) places every order helper through the numeric overloads a JS number reaches: an integer, a fractional quantity (LEAN rounds it to the lot size; a fraction below the lot size is an invalid order), a negative one, a ticker string and a security in place of the symbol, the asynchronous flag and a tag; 38 tickets, the market ones fill at the next bar, the resting ones far from the market stay submitted. No bridge failure. In the live replay the method sweeps of rounds 42 and 45 answer identically (live-parity).

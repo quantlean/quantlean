@@ -1282,4 +1282,25 @@ describe('strategies written by a user', () => {
     expect(r.find(/^events /)).toBe('events algorithm.insightsGenerated:ok algorithm.nameUpdated:ok algorithm.tagsUpdated:ok securities.collectionChanged:ok indicator.updated:ok consolidator.dataConsolidated:ok universeManager.collectionChanged:ok');
     expect(r.find(/^skipped /)).toBe('skipped D G IV R T Γ Δ Θ ρ'); // the option Greeks helpers have no selector of a kind we write
   }, 180_000);
+  test('order overload sweep workbench: every order helper through integer, fractional and negative quantities, a ticker, a security, flags and tags', async () => {
+    const r = await runStrategy('OrderOverloadSweepWorkbench');
+    ok(r);
+    expect(r.all(/^failed /)).toEqual([]);
+    const rows = r.all(/^row /);
+    expect(rows.length).toBe(38);
+    // a fractional quantity is rounded to the lot size by LEAN, a negative one sells, every helper keeps its tag
+    for (const helper of ['marketOrder', 'order', 'orderTyped', 'limitOrder', 'stopMarketOrder', 'stopLimitOrder', 'limitIfTouchedOrder', 'trailingStopOrder', 'trailingStopOrderWithStop', 'marketOnCloseOrder']) {
+      const [i, f, n] = ['int', 'fraction', 'negative'].map((q) => rows.find((l) => l.startsWith(`row ${helper} ${q}:`)));
+      expect(i.replace(' int', ''), helper).toBe(f.replace(' fraction', '').replace('-fraction', '-int'));
+      expect(n, helper).toContain('qty=-10 ');
+    }
+    expect(rows.filter((l) => / Market qty=10 status=Filled/.test(l)).length).toBe(10); // market orders fill on the next bar
+    expect(r.find(/^row buy fraction:/)).toBe('row buy fraction: Market qty=10 status=Filled tag=');
+    expect(r.find(/^row marketOrder ticker:/)).toBe('row marketOrder ticker: Market qty=10 status=Filled tag=ticker');
+    expect(r.find(/^row marketOrder security:/)).toBe('row marketOrder security: Market qty=10 status=Filled tag=security');
+    expect(r.find(/^row setHoldings:/)).toMatch(/^row setHoldings: Market qty=\d{3} status=Filled tag=holdings$/);
+    expect(r.find(/^row order negative fraction:/)).toBe('row order negative fraction: Market qty=-0.4 status=Invalid tag='); // below the lot size
+    expect(r.find(/^row marketOrder zero:/)).toBe('row marketOrder zero: Market qty=0 status=Invalid tag=');
+    expect(r.find(/^end /)).toMatch(/^end tickets=38 failed=0 holdings=\d+ Filled=18 Submitted=18 Invalid=2$/);
+  }, 180_000);
 });
