@@ -161,6 +161,57 @@ describe('quantlean data download', () => {
     expect(b.stdout).toMatch(/Total Orders\s+1/);
   });
 
+  test('the request cache and the retries: a failing request is retried, answered chunks are skipped by the next run, --overwrite asks again, exhausted retries end with the failures listed', () => {
+    // a provider over the replay one that counts its calls in a file and fails as the environment tells it to
+    fs.copyFileSync(replayModule, path.join(workspace, 'modules', 'replay.data.ts'));
+    fs.writeFileSync(path.join(workspace, 'modules', 'flaky.data.ts'), `
+import fs from 'node:fs';
+import Replay from './replay.data';
+export default class Flaky extends Replay {
+  async getHistory(request: any): Promise<any> {
+    const file = process.env.QC_FLAKY_COUNTER!;
+    const n = (fs.existsSync(file) ? Number(fs.readFileSync(file, 'utf8')) : 0) + 1;
+    fs.writeFileSync(file, String(n));
+    if (process.env.QC_FLAKY_FAIL === 'always' || (process.env.QC_FLAKY_FAIL === 'first' && n === 1)) throw new Error('HTTP 429 Too Many Requests');
+    return super.getHistory(request);
+  }
+}
+`);
+    const counter = path.join(workspace, 'flaky-counter.txt');
+    const manifest = path.join(workspace, 'data', '.quantlean-download.json');
+    const env = { QC_REPLAY_SOURCE: upstreamData, QC_FLAKY_COUNTER: counter };
+    const args = ['data', 'download', '--data-provider-historical', 'flaky', '--ticker', 'IBM', '--resolution', 'Minute', '--security-type', 'Equity', '--start', '20131008', '--end', '20131009', '--data-type', 'Trade,Quote', '--retry-delay', '10'];
+    fs.rmSync(path.join(workspace, 'data', 'equity', 'usa', 'minute', 'ibm'), { recursive: true, force: true });
+    fs.rmSync(manifest, { force: true });
+    fs.rmSync(counter, { force: true });
+    // the first request fails once and is retried: two chunks (trade and quote), three calls
+    let r = qc(args, { env: { ...env, QC_FLAKY_FAIL: 'first' } });
+    expect(r.code, r.out).toBe(0);
+    expect(r.stdout).toMatch(/Successfully downloaded \d+ data points of IBM in 3 request\(s\) after 1 retry into/);
+    expect(fs.readFileSync(counter, 'utf8')).toBe('3');
+    const recorded = JSON.parse(fs.readFileSync(manifest, 'utf8'));
+    expect(Object.keys(recorded)).toEqual(['flaky.data.ts|Equity|usa|IBM|Trade|Minute|2013-10-08|2013-10-09', 'flaky.data.ts|Equity|usa|IBM|Quote|Minute|2013-10-08|2013-10-09']);
+    expect(Object.values(recorded).every((e) => e.points > 0 && /^20\d\d-/.test(e.completedAt))).toBe(true);
+    // the second run asks the provider nothing
+    fs.rmSync(counter, { force: true });
+    r = qc(args, { env });
+    expect(r.code, r.out).toBe(0);
+    expect(r.stdout).toMatch(/Successfully downloaded 0 data points of IBM in 0 request\(s\) \(2 chunk\(s\) already downloaded, skipped\) into/);
+    expect(fs.existsSync(counter)).toBe(false);
+    // --overwrite asks again
+    r = qc([...args, '--overwrite'], { env });
+    expect(r.code, r.out).toBe(0);
+    expect(r.stdout).toMatch(/in 2 request\(s\) into/);
+    expect(fs.readFileSync(counter, 'utf8')).toBe('2');
+    // retries exhausted: every chunk fails, the run goes on and ends with the failures listed
+    fs.rmSync(counter, { force: true });
+    r = qc([...args, '--overwrite', '--retries', '1'], { env: { ...env, QC_FLAKY_FAIL: 'always' } });
+    expect(r.code, r.out).toBe(1);
+    expect(r.stderr).toMatch(/Error: 2 request\(s\) failed after 1 retries:\n  IBM Trade Minute 2013-10-08\.\.2013-10-09: HTTP 429 Too Many Requests\n  IBM Quote Minute/);
+    expect(fs.readFileSync(counter, 'utf8')).toBe('4'); // two attempts per chunk
+    expect(qc([...args, '--retries', '-1'], { env }).stderr).toMatch(/--retries/);
+  });
+
   test('errors: unknown module, the QuantConnect provider, a provider without data', () => {
     expect(qc(['data', 'download', '--data-provider-historical', 'nope', '--ticker', 'SPY', '--resolution', 'Minute', '--start', '20131008']).stderr).toMatch(/Cannot find the data provider 'nope'/);
     expect(qc(['data', 'download', '--data-provider-historical', 'QuantConnect', '--ticker', 'SPY', '--resolution', 'Minute', '--start', '20131008']).stderr).toMatch(/not available locally/);

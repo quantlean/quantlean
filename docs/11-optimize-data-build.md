@@ -32,6 +32,10 @@ The provider is the same `LeanDataProvider` (`modules/<name>.data.ts` in the wor
 
 `--dataset` (a purchase from the QuantConnect Data Library) — a warning and ignored; `--data-provider-historical QuantConnect` — an error: the CLI has no cloud account. The reference provider is `replay.data.ts` from the live fixtures (`getHistory` added: minute trade/quote equity bars from another LEAN folder, `QC_REPLAY_SOURCE`).
 
+### The request cache and the retries (round 60)
+
+Every chunk a provider answers (one per calendar month for intraday data, the whole range for hour and daily) is recorded in `<data-folder>/.quantlean-download.json` under `provider|securityType|market|ticker|dataType|resolution|firstDay|lastDay` with the completion time and the point count, once the chunk lies fully in the past; the next run over the same range skips it ("N chunk(s) already downloaded, skipped") and `--overwrite` ignores the manifest. A `getHistory` that throws (a network failure, an HTTP status the provider turned into an error) is retried `--retries` times (default 3) with an exponential delay from `--retry-delay` (default 1000 ms); past the retries the run goes on with the next chunk and ends with the failures listed on stderr and exit code 1, so a rate limit in the middle of a long download loses neither the chunks written before it nor the ones after it.
+
 ## `quantlean data import` — CSV / JSON / JSONL / Parquet / Excel → `LeanDataWriter`
 
 An addition outside the lean-cli plan (it has no import: data is bought in the Data Library). The user's request: accept datasets in common formats, not only in the LEAN layout; then — compressed `.gz`, Excel, JSONL, a line-by-line mode and progress under `--verbose`. Decision — [ADR-19](02-architecture-decisions.md).
