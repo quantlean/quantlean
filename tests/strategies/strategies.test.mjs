@@ -1390,4 +1390,16 @@ describe('strategies written by a user', () => {
     expect(r.all(/^failed /)).toEqual(['failed ClassicRenkoConsolidator(type): Please use the new RenkoConsolidator type if RenkoType is not Classic']);
     expect(r.find(/^volatility /)).toBe('volatility spy=StandardDeviationOfReturnsVolatilityModel:true ibm=RelativeStandardDeviationVolatilityModel:true indicator=true:780 base=0 requirements=0');
   }, 180_000);
+  test('universe model sweep workbench: LEAN universe selection models side by side on the coarse fundamental window', async () => {
+    const r = await runStrategy('UniverseModelSweepWorkbench');
+    ok(r);
+    expect(r.find(/^end /)).toBe('end universes=13 securities=57 active=57 addedDistinct=58 removed=2');
+    const members = r.all(/^member /).map((l) => l.slice(7));
+    // the fundamental universes carry a GUID in their name; their types and sizes are what matters
+    const fundamental = members.filter((m) => m.startsWith('fundamental-')).map((m) => m.replace(/^fundamental-\d+:/, '')).sort();
+    expect(fundamental).toEqual(['CoarseFundamentalUniverse=0', 'CoarseFundamentalUniverse=2', 'FineFundamentalFilteredUniverse=0', 'FineFundamentalFilteredUniverse=0', 'FundamentalUniverseFactory=2']); // the EMA cross and the coarse top two; QC500 and the fine model find no fine data in the sample
+    expect(members.filter((m) => !m.startsWith('fundamental-')).map((m) => m.replace(/--?\d+=/, '='))).toEqual(['composite-custom-equity-usa=1', 'custom-equity-usa=1', 'everyday_midnight=1', 'inception-equity-usa=2', 'manual-universe-selection-model-equity-usa=1', 'qc-energy-etf-basket-equity-usa=19', 'qc-metals-etf-basket-equity-usa=13', 'qc-technology-etf-basket-equity-usa=16']);
+    expect(r.find(/^calls /)).toBe('calls coarse=4 compositeCustom=5 custom=5 fine=4 fineCoarse=4 fineRows0=4 fundamental=4 scheduled=4'); // every JS selector called once per day, the fine one with nothing to filter
+    expect(r.find(/^added /)).toBe('added SPY=1 AAPL=0 IBM=1 BAC=1 AIG=2 GOOG=1 NFLX=1 FAKE=0 XLE=1 XLK=1 GLD=1'); // the inception dates admit SPY and BAC and not the 2015 ticker, the custom model toggles AIG by day parity
+  }, 180_000);
 });
