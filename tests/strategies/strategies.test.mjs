@@ -1192,4 +1192,17 @@ describe('strategies written by a user', () => {
     expect(failed.map((l) => l.replace(/^failed (\S+)\(spy\): .*/, '$1')).sort()).toEqual(['D', 'G', 'IV', 'R', 'T', 'V', 'Γ', 'Δ', 'Θ', 'ρ'].sort());
     for (const l of failed) expect(l).toMatch(/OptionStyle is only defined for SecurityType\.Option/);
   }, 240_000);
+  test('statics sweep workbench: every static property, field and enum member of every global type read through the bridge', async () => {
+    const r = await runStrategy('StaticsSweepWorkbench');
+    ok(r);
+    const end = r.find(/^end types=/);
+    expect(Number(r.field(end, 'types'))).toBeGreaterThan(190);
+    expect(Number(r.field(end, 'members'))).toBeGreaterThan(1000);
+    expect(Number(r.field(end, 'enumMembers'))).toBeGreaterThan(4000);
+    expect(r.field(end, 'undefined')).toBe('0');
+    expect(r.field(end, 'bridgeErrors'), r.all(/^bridge /).join('\n')).toBe('0');
+    expect(r.field(end, 'missingGlobals')).toBe('0');
+    // what throws is the platform: process and drive statistics have no wasm implementation, the worker thread cannot start
+    expect(r.all(/^lean /).map((l) => l.replace(/: .*/, '')).sort()).toEqual(['lean OS.ApplicationMemoryUsed', 'lean OS.DriveSpaceRemaining', 'lean OS.DriveSpaceUsed', 'lean OS.DriveTotalSpace', 'lean WorkerThread.Instance']);
+  }, 180_000);
 });
