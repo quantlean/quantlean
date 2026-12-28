@@ -78,6 +78,16 @@ describe('external APIs from a strategy', () => {
     expect(r.log.filter((l) => /download failed for (http:\/\/127\.0\.0\.1:9\/nothing|not a url)/.test(l)).length).toBe(2);
   }, 300_000);
 
+  test('http-timeout-ms bounds a synchronous request: a slow answer is an empty string after the timeout, the backtest goes on', async () => {
+    const started = Date.now();
+    const r = await runStrategy('HttpEdgesWorkbench', { slow: 'yes' }, { 'http-timeout-ms': 500 });
+    ok(r);
+    expect(r.find(/^slow: /)).toBe('slow: ok len=0 ""');
+    expect(r.log.filter((l) => /download failed for .*\/slow: .*timed out after 500 ms/.test(l)).length).toBe(1);
+    expect(r.find(/^redirect: /)).toMatch(/^redirect: ok len=59 /); // the other requests were not affected
+    expect(Date.now() - started).toBeLessThan(60_000);
+  }, 300_000);
+
   test('a time-to-live of zero asks the API on every read; a fresh cache folder fetches the remote files again', async () => {
     await server.reset();
     const fresh = { 'object-store-root': path.join(shared, 'store-ttl0'), 'cache-location': path.join(shared, 'cache-fresh') };

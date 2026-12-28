@@ -713,3 +713,7 @@ Measured live, on the replay provider over two days: the live enumerator asked t
 ## Addendum: round 60 (`data download`: a request cache and retries)
 
 A look at how `quantlean data download` talks to a provider's API: every run asked the provider for every chunk again (merging the same rows), and one thrown request aborted the whole run. Now the chunks a provider answered are recorded in `<data-folder>/.quantlean-download.json` (skipped by the next run, `--overwrite` asks again, a chunk is recorded once it lies fully in the past), and a failing request is retried with an exponential delay (`--retries`, `--retry-delay`), after which the run goes on with the next chunk and ends with the failures listed and exit code 1. `tests/cli/data.test.mjs` drives a provider over the replay one that counts its calls and fails as told: a first failure is retried, the second run makes no request, `--overwrite` asks again, exhausted retries list both chunks.
+
+## Addendum: round 61 (`http-timeout-ms`)
+
+A synchronous request of the engine blocked the step for up to 120 seconds with no way to shorten it, which in live trading freezes the loop while an API hangs. The engine config key `http-timeout-ms` (a `lean.json` key, passed through like any other) now bounds `download()`, the `RemoteFile` and `Rest` readers and `HttpClient`; a request past the bound is an empty answer with a log line ("timed out after N ms") and the step goes on. `HttpEdgesWorkbench` against the server's two-second route with a 500 ms bound is the test.

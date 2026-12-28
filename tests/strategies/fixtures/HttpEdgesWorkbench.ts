@@ -16,6 +16,7 @@ export class HttpEdgesWorkbench extends QCAlgorithm {
     attempt('space', () => this.download(`${BASE}/quote/SPY/2013-10-07?note=a b&x=1`));
     attempt('encoded', () => this.download(`${BASE}/quote/SPY/2013-10-07?note=${encodeURIComponent('a b/ü')}`));
     attempt('unicodeHeader', () => this.download(`${BASE}/secure`, new Map([['Authorization', 'Bearer k'], ['X-Note', 'caf\u00e9']]) as unknown as Iterable<KeyValuePair<string, string>>));
+    if (this.getParameter('slow', 'no') === 'yes') attempt('slow', () => this.download(`${BASE}/slow`)); // answers after two seconds; the test sets http-timeout-ms to 500
     attempt('closedPort', () => this.download('http://127.0.0.1:9/nothing'));
     attempt('badUrl', () => this.download('not a url'));
   }
