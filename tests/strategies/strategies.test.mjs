@@ -1426,4 +1426,21 @@ describe('strategies written by a user', () => {
     expect(r.find(/^row in=/)).toBe('row in=false containsKey=true'); // `in` is not supported, containsKey is
     expect(r.find(/^end /)).toBe('end rows=14 invested=true spy=true');
   }, 180_000);
+  test('holidays workbench: the market hours database over Thanksgiving week, date collections as Dates, a dictionary entry destructured', async () => {
+    const r = await runStrategy('HolidaysWorkbench');
+    ok(r);
+    expect(r.find(/^isDateOpen /)).toBe('isDateOpen 27=true 28=false 29=true 30=false');
+    expect(r.find(/^nextOpen /)).toBe('nextOpen from 27 16:00 → 11-29T09:30; nextClose from 29 09:30 → 11-29T13:00; nextClose from 26 09:30 → 11-26T16:00');
+    expect(r.find(/^isOpen /)).toBe('isOpen 29 12:30=true 29 13:30=false 28 10:00=false 29 13:30 extended=false');
+    expect(r.find(/^segments /)).toBe('segments 29: PreMarket:04:00:00-09:30:00 Market:09:30:00-13:00:00');
+    expect(r.find(/^holidays /)).toBe('holidays total=293 dates=true in window: 11-28 earlyCloses: 11-29@13:00:00');
+    expect(r.find(/^tradeable /)).toBe('tradeable 11-25,11-26,11-27,11-29,12-02,12-03 dates=true eachDay=11-27,11-28,11-29,11-30');
+    expect(r.find(/^bars /)).toBe('bars 11-25T16:00 11-26T16:00 11-27T16:00 11-29T13:00 12-02T16:00 12-03T16:00'); // the half day's bar ends at 13:00
+    const fired = r.all(/^fired /).map((l) => l.slice(6));
+    expect(fired.filter((f) => f.startsWith('close-10'))).toEqual(['close-10 11-25T15:50', 'close-10 11-26T15:50', 'close-10 11-27T15:50', 'close-10 11-29T12:50', 'close-10 12-02T15:50', 'close-10 12-03T15:50']);
+    expect(fired.filter((f) => f.startsWith('open'))).toEqual(['open 11-25T09:30', 'open 11-26T09:30', 'open 11-27T09:30', 'open 11-29T09:30', 'open 12-02T09:30', 'open 12-03T09:30']);
+    expect(fired.filter((f) => f.startsWith('eod'))).toEqual(['eod 11-25T15:50', 'eod 11-26T15:50', 'eod 11-27T15:50', 'eod 11-29T12:50', 'eod 12-02T15:50', 'eod 12-03T15:50']); // ten minutes before each close, none on the holiday
+    expect(fired.filter((f) => f.startsWith('midnight')).length).toBe(9); // every calendar day, the holiday and the weekend included
+    expect(r.find(/^end /)).toBe('end bars=6 fired=27');
+  }, 180_000);
 });
