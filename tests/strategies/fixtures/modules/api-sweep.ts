@@ -22,7 +22,8 @@ export class Sweeper {
   constructor(symbolArgument: unknown) { this.symbolArgument = symbolArgument; } // no parameter properties: the fixtures compile under erasableSyntaxOnly
 
   private typeChain(obj: object, fullName?: string): ManifestType[] {
-    const candidates = fullName ? [byFullName.get(fullName)!] : types.filter((t) => t.name === obj.constructor.name);
+    const bare = (name: string) => name.replace(/[`<].*$/, ''); // RollingWindow`1 on the proxy, RollingWindow<T> or RollingWindow`1 in the manifest
+    const candidates = fullName ? [byFullName.get(fullName)!] : types.filter((t) => bare(t.name) === bare(obj.constructor.name));
     if (!candidates.length || !candidates[0]) return [];
     // among same-named types take the one with most members (the public one, not a nested helper)
     let t: ManifestType | undefined = candidates.sort((a, b) => (b.props.length + b.methods.length) - (a.props.length + a.methods.length))[0];

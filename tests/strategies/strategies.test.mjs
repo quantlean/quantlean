@@ -1235,4 +1235,16 @@ describe('strategies written by a user', () => {
     expect(r.all(/^lean /).map((l) => l.replace(/^lean (\S+?)\(.*/, '$1')).sort()).toEqual(['FutureChain', 'FutureChains', 'FuturesChain', 'FuturesChains']);
     expect(Number(r.field(end, 'ok'))).toBe(Number(r.field(end, 'calls')) - 4);
   }, 180_000);
+  test('api sweep over JavaScript subclasses: a TypeScript indicator, a consolidator from scratch and a custom data point read as their managed base types', async () => {
+    const r = await runStrategy('ApiSweepSubclassWorkbench');
+    ok(r);
+    expect(r.find(/^state /)).toBe('state average=true:144.8924:390 consolidator=6:TradeBar pulse=3:3');
+    const totals = JSON.parse(r.find(/^end /).slice(4));
+    expect(totals.bridgeErrors, r.all(/^bridge /).join('\n')).toBe(0);
+    expect(totals.objects).toBe(7);
+    expect(totals.members).toBeGreaterThan(55);
+    expect(r.all(/^lean /).map((l) => l.replace(/: .*/, ''))).toEqual(['lean jsDataSymbol.canonical']); // a base data symbol has no canonical
+    expect(r.find(/^sweep jsIndicator\(/)).toBe('sweep jsIndicator(Indicator): ok=7 lean=0 bridge=0');
+    expect(r.find(/^sweep jsConsolidator\(/)).toBe('sweep jsConsolidator(JsConsolidator): ok=7 lean=0 bridge=0');
+  }, 180_000);
 });
