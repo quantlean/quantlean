@@ -651,6 +651,29 @@ index 511a945..05a7681 100644
              workerThread?.Add(codeBlock);
  
              var task = workerThread == null
+diff --git a/Common/OS.cs b/Common/OS.cs
+index 918f2ed..b58d7bd 100644
+--- a/Common/OS.cs
++++ b/Common/OS.cs
+@@ -100,7 +100,8 @@ namespace QuantConnect
+         private static DriveInfo GetDrive()
+         {
+             var assembly = Assembly.GetExecutingAssembly();
+-            var drive = Path.GetPathRoot(assembly.Location);
++            // quantlean: in the browser the assembly has no location and the file system has no drives; report the working folder
++            var drive = OperatingSystem.IsBrowser() ? "/" : Path.GetPathRoot(assembly.Location);
+             return new DriveInfo(drive);
+         }
+ 
+@@ -111,6 +112,8 @@ namespace QuantConnect
+         {
+             get
+             {
++                // quantlean: System.Diagnostics.Process is not supported in the browser; the managed heap is the figure we have
++                if (OperatingSystem.IsBrowser()) return TotalPhysicalMemoryUsed;
+                 var proc = Process.GetCurrentProcess();
+                 return proc.PrivateMemorySize64 / (1024 * 1024);
+             }
 diff --git a/Common/Util/Composer.cs b/Common/Util/Composer.cs
 index 9cb00c1..ca3c555 100644
 --- a/Common/Util/Composer.cs

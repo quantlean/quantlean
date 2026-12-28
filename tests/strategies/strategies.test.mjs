@@ -1202,8 +1202,8 @@ describe('strategies written by a user', () => {
     expect(r.field(end, 'undefined')).toBe('0');
     expect(r.field(end, 'bridgeErrors'), r.all(/^bridge /).join('\n')).toBe('0');
     expect(r.field(end, 'missingGlobals')).toBe('0');
-    // what throws is the platform: process and drive statistics have no wasm implementation, the worker thread cannot start
-    expect(r.all(/^lean /).map((l) => l.replace(/: .*/, '')).sort()).toEqual(['lean OS.ApplicationMemoryUsed', 'lean OS.DriveSpaceRemaining', 'lean OS.DriveSpaceUsed', 'lean OS.DriveTotalSpace', 'lean WorkerThread.Instance']);
+    // what throws is the platform: the worker thread cannot start in wasm
+    expect(r.all(/^lean /).map((l) => l.replace(/: .*/, ''))).toEqual(['lean WorkerThread.Instance']); // the OS figures are patched for wasm (the managed heap, the root folder)
   }, 180_000);
   test('databases workbench: the market hours database iterated entry by entry (struct keys), exchange hours, the symbol properties database, the globals', async () => {
     const r = await runStrategy('DatabasesWorkbench');
@@ -1246,5 +1246,14 @@ describe('strategies written by a user', () => {
     expect(r.all(/^lean /).map((l) => l.replace(/: .*/, ''))).toEqual(['lean jsDataSymbol.canonical']); // a base data symbol has no canonical
     expect(r.find(/^sweep jsIndicator\(/)).toBe('sweep jsIndicator(Indicator): ok=7 lean=0 bridge=0');
     expect(r.find(/^sweep jsConsolidator\(/)).toBe('sweep jsConsolidator(JsConsolidator): ok=7 lean=0 bridge=0');
+  }, 180_000);
+  test('setter sweep workbench: every writable primitive property of the settings, universe settings, a security, a bar, a point and an insight written and read back', async () => {
+    const r = await runStrategy('SetterSweepWorkbench');
+    ok(r);
+    expect(r.all(/^bridge /)).toEqual([]);
+    expect(r.all(/^lean /)).toEqual([]);
+    expect(r.find(/^sweep settings:/)).toBe('sweep settings: written=20 roundTrips=20'); // including performanceSamplePeriod, which turns LEAN's performance tracking on
+    expect(r.find(/^sweep universeSettings:/)).toBe('sweep universeSettings: written=9 roundTrips=9');
+    expect(r.find(/^end /)).toBe('end {"written":46,"roundTrips":46,"mismatches":0}');
   }, 180_000);
 });
