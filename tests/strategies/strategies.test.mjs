@@ -1167,4 +1167,14 @@ describe('strategies written by a user', () => {
     expect(r.all(/^lean /).map((l) => l.replace(/: .*/, ''))).toEqual(['lean symbol.canonical', 'lean securityIdentifier.optionRight', 'lean securityIdentifier.optionStyle', 'lean securityIdentifier.strikePrice', 'lean securityIdentifier.underlying']);
     expect(r.find(/^sweep algorithm/)).toMatch(/^sweep algorithm\(QCAlgorithm\): ok=\d+ lean=0 bridge=0$/);
   }, 180_000);
+  test('api sweep over derivatives: option chains, contracts, Greeks, option and future securities, a strategy, a crypto pair and its cash, read through the bridge', async () => {
+    const r = await runStrategy('ApiSweepDerivativesWorkbench');
+    ok(r);
+    const totals = JSON.parse(r.find(/^end /).slice(4));
+    expect(totals.bridgeErrors, r.all(/^bridge /).join('\n')).toBe(0);
+    expect(totals.leanErrors, r.all(/^lean /).join('\n')).toBe(0);
+    expect(totals.objects).toBe(21);
+    expect(totals.members).toBeGreaterThan(430);
+    expect(r.find(/^sweep greeks/)).toBe('sweep greeks(Greeks): ok=8 lean=0 bridge=0');
+  }, 180_000);
 });
