@@ -2,7 +2,7 @@
 
 Paper trading is live trading against LEAN's `PaperBrokerage`: real-time data, simulated fills, no exchange account. Here
 the "real-time" data is a replay of historical minute bars (`modules/replay.data.ts`, a `LeanDataProvider` with a manual
-clock), which makes every live command of the CLI reproducible offline. The strategy places no orders of its own; the
+clock, yielding to the event loop every fifty engine steps so that the bridge can release the proxies the strategy dropped), which makes every live command of the CLI reproducible offline. The strategy places no orders of its own; the
 commands below drive it and its log shows the effects.
 
 A deployment writes `live/<timestamp>/` (or `--output`): `log.txt`, the LEAN result files, `pid` while running,
