@@ -1,4 +1,4 @@
-// Replay data provider: pushes LEAN minute trade/quote bars (and open interest) of the subscribed securities from the data
+// Replay data provider: pushes LEAN minute (or second) trade/quote bars, ticks and open interest of the subscribed securities from the data
 // folder, driving the engine on a manual clock (one step per minute bar, hourly pulses outside market hours and across days
 // without data, the day's subscriptions read once the clock has reached its midnight). Equities follow the session filter
 // of a real feed; every other asset class (options, futures, forex, crypto, cfd, index) is read through the zip path and
@@ -11,6 +11,7 @@ import type { LiveEngine, LiveSubscription, TradeBarInput, QuoteBarInput, TickIn
 
 const DAY = 86_400_000;
 const MINUTE = 60_000;
+const SECOND = 1000;
 const PULSE = Number(process.env.QC_REPLAY_PULSE_MINUTES ?? 10) * MINUTE; // clock pulses without data
 
 export default class ReplayDataProvider extends LeanDataProvider {
@@ -132,19 +133,45 @@ export default class ReplayDataProvider extends LeanDataProvider {
         return e;
       };
       if (config.securityType !== 'Equity') { this.loadOther(day, stamp, configs, slot); continue; }
-      const folder = path.join(this.engine.dataFolder, 'equity', config.market.toLowerCase(), 'minute', config.value.toLowerCase());
+      // the subscription's resolution picks the folder: minute and second bars are pushed one bar a step, ticks are pushed
+      // in the second they fall in (a step per second of the session; a step per tick would take hours)
+      const resolution = config.resolution === 'Second' || config.resolution === 'Tick' ? config.resolution : 'Minute';
+      const period = resolution === 'Second' ? SECOND : MINUTE;
+      const folder = path.join(this.engine.dataFolder, 'equity', config.market.toLowerCase(), resolution.toLowerCase(), config.value.toLowerCase());
       const wantTrade = configs.some((c) => c.tickType === 'Trade');
       const wantQuote = configs.some((c) => c.tickType === 'Quote');
       // a feed honoring the subscription: no pre/post market bars unless extended hours were requested (LEAN live would
       // otherwise update the security price with them, which a backtest never sees)
       const extended = configs.some((c) => c.extendedMarketHours);
       const inSession = (msSinceMidnight: number) => extended || (msSinceMidnight >= 9.5 * 3_600_000 && msSinceMidnight < 16 * 3_600_000);
+      const zoned = (localMs: number) => zonedTimeToUtc(localMs, config.exchangeTimeZone);
+      if (resolution === 'Tick') {
+        // trade rows: ms, price, quantity, exchange, sale condition, suspicious; quote rows: ms, bid, bid size, ask, ask size, exchange, sale condition, suspicious
+        const secondEnd = (ms: number) => zoned(day + Math.floor(ms / SECOND) * SECOND + SECOND);
+        if (wantTrade) {
+          for (const line of readLeanCsv(path.join(folder, `${stamp}_trade.zip`))) {
+            const f = line.split(',');
+            const ms = Number(f[0]);
+            if (!inSession(ms)) continue;
+            slot(secondEnd(ms)).ticks.push({ time: day + ms, type: 'trade', price: Number(f[1]) / 10000, quantity: Number(f[2]) });
+          }
+        }
+        if (wantQuote && fs.existsSync(path.join(folder, `${stamp}_quote.zip`))) {
+          for (const line of readLeanCsv(path.join(folder, `${stamp}_quote.zip`))) {
+            const f = line.split(',');
+            const ms = Number(f[0]);
+            if (!inSession(ms)) continue;
+            slot(secondEnd(ms)).ticks.push({ time: day + ms, type: 'quote', bidPrice: Number(f[1]) / 10000, bidSize: Number(f[2]), askPrice: Number(f[3]) / 10000, askSize: Number(f[4]) });
+          }
+        }
+        continue;
+      }
       if (wantTrade) {
         for (const line of readLeanCsv(path.join(folder, `${stamp}_trade.zip`))) {
           const [ms, o, h, l, c, v] = line.split(',').map(Number);
           if (!inSession(ms)) continue;
           const localStart = day + ms;
-          slot(zonedTimeToUtc(localStart + MINUTE, config.exchangeTimeZone)).trade.push({ time: localStart, open: o / 10000, high: h / 10000, low: l / 10000, close: c / 10000, volume: v });
+          slot(zoned(localStart + period)).trade.push({ time: localStart, open: o / 10000, high: h / 10000, low: l / 10000, close: c / 10000, volume: v });
         }
       }
       if (wantQuote && fs.existsSync(path.join(folder, `${stamp}_quote.zip`))) {
@@ -154,7 +181,7 @@ export default class ReplayDataProvider extends LeanDataProvider {
           const localStart = day + f[0];
           const bid = f[4] ? { open: f[1] / 10000, high: f[2] / 10000, low: f[3] / 10000, close: f[4] / 10000 } : undefined;
           const ask = f[9] ? { open: f[6] / 10000, high: f[7] / 10000, low: f[8] / 10000, close: f[9] / 10000 } : undefined;
-          slot(zonedTimeToUtc(localStart + MINUTE, config.exchangeTimeZone)).quote.push({ time: localStart, bid, lastBidSize: f[5], ask, lastAskSize: f[10] });
+          slot(zoned(localStart + period)).quote.push({ time: localStart, bid, lastBidSize: f[5], ask, lastAskSize: f[10] });
         }
       }
     }
