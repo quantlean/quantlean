@@ -1498,4 +1498,23 @@ describe('strategies written by a user', () => {
     ]);
     expect(r.find(/^end /)).toBe('end steps=10 orders=13 filled=3 canceled=10 contingent=12 holdings=0');
   }, 180_000);
+  test('greek spellings workbench: the option Greek helpers as letters (d, g, t, r, v, iv) and as Greek letters (Δ/δ, Γ/γ, Θ/θ, ρ, IV), null and undefined for a skipped argument', async () => {
+    const r = await runStrategy('GreekSpellingsWorkbench');
+    ok(r);
+    expect(r.all(/^failed /)).toEqual([]);
+    expect(r.find(/^contract /)).toMatch(/^contract GOOG {2}151231C00750000 strike=750 underlying=749\.11 expiry=2015-12-31 bid=6\.3 ask=7\.3 last=0$/);
+    const greeks = Object.fromEntries(r.all(/^greek /).map((l) => { const m = /^greek (\S+): type=(\w+) ready=(\w+) value=(\S+)$/.exec(l); return [m[1], { type: m[2], ready: m[3], value: Number(m[4])}]; }));
+    expect(Object.keys(greeks).length).toBe(22);
+    for (const [name, g] of Object.entries(greeks)) {
+      expect(g.ready, name).toBe('true');
+      expect(Number.isFinite(g.value), name).toBe(true);
+      expect(g.type, name).toBe({ d: 'Delta', g: 'Gamma', t: 'Theta', r: 'Rho', v: 'Vega', i: 'ImpliedVolatility', I: 'ImpliedVolatility', δ: 'Delta', Δ: 'Delta', γ: 'Gamma', Γ: 'Gamma', θ: 'Theta', Θ: 'Theta', ρ: 'Rho' }[name[0]]);
+    }
+    // the upper- and lower-case Greek letters reach the same C# method; the letter helpers default to the model of the option style
+    // (binomial for an American contract) while LEAN's Greek-letter helpers default to Black-Scholes, as in LEAN's own signatures
+    expect(r.find(/^end /)).toBe('end created=22 failed=0 allReady=true allFinite=true d=true g=true t=true iv=true letterDefaultsToStyleModel=true nullIsUndefined=true');
+    expect(greeks.δ.value).toBeCloseTo(0.4633, 4);
+    expect(greeks.d.value).toBeCloseTo(0.4594, 4);
+    expect(greeks.iv.value).toBeCloseTo(0.1367, 4);
+  }, 180_000);
 });
