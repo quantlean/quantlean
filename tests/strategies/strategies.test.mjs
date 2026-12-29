@@ -1624,4 +1624,32 @@ describe('strategies written by a user', () => {
     expect(lines.indicator).toBe('indicator=atr=true:5.44 sma=true:11.5');
     expect(r.find(/^end /)).toBe('end lines=21 failed=0');
   }, 180_000);
+  test('security api workbench: prices, flags, the cache and dynamic data, the session, the exchange and its hours, symbol properties, subscriptions, the manager, a market price set by hand', async () => {
+    const r = await runStrategy('SecurityApiWorkbench');
+    ok(r);
+    expect(r.all(/^failed /)).toEqual([]);
+    const lines = Object.fromEntries(r.all(/^security /).map((l) => [/^security (\w+)=/.exec(l)[1], l.slice(9)]));
+    expect(lines.prices).toBe('prices=price=145.02 close=145.02 open=145.05 high=145.06 low=145.02 volume=388690 bid=145.01x6361 ask=145.02x1157 oi=0 hasData=true');
+    expect(lines.flags).toBe('flags=tradable=true delisted=false extended=false/true fillForward=true leverage=2/2 resolution=Minute type=Equity custom=false invested=false holdStock=false normalization=Adjusted');
+    expect(lines.time).toBe('time=local=2013-10-07T10:00 exchangeLocal=2013-10-07T10:00 zone=America/New_York quote=USD');
+    expect(lines.lastData).toBe('lastData=TradeBar 2013-10-07T10:00 145.02');
+    expect(lines.cache).toBe('cache=trades=1 quotes=1 last=145.02 close=145.02 hasData=true/true typed=145.02');
+    expect(lines.dynamicData).toBe('dynamicData=1 145.02 hasTrade=true typed=145.02');
+    // the session builds once its window has a size (set in initialize): the day's OHLCV from the open; the window holds the working session
+    expect(lines.session).toBe('session=pastSessions=1 ready=false open=144.76 high=145.15 low=144.61 close=145.02 volume=15188021 oi=0 end=2013-10-08T00:00 symbol=SPY');
+    // five bars later, after the fixture reset the cache (which resets the session) and fed it bars of its own at 100
+    expect(lines.sessionLater).toBe('sessionLater=pastSessions=1 open=100 high=145.03 low=99 close=144.99 volume=1650766 end=2013-10-08T00:00');
+    expect(lines.exchange).toBe('exchange=open=true closingSoon=false dateIsOpen=true/false dateTimeIsOpen=true/false duringBar=true closingIn30=false daysPerYear=252');
+    expect(lines.hours).toBe('hours=alwaysOpen=false open=true regular=6.5 nextClose=2013-10-07T16:00 nextOpen=2013-10-08T09:30 prevOpen=2013-10-07T09:30 nextDay=2013-10-08 prevDay=2013-10-04 isDateOpen=true firstOpen=2013-10-07T09:30 lastClose=2013-10-07T16:00 holidays=true zone=America/New_York');
+    expect(lines.marketHours).toBe('marketHours=Monday open=9.5-16 extended=4-20 duration=6.5 segments=3 isOpenNow=true closedAll=false openAll=false');
+    expect(lines.symbolProperties).toBe('symbolProperties=|USD|1|0.01|1||1|1|null'); // an equity: no description, lot 1, a cent tick, no minimum order size
+    expect(lines.subscriptions).toBe('subscriptions=2 Quote:QuoteBar:Minute,Trade:TradeBar:Minute config=SPY fillForward=true');
+    expect(lines.manager).toBe('manager=count=2 total=2 keys=IBM,SPY contains=true/false utc=2013-10-07T14:00 viaString=IBM');
+    expect(lines.setMarketPrice).toBe('setMarketPrice=145.02->100.5->100.5'); // getLastData is now the bar set by hand
+    expect(lines.cacheAddData).toBe('cacheAddData=100.5 afterReset=false/0');
+    expect(lines.update).toBe('update=102.5 102.5');
+    expect(lines.holdings).toBe('holdings=SPY qty=0 EquityHolding');
+    expect(lines.string).toBe('string=SPY');
+    expect(r.find(/^end /)).toBe('end lines=19 failed=0');
+  }, 180_000);
 });
