@@ -104,7 +104,7 @@ jobs:
         suite:
           - { name: cli, command: 'npx vitest run tests/cli' }
           - { name: live, command: 'npx vitest run tests/live' }
-          - { name: bridge, command: 'npx vitest run tests/bridge tests/typings tests/optimizer tests/strategies' }
+          - { name: bridge, command: 'npx vitest run tests/bridge tests/typings tests/optimizer tests/strategies tests/regression/remote-files.test.mjs' }
           - { name: dist, command: 'npx vitest run tests/dist' }
           - { name: examples, command: 'QC_EXAMPLES_NETWORK=1 npx vitest run tests/examples' }
           - { name: fuzz, command: 'npx vitest run tests/fuzz' }
@@ -179,7 +179,7 @@ jobs:
   #         os: [windows-latest, macos-latest]
   #         suite:
   #           - { name: cli, command: 'npx vitest run tests/cli' }
-  #           - { name: bridge, command: 'npx vitest run tests/bridge tests/typings tests/optimizer tests/strategies' }
+  #           - { name: bridge, command: 'npx vitest run tests/bridge tests/typings tests/optimizer tests/strategies tests/regression/remote-files.test.mjs' }
   #           - { name: live, command: 'npx vitest run tests/live' }
   #           - { name: dist, command: 'npx vitest run tests/dist' }
   #           - { name: examples, command: 'npx vitest run tests/examples', network: '1' }
