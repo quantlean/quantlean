@@ -1517,4 +1517,15 @@ describe('strategies written by a user', () => {
     expect(greeks.d.value).toBeCloseTo(0.4594, 4);
     expect(greeks.iv.value).toBeCloseTo(0.1367, 4);
   }, 180_000);
+  test('candlestick sweep workbench: every pattern of candlestickPatterns created through the bridge, with a penetration factor and a selector where they apply, ready with a valid signal after two days', async () => {
+    const r = await runStrategy('CandlestickSweepWorkbench');
+    ok(r);
+    expect(r.all(/^failed /)).toEqual([]);
+    expect(r.find(/^notReady /)).toBe('notReady ');
+    expect(r.find(/^invalid /)).toBe('invalid ');
+    expect(r.find(/^end /)).toBe('end patterns=61 created=69 failed=0 ready=69 valid=69 firing=37 samples=780 warmed=ready=true samples=11'); // 8 patterns take a penetration factor, the doji also a selector
+    const firing = r.find(/^firing /).slice(7).split(' ');
+    expect(firing.length).toBe(37);
+    expect(firing).toEqual(expect.arrayContaining(['Doji:86', 'Doji*:86', 'Engulfing:27', 'Hikkake:53', 'LongLineCandle:156', 'DarkCloudCover:1', 'DarkCloudCover*:1'])); // the selector form of the doji agrees with the plain one
+  }, 180_000);
 });
