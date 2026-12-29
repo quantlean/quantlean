@@ -91,6 +91,8 @@ LEAN's multithreading is replaced by a step-based loop on one thread, so a hang 
 
 Without `--verbose` there are no step lines; the `Trace` level is always printed, so the selection is done by config, not by an output filter.
 
+Contingent orders (brackets, OTO and OCO compositions, cancels that propagate to children and siblings, updates applied on the next step) behave in the live step loop exactly as in the backtest: `ContingentOrdersWorkbench` prints the same 27 lines in both (round 66).
+
 ## What was left out / next
 
 - Real clock is covered by the Phase 8 test (exchange simulator on wall clock, `tests/live/brokerage.test.mjs`).

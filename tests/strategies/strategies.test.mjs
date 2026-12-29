@@ -1466,4 +1466,36 @@ describe('strategies written by a user', () => {
     // the hour, quarter-hour, half-hour, daily and ten-bar consolidators of one minute day, the immediate and the scheduled training
     expect(r.all(/^row ok /).length).toBe(72);
   }, 180_000);
+  test('contingent orders workbench: the bracket helper, factory compositions, cancel propagation to children and siblings, an OCO after a market entry, an update applied on the next step, a stop that cancels its limit sibling', async () => {
+    const r = await runStrategy('ContingentOrdersWorkbench');
+    ok(r);
+    const steps = r.all(/^step /).map((l) => l.slice(5));
+    expect(steps).toEqual([
+      // a market entry fills at once; its children are triggered (!) and working
+      'bracket Market:100:Filled:3:live:OneTriggersOther/Parent Limit:-100:Submitted:3:live:OneCancelsOther+OneTriggersOther/Child! StopMarket:-100:Submitted:3:live:OneCancelsOther+OneTriggersOther/Child!',
+      // a limit entry far from the market: the children wait
+      'limitBracket Limit:100:Submitted:3:live:OneTriggersOther/Parent Limit:-100:Submitted:3:waiting:OneCancelsOther+OneTriggersOther/Child StopMarket:-100:Submitted:3:waiting:OneCancelsOther+OneTriggersOther/Child',
+      'cancelParent true',
+      'afterCancelParent Limit:100:Canceled:3:live:OneTriggersOther/Parent Limit:-100:Canceled:3:live:OneCancelsOther+OneTriggersOther/Child StopMarket:-100:Canceled:3:live:OneCancelsOther+OneTriggersOther/Child',
+      // a take profit that triggers a market order of its own, in an OCO with the stop, under a limit entry: four orders in one contingency
+      'chain Limit:100:Submitted:4:live:OneTriggersOther/Parent Limit:-100:Submitted:4:waiting:OneCancelsOther+OneTriggersOther/Child+OneTriggersOther/Parent Market:10:Submitted:4:waiting:OneTriggersOther/Child StopMarket:-100:Submitted:4:waiting:OneCancelsOther+OneTriggersOther/Child',
+      'cancelSibling true',
+      // canceling the held take profit cancels what it would trigger and its OCO sibling; the entry keeps working
+      'afterCancelSibling Limit:100:Submitted:4:live:OneTriggersOther/Parent Limit:-100:Canceled:4:live:OneCancelsOther+OneTriggersOther/Child+OneTriggersOther/Parent Market:10:Canceled:4:live:OneTriggersOther/Child StopMarket:-100:Canceled:4:live:OneCancelsOther+OneTriggersOther/Child',
+      'afterCancelAll Limit:100:Canceled:4:live:OneTriggersOther/Parent Limit:-100:Canceled:4:live:OneCancelsOther+OneTriggersOther/Child+OneTriggersOther/Parent Market:10:Canceled:4:live:OneTriggersOther/Child StopMarket:-100:Canceled:4:live:OneCancelsOther+OneTriggersOther/Child',
+      'oco Limit:-200:Submitted:2:live:OneCancelsOther StopMarket:-200:Submitted:2:live:OneCancelsOther',
+      // an update is accepted at once and applied by the transaction handler on the next step, as in LEAN's own regression
+      'updateOco true applied=false tag= updates=1 sibling=Submitted',
+      'updateOcoNext applied=true tag=moved status=UpdateSubmitted',
+      // the stop pulled to the market fills with the next bar and cancels its limit sibling
+      'afterStopHit Limit:-200:Canceled:2:live:OneCancelsOther StopMarket:-200:Filled:2:live:OneCancelsOther',
+      'open 2 invested=false holdings=0',
+    ]);
+    expect(r.all(/^event /).map((l) => l.replace(/^event \d+ /, ''))).toEqual([
+      'Filled Market 100', 'Canceled Limit 0', 'Canceled Limit 0 Contingent parent order N was canceled', 'Canceled StopMarket 0 Contingent parent order N was canceled',
+      'Canceled Limit 0', 'Canceled Market 0 Contingent parent order N was canceled', 'Canceled StopMarket 0 Contingent sibling order N was canceled', 'Canceled Limit 0',
+      'Filled Market 100', 'Filled StopMarket -200', 'Canceled Limit 0 Contingent sibling order N was filled', 'Canceled Limit 0', 'Canceled StopMarket 0 Contingent sibling order N was canceled',
+    ]);
+    expect(r.find(/^end /)).toBe('end steps=10 orders=13 filled=3 canceled=10 contingent=12 holdings=0');
+  }, 180_000);
 });

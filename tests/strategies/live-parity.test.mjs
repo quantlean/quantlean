@@ -73,6 +73,13 @@ describe('user strategies in a live paper deployment against the backtest', () =
     }
   }, 20 * 60 * 1000);
 
+  test('contingent orders workbench: identical output (brackets, OCO pairs, cancel propagation, an update applied on the next step, a stop canceling its sibling)', async () => {
+    const { backtest, live } = await runBoth('ContingentOrdersWorkbench', { start: '2013-10-07T00:00:00Z', end: '2013-10-07T00:00:00Z' });
+    completed(backtest, 'backtest'); completed(live, 'live');
+    expect(backtest.find(/^end /)).toBe('end steps=10 orders=13 filled=3 canceled=10 contingent=12 holdings=0');
+    expect(live.debug).toEqual(backtest.debug);
+  }, 10 * 60 * 1000);
+
   test('events workbench: identical output', async () => {
     const { backtest, live } = await runBoth('EventsWorkbench', { start: '2013-10-07T00:00:00Z', end: '2013-10-07T00:00:00Z' });
     completed(backtest, 'backtest'); completed(live, 'live');
