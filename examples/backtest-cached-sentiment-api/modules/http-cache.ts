@@ -19,6 +19,8 @@ export class CachedHttp {
   public hits = 0;
   public empty = 0;
   public expired = 0;
+  /** entries of the store that did not parse: another writer was mid-way; read as misses */
+  public torn = 0;
   private readonly ttlMs: number | null;
   private readonly headers: Map<string, string>;
   private readonly prefix: string;
@@ -41,8 +43,9 @@ export class CachedHttp {
     const now = this.algorithm.utcTime.getTime();
     let entry = this.memory.get(key) ?? null;
     if (!entry && this.algorithm.objectStore.containsKey(key)) {
-      entry = JSON.parse(this.algorithm.objectStore.read(key)) as Entry;
-      this.memory.set(key, entry);
+      // a torn entry (another backtest of an optimization writing the same key at this moment) reads as a miss
+      try { entry = JSON.parse(this.algorithm.objectStore.read(key)) as Entry; } catch { entry = null; this.torn++; }
+      if (entry && typeof entry.body === 'string' && typeof entry.fetchedAt === 'string') this.memory.set(key, entry); else entry = null;
     }
     if (entry) {
       const age = now - new Date(entry.fetchedAt).getTime();
