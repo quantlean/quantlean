@@ -1594,4 +1594,34 @@ describe('strategies written by a user', () => {
     expect(lines.merge).toBe('merge=other=1 before=2 after=3 msft=true close=30.5 inBars=true keys=IBM,MSFT,SPY');
     expect(r.find(/^end /)).toBe('end lines=15 failed=0');
   }, 180_000);
+  test('data classes workbench: TradeBar, QuoteBar, Bar and Tick built in JavaScript in every constructor form, updated, cloned, collapsed, parsed from a csv line, and fed to a consolidator and an indicator', async () => {
+    const r = await runStrategy('DataClassesWorkbench');
+    ok(r);
+    expect(r.all(/^failed /)).toEqual([]);
+    const lines = Object.fromEntries(r.all(/^data /).map((l) => [/^data (\w+)=/.exec(l)[1], l.slice(5)]));
+    expect(lines.tradeBar).toBe('tradeBar=10/12/9/11/500 price=11 value=11 period=1 end=2013-10-07T09:32:00.000Z true');
+    expect(lines.tradeBarPeriod).toBe('tradeBarPeriod=60 end=2013-10-07T10:31:00.000Z');
+    expect(lines.tradeBarUpdate).toBe('tradeBarUpdate=10/13/8/8/650'); // update(lastTrade, bid, ask, volume, ...) moves high, low, close and adds volume
+    expect(lines.tradeBarClone).toBe('tradeBarClone=11 true true fillForward=true/false');
+    expect(lines.tradeBarString).toBe('tradeBarString=SPY: O: 10 H: 12 L: 9 C: 11 V: 500');
+    expect(lines.tradeBarEmpty).toBe('tradeBarEmpty=true 0 1');
+    expect(lines.quoteBar).toBe('quoteBar=bid=10.5 ask=10.7 close=10.6 price=10.6 open=10.1 sizes=300/400 true'); // the mid of bid and ask
+    expect(lines.quoteBarCollapse).toBe('quoteBarCollapse=TradeBar 10.1/11.1/9.1/10.6 volume=0');
+    expect(lines.quoteBarUpdate).toBe('quoteBarUpdate=bid=10/10/9.8/9.8 ask=10.4 close=10.1 sizes=120/200');
+    expect(lines.quoteBarOneSided).toBe('quoteBarOneSided=bid=null close=10.7 open=10.2'); // a null side is accepted and the other side gives the prices
+    expect(lines.bar).toBe('bar=10/12/8.5/8.5');
+    // LEAN's (time, symbol, last, bid, ask) constructor makes a quote tick; a quote without sizes is not valid, open interest is
+    expect(lines.tickTrade).toBe('tickTrade=Quote last=10.5 value=10.5 bid=10.4 ask=10.6 valid=false true');
+    expect(lines.tickQuote).toBe('tickQuote=Quote bid=10.4 ask=10.6 value=10.5 valid=false');
+    expect(lines.tickOpenInterest).toBe('tickOpenInterest=OpenInterest value=1234 valid=true');
+    // setValue copies the last price into the value (not the reverse), the exchange code P reads back as ARCA
+    expect(lines.tickFields).toBe('tickFields=0 q=7 ex=ARCA cond=12 susp=true valid=false end=2013-10-07T09:31:00.000Z SPY: Price: 0 Quantity: 7');
+    expect(lines.tickCopy).toBe('tickCopy=10.5 10.4 10.6 true');
+    expect(lines.tickUpdate).toBe('tickUpdate=11 10.9/11.1 q=5 sizes=50/60');
+    expect(lines.parse).toBe('parse=2013-10-07T09:30:00.000Z 144.7644/144.8422/144.7471/144.7731/944284 SPY'); // the equity line scaled by 10000
+    expect(lines.parseEquity).toBe('parseEquity=2013-10-07T09:31:00.000Z 144.79');
+    expect(lines.consolidator).toBe('consolidator=emitted=2 working=19/21 consolidatedClose=19');
+    expect(lines.indicator).toBe('indicator=atr=true:5.44 sma=true:11.5');
+    expect(r.find(/^end /)).toBe('end lines=21 failed=0');
+  }, 180_000);
 });
