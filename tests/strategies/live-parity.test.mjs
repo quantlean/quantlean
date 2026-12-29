@@ -147,6 +147,29 @@ describe('user strategies in a live paper deployment against the backtest', () =
     expect(live.debug).toEqual(backtest.debug);
   }, 10 * 60 * 1000);
 
+  test('combo orders workbench: the combo market, combo limit and combo leg limit orders, their updates and the one-updates-other pair fill identically live', async () => {
+    const { backtest, live } = await runBoth('ComboOrdersWorkbench', { start: '2015-12-24T00:00:00Z', end: '2015-12-25T00:00:00Z' });
+    completed(backtest, 'backtest'); completed(live, 'live');
+    expect(live.debug).toEqual(backtest.debug);
+    expect(live.debug.find((l) => /^end /.test(l))).toBe('end lines=12 failed=0 orders=12 invested=true');
+  }, 10 * 60 * 1000);
+
+  test('universe settings workbench: every setting reaches the members live as in the backtest; the scheduled universe is not asked at the start with no rows', async () => {
+    const { backtest, live } = await runBoth('UniverseSettingsWorkbench', { start: '2014-03-25T00:00:00Z', end: '2014-04-05T00:00:00Z' });
+    completed(backtest, 'backtest'); completed(live, 'live');
+    const others = (r) => r.debug.filter((l) => !/^us selections=/.test(l));
+    expect(others(live)).toEqual(others(backtest));
+    expect(backtest.debug.find((l) => /^us selections=/.test(l))).toBe('us selections=2014-03-25:/0 2014-03-31:AAPL+IBM+SPY/7072');
+    expect(live.debug.find((l) => /^us selections=/.test(l))).toBe('us selections=2014-03-31:AAPL+IBM+SPY/7072');
+  }, 15 * 60 * 1000);
+
+  test('algorithm miscellany workbench: identical output live (the chained option universe, optionChain(), removeOptionContract, the indicators, typed history)', async () => {
+    const { backtest, live } = await runBoth('AlgorithmMiscWorkbench', { start: '2015-12-24T00:00:00Z', end: '2015-12-25T00:00:00Z' });
+    completed(backtest, 'backtest'); completed(live, 'live');
+    expect(live.debug).toEqual(backtest.debug);
+    expect(live.debug.find((l) => /^end /.test(l))).toBe('end lines=12 failed=0 minutes=211 contracts=20');
+  }, 10 * 60 * 1000);
+
   test('consolidator and selector sweeps: every consolidator emits the same counts and every indicator helper reads the same in the live replay (raw prices)', async () => {
     // brick-sized consolidators (renko, range, volume renko) depend on the price scale: the live feed is raw, so the backtest is asked for raw prices too
     const consolidators = await runBoth('ConsolidatorSweepWorkbench', { start: '2013-10-07T00:00:00Z', end: '2013-10-08T00:00:00Z', parameters: { normalization: 'raw' } });
