@@ -1458,4 +1458,12 @@ describe('strategies written by a user', () => {
     expect(chains.weightedBy).toMatch(/^ready=true samples=780 value=\d+\.\d+ type=\w+$/);
     expect(r.find(/^end /)).toMatch(/^end sma=143\.234907 smaSamples=780 manualUpdates=780 manualRoc=-0\.000362 chains=15 allReady=true allFinite=true$/);
   }, 180_000);
+  test('setup sweep workbench: every setup overload of the algorithm called once (securities of every type and form, benchmarks, cash, warm-up, statistics, plots, consolidators, training)', async () => {
+    const r = await runStrategy('SetupSweepWorkbench');
+    ok(r);
+    expect(r.all(/^row (lean|bridge) /)).toEqual([]);
+    expect(r.find(/^end /)).toBe('end rows=72 ok=72 lean=0 bridge=0 securities=21 consolidated=186 trained=9 tags=setup,sweep,third name=setup sweep');
+    // the hour, quarter-hour, half-hour, daily and ten-bar consolidators of one minute day, the immediate and the scheduled training
+    expect(r.all(/^row ok /).length).toBe(72);
+  }, 180_000);
 });
