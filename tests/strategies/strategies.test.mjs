@@ -1571,4 +1571,27 @@ describe('strategies written by a user', () => {
       expect(r.lines.some((l) => /Runtime Error: Error: failure in/.test(l))).toBe(true);
     }
   }, 180_000);
+  test('slice api workbench: get by symbol, by type and with a default, the dictionaries and their iteration, tryGetValue, containsKey by ticker, and a slice built in JavaScript merged in', async () => {
+    const r = await runStrategy('SliceApiWorkbench');
+    ok(r);
+    expect(r.all(/^failed /)).toEqual([]);
+    const lines = Object.fromEntries(r.all(/^slice /).map((l) => [/^slice (\w+)=/.exec(l)[1], l.slice(6)]));
+    expect(lines.count).toBe('count=2 hasData=true keys=IBM,SPY values=2 allData=4'); // allData holds the trade and the quote bar of each symbol
+    expect(lines.time).toBe('time=2013-10-07T09:31:00.000Z utc=2013-10-07T13:31:00.000Z');
+    expect(lines.getSymbol).toBe('getSymbol=144.77 TradeBar');
+    expect(lines.getDefault).toBe('getDefault=null true');
+    expect(lines.getType).toBe('getType=TradeBars count=2 spy=144.77 keys=IBM,SPY');
+    expect(lines.getTypeSymbol).toBe('getTypeSymbol=135.97');
+    expect(lines.getQuoteType).toBe('getQuoteType=2');
+    expect(lines.bars).toBe('bars=2 2 2 ibm=135.97 default=null contains=true/false time=2013-10-07T09:31:00.000Z');
+    expect(lines.barsIteration).toBe('barsIteration=IBM:135.97 SPY:144.77');
+    expect(lines.sliceIteration).toBe('sliceIteration=IBM:TradeBar SPY:TradeBar');
+    expect(lines.tryGetValue).toBe('tryGetValue=true TradeBar false null'); // an out parameter comes back as [found, value]
+    expect(lines.containsKeyString).toBe('containsKeyString=true false true');
+    expect(lines.indexer).toBe('indexer=144.77'); // slice['SPY'], Python's slice["SPY"]
+    expect(lines.empties).toBe('empties=splits=0 dividends=0 delistings=0 changes=0 ticks=0 chains=0/0 margin=0');
+    // a TradeBar and a Slice built in JavaScript, merged into the engine's slice
+    expect(lines.merge).toBe('merge=other=1 before=2 after=3 msft=true close=30.5 inBars=true keys=IBM,MSFT,SPY');
+    expect(r.find(/^end /)).toBe('end lines=15 failed=0');
+  }, 180_000);
 });
