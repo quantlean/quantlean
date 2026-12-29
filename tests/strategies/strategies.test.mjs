@@ -1680,4 +1680,24 @@ describe('strategies written by a user', () => {
     expect(lines.open).toBe('open=2 tickets=4 byId=2');
     expect(r.find(/^end /)).toBe('end lines=19 failed=0 orders=4');
   }, 180_000);
+  test('time zones workbench: an algorithm in London time over New York data, scheduled events at a London and a New York hour, the time keeper, the Time helpers, the Date kinds', async () => {
+    const r = await runStrategy('TimeZonesWorkbench');
+    ok(r);
+    expect(r.all(/^failed /)).toEqual([]);
+    const lines = Object.fromEntries(r.all(/^time /).map((l) => [/^time (\w+)=/.exec(l)[1], l.slice(5)]));
+    expect(lines.init).toBe('init=zone=Europe/London time=2013-10-07T00:00 utc=2013-10-06T23:00 start=2013-10-07T00:00 end=2013-10-07T23:59'); // London midnight is 23:00 UTC (summer time)
+    // the algorithm clock is London, the slice follows it, the bar and the security keep New York time
+    expect(lines.firstBar).toBe('firstBar=algo=2013-10-07T14:31 utc=2013-10-07T13:31 sliceTime=2013-10-07T14:31 sliceUtc=2013-10-07T13:31 barTime=2013-10-07T09:30 barEnd=2013-10-07T09:31 securityLocal=2013-10-07T09:31 exchangeLocal=2013-10-07T09:31');
+    expect(lines.timeKeeper).toBe('timeKeeper=utc=2013-10-07T13:31 tokyo=2013-10-07T22:31 ny=2013-10-07T09:31 nyZone=America/New_York sydney=2013-10-08T00:31');
+    expect(lines.unix).toBe('unix=s=1381152660 ms=1381152660000 ns=1381152660000000000 back=2013-10-07T13:31/2013-10-07T13:31/2013-10-07T13:31 jsAgrees=true');
+    expect(lines.bars).toBe('bars=start30=2013-10-07T14:01 end=2013-10-07T14:31 hourBarsInWeek=35'); // five days of seven hour bars
+    expect(lines.days).toBe('days=london=2013-10-04T00:00,2013-10-07T00:00,2013-10-08T00:00,2013-10-09T00:00 tradeableCount=4 saturdayTradable=false mondayTradable=true');
+    expect(lines.helpers).toBe('helpers=parse=2013-10-07/2013-10-07 max=2013-10-07T14:31 min=2013-10-07T13:31 abs=5 multiply=15 normalize=0.5 step=0.25 unixStamp=true range=ok fixStamp=2013-10-07T13:31');
+    expect(lines.kinds).toBe('kinds=utcKindBack=2013-10-07T13:31 localDiffersFromUtc=true jsDateToUnix=1381152660 exchangeLocalOfJsDate=2013-10-07T16:00');
+    expect(lines.dateRules).toBe('dateRules=2013-10-04,2013-10-07,2013-10-08,2013-10-09 week=2013-10-07,2013-10-14');
+    // 10:00 New York and 15:00 London are the same instant, 14:00 UTC; the open plus one minute is 13:31 UTC
+    expect(lines.timeRules).toBe('timeRules=2013-10-07T14:00 london=2013-10-07T14:00 open=2013-10-07T13:31');
+    expect(r.all(/^fired /)).toEqual(['fired open+1 algo=2013-10-07T14:31 utc=2013-10-07T13:31', 'fired london15 algo=2013-10-07T15:00 utc=2013-10-07T14:00', 'fired newyork10 algo=2013-10-07T15:00 utc=2013-10-07T14:00']);
+    expect(r.find(/^end /)).toBe('end lines=10 fired=3 failed=0 endTime=2013-10-07T21:00 endUtc=2013-10-07T20:00'); // the New York close, 16:00, is 21:00 in London
+  }, 180_000);
 });
