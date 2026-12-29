@@ -322,6 +322,18 @@ describe('user strategies in a live paper deployment against the backtest', () =
     expect(l.suspicious).toBe('0');
   }, 30 * 60 * 1000);
 
+  test('holidays workbench: daily bars arrive live ten minutes after each close, the early close included; every scheduled event and market-hours answer agrees', async () => {
+    const { backtest, live } = await runBoth('HolidaysWorkbench', { start: '2013-11-25T00:00:00Z', end: '2013-12-03T00:00:00Z' });
+    completed(backtest, 'backtest'); completed(live, 'live');
+    const others = (r) => r.debug.filter((l) => !/^bars /.test(l));
+    expect(others(live)).toEqual(others(backtest));
+    const bars = (r) => r.debug.find((l) => /^bars /.test(l));
+    expect(bars(backtest)).toBe('bars 11-25T16:00 11-26T16:00 11-27T16:00 11-29T13:00 12-02T16:00 12-03T16:00');
+    // LiveFillForwardEnumerator.GetMaximumDataTimeout gives a daily bar ten minutes to arrive; the replay provider delivers the day's bar at its close
+    expect(bars(live)).toBe('bars 11-25T16:10 11-26T16:10 11-27T16:10 11-29T13:10 12-02T16:10 12-03T16:10');
+    expect(live.debug.find((l) => /^end /.test(l))).toBe('end bars=6 fired=27');
+  }, 15 * 60 * 1000);
+
   test('consolidator and selector sweeps: every consolidator emits the same counts and every indicator helper reads the same in the live replay (raw prices)', async () => {
     // brick-sized consolidators (renko, range, volume renko) depend on the price scale: the live feed is raw, so the backtest is asked for raw prices too
     const consolidators = await runBoth('ConsolidatorSweepWorkbench', { start: '2013-10-07T00:00:00Z', end: '2013-10-08T00:00:00Z', parameters: { normalization: 'raw' } });
