@@ -100,11 +100,8 @@ const PRELUDE = `
       remove(key: K): boolean;
       clear(): void;
     }
-    /** a dictionary entry; it also destructures like a Map entry: for (const [key, value] of dictionary) */
-    interface KeyValuePair<K, V> extends Iterable<K | V> {
-      readonly key: K;
-      readonly value: V;
-    }
+    /** a dictionary entry; it also destructures like a Map entry, with the key and the value typed apart: for (const [symbol, bar] of data.bars) */
+    type KeyValuePair<K, V> = readonly [K, V] & { readonly key: K; readonly value: V };
     /** A managed event: obj.someEvent.add(handler); remove(handler) takes the same function off again */
     interface ManagedEvent<F extends (...args: any[]) => any> {
       add(handler: F): void;
@@ -345,7 +342,9 @@ function params(list, ctx, tps) {
     optionalSeen = optional;
     if (p.out) { parts.push(`${paramName(p.name)}: ${type} | null`); continue; } // placeholder for an out parameter
     // an optional parameter also takes null: a C# default of null, Python's None, and the bridge reads null and undefined alike
-    parts.push(`${paramName(p.name)}${optional ? '?' : ''}: ${type}${optional && !/\| null$/.test(type) ? ' | null' : ''}`);
+    // a function type must be parenthesised before "| null", or the null reads as part of the callback's return type
+    const nullable = optional && !/\| null$/.test(type) ? `${/=>/.test(type) ? `(${type})` : type} | null` : type;
+    parts.push(`${paramName(p.name)}${optional ? '?' : ''}: ${nullable}`);
   }
   return parts.join(', ');
 }

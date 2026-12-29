@@ -1740,4 +1740,25 @@ describe('strategies written by a user', () => {
     expect(lines.initialized).toBe('initialized=AAPL:2:false IBM:2:false SPY:2:false');
     expect(r.find(/^end /)).toBe('end lines=9 failed=0 securities=AAPL+IBM+SPY active=AAPL+IBM+SPY');
   }, 180_000);
+  test('algorithm miscellany workbench: an option universe chained to a manual universe, optionChain() and its filters, removeOptionContract, Heikin-Ashi, filtered identity, the static consolidator factory, deregistration, typed history, link()', async () => {
+    const r = await runStrategy('AlgorithmMiscWorkbench');
+    ok(r);
+    expect(r.all(/^failed /)).toEqual([]);
+    const lines = Object.fromEntries(r.all(/^misc /).map((l) => [/^misc (\w+)=/.exec(l)[1], l.slice(5)]));
+    expect(lines.addUniverseOptions).toBe('addUniverseOptions=universe=GOOG-ONLY type=UserDefinedUniverse');
+    expect(lines.heikinAshi).toBe('heikinAshi=HA(GOOG_min) ready=false');
+    expect(lines.filteredIdentity).toBe('filteredIdentity=close(GOOG_min) ready=false');
+    expect(lines.createConsolidator).toBe('createConsolidator=TradeBarConsolidator input=TradeBar output=TradeBar');
+    expect(lines.link).toBe('link=refused: Unexpected command type: Dictionary`2'); // upstream wants a Command or an anonymous type
+    // the universe file of the day: twelve expiries, half calls, the greeks on most rows, the strategy filters
+    expect(lines.optionChain).toBe('optionChain=count=2192 underlying=GOOG expiries=12:2015-12-24..2018-01-19 calls=1096 atm=38 butterflies=3 withGreeks=1808');
+    expect(lines.typedHistory).toBe('typedHistory=slices=3 first=749.32 keys=GOOG');
+    expect(lines.subscribedContracts).toBe('subscribedContracts=seen=20 active=20'); // one strike either side of the money, thirty days: ten expiries of a call and a put
+    expect(lines.removeOptionContract).toBe('removeOptionContract=GOOG 151224C00747500 removed=true');
+    expect(lines.indicatorsBefore).toBe('indicatorsBefore=ha=9 ready=true open<close=true fi=9 fiValue=false consolidated=1');
+    expect(lines.deregister).toBe('deregister=ha=9 fi=9 consolidated=1');
+    // nothing updates after deregistration; the chain filter adds the removed contract back at the next selection
+    expect(lines.indicatorsAfter).toBe('indicatorsAfter=ha=9 fi=9 consolidated=1 removedStillActive=true removedListed=true');
+    expect(r.find(/^end /)).toBe('end lines=12 failed=0 minutes=211 contracts=20');
+  }, 180_000);
 });

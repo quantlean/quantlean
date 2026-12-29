@@ -82,11 +82,8 @@ declare global {
       remove(key: K): boolean;
       clear(): void;
     }
-    /** a dictionary entry; it also destructures like a Map entry: for (const [key, value] of dictionary) */
-    interface KeyValuePair<K, V> extends Iterable<K | V> {
-      readonly key: K;
-      readonly value: V;
-    }
+    /** a dictionary entry; it also destructures like a Map entry, with the key and the value typed apart: for (const [symbol, bar] of data.bars) */
+    type KeyValuePair<K, V> = readonly [K, V] & { readonly key: K; readonly value: V };
     /** A managed event: obj.someEvent.add(handler); remove(handler) takes the same function off again */
     interface ManagedEvent<F extends (...args: any[]) => any> {
       add(handler: F): void;
@@ -190,7 +187,7 @@ declare global {
       optionHistory(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, start: Date, end?: Date | null, resolution?: Resolution | null, fillForward?: boolean | null, extendedMarketHours?: boolean | null): OptionHistory;
       protected static performSelection<T1, T2>(t1Type: ManagedType<T1>, t2Type: ManagedType<T2>, history: Iterable<Arg<T2>>, processDataPointFunction: (arg0: T2) => Arg<T1>, getTime: (arg0: T2) => Date, start: Date, endDate: Date, dateRule?: IDateRule | null): Enumerable<T1>;
       protected static performSelection<T1, T2>(history: Iterable<Arg<T2>>, processDataPointFunction: (arg0: T2) => Arg<T1>, getTime: (arg0: T2) => Date, start: Date, endDate: Date, dateRule?: IDateRule | null): Enumerable<T1>;
-      universeHistory<T1 extends BaseDataCollection, T2 extends IBaseData>(t1Type: ManagedType<T1>, t2Type: ManagedType<T2>, start: Date, end?: Date | null, func?: (arg0: Enumerable<T2>) => Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string> | null, dateRule?: IDateRule | null): Enumerable<Enumerable<T2>>;
+      universeHistory<T1 extends BaseDataCollection, T2 extends IBaseData>(t1Type: ManagedType<T1>, t2Type: ManagedType<T2>, start: Date, end?: Date | null, func?: ((arg0: Enumerable<T2>) => Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>) | null, dateRule?: IDateRule | null): Enumerable<Enumerable<T2>>;
       universeHistory(universe: Universe, start: Date, end?: Date | null, dateRule?: IDateRule | null): Enumerable<Enumerable<BaseData>>;
       constructor();
     }
@@ -207,7 +204,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns The pattern indicator for the requested symbol.
        */
-      abandonedBaby(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, penetration?: number | IndicatorBase | null, resolution?: Resolution | null, selector?: (arg0: IBaseData) => IBaseDataBar | null): AbandonedBaby;
+      abandonedBaby(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, penetration?: number | IndicatorBase | null, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => IBaseDataBar) | null): AbandonedBaby;
       /**
        * Creates a new `AdvanceBlock` pattern indicator.
        * The indicator will be automatically updated on the given resolution.
@@ -216,7 +213,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns The pattern indicator for the requested symbol.
        */
-      advanceBlock(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, selector?: (arg0: IBaseData) => IBaseDataBar | null): AdvanceBlock;
+      advanceBlock(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => IBaseDataBar) | null): AdvanceBlock;
       /**
        * Creates a new `BeltHold` pattern indicator.
        * The indicator will be automatically updated on the given resolution.
@@ -225,7 +222,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns The pattern indicator for the requested symbol.
        */
-      beltHold(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, selector?: (arg0: IBaseData) => IBaseDataBar | null): BeltHold;
+      beltHold(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => IBaseDataBar) | null): BeltHold;
       /**
        * Creates a new `Breakaway` pattern indicator.
        * The indicator will be automatically updated on the given resolution.
@@ -234,7 +231,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns The pattern indicator for the requested symbol.
        */
-      breakaway(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, selector?: (arg0: IBaseData) => IBaseDataBar | null): Breakaway;
+      breakaway(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => IBaseDataBar) | null): Breakaway;
       /**
        * Creates a new `ClosingMarubozu` pattern indicator.
        * The indicator will be automatically updated on the given resolution.
@@ -243,7 +240,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns The pattern indicator for the requested symbol.
        */
-      closingMarubozu(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, selector?: (arg0: IBaseData) => IBaseDataBar | null): ClosingMarubozu;
+      closingMarubozu(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => IBaseDataBar) | null): ClosingMarubozu;
       /**
        * Creates a new `ConcealedBabySwallow` pattern indicator.
        * The indicator will be automatically updated on the given resolution.
@@ -252,7 +249,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns The pattern indicator for the requested symbol.
        */
-      concealedBabySwallow(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, selector?: (arg0: IBaseData) => IBaseDataBar | null): ConcealedBabySwallow;
+      concealedBabySwallow(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => IBaseDataBar) | null): ConcealedBabySwallow;
       /**
        * Creates a new `Counterattack` pattern indicator.
        * The indicator will be automatically updated on the given resolution.
@@ -261,7 +258,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns The pattern indicator for the requested symbol.
        */
-      counterattack(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, selector?: (arg0: IBaseData) => IBaseDataBar | null): Counterattack;
+      counterattack(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => IBaseDataBar) | null): Counterattack;
       /**
        * Creates a new `DarkCloudCover` pattern indicator.
        * The indicator will be automatically updated on the given resolution.
@@ -271,7 +268,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns The pattern indicator for the requested symbol.
        */
-      darkCloudCover(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, penetration?: number | IndicatorBase | null, resolution?: Resolution | null, selector?: (arg0: IBaseData) => IBaseDataBar | null): DarkCloudCover;
+      darkCloudCover(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, penetration?: number | IndicatorBase | null, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => IBaseDataBar) | null): DarkCloudCover;
       /**
        * Creates a new `Doji` pattern indicator.
        * The indicator will be automatically updated on the given resolution.
@@ -280,7 +277,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns The pattern indicator for the requested symbol.
        */
-      doji(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, selector?: (arg0: IBaseData) => IBaseDataBar | null): Doji;
+      doji(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => IBaseDataBar) | null): Doji;
       /**
        * Creates a new `DojiStar` pattern indicator.
        * The indicator will be automatically updated on the given resolution.
@@ -289,7 +286,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns The pattern indicator for the requested symbol.
        */
-      dojiStar(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, selector?: (arg0: IBaseData) => IBaseDataBar | null): DojiStar;
+      dojiStar(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => IBaseDataBar) | null): DojiStar;
       /**
        * Creates a new `DragonflyDoji` pattern indicator.
        * The indicator will be automatically updated on the given resolution.
@@ -298,7 +295,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns The pattern indicator for the requested symbol.
        */
-      dragonflyDoji(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, selector?: (arg0: IBaseData) => IBaseDataBar | null): DragonflyDoji;
+      dragonflyDoji(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => IBaseDataBar) | null): DragonflyDoji;
       /**
        * Creates a new `Engulfing` pattern indicator.
        * The indicator will be automatically updated on the given resolution.
@@ -307,7 +304,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns The pattern indicator for the requested symbol.
        */
-      engulfing(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, selector?: (arg0: IBaseData) => IBaseDataBar | null): Engulfing;
+      engulfing(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => IBaseDataBar) | null): Engulfing;
       /**
        * Creates a new `EveningDojiStar` pattern indicator.
        * The indicator will be automatically updated on the given resolution.
@@ -317,7 +314,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns The pattern indicator for the requested symbol.
        */
-      eveningDojiStar(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, penetration?: number | IndicatorBase | null, resolution?: Resolution | null, selector?: (arg0: IBaseData) => IBaseDataBar | null): EveningDojiStar;
+      eveningDojiStar(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, penetration?: number | IndicatorBase | null, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => IBaseDataBar) | null): EveningDojiStar;
       /**
        * Creates a new `EveningStar` pattern indicator.
        * The indicator will be automatically updated on the given resolution.
@@ -327,7 +324,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns The pattern indicator for the requested symbol.
        */
-      eveningStar(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, penetration?: number | IndicatorBase | null, resolution?: Resolution | null, selector?: (arg0: IBaseData) => IBaseDataBar | null): EveningStar;
+      eveningStar(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, penetration?: number | IndicatorBase | null, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => IBaseDataBar) | null): EveningStar;
       /**
        * Creates a new `GapSideBySideWhite` pattern indicator.
        * The indicator will be automatically updated on the given resolution.
@@ -336,7 +333,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns The pattern indicator for the requested symbol.
        */
-      gapSideBySideWhite(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, selector?: (arg0: IBaseData) => IBaseDataBar | null): GapSideBySideWhite;
+      gapSideBySideWhite(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => IBaseDataBar) | null): GapSideBySideWhite;
       /**
        * Creates a new `GravestoneDoji` pattern indicator.
        * The indicator will be automatically updated on the given resolution.
@@ -345,7 +342,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns The pattern indicator for the requested symbol.
        */
-      gravestoneDoji(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, selector?: (arg0: IBaseData) => IBaseDataBar | null): GravestoneDoji;
+      gravestoneDoji(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => IBaseDataBar) | null): GravestoneDoji;
       /**
        * Creates a new `Hammer` pattern indicator.
        * The indicator will be automatically updated on the given resolution.
@@ -354,7 +351,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns The pattern indicator for the requested symbol.
        */
-      hammer(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, selector?: (arg0: IBaseData) => IBaseDataBar | null): Hammer;
+      hammer(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => IBaseDataBar) | null): Hammer;
       /**
        * Creates a new `HangingMan` pattern indicator.
        * The indicator will be automatically updated on the given resolution.
@@ -363,7 +360,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns The pattern indicator for the requested symbol.
        */
-      hangingMan(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, selector?: (arg0: IBaseData) => IBaseDataBar | null): HangingMan;
+      hangingMan(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => IBaseDataBar) | null): HangingMan;
       /**
        * Creates a new `Harami` pattern indicator.
        * The indicator will be automatically updated on the given resolution.
@@ -372,7 +369,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns The pattern indicator for the requested symbol.
        */
-      harami(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, selector?: (arg0: IBaseData) => IBaseDataBar | null): Harami;
+      harami(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => IBaseDataBar) | null): Harami;
       /**
        * Creates a new `HaramiCross` pattern indicator.
        * The indicator will be automatically updated on the given resolution.
@@ -381,7 +378,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns The pattern indicator for the requested symbol.
        */
-      haramiCross(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, selector?: (arg0: IBaseData) => IBaseDataBar | null): HaramiCross;
+      haramiCross(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => IBaseDataBar) | null): HaramiCross;
       /**
        * Creates a new `HighWaveCandle` pattern indicator.
        * The indicator will be automatically updated on the given resolution.
@@ -390,7 +387,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns The pattern indicator for the requested symbol.
        */
-      highWaveCandle(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, selector?: (arg0: IBaseData) => IBaseDataBar | null): HighWaveCandle;
+      highWaveCandle(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => IBaseDataBar) | null): HighWaveCandle;
       /**
        * Creates a new `Hikkake` pattern indicator.
        * The indicator will be automatically updated on the given resolution.
@@ -399,7 +396,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns The pattern indicator for the requested symbol.
        */
-      hikkake(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, selector?: (arg0: IBaseData) => IBaseDataBar | null): Hikkake;
+      hikkake(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => IBaseDataBar) | null): Hikkake;
       /**
        * Creates a new `HikkakeModified` pattern indicator.
        * The indicator will be automatically updated on the given resolution.
@@ -408,7 +405,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns The pattern indicator for the requested symbol.
        */
-      hikkakeModified(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, selector?: (arg0: IBaseData) => IBaseDataBar | null): HikkakeModified;
+      hikkakeModified(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => IBaseDataBar) | null): HikkakeModified;
       /**
        * Creates a new `HomingPigeon` pattern indicator.
        * The indicator will be automatically updated on the given resolution.
@@ -417,7 +414,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns The pattern indicator for the requested symbol.
        */
-      homingPigeon(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, selector?: (arg0: IBaseData) => IBaseDataBar | null): HomingPigeon;
+      homingPigeon(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => IBaseDataBar) | null): HomingPigeon;
       /**
        * Creates a new `IdenticalThreeCrows` pattern indicator.
        * The indicator will be automatically updated on the given resolution.
@@ -426,7 +423,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns The pattern indicator for the requested symbol.
        */
-      identicalThreeCrows(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, selector?: (arg0: IBaseData) => IBaseDataBar | null): IdenticalThreeCrows;
+      identicalThreeCrows(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => IBaseDataBar) | null): IdenticalThreeCrows;
       /**
        * Creates a new `InNeck` pattern indicator.
        * The indicator will be automatically updated on the given resolution.
@@ -435,7 +432,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns The pattern indicator for the requested symbol.
        */
-      inNeck(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, selector?: (arg0: IBaseData) => IBaseDataBar | null): InNeck;
+      inNeck(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => IBaseDataBar) | null): InNeck;
       /**
        * Creates a new `InvertedHammer` pattern indicator.
        * The indicator will be automatically updated on the given resolution.
@@ -444,7 +441,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns The pattern indicator for the requested symbol.
        */
-      invertedHammer(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, selector?: (arg0: IBaseData) => IBaseDataBar | null): InvertedHammer;
+      invertedHammer(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => IBaseDataBar) | null): InvertedHammer;
       /**
        * Creates a new `Kicking` pattern indicator.
        * The indicator will be automatically updated on the given resolution.
@@ -453,7 +450,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns The pattern indicator for the requested symbol.
        */
-      kicking(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, selector?: (arg0: IBaseData) => IBaseDataBar | null): Kicking;
+      kicking(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => IBaseDataBar) | null): Kicking;
       /**
        * Creates a new `KickingByLength` pattern indicator.
        * The indicator will be automatically updated on the given resolution.
@@ -462,7 +459,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns The pattern indicator for the requested symbol.
        */
-      kickingByLength(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, selector?: (arg0: IBaseData) => IBaseDataBar | null): KickingByLength;
+      kickingByLength(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => IBaseDataBar) | null): KickingByLength;
       /**
        * Creates a new `LadderBottom` pattern indicator.
        * The indicator will be automatically updated on the given resolution.
@@ -471,7 +468,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns The pattern indicator for the requested symbol.
        */
-      ladderBottom(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, selector?: (arg0: IBaseData) => IBaseDataBar | null): LadderBottom;
+      ladderBottom(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => IBaseDataBar) | null): LadderBottom;
       /**
        * Creates a new `LongLeggedDoji` pattern indicator.
        * The indicator will be automatically updated on the given resolution.
@@ -480,7 +477,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns The pattern indicator for the requested symbol.
        */
-      longLeggedDoji(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, selector?: (arg0: IBaseData) => IBaseDataBar | null): LongLeggedDoji;
+      longLeggedDoji(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => IBaseDataBar) | null): LongLeggedDoji;
       /**
        * Creates a new `LongLineCandle` pattern indicator.
        * The indicator will be automatically updated on the given resolution.
@@ -489,7 +486,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns The pattern indicator for the requested symbol.
        */
-      longLineCandle(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, selector?: (arg0: IBaseData) => IBaseDataBar | null): LongLineCandle;
+      longLineCandle(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => IBaseDataBar) | null): LongLineCandle;
       /**
        * Creates a new `Marubozu` pattern indicator.
        * The indicator will be automatically updated on the given resolution.
@@ -498,7 +495,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns The pattern indicator for the requested symbol.
        */
-      marubozu(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, selector?: (arg0: IBaseData) => IBaseDataBar | null): Marubozu;
+      marubozu(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => IBaseDataBar) | null): Marubozu;
       /**
        * Creates a new `MatHold` pattern indicator.
        * The indicator will be automatically updated on the given resolution.
@@ -508,7 +505,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns The pattern indicator for the requested symbol.
        */
-      matHold(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, penetration?: number | IndicatorBase | null, resolution?: Resolution | null, selector?: (arg0: IBaseData) => IBaseDataBar | null): MatHold;
+      matHold(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, penetration?: number | IndicatorBase | null, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => IBaseDataBar) | null): MatHold;
       /**
        * Creates a new `MatchingLow` pattern indicator.
        * The indicator will be automatically updated on the given resolution.
@@ -517,7 +514,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns The pattern indicator for the requested symbol.
        */
-      matchingLow(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, selector?: (arg0: IBaseData) => IBaseDataBar | null): MatchingLow;
+      matchingLow(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => IBaseDataBar) | null): MatchingLow;
       /**
        * Creates a new `MorningDojiStar` pattern indicator.
        * The indicator will be automatically updated on the given resolution.
@@ -527,7 +524,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns The pattern indicator for the requested symbol.
        */
-      morningDojiStar(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, penetration?: number | IndicatorBase | null, resolution?: Resolution | null, selector?: (arg0: IBaseData) => IBaseDataBar | null): MorningDojiStar;
+      morningDojiStar(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, penetration?: number | IndicatorBase | null, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => IBaseDataBar) | null): MorningDojiStar;
       /**
        * Creates a new `MorningStar` pattern indicator.
        * The indicator will be automatically updated on the given resolution.
@@ -537,7 +534,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns The pattern indicator for the requested symbol.
        */
-      morningStar(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, penetration?: number | IndicatorBase | null, resolution?: Resolution | null, selector?: (arg0: IBaseData) => IBaseDataBar | null): MorningStar;
+      morningStar(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, penetration?: number | IndicatorBase | null, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => IBaseDataBar) | null): MorningStar;
       /**
        * Creates a new `OnNeck` pattern indicator.
        * The indicator will be automatically updated on the given resolution.
@@ -546,7 +543,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns The pattern indicator for the requested symbol.
        */
-      onNeck(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, selector?: (arg0: IBaseData) => IBaseDataBar | null): OnNeck;
+      onNeck(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => IBaseDataBar) | null): OnNeck;
       /**
        * Creates a new `Piercing` pattern indicator.
        * The indicator will be automatically updated on the given resolution.
@@ -555,7 +552,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns The pattern indicator for the requested symbol.
        */
-      piercing(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, selector?: (arg0: IBaseData) => IBaseDataBar | null): Piercing;
+      piercing(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => IBaseDataBar) | null): Piercing;
       /**
        * Creates a new `RickshawMan` pattern indicator.
        * The indicator will be automatically updated on the given resolution.
@@ -564,7 +561,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns The pattern indicator for the requested symbol.
        */
-      rickshawMan(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, selector?: (arg0: IBaseData) => IBaseDataBar | null): RickshawMan;
+      rickshawMan(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => IBaseDataBar) | null): RickshawMan;
       /**
        * Creates a new `RiseFallThreeMethods` pattern indicator.
        * The indicator will be automatically updated on the given resolution.
@@ -573,7 +570,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns The pattern indicator for the requested symbol.
        */
-      riseFallThreeMethods(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, selector?: (arg0: IBaseData) => IBaseDataBar | null): RiseFallThreeMethods;
+      riseFallThreeMethods(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => IBaseDataBar) | null): RiseFallThreeMethods;
       /**
        * Creates a new `SeparatingLines` pattern indicator.
        * The indicator will be automatically updated on the given resolution.
@@ -582,7 +579,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns The pattern indicator for the requested symbol.
        */
-      separatingLines(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, selector?: (arg0: IBaseData) => IBaseDataBar | null): SeparatingLines;
+      separatingLines(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => IBaseDataBar) | null): SeparatingLines;
       /**
        * Creates a new `ShootingStar` pattern indicator.
        * The indicator will be automatically updated on the given resolution.
@@ -591,7 +588,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns The pattern indicator for the requested symbol.
        */
-      shootingStar(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, selector?: (arg0: IBaseData) => IBaseDataBar | null): ShootingStar;
+      shootingStar(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => IBaseDataBar) | null): ShootingStar;
       /**
        * Creates a new `ShortLineCandle` pattern indicator.
        * The indicator will be automatically updated on the given resolution.
@@ -600,7 +597,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns The pattern indicator for the requested symbol.
        */
-      shortLineCandle(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, selector?: (arg0: IBaseData) => IBaseDataBar | null): ShortLineCandle;
+      shortLineCandle(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => IBaseDataBar) | null): ShortLineCandle;
       /**
        * Creates a new `SpinningTop` pattern indicator.
        * The indicator will be automatically updated on the given resolution.
@@ -609,7 +606,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns The pattern indicator for the requested symbol.
        */
-      spinningTop(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, selector?: (arg0: IBaseData) => IBaseDataBar | null): SpinningTop;
+      spinningTop(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => IBaseDataBar) | null): SpinningTop;
       /**
        * Creates a new `StalledPattern` pattern indicator.
        * The indicator will be automatically updated on the given resolution.
@@ -618,7 +615,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns The pattern indicator for the requested symbol.
        */
-      stalledPattern(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, selector?: (arg0: IBaseData) => IBaseDataBar | null): StalledPattern;
+      stalledPattern(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => IBaseDataBar) | null): StalledPattern;
       /**
        * Creates a new `StickSandwich` pattern indicator.
        * The indicator will be automatically updated on the given resolution.
@@ -627,7 +624,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns The pattern indicator for the requested symbol.
        */
-      stickSandwich(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, selector?: (arg0: IBaseData) => IBaseDataBar | null): StickSandwich;
+      stickSandwich(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => IBaseDataBar) | null): StickSandwich;
       /**
        * Creates a new `Takuri` pattern indicator.
        * The indicator will be automatically updated on the given resolution.
@@ -636,7 +633,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns The pattern indicator for the requested symbol.
        */
-      takuri(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, selector?: (arg0: IBaseData) => IBaseDataBar | null): Takuri;
+      takuri(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => IBaseDataBar) | null): Takuri;
       /**
        * Creates a new `TasukiGap` pattern indicator.
        * The indicator will be automatically updated on the given resolution.
@@ -645,7 +642,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns The pattern indicator for the requested symbol.
        */
-      tasukiGap(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, selector?: (arg0: IBaseData) => IBaseDataBar | null): TasukiGap;
+      tasukiGap(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => IBaseDataBar) | null): TasukiGap;
       /**
        * Creates a new `ThreeBlackCrows` pattern indicator.
        * The indicator will be automatically updated on the given resolution.
@@ -654,7 +651,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns The pattern indicator for the requested symbol.
        */
-      threeBlackCrows(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, selector?: (arg0: IBaseData) => IBaseDataBar | null): ThreeBlackCrows;
+      threeBlackCrows(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => IBaseDataBar) | null): ThreeBlackCrows;
       /**
        * Creates a new `ThreeInside` pattern indicator.
        * The indicator will be automatically updated on the given resolution.
@@ -663,7 +660,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns The pattern indicator for the requested symbol.
        */
-      threeInside(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, selector?: (arg0: IBaseData) => IBaseDataBar | null): ThreeInside;
+      threeInside(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => IBaseDataBar) | null): ThreeInside;
       /**
        * Creates a new `ThreeLineStrike` pattern indicator.
        * The indicator will be automatically updated on the given resolution.
@@ -672,7 +669,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns The pattern indicator for the requested symbol.
        */
-      threeLineStrike(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, selector?: (arg0: IBaseData) => IBaseDataBar | null): ThreeLineStrike;
+      threeLineStrike(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => IBaseDataBar) | null): ThreeLineStrike;
       /**
        * Creates a new `ThreeOutside` pattern indicator.
        * The indicator will be automatically updated on the given resolution.
@@ -681,7 +678,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns The pattern indicator for the requested symbol.
        */
-      threeOutside(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, selector?: (arg0: IBaseData) => IBaseDataBar | null): ThreeOutside;
+      threeOutside(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => IBaseDataBar) | null): ThreeOutside;
       /**
        * Creates a new `ThreeStarsInSouth` pattern indicator.
        * The indicator will be automatically updated on the given resolution.
@@ -690,7 +687,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns The pattern indicator for the requested symbol.
        */
-      threeStarsInSouth(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, selector?: (arg0: IBaseData) => IBaseDataBar | null): ThreeStarsInSouth;
+      threeStarsInSouth(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => IBaseDataBar) | null): ThreeStarsInSouth;
       /**
        * Creates a new `ThreeWhiteSoldiers` pattern indicator.
        * The indicator will be automatically updated on the given resolution.
@@ -699,7 +696,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns The pattern indicator for the requested symbol.
        */
-      threeWhiteSoldiers(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, selector?: (arg0: IBaseData) => IBaseDataBar | null): ThreeWhiteSoldiers;
+      threeWhiteSoldiers(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => IBaseDataBar) | null): ThreeWhiteSoldiers;
       /**
        * Creates a new `Thrusting` pattern indicator.
        * The indicator will be automatically updated on the given resolution.
@@ -708,7 +705,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns The pattern indicator for the requested symbol.
        */
-      thrusting(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, selector?: (arg0: IBaseData) => IBaseDataBar | null): Thrusting;
+      thrusting(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => IBaseDataBar) | null): Thrusting;
       /**
        * Creates a new `Tristar` pattern indicator.
        * The indicator will be automatically updated on the given resolution.
@@ -717,7 +714,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns The pattern indicator for the requested symbol.
        */
-      tristar(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, selector?: (arg0: IBaseData) => IBaseDataBar | null): Tristar;
+      tristar(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => IBaseDataBar) | null): Tristar;
       /**
        * Creates a new `TwoCrows` pattern indicator.
        * The indicator will be automatically updated on the given resolution.
@@ -726,7 +723,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns The pattern indicator for the requested symbol.
        */
-      twoCrows(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, selector?: (arg0: IBaseData) => IBaseDataBar | null): TwoCrows;
+      twoCrows(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => IBaseDataBar) | null): TwoCrows;
       /**
        * Creates a new `UniqueThreeRiver` pattern indicator.
        * The indicator will be automatically updated on the given resolution.
@@ -735,7 +732,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns The pattern indicator for the requested symbol.
        */
-      uniqueThreeRiver(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, selector?: (arg0: IBaseData) => IBaseDataBar | null): UniqueThreeRiver;
+      uniqueThreeRiver(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => IBaseDataBar) | null): UniqueThreeRiver;
       /**
        * Creates a new `UpDownGapThreeMethods` pattern indicator.
        * The indicator will be automatically updated on the given resolution.
@@ -744,7 +741,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns The pattern indicator for the requested symbol.
        */
-      upDownGapThreeMethods(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, selector?: (arg0: IBaseData) => IBaseDataBar | null): UpDownGapThreeMethods;
+      upDownGapThreeMethods(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => IBaseDataBar) | null): UpDownGapThreeMethods;
       /**
        * Creates a new `UpsideGapTwoCrows` pattern indicator.
        * The indicator will be automatically updated on the given resolution.
@@ -753,7 +750,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns The pattern indicator for the requested symbol.
        */
-      upsideGapTwoCrows(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, selector?: (arg0: IBaseData) => IBaseDataBar | null): UpsideGapTwoCrows;
+      upsideGapTwoCrows(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => IBaseDataBar) | null): UpsideGapTwoCrows;
       /**
        * Initializes a new instance of the `CandlestickPatterns` class
        * @param algorithm The algorithm instance
@@ -1489,7 +1486,7 @@ declare global {
        * Initialize a new instance of `PortfolioConstructionModel`
        * @param rebalancingFunc For a given algorithm UTC DateTime returns the next expected rebalance UTC time. Returning current time will trigger rebalance. If null will be ignored
        */
-      constructor(rebalancingFunc?: (arg0: Date) => Date | null);
+      constructor(rebalancingFunc?: ((arg0: Date) => Date) | null);
     }
     /**
      * Provides an implementation of `IPortfolioConstructionModel` that wraps a `PyObject` object
@@ -2204,7 +2201,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns The Alpha indicator for the given parameters
        */
-      a(target: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, reference: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, alphaPeriod?: number | null, betaPeriod?: number | null, resolution?: Resolution | null, riskFreeRate?: number | IndicatorBase | null, selector?: (arg0: IBaseData) => IBaseDataBar | null): Alpha;
+      a(target: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, reference: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, alphaPeriod?: number | null, betaPeriod?: number | null, resolution?: Resolution | null, riskFreeRate?: number | IndicatorBase | null, selector?: ((arg0: IBaseData) => IBaseDataBar) | null): Alpha;
       /**
        * Creates a new Acceleration Bands indicator.
        * @param symbol The symbol whose Acceleration Bands we want.
@@ -2214,7 +2211,7 @@ declare global {
        * @param resolution The resolution.
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar.
        */
-      abands(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, width?: number | IndicatorBase | null, movingAverageType?: MovingAverageType | null, resolution?: Resolution | null, selector?: (arg0: IBaseData) => TradeBar | null): AccelerationBands;
+      abands(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, width?: number | IndicatorBase | null, movingAverageType?: MovingAverageType | null, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => TradeBar) | null): AccelerationBands;
       /**
        * Creates a new AccumulationDistribution indicator.
        * @param symbol The symbol whose AD we want
@@ -2222,7 +2219,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        * @returns The AccumulationDistribution indicator for the requested symbol over the specified period
        */
-      ad(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, selector?: (arg0: IBaseData) => TradeBar | null): AccumulationDistribution;
+      ad(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => TradeBar) | null): AccumulationDistribution;
       /**
        * Creates a new Advance/Decline Difference indicator
        * @param symbols The symbols whose A/D Difference we want
@@ -2230,7 +2227,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns The Advance/Decline Difference indicator for the requested symbol over the specified period
        */
-      addiff(symbols: Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>, resolution?: Resolution | null, selector?: (arg0: IBaseData) => TradeBar | null): AdvanceDeclineDifference;
+      addiff(symbols: Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => TradeBar) | null): AdvanceDeclineDifference;
       /**
        * Creates a new AccumulationDistributionOscillator indicator.
        * @param symbol The symbol whose ADOSC we want
@@ -2240,7 +2237,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        * @returns The AccumulationDistributionOscillator indicator for the requested symbol over the specified period
        */
-      adosc(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, fastPeriod: number, slowPeriod: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => TradeBar | null): AccumulationDistributionOscillator;
+      adosc(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, fastPeriod: number, slowPeriod: number, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => TradeBar) | null): AccumulationDistributionOscillator;
       /**
        * Creates a new Advance/Decline Ratio indicator
        * @param symbols The symbols whose A/D Ratio we want
@@ -2248,7 +2245,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns The Advance/Decline Ratio indicator for the requested symbol over the specified period
        */
-      adr(symbols: Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>, resolution?: Resolution | null, selector?: (arg0: IBaseData) => TradeBar | null): AdvanceDeclineRatio;
+      adr(symbols: Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => TradeBar) | null): AdvanceDeclineRatio;
       /**
        * Creates a new Advance/Decline Volume Ratio indicator
        * @param symbols The symbols whose A/D Volume Rate we want
@@ -2256,7 +2253,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns The Advance/Decline Volume Ratio indicator for the requested symbol over the specified period
        */
-      advr(symbols: Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>, resolution?: Resolution | null, selector?: (arg0: IBaseData) => TradeBar | null): AdvanceDeclineVolumeRatio;
+      advr(symbols: Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => TradeBar) | null): AdvanceDeclineVolumeRatio;
       /**
        * Creates a new Average Directional Index indicator.
        * The indicator will be automatically updated on the given resolution.
@@ -2266,7 +2263,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns The Average Directional Index indicator for the requested symbol.
        */
-      adx(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => IBaseDataBar | null): AverageDirectionalIndex;
+      adx(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => IBaseDataBar) | null): AverageDirectionalIndex;
       /**
        * Creates a new AverageDirectionalMovementIndexRating indicator.
        * @param symbol The symbol whose ADXR we want
@@ -2275,7 +2272,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        * @returns The AverageDirectionalMovementIndexRating indicator for the requested symbol over the specified period
        */
-      adxr(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => IBaseDataBar | null): AverageDirectionalMovementIndexRating;
+      adxr(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => IBaseDataBar) | null): AverageDirectionalMovementIndexRating;
       /**
        * Creates a new ArnaudLegouxMovingAverage indicator.
        * @param symbol The symbol whose ALMA we want
@@ -2286,7 +2283,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        * @returns The ArnaudLegouxMovingAverage indicator for the requested symbol over the specified period
        */
-      alma(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, sigma?: number | null, offset?: number | IndicatorBase | null, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number | IndicatorBase | null): ArnaudLegouxMovingAverage;
+      alma(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, sigma?: number | null, offset?: number | IndicatorBase | null, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => number | IndicatorBase) | null): ArnaudLegouxMovingAverage;
       /**
        * Creates a new Awesome Oscillator from the specified periods.
        * @param symbol The symbol whose Awesome Oscillator we seek
@@ -2296,7 +2293,7 @@ declare global {
        * @param resolution The resolution.
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        */
-      ao(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, fastPeriod: number, slowPeriod: number, type: MovingAverageType, resolution?: Resolution | null, selector?: (arg0: IBaseData) => IBaseDataBar | null): AwesomeOscillator;
+      ao(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, fastPeriod: number, slowPeriod: number, type: MovingAverageType, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => IBaseDataBar) | null): AwesomeOscillator;
       /**
        * Creates a new AbsolutePriceOscillator indicator.
        * @param symbol The symbol whose APO we want
@@ -2307,7 +2304,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        * @returns The AbsolutePriceOscillator indicator for the requested symbol over the specified period
        */
-      apo(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, fastPeriod: number, slowPeriod: number, movingAverageType: MovingAverageType, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number | IndicatorBase | null): AbsolutePriceOscillator;
+      apo(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, fastPeriod: number, slowPeriod: number, movingAverageType: MovingAverageType, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => number | IndicatorBase) | null): AbsolutePriceOscillator;
       /**
        * Creates an AugenPriceSpike indicator for the symbol. The indicator will be automatically
        * updated on the given resolution.
@@ -2317,7 +2314,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        * @returns The AugenPriceSpike indicator for the given parameters
        */
-      aps(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period?: number | null, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number | IndicatorBase | null): AugenPriceSpike;
+      aps(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period?: number | null, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => number | IndicatorBase) | null): AugenPriceSpike;
       /**
        * Creates a new Average Range (AR) indicator.
        * @param symbol The symbol whose Average Range we want to calculate
@@ -2326,7 +2323,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator. If null, defaults to the Value property of BaseData (x => x.Value).
        * @returns The Average Range indicator for the requested symbol over the specified period
        */
-      ar(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => IBaseDataBar | null): AverageRange;
+      ar(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => IBaseDataBar) | null): AverageRange;
       /**
        * Creates a new ARIMA indicator.
        * @param symbol The symbol whose ARIMA indicator we want
@@ -2338,7 +2335,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        * @returns The ARIMA indicator for the requested symbol over the specified period
        */
-      arima(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, arOrder: number, diffOrder: number, maOrder: number, period: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number | IndicatorBase | null): AutoRegressiveIntegratedMovingAverage;
+      arima(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, arOrder: number, diffOrder: number, maOrder: number, period: number, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => number | IndicatorBase) | null): AutoRegressiveIntegratedMovingAverage;
       /**
        * Creates a new ARIMA indicator.
        * @param symbol The symbol whose ARIMA indicator we want
@@ -2351,7 +2348,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        * @returns The ARIMA indicator for the requested symbol over the specified period
        */
-      arima(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, arOrder: number, diffOrder: number, maOrder: number, period: number, intercept: boolean, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number | IndicatorBase | null): AutoRegressiveIntegratedMovingAverage;
+      arima(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, arOrder: number, diffOrder: number, maOrder: number, period: number, intercept: boolean, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => number | IndicatorBase) | null): AutoRegressiveIntegratedMovingAverage;
       /**
        * Creates a new AroonOscillator indicator which will compute the AroonUp and AroonDown (as well as the delta)
        * @param symbol The symbol whose Aroon we seek
@@ -2360,7 +2357,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns An AroonOscillator configured with the specified periods
        */
-      aroon(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => IBaseDataBar | null): AroonOscillator;
+      aroon(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => IBaseDataBar) | null): AroonOscillator;
       /**
        * Creates a new AroonOscillator indicator which will compute the AroonUp and AroonDown (as well as the delta)
        * @param symbol The symbol whose Aroon we seek
@@ -2370,7 +2367,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns An AroonOscillator configured with the specified periods
        */
-      aroon(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, upPeriod: number, downPeriod: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => IBaseDataBar | null): AroonOscillator;
+      aroon(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, upPeriod: number, downPeriod: number, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => IBaseDataBar) | null): AroonOscillator;
       /**
        * Creates a Wilder Accumulative Swing Index (ASI) indicator for the symbol.
        * The indicator will be automatically updated on the given resolution.
@@ -2381,7 +2378,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns The WilderAccumulativeSwingIndex for the given parameters
        */
-      asi(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, limitMove: number | IndicatorBase, resolution?: Resolution | null, selector?: (arg0: IBaseData) => TradeBar | null): WilderAccumulativeSwingIndex;
+      asi(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, limitMove: number | IndicatorBase, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => TradeBar) | null): WilderAccumulativeSwingIndex;
       /**
        * Creates a new AverageTrueRange indicator for the symbol. The indicator will be automatically
        * updated on the given resolution.
@@ -2392,7 +2389,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns A new AverageTrueRange indicator with the specified smoothing type and period
        */
-      atr(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, type?: MovingAverageType | null, resolution?: Resolution | null, selector?: (arg0: IBaseData) => IBaseDataBar | null): AverageTrueRange;
+      atr(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, type?: MovingAverageType | null, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => IBaseDataBar) | null): AverageTrueRange;
       /**
        * Adds a new alpha model
        * @param alpha Model that generates alpha to add
@@ -2572,7 +2569,7 @@ declare global {
        * @param optionFilter Filter to apply to option contracts loaded as part of the universe
        * @returns The new `Option` security, containing a `Future` as its underlying.
        */
-      addFutureOption(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, optionFilter?: (arg0: OptionFilterUniverse) => OptionFilterUniverse | Iterable<QCSymbol> | null | void | null): void;
+      addFutureOption(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, optionFilter?: ((arg0: OptionFilterUniverse) => OptionFilterUniverse | Iterable<QCSymbol> | null | void) | null): void;
       /**
        * Adds a future option contract to the algorithm.
        * @param symbol Option contract Symbol
@@ -2874,7 +2871,7 @@ declare global {
        * @param universeSettings The subscription settings to use for newly created subscriptions
        * @param selector Function delegate that performs selection on the universe data
        */
-      addUniverse<T>(tType: ManagedType<T>, name?: string | null, resolution?: Resolution | null, market?: string | null, universeSettings?: UniverseSettings | null, selector?: (arg0: Enumerable<BaseData>) => Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string> | null): Universe;
+      addUniverse<T>(tType: ManagedType<T>, name?: string | null, resolution?: Resolution | null, market?: string | null, universeSettings?: UniverseSettings | null, selector?: ((arg0: Enumerable<BaseData>) => Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>) | null): Universe;
       /**
        * Creates a new universe and adds it to the algorithm. This is for fundamental US Equity data and
        * will be executed on day changes in the NewYork time zone (`NewYork`)
@@ -2957,7 +2954,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns The Beta indicator for the given parameters
        */
-      b(target: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, reference: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => IBaseDataBar | null): Beta;
+      b(target: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, reference: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => IBaseDataBar) | null): Beta;
       /**
        * Creates a new BollingerBands indicator which will compute the MiddleBand, UpperBand, LowerBand, and StandardDeviation
        * @param symbol The symbol whose BollingerBands we seek
@@ -2968,7 +2965,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        * @returns A BollingerBands configured with the specified period
        */
-      bb(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, k: number | IndicatorBase, movingAverageType?: MovingAverageType | null, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number | IndicatorBase | null): BollingerBands;
+      bb(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, k: number | IndicatorBase, movingAverageType?: MovingAverageType | null, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => number | IndicatorBase) | null): BollingerBands;
       /**
        * Creates a new Balance Of Power indicator.
        * The indicator will be automatically updated on the given resolution.
@@ -2977,7 +2974,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns The Balance Of Power indicator for the requested symbol.
        */
-      bop(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, selector?: (arg0: IBaseData) => IBaseDataBar | null): BalanceOfPower;
+      bop(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => IBaseDataBar) | null): BalanceOfPower;
       /**
        * Submits a bracket order (OTOCO): an entry order which once filled triggers a take profit limit order and a stop loss order of the
        * opposite quantity, which are held until then. Once the take profit or the stop loss fills the other one is canceled.
@@ -3034,7 +3031,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns The Correlation indicator for the given parameters
        */
-      c(target: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, reference: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, correlationType?: CorrelationType | null, resolution?: Resolution | null, selector?: (arg0: IBaseData) => IBaseDataBar | null): Correlation;
+      c(target: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, reference: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, correlationType?: CorrelationType | null, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => IBaseDataBar) | null): Correlation;
       /**
        * Initializes a new instance of the `CoppockCurve` indicator
        * @param symbol The symbol whose Coppock Curve we want
@@ -3045,7 +3042,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns The Coppock Curve indicator for the requested symbol over the specified period
        */
-      cc(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, shortRocPeriod?: number | null, longRocPeriod?: number | null, lwmaPeriod?: number | null, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number | IndicatorBase | null): CoppockCurve;
+      cc(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, shortRocPeriod?: number | null, longRocPeriod?: number | null, lwmaPeriod?: number | null, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => number | IndicatorBase) | null): CoppockCurve;
       /**
        * Creates a new CommodityChannelIndex indicator. The indicator will be automatically
        * updated on the given resolution.
@@ -3056,7 +3053,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns The CommodityChannelIndex indicator for the requested symbol over the specified period
        */
-      cci(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, movingAverageType?: MovingAverageType | null, resolution?: Resolution | null, selector?: (arg0: IBaseData) => IBaseDataBar | null): CommodityChannelIndex;
+      cci(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, movingAverageType?: MovingAverageType | null, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => IBaseDataBar) | null): CommodityChannelIndex;
       /**
        * Creates a new ChoppinessIndex indicator for the symbol. The indicator will be automatically
        * updated on the given resolution.
@@ -3066,7 +3063,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns A new ChoppinessIndex indicator with the window period
        */
-      chop(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => IBaseDataBar | null): ChoppinessIndex;
+      chop(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => IBaseDataBar) | null): ChoppinessIndex;
       /**
        * Converts a CIK identifier into `Symbol` array
        * @param cik The CIK identifier of an asset
@@ -3092,7 +3089,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns The Chande Kroll Stop indicator for the requested symbol.
        */
-      cks(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, atrPeriod: number, atrMult: number | IndicatorBase, period: number, movingAverageType?: MovingAverageType | null, resolution?: Resolution | null, selector?: (arg0: IBaseData) => IBaseDataBar | null): ChandeKrollStop;
+      cks(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, atrPeriod: number, atrMult: number | IndicatorBase, period: number, movingAverageType?: MovingAverageType | null, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => IBaseDataBar) | null): ChandeKrollStop;
       /**
        * Creates a new ChaikinMoneyFlow indicator.
        * @param symbol The symbol whose CMF we want
@@ -3101,7 +3098,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns The ChaikinMoneyFlow indicator for the requested symbol over the specified period
        */
-      cmf(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => TradeBar | null): ChaikinMoneyFlow;
+      cmf(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => TradeBar) | null): ChaikinMoneyFlow;
       /**
        * Creates a new ChandeMomentumOscillator indicator.
        * @param symbol The symbol whose CMO we want
@@ -3110,7 +3107,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        * @returns The ChandeMomentumOscillator indicator for the requested symbol over the specified period
        */
-      cmo(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number | IndicatorBase | null): ChandeMomentumOscillator;
+      cmo(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => number | IndicatorBase) | null): ChandeMomentumOscillator;
       /**
        * Creates a new Chaikin Oscillator indicator.
        * @param symbol The symbol whose CO we want
@@ -3120,7 +3117,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        * @returns The Chaikin Oscillator indicator for the requested symbol over the specified period
        */
-      co(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, fastPeriod: number, slowPeriod: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => TradeBar | null): ChaikinOscillator;
+      co(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, fastPeriod: number, slowPeriod: number, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => TradeBar) | null): ChaikinOscillator;
       /**
        * Creates a Covariance indicator for the given target symbol in relation with the reference used.
        * The indicator will be automatically updated on the given resolution.
@@ -3131,7 +3128,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns The Covariance indicator for the given parameters
        */
-      cov(target: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, reference: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => IBaseDataBar | null): Covariance;
+      cov(target: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, reference: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => IBaseDataBar) | null): Covariance;
       /**
        * Creates a new Connors Relative Strength Index (CRSI) indicator, which combines the traditional Relative Strength Index (RSI),
        * Streak RSI (SRSI), and Percent Rank to provide a more robust measure of market strength.
@@ -3144,7 +3141,7 @@ declare global {
        * @param selector Function to select a value from the BaseData to input into the indicator. Defaults to using the 'Value' property of BaseData if null.
        * @returns The Connors Relative Strength Index (CRSI) for the specified symbol and periods.
        */
-      crsi(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, rsiPeriod: number, rsiPeriodStreak: number, lookBackPeriod: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number | IndicatorBase | null): ConnorsRelativeStrengthIndex;
+      crsi(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, rsiPeriod: number, rsiPeriodStreak: number, lookBackPeriod: number, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => number | IndicatorBase) | null): ConnorsRelativeStrengthIndex;
       /**
        * Creates a new Cross-Sectional Information Coefficient (CSIC) indicator: each period, the Spearman correlation across
        * the assets between their signal values at the end of the previous period and their returns over this period.
@@ -3155,7 +3152,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator and its signals, if null defaults to the BaseData itself
        * @returns The CrossSectionalInformationCoefficient indicator for the given parameters
        */
-      csic(symbols: Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>, signalFactory: (arg0: QCSymbol) => IIndicator, resolution?: Resolution | null, selector?: (arg0: IBaseData) => IBaseData | null): CrossSectionalInformationCoefficient;
+      csic(symbols: Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>, signalFactory: (arg0: QCSymbol) => IIndicator, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => IBaseData) | null): CrossSectionalInformationCoefficient;
       /**
        * Converts a CUSIP identifier into a `Symbol`
        * @param cusip The CUSIP number of an asset
@@ -3397,7 +3394,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns The Donchian Channel indicator for the requested symbol.
        */
-      dch(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, upperPeriod: number, lowerPeriod: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => IBaseDataBar | null): DonchianChannel;
+      dch(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, upperPeriod: number, lowerPeriod: number, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => IBaseDataBar) | null): DonchianChannel;
       /**
        * Overload shorthand to create a new symmetric Donchian Channel indicator which
        * has the upper and lower channels set to the same period length.
@@ -3407,7 +3404,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to an IBaseDataBar
        * @returns The Donchian Channel indicator for the requested symbol.
        */
-      dch(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => IBaseDataBar | null): DonchianChannel;
+      dch(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => IBaseDataBar) | null): DonchianChannel;
       /**
        * Creates a new DeMarker Indicator (DEM), an oscillator-type indicator measuring changes in terms of an asset's
        * High and Low tradebar values.
@@ -3418,7 +3415,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns The DeMarker indicator for the requested symbol.
        */
-      dem(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, type: MovingAverageType, resolution?: Resolution | null, selector?: (arg0: IBaseData) => TradeBar | null): DeMarkerIndicator;
+      dem(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, type: MovingAverageType, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => TradeBar) | null): DeMarkerIndicator;
       /**
        * Creates a new DoubleExponentialMovingAverage indicator.
        * @param symbol The symbol whose DEMA we want
@@ -3427,7 +3424,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        * @returns The DoubleExponentialMovingAverage indicator for the requested symbol over the specified period
        */
-      dema(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number | IndicatorBase | null): DoubleExponentialMovingAverage;
+      dema(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => number | IndicatorBase) | null): DoubleExponentialMovingAverage;
       /**
        * Creates a new DerivativeOscillator indicator.
        * @param symbol The symbol whose DO we want
@@ -3439,7 +3436,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        * @returns The DerivativeOscillator indicator for the requested symbol over the specified period
        */
-      do(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, rsiPeriod: number, smoothingRsiPeriod: number, doubleSmoothingRsiPeriod: number, signalLinePeriod: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number | IndicatorBase | null): DerivativeOscillator;
+      do(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, rsiPeriod: number, smoothingRsiPeriod: number, doubleSmoothingRsiPeriod: number, signalLinePeriod: number, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => number | IndicatorBase) | null): DerivativeOscillator;
       /**
        * Creates a new `DetrendedPriceOscillator` indicator.
        * @param symbol The symbol whose DPO we want
@@ -3448,7 +3445,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        * @returns A new registered DetrendedPriceOscillator indicator for the requested symbol over the specified period
        */
-      dpo(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number | IndicatorBase | null): DetrendedPriceOscillator;
+      dpo(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => number | IndicatorBase) | null): DetrendedPriceOscillator;
       /**
        * Send a debug message to the web console:
        * @param message Message to send to debug console
@@ -3503,7 +3500,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        * @returns The ExponentialMovingAverage for the given parameters
        */
-      ema(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number | IndicatorBase | null): ExponentialMovingAverage;
+      ema(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => number | IndicatorBase) | null): ExponentialMovingAverage;
       /**
        * Creates an ExponentialMovingAverage indicator for the symbol. The indicator will be automatically
        * updated on the given resolution.
@@ -3514,7 +3511,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        * @returns The ExponentialMovingAverage for the given parameters
        */
-      ema(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, smoothingFactor: number | IndicatorBase, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number | IndicatorBase | null): ExponentialMovingAverage;
+      ema(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, smoothingFactor: number | IndicatorBase, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => number | IndicatorBase) | null): ExponentialMovingAverage;
       /**
        * Creates an EaseOfMovementValue indicator for the symbol. The indicator will be automatically
        * updated on the given resolution.
@@ -3525,7 +3522,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns The EaseOfMovementValue indicator for the given parameters
        */
-      emv(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period?: number | null, scale?: number | null, resolution?: Resolution | null, selector?: (arg0: IBaseData) => TradeBar | null): EaseOfMovementValue;
+      emv(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period?: number | null, scale?: number | null, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => TradeBar) | null): EaseOfMovementValue;
       /**
        * Manually emit insights from an algorithm.
        * This is typically invoked before calls to submit orders in algorithms written against
@@ -3580,7 +3577,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns A new ForceIndex indicator with the specified smoothing type and period
        */
-      fi(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, type?: MovingAverageType | null, resolution?: Resolution | null, selector?: (arg0: IBaseData) => TradeBar | null): ForceIndex;
+      fi(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, type?: MovingAverageType | null, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => TradeBar) | null): ForceIndex;
       /**
        * Creates a FisherTransform indicator for the symbol.
        * The indicator will be automatically updated on the given resolution.
@@ -3590,7 +3587,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns The FisherTransform for the given parameters
        */
-      fish(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => TradeBar | null): FisherTransform;
+      fish(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => TradeBar) | null): FisherTransform;
       /**
        * Creates a FractalAdaptiveMovingAverage (FRAMA) indicator for the symbol. The indicator will be automatically
        * updated on the given resolution.
@@ -3601,7 +3598,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns The FRAMA for the given parameters
        */
-      frama(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, longPeriod?: number | null, resolution?: Resolution | null, selector?: (arg0: IBaseData) => IBaseDataBar | null): FractalAdaptiveMovingAverage;
+      frama(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, longPeriod?: number | null, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => IBaseDataBar) | null): FractalAdaptiveMovingAverage;
       /**
        * Creates a new FilteredIdentity indicator for the symbol The indicator will be automatically
        * updated on the symbol's subscription resolution
@@ -3611,7 +3608,7 @@ declare global {
        * @param fieldName The name of the field being selected
        * @returns A new FilteredIdentity indicator for the specified symbol and selector
        */
-      filteredIdentity(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, selector?: (arg0: IBaseData) => IBaseDataBar | null, filter?: (arg0: IBaseData) => boolean | null, fieldName?: string | null): FilteredIdentity;
+      filteredIdentity(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, selector?: ((arg0: IBaseData) => IBaseDataBar) | null, filter?: ((arg0: IBaseData) => boolean) | null, fieldName?: string | null): FilteredIdentity;
       /**
        * Creates a new FilteredIdentity indicator for the symbol The indicator will be automatically
        * updated on the symbol's subscription resolution
@@ -3622,7 +3619,7 @@ declare global {
        * @param fieldName The name of the field being selected
        * @returns A new FilteredIdentity indicator for the specified symbol and selector
        */
-      filteredIdentity(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution: Resolution, selector?: (arg0: IBaseData) => IBaseDataBar | null, filter?: (arg0: IBaseData) => boolean | null, fieldName?: string | null): FilteredIdentity;
+      filteredIdentity(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution: Resolution, selector?: ((arg0: IBaseData) => IBaseDataBar) | null, filter?: ((arg0: IBaseData) => boolean) | null, fieldName?: string | null): FilteredIdentity;
       /**
        * Creates a new FilteredIdentity indicator for the symbol The indicator will be automatically
        * updated on the symbol's subscription resolution
@@ -3633,7 +3630,7 @@ declare global {
        * @param fieldName The name of the field being selected
        * @returns A new FilteredIdentity indicator for the specified symbol and selector
        */
-      filteredIdentity(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution: TimeSpan, selector?: (arg0: IBaseData) => IBaseDataBar | null, filter?: (arg0: IBaseData) => boolean | null, fieldName?: string | null): FilteredIdentity;
+      filteredIdentity(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution: TimeSpan, selector?: ((arg0: IBaseData) => IBaseDataBar) | null, filter?: ((arg0: IBaseData) => boolean) | null, fieldName?: string | null): FilteredIdentity;
       /**
        * Called by setup handlers after `Initialize` and allows the algorithm a chance to organize
        * the data gathered in the `Initialize` method
@@ -3786,7 +3783,7 @@ declare global {
        * @param selector Function to select a value from the BaseData to input into the indicator. Defaults to using the 'Value' property of BaseData if null.
        * @returns The Hurst Exponent indicator for the specified symbol.
        */
-      he(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, maxLag?: number | null, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number | IndicatorBase | null): HurstExponent;
+      he(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, maxLag?: number | null, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => number | IndicatorBase) | null): HurstExponent;
       /**
        * Creates a new HullMovingAverage indicator. The Hull moving average is a series of nested weighted moving averages, and is fast and smooth.
        * @param symbol The symbol whose Hull moving average we want
@@ -3794,7 +3791,7 @@ declare global {
        * @param resolution The resolution
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        */
-      hma(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number | IndicatorBase | null): HullMovingAverage;
+      hma(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => number | IndicatorBase) | null): HullMovingAverage;
       /**
        * Creates a new Hilbert Transform indicator
        * @param symbol The symbol whose Hilbert transform we want
@@ -3804,7 +3801,7 @@ declare global {
        * @param resolution The resolution
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        */
-      ht(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, length: number, inPhaseMultiplicationFactor: number | IndicatorBase, quadratureMultiplicationFactor: number | IndicatorBase, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number | IndicatorBase | null): HilbertTransform;
+      ht(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, length: number, inPhaseMultiplicationFactor: number | IndicatorBase, quadratureMultiplicationFactor: number | IndicatorBase, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => number | IndicatorBase) | null): HilbertTransform;
       /**
        * Creates a new Heikin-Ashi indicator.
        * @param symbol The symbol whose Heikin-Ashi we want
@@ -3812,7 +3809,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns The Heikin-Ashi indicator for the requested symbol over the specified period
        */
-      heikinAshi(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, selector?: (arg0: IBaseData) => TradeBar | null): HeikinAshi;
+      heikinAshi(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => TradeBar) | null): HeikinAshi;
       /**
        * Get the history for all configured securities over the requested span.
        * This will use the resolution and other subscription settings for each security.
@@ -4088,7 +4085,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns A new InternalBarStrength indicator
        */
-      ibs(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, selector?: (arg0: IBaseData) => TradeBar | null): InternalBarStrength;
+      ibs(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => TradeBar) | null): InternalBarStrength;
       /**
        * Creates a new IchimokuKinkoHyo indicator for the symbol. The indicator will be automatically
        * updated on the given resolution.
@@ -4103,7 +4100,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns A new IchimokuKinkoHyo indicator with the specified periods and delays
        */
-      ichimoku(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, tenkanPeriod: number, kijunPeriod: number, senkouAPeriod: number, senkouBPeriod: number, senkouADelayPeriod: number, senkouBDelayPeriod: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => TradeBar | null): IchimokuKinkoHyo;
+      ichimoku(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, tenkanPeriod: number, kijunPeriod: number, senkouAPeriod: number, senkouBPeriod: number, senkouADelayPeriod: number, senkouBDelayPeriod: number, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => TradeBar) | null): IchimokuKinkoHyo;
       /**
        * Converts an ISIN identifier into a `Symbol`
        * @param isin The International Securities Identification Number (ISIN) of an asset
@@ -4137,7 +4134,7 @@ declare global {
        * @param fieldName The name of the field being selected
        * @returns A new Identity indicator for the specified symbol and selector
        */
-      identity(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, selector?: (arg0: IBaseData) => number | IndicatorBase | null, fieldName?: string | null): Identity;
+      identity(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, selector?: ((arg0: IBaseData) => number | IndicatorBase) | null, fieldName?: string | null): Identity;
       /**
        * Creates a new Identity indicator for the symbol The indicator will be automatically
        * updated on the symbol's subscription resolution
@@ -4147,7 +4144,7 @@ declare global {
        * @param fieldName The name of the field being selected
        * @returns A new Identity indicator for the specified symbol and selector
        */
-      identity(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution: Resolution, selector?: (arg0: IBaseData) => number | IndicatorBase | null, fieldName?: string | null): Identity;
+      identity(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution: Resolution, selector?: ((arg0: IBaseData) => number | IndicatorBase) | null, fieldName?: string | null): Identity;
       /**
        * Creates a new Identity indicator for the symbol The indicator will be automatically
        * updated on the symbol's subscription resolution
@@ -4157,7 +4154,7 @@ declare global {
        * @param fieldName The name of the field being selected
        * @returns A new Identity indicator for the specified symbol and selector
        */
-      identity(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution: TimeSpan, selector?: (arg0: IBaseData) => number | IndicatorBase | null, fieldName?: string | null): Identity;
+      identity(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution: TimeSpan, selector?: ((arg0: IBaseData) => number | IndicatorBase) | null, fieldName?: string | null): Identity;
       /**
        * Gets the historical data of an indicator for the specified symbol. The exact number of bars will be returned.
        * The symbol must exist in the Securities collection.
@@ -4168,7 +4165,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        * @returns pandas.DataFrame of historical data of an indicator
        */
-      indicatorHistory(indicator: IndicatorsIndicatorBase<IndicatorDataPoint>, symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number | IndicatorBase | null): IndicatorHistory;
+      indicatorHistory(indicator: IndicatorsIndicatorBase<IndicatorDataPoint>, symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => number | IndicatorBase) | null): IndicatorHistory;
       /**
        * Gets the historical data of a bar indicator for the specified symbol. The exact number of bars will be returned.
        * The symbol must exist in the Securities collection.
@@ -4179,8 +4176,8 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        * @returns pandas.DataFrame of historical data of a bar indicator
        */
-      indicatorHistory<T extends IBaseData>(tType: ManagedType<T>, indicator: IndicatorsIndicatorBase<T>, symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => Arg<T> | null): IndicatorHistory;
-      indicatorHistory<T extends IBaseData>(indicator: IndicatorsIndicatorBase<T>, symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => Arg<T> | null): IndicatorHistory;
+      indicatorHistory<T extends IBaseData>(tType: ManagedType<T>, indicator: IndicatorsIndicatorBase<T>, symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => Arg<T>) | null): IndicatorHistory;
+      indicatorHistory<T extends IBaseData>(indicator: IndicatorsIndicatorBase<T>, symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => Arg<T>) | null): IndicatorHistory;
       /**
        * Gets the historical data of an indicator for the specified symbol. The exact number of bars will be returned.
        * The symbol must exist in the Securities collection.
@@ -4191,7 +4188,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        * @returns pandas.DataFrame of historical data of an indicator
        */
-      indicatorHistory(indicator: IndicatorsIndicatorBase<IndicatorDataPoint>, symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, span: TimeSpan, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number | IndicatorBase | null): IndicatorHistory;
+      indicatorHistory(indicator: IndicatorsIndicatorBase<IndicatorDataPoint>, symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, span: TimeSpan, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => number | IndicatorBase) | null): IndicatorHistory;
       /**
        * Gets the historical data of a bar indicator for the specified symbol. The exact number of bars will be returned.
        * The symbol must exist in the Securities collection.
@@ -4202,8 +4199,8 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        * @returns pandas.DataFrame of historical data of a bar indicator
        */
-      indicatorHistory<T extends IBaseData>(tType: ManagedType<T>, indicator: IndicatorsIndicatorBase<T>, symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, span: TimeSpan, resolution?: Resolution | null, selector?: (arg0: IBaseData) => Arg<T> | null): IndicatorHistory;
-      indicatorHistory<T extends IBaseData>(indicator: IndicatorsIndicatorBase<T>, symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, span: TimeSpan, resolution?: Resolution | null, selector?: (arg0: IBaseData) => Arg<T> | null): IndicatorHistory;
+      indicatorHistory<T extends IBaseData>(tType: ManagedType<T>, indicator: IndicatorsIndicatorBase<T>, symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, span: TimeSpan, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => Arg<T>) | null): IndicatorHistory;
+      indicatorHistory<T extends IBaseData>(indicator: IndicatorsIndicatorBase<T>, symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, span: TimeSpan, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => Arg<T>) | null): IndicatorHistory;
       /**
        * Gets the historical data of an indicator for the specified symbol. The exact number of bars will be returned.
        * The symbol must exist in the Securities collection.
@@ -4215,7 +4212,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        * @returns pandas.DataFrame of historical data of an indicator
        */
-      indicatorHistory(indicator: IndicatorsIndicatorBase<IndicatorDataPoint>, symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, start: Date, end: Date, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number | IndicatorBase | null): IndicatorHistory;
+      indicatorHistory(indicator: IndicatorsIndicatorBase<IndicatorDataPoint>, symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, start: Date, end: Date, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => number | IndicatorBase) | null): IndicatorHistory;
       /**
        * Gets the historical data of a bar indicator for the specified symbol. The exact number of bars will be returned.
        * The symbol must exist in the Securities collection.
@@ -4227,8 +4224,8 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        * @returns pandas.DataFrame of historical data of a bar indicator
        */
-      indicatorHistory<T extends IBaseData>(tType: ManagedType<T>, indicator: IndicatorsIndicatorBase<T>, symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, start: Date, end: Date, resolution?: Resolution | null, selector?: (arg0: IBaseData) => Arg<T> | null): IndicatorHistory;
-      indicatorHistory<T extends IBaseData>(indicator: IndicatorsIndicatorBase<T>, symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, start: Date, end: Date, resolution?: Resolution | null, selector?: (arg0: IBaseData) => Arg<T> | null): IndicatorHistory;
+      indicatorHistory<T extends IBaseData>(tType: ManagedType<T>, indicator: IndicatorsIndicatorBase<T>, symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, start: Date, end: Date, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => Arg<T>) | null): IndicatorHistory;
+      indicatorHistory<T extends IBaseData>(indicator: IndicatorsIndicatorBase<T>, symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, start: Date, end: Date, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => Arg<T>) | null): IndicatorHistory;
       /**
        * Gets the historical data of an indicator for the specified symbols. The exact number of bars will be returned.
        * The symbol must exist in the Securities collection.
@@ -4239,7 +4236,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        * @returns pandas.DataFrame of historical data of an indicator
        */
-      indicatorHistory(indicator: IndicatorsIndicatorBase<IndicatorDataPoint>, symbols: Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>, period: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number | IndicatorBase | null): IndicatorHistory;
+      indicatorHistory(indicator: IndicatorsIndicatorBase<IndicatorDataPoint>, symbols: Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>, period: number, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => number | IndicatorBase) | null): IndicatorHistory;
       /**
        * Gets the historical data of a bar indicator for the specified symbols. The exact number of bars will be returned.
        * The symbol must exist in the Securities collection.
@@ -4250,8 +4247,8 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        * @returns pandas.DataFrame of historical data of a bar indicator
        */
-      indicatorHistory<T extends IBaseData>(tType: ManagedType<T>, indicator: IndicatorsIndicatorBase<T>, symbols: Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>, period: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => Arg<T> | null): IndicatorHistory;
-      indicatorHistory<T extends IBaseData>(indicator: IndicatorsIndicatorBase<T>, symbols: Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>, period: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => Arg<T> | null): IndicatorHistory;
+      indicatorHistory<T extends IBaseData>(tType: ManagedType<T>, indicator: IndicatorsIndicatorBase<T>, symbols: Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>, period: number, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => Arg<T>) | null): IndicatorHistory;
+      indicatorHistory<T extends IBaseData>(indicator: IndicatorsIndicatorBase<T>, symbols: Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>, period: number, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => Arg<T>) | null): IndicatorHistory;
       /**
        * Gets the historical data of an indicator for the specified symbol. The exact number of bars will be returned.
        * The symbol must exist in the Securities collection.
@@ -4262,7 +4259,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        * @returns pandas.DataFrame of historical data of an indicator
        */
-      indicatorHistory(indicator: IndicatorsIndicatorBase<IndicatorDataPoint>, symbols: Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>, span: TimeSpan, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number | IndicatorBase | null): IndicatorHistory;
+      indicatorHistory(indicator: IndicatorsIndicatorBase<IndicatorDataPoint>, symbols: Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>, span: TimeSpan, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => number | IndicatorBase) | null): IndicatorHistory;
       /**
        * Gets the historical data of a bar indicator for the specified symbol. The exact number of bars will be returned.
        * The symbol must exist in the Securities collection.
@@ -4273,8 +4270,8 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        * @returns pandas.DataFrame of historical data of a bar indicator
        */
-      indicatorHistory<T extends IBaseData>(tType: ManagedType<T>, indicator: IndicatorsIndicatorBase<T>, symbols: Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>, span: TimeSpan, resolution?: Resolution | null, selector?: (arg0: IBaseData) => Arg<T> | null): IndicatorHistory;
-      indicatorHistory<T extends IBaseData>(indicator: IndicatorsIndicatorBase<T>, symbols: Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>, span: TimeSpan, resolution?: Resolution | null, selector?: (arg0: IBaseData) => Arg<T> | null): IndicatorHistory;
+      indicatorHistory<T extends IBaseData>(tType: ManagedType<T>, indicator: IndicatorsIndicatorBase<T>, symbols: Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>, span: TimeSpan, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => Arg<T>) | null): IndicatorHistory;
+      indicatorHistory<T extends IBaseData>(indicator: IndicatorsIndicatorBase<T>, symbols: Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>, span: TimeSpan, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => Arg<T>) | null): IndicatorHistory;
       /**
        * Gets the historical data of an indicator for the specified symbols. The exact number of bars will be returned.
        * The symbol must exist in the Securities collection.
@@ -4286,7 +4283,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        * @returns pandas.DataFrame of historical data of an indicator
        */
-      indicatorHistory(indicator: IndicatorsIndicatorBase<IndicatorDataPoint>, symbols: Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>, start: Date, end: Date, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number | IndicatorBase | null): IndicatorHistory;
+      indicatorHistory(indicator: IndicatorsIndicatorBase<IndicatorDataPoint>, symbols: Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>, start: Date, end: Date, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => number | IndicatorBase) | null): IndicatorHistory;
       /**
        * Gets the historical data of a bar indicator for the specified symbols. The exact number of bars will be returned.
        * The symbol must exist in the Securities collection.
@@ -4298,8 +4295,8 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        * @returns pandas.DataFrame of historical data of a bar indicator
        */
-      indicatorHistory<T extends IBaseData>(tType: ManagedType<T>, indicator: IndicatorsIndicatorBase<T>, symbols: Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>, start: Date, end: Date, resolution?: Resolution | null, selector?: (arg0: IBaseData) => Arg<T> | null): IndicatorHistory;
-      indicatorHistory<T extends IBaseData>(indicator: IndicatorsIndicatorBase<T>, symbols: Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>, start: Date, end: Date, resolution?: Resolution | null, selector?: (arg0: IBaseData) => Arg<T> | null): IndicatorHistory;
+      indicatorHistory<T extends IBaseData>(tType: ManagedType<T>, indicator: IndicatorsIndicatorBase<T>, symbols: Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>, start: Date, end: Date, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => Arg<T>) | null): IndicatorHistory;
+      indicatorHistory<T extends IBaseData>(indicator: IndicatorsIndicatorBase<T>, symbols: Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>, start: Date, end: Date, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => Arg<T>) | null): IndicatorHistory;
       /**
        * Gets the historical data of an indicator and converts it into pandas.DataFrame
        * @param indicator The target indicator
@@ -4307,7 +4304,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        * @returns pandas.DataFrame containing the historical data of `indicator`
        */
-      indicatorHistory(indicator: IndicatorsIndicatorBase<IndicatorDataPoint>, history: Iterable<Slice>, selector?: (arg0: IBaseData) => number | IndicatorBase | null): IndicatorHistory;
+      indicatorHistory(indicator: IndicatorsIndicatorBase<IndicatorDataPoint>, history: Iterable<Slice>, selector?: ((arg0: IBaseData) => number | IndicatorBase) | null): IndicatorHistory;
       /**
        * Gets the historical data of a bar indicator and converts it into pandas.DataFrame
        * @param indicator Bar indicator
@@ -4315,8 +4312,8 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        * @returns pandas.DataFrame containing the historical data of `indicator`
        */
-      indicatorHistory<T extends IBaseData>(tType: ManagedType<T>, indicator: IndicatorsIndicatorBase<T>, history: Iterable<Slice>, selector?: (arg0: IBaseData) => Arg<T> | null): IndicatorHistory;
-      indicatorHistory<T extends IBaseData>(indicator: IndicatorsIndicatorBase<T>, history: Iterable<Slice>, selector?: (arg0: IBaseData) => Arg<T> | null): IndicatorHistory;
+      indicatorHistory<T extends IBaseData>(tType: ManagedType<T>, indicator: IndicatorsIndicatorBase<T>, history: Iterable<Slice>, selector?: ((arg0: IBaseData) => Arg<T>) | null): IndicatorHistory;
+      indicatorHistory<T extends IBaseData>(indicator: IndicatorsIndicatorBase<T>, history: Iterable<Slice>, selector?: ((arg0: IBaseData) => Arg<T>) | null): IndicatorHistory;
       /**
        * Initialise the data and resolution required, as well as the cash and start-end dates for your algorithm. All algorithms must be initialized.
        */
@@ -4335,7 +4332,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        * @returns The KaufmanAdaptiveMovingAverage indicator for the requested symbol over the specified period
        */
-      kama(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number | IndicatorBase | null): KaufmanAdaptiveMovingAverage;
+      kama(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => number | IndicatorBase) | null): KaufmanAdaptiveMovingAverage;
       /**
        * Creates a new KaufmanAdaptiveMovingAverage indicator.
        * @param symbol The symbol whose KAMA we want
@@ -4346,7 +4343,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        * @returns The KaufmanAdaptiveMovingAverage indicator for the requested symbol over the specified period
        */
-      kama(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, fastEmaPeriod: number, slowEmaPeriod: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number | IndicatorBase | null): KaufmanAdaptiveMovingAverage;
+      kama(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, fastEmaPeriod: number, slowEmaPeriod: number, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => number | IndicatorBase) | null): KaufmanAdaptiveMovingAverage;
       /**
        * Creates a new Keltner Channels indicator.
        * The indicator will be automatically updated on the given resolution.
@@ -4358,7 +4355,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns The Keltner Channel indicator for the requested symbol.
        */
-      kch(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, k: number | IndicatorBase, movingAverageType?: MovingAverageType | null, resolution?: Resolution | null, selector?: (arg0: IBaseData) => IBaseDataBar | null): KeltnerChannels;
+      kch(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, k: number | IndicatorBase, movingAverageType?: MovingAverageType | null, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => IBaseDataBar) | null): KeltnerChannels;
       /**
        * Creates a KaufmanEfficiencyRatio indicator for the symbol. The indicator will be automatically
        * updated on the given resolution.
@@ -4368,7 +4365,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        * @returns The KaufmanEfficiencyRatio indicator for the given parameters
        */
-      ker(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period?: number | null, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number | IndicatorBase | null): KaufmanEfficiencyRatio;
+      ker(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period?: number | null, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => number | IndicatorBase) | null): KaufmanEfficiencyRatio;
       /**
        * Creates a new KnowSureThing indicator for the symbol. The indicator will be automatically
        * updated on the given resolution.
@@ -4387,7 +4384,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns A new KnowSureThing indicator with the specified smoothing type and period
        */
-      kst(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, roc1Period?: number | null, roc1MaPeriod?: number | null, roc2Period?: number | null, roc2MaPeriod?: number | null, roc3Period?: number | null, roc3MaPeriod?: number | null, roc4Period?: number | null, roc4MaPeriod?: number | null, signalPeriod?: number | null, movingAverageType?: MovingAverageType | null, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number | IndicatorBase | null): KnowSureThing;
+      kst(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, roc1Period?: number | null, roc1MaPeriod?: number | null, roc2Period?: number | null, roc2MaPeriod?: number | null, roc3Period?: number | null, roc3MaPeriod?: number | null, roc4Period?: number | null, roc4MaPeriod?: number | null, signalPeriod?: number | null, movingAverageType?: MovingAverageType | null, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => number | IndicatorBase) | null): KnowSureThing;
       /**
        * Creates a new Klinger Volume Oscillator (KVO) indicator
        * @param symbol The symbol whose KVO we want
@@ -4398,7 +4395,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns The Klinger Volume Oscillator indicator for the requested symbol.
        */
-      kvo(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, fastPeriod: number, slowPeriod: number, signalPeriod?: number | null, resolution?: Resolution | null, selector?: (arg0: IBaseData) => TradeBar | null): KlingerVolumeOscillator;
+      kvo(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, fastPeriod: number, slowPeriod: number, signalPeriod?: number | null, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => TradeBar) | null): KlingerVolumeOscillator;
       /**
        * Creates a new LogReturn indicator.
        * @param symbol The symbol whose log return we seek
@@ -4407,7 +4404,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar.
        * @returns log return indicator for the requested symbol.
        */
-      logr(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number | IndicatorBase | null): LogReturn;
+      logr(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => number | IndicatorBase) | null): LogReturn;
       /**
        * Creates and registers a new Least Squares Moving Average instance.
        * @param symbol The symbol whose LSMA we seek.
@@ -4416,7 +4413,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar.
        * @returns A LeastSquaredMovingAverage configured with the specified period
        */
-      lsma(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number | IndicatorBase | null): LeastSquaresMovingAverage;
+      lsma(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => number | IndicatorBase) | null): LeastSquaresMovingAverage;
       /**
        * Creates a Least Squares Moving Average indicator for the given target symbol in relation with
        * the reference used, that is, the regression line of the target prices on the reference prices.
@@ -4428,7 +4425,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns The LeastSquaresMovingAverageWithReference indicator for the given parameters
        */
-      lsma(target: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, reference: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => IBaseDataBar | null): LeastSquaresMovingAverageWithReference;
+      lsma(target: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, reference: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => IBaseDataBar) | null): LeastSquaresMovingAverageWithReference;
       /**
        * Creates a new LinearWeightedMovingAverage indicator.  This indicator will linearly distribute
        * the weights across the periods.
@@ -4437,7 +4434,7 @@ declare global {
        * @param resolution The resolution
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        */
-      lwma(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number | IndicatorBase | null): LinearWeightedMovingAverage;
+      lwma(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => number | IndicatorBase) | null): LinearWeightedMovingAverage;
       /**
        * Send a limit if touched order to the transaction handler:
        * @param symbol String symbol for the asset
@@ -4540,7 +4537,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        * @returns The moving average convergence divergence between the fast and slow averages
        */
-      macd(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, fastPeriod: number, slowPeriod: number, signalPeriod: number, type?: MovingAverageType | null, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number | IndicatorBase | null): MovingAverageConvergenceDivergence;
+      macd(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, fastPeriod: number, slowPeriod: number, signalPeriod: number, type?: MovingAverageType | null, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => number | IndicatorBase) | null): MovingAverageConvergenceDivergence;
       /**
        * Creates a new MeanAbsoluteDeviation indicator.
        * @param symbol The symbol whose MeanAbsoluteDeviation we want
@@ -4549,7 +4546,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        * @returns The MeanAbsoluteDeviation indicator for the requested symbol over the specified period
        */
-      mad(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number | IndicatorBase | null): MeanAbsoluteDeviation;
+      mad(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => number | IndicatorBase) | null): MeanAbsoluteDeviation;
       /**
        * Creates a new Mesa Adaptive Moving Average (MAMA) indicator.
        * The MAMA adjusts its smoothing factor based on the market's volatility, making it more adaptive than a simple moving average.
@@ -4560,7 +4557,7 @@ declare global {
        * @param selector Optional function to select a value from the BaseData. Defaults to casting the input to a TradeBar.
        * @returns The Mesa Adaptive Moving Average (MAMA) indicator for the requested symbol with the specified limits.
        */
-      mama(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, fastLimit?: number | IndicatorBase | null, slowLimit?: number | IndicatorBase | null, resolution?: Resolution | null, selector?: (arg0: IBaseData) => IBaseDataBar | null): MesaAdaptiveMovingAverage;
+      mama(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, fastLimit?: number | IndicatorBase | null, slowLimit?: number | IndicatorBase | null, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => IBaseDataBar) | null): MesaAdaptiveMovingAverage;
       /**
        * Creates a new Mass Index indicator. The indicator will be automatically
        * updated on the given resolution.
@@ -4571,7 +4568,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns The Mass Index indicator for the requested symbol over the specified period
        */
-      mass(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, emaPeriod?: number | null, sumPeriod?: number | null, resolution?: Resolution | null, selector?: (arg0: IBaseData) => TradeBar | null): MassIndex;
+      mass(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, emaPeriod?: number | null, sumPeriod?: number | null, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => TradeBar) | null): MassIndex;
       /**
        * Creates a new Maximum indicator to compute the maximum value
        * @param symbol The symbol whose max we want
@@ -4580,7 +4577,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null and the symbol is of type TradeBar defaults to the High property, otherwise it defaults to Value property of BaseData (x => x.Value)
        * @returns A Maximum indicator that computes the max value and the periods since the max value
        */
-      max(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number | IndicatorBase | null): Maximum;
+      max(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => number | IndicatorBase) | null): Maximum;
       /**
        * Creates a new MoneyFlowIndex indicator. The indicator will be automatically
        * updated on the given resolution.
@@ -4590,7 +4587,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns The MoneyFlowIndex indicator for the requested symbol over the specified period
        */
-      mfi(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => TradeBar | null): MoneyFlowIndex;
+      mfi(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => TradeBar) | null): MoneyFlowIndex;
       /**
        * Creates a new McGinley Dynamic indicator
        * @param symbol The symbol whose McGinley Dynamic indicator value we want
@@ -4599,7 +4596,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns The McGinley Dynamic indicator for the requested symbol over the specified period
        */
-      mgd(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number | IndicatorBase | null): McGinleyDynamic;
+      mgd(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => number | IndicatorBase) | null): McGinleyDynamic;
       /**
        * Creates a new MidPoint indicator.
        * @param symbol The symbol whose MIDPOINT we want
@@ -4608,7 +4605,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        * @returns The MidPoint indicator for the requested symbol over the specified period
        */
-      midpoint(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number | IndicatorBase | null): MidPoint;
+      midpoint(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => number | IndicatorBase) | null): MidPoint;
       /**
        * Creates a new MidPrice indicator.
        * @param symbol The symbol whose MIDPRICE we want
@@ -4617,7 +4614,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns The MidPrice indicator for the requested symbol over the specified period
        */
-      midprice(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => IBaseDataBar | null): MidPrice;
+      midprice(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => IBaseDataBar) | null): MidPrice;
       /**
        * Creates a new Minimum indicator to compute the minimum value
        * @param symbol The symbol whose min we want
@@ -4626,7 +4623,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null and the symbol is of type TradeBar defaults to the Low property, otherwise it defaults to Value property of BaseData (x => x.Value)
        * @returns A Minimum indicator that computes the min value and the periods since the min value
        */
-      min(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number | IndicatorBase | null): Minimum;
+      min(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => number | IndicatorBase) | null): Minimum;
       /**
        * Creates a new Momentum indicator. This will compute the absolute n-period change in the security.
        * The indicator will be automatically updated on the given resolution.
@@ -4636,7 +4633,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        * @returns The momentum indicator for the requested symbol over the specified period
        */
-      mom(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number | IndicatorBase | null): Momentum;
+      mom(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => number | IndicatorBase) | null): Momentum;
       /**
        * Creates a new Momersion indicator.
        * @param symbol The symbol whose Momersion we want
@@ -4646,7 +4643,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        * @returns The Momersion indicator for the requested symbol over the specified period
        */
-      momersion(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, minPeriod: number | null, fullPeriod: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number | IndicatorBase | null): Momersion;
+      momersion(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, minPeriod: number | null, fullPeriod: number, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => number | IndicatorBase) | null): Momersion;
       /**
        * Creates a new MomentumPercent indicator. This will compute the n-period percent change in the security.
        * The indicator will be automatically updated on the given resolution.
@@ -4656,7 +4653,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        * @returns The momentum indicator for the requested symbol over the specified period
        */
-      momp(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number | IndicatorBase | null): MomentumPercent;
+      momp(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => number | IndicatorBase) | null): MomentumPercent;
       /**
        * Creates a new McClellan Oscillator indicator
        * @param symbols The symbols whose McClellan Oscillator we want
@@ -4666,7 +4663,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns The McClellan Oscillator indicator for the requested symbol over the specified period
        */
-      mosc(symbols: Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>, fastPeriod?: number | null, slowPeriod?: number | null, resolution?: Resolution | null, selector?: (arg0: IBaseData) => TradeBar | null): McClellanOscillator;
+      mosc(symbols: Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>, fastPeriod?: number | null, slowPeriod?: number | null, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => TradeBar) | null): McClellanOscillator;
       /**
        * Creates a new McClellan Summation Index indicator
        * @param symbols The symbols whose McClellan Summation Index we want
@@ -4676,7 +4673,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns The McClellan Summation Index indicator for the requested symbol over the specified period
        */
-      msi(symbols: Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>, fastPeriod?: number | null, slowPeriod?: number | null, resolution?: Resolution | null, selector?: (arg0: IBaseData) => TradeBar | null): McClellanSummationIndex;
+      msi(symbols: Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>, fastPeriod?: number | null, slowPeriod?: number | null, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => TradeBar) | null): McClellanSummationIndex;
       marketOnCloseOrder(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, quantity: number, asynchronous?: boolean | null, tag?: string | null, orderProperties?: IOrderProperties | null): OrderTicket;
       /**
        * Market on close order implementation: Send a market order when the exchange closes
@@ -4736,7 +4733,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns The NormalizedAverageTrueRange indicator for the requested symbol over the specified period
        */
-      natr(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => IBaseDataBar | null): NormalizedAverageTrueRange;
+      natr(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => IBaseDataBar) | null): NormalizedAverageTrueRange;
       /**
        * Creates a new New Highs - New Lows indicator
        * @param symbols The symbols whose NHNL we want
@@ -4745,7 +4742,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to an IBaseDataBar
        * @returns The NewHighsNewLows indicator for the requested symbols over the specified period
        */
-      nhnl(symbols: Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>, period: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => IBaseDataBar | null): NewHighsNewLows;
+      nhnl(symbols: Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>, period: number, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => IBaseDataBar) | null): NewHighsNewLows;
       /**
        * Creates a new New Highs - New Lows Volume indicator
        * @param symbols The symbols whose NHNLV we want
@@ -4754,7 +4751,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns The NewHighsNewLowsVolume indicator for the requested symbols over the specified period
        */
-      nhnlv(symbols: Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>, period: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => TradeBar | null): NewHighsNewLowsVolume;
+      nhnlv(symbols: Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>, period: number, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => TradeBar) | null): NewHighsNewLowsVolume;
       /**
        * Creates a new On Balance Volume indicator. This will compute the cumulative total volume
        * based on whether the close price is higher or lower than the previous period.
@@ -4764,7 +4761,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns The On Balance Volume indicator for the requested symbol.
        */
-      obv(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, selector?: (arg0: IBaseData) => TradeBar | null): OnBalanceVolume;
+      obv(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => TradeBar) | null): OnBalanceVolume;
       /**
        * Option assignment event handler. On an option assignment event for short legs the resulting information is passed to this method.
        * This method can be called asynchronously and so should only be used by seasoned C# experts. Ensure you use proper locks on thread-unsafe objects
@@ -4997,7 +4994,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns The PivotPointsHighLow indicator for the requested symbol.
        */
-      pphl(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, lengthHigh: number, lengthLow: number, lastStoredValues: number, resolution: Resolution | null, selector?: (arg0: IBaseData) => IBaseDataBar | null): PivotPointsHighLow;
+      pphl(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, lengthHigh: number, lengthLow: number, lastStoredValues: number, resolution: Resolution | null, selector?: ((arg0: IBaseData) => IBaseDataBar) | null): PivotPointsHighLow;
       /**
        * Creates a new PivotPointsHighLow indicator which will compute the high and low pivot points based on the configurable surrounding bars count.
        * @param symbol The symbol whose PPHL we seek
@@ -5009,7 +5006,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns The PivotPointsHighLow indicator for the requested symbol.
        */
-      pphl(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, lengthHigh: number, lengthLow: number, lastStoredValues?: number | null, strict?: boolean | null, resolution?: Resolution | null, selector?: (arg0: IBaseData) => IBaseDataBar | null): PivotPointsHighLow;
+      pphl(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, lengthHigh: number, lengthLow: number, lastStoredValues?: number | null, strict?: boolean | null, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => IBaseDataBar) | null): PivotPointsHighLow;
       /**
        * Creates a new PercentagePriceOscillator indicator.
        * @param symbol The symbol whose PPO we want
@@ -5020,7 +5017,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        * @returns The PercentagePriceOscillator indicator for the requested symbol over the specified period
        */
-      ppo(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, fastPeriod: number, slowPeriod: number, movingAverageType: MovingAverageType, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number | IndicatorBase | null): PercentagePriceOscillator;
+      ppo(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, fastPeriod: number, slowPeriod: number, movingAverageType: MovingAverageType, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => number | IndicatorBase) | null): PercentagePriceOscillator;
       /**
        * Creates a new Parabolic SAR indicator
        * @param symbol The symbol whose PSAR we seek
@@ -5031,7 +5028,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns A ParabolicStopAndReverse configured with the specified periods
        */
-      psar(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, afStart?: number | IndicatorBase | null, afIncrement?: number | IndicatorBase | null, afMax?: number | IndicatorBase | null, resolution?: Resolution | null, selector?: (arg0: IBaseData) => IBaseDataBar | null): ParabolicStopAndReverse;
+      psar(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, afStart?: number | IndicatorBase | null, afIncrement?: number | IndicatorBase | null, afMax?: number | IndicatorBase | null, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => IBaseDataBar) | null): ParabolicStopAndReverse;
       /**
        * Creates a new instance of the Premier Stochastic Oscillator for the specified symbol.
        * @param symbol The symbol for which the stochastic indicator is being calculated.
@@ -5041,7 +5038,7 @@ declare global {
        * @param selector Optional function to select a value from the BaseData. Defaults to casting the input to a TradeBar.
        * @returns A PremierStochasticOscillator instance for the specified symbol.
        */
-      pso(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, emaPeriod: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => TradeBar | null): PremierStochasticOscillator;
+      pso(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, emaPeriod: number, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => TradeBar) | null): PremierStochasticOscillator;
       /**
        * Plot a chart using string series name, with value.
        * @param series Name of the plot series
@@ -5187,7 +5184,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        * @returns A Regression Channel configured with the specified period and number of standard deviations
        */
-      rc(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, k: number | IndicatorBase, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number | IndicatorBase | null): RegressionChannel;
+      rc(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, k: number | IndicatorBase, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => number | IndicatorBase) | null): RegressionChannel;
       /**
        * Creates a RelativeDailyVolume indicator for the symbol. The indicator will be automatically
        * updated on the given resolution.
@@ -5197,7 +5194,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns The Relative Volume indicator for the given parameters
        */
-      rdv(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period?: number | null, resolution?: Resolution | null, selector?: (arg0: IBaseData) => TradeBar | null): RelativeDailyVolume;
+      rdv(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period?: number | null, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => TradeBar) | null): RelativeDailyVolume;
       /**
        * Creates a new Relative Moving Average indicator for the symbol. The indicator will be automatically updated on the given resolution.
        * @param symbol The symbol whose relative moving average we seek
@@ -5206,7 +5203,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        * @returns A relative moving average configured with the specified period and number of standard deviations
        */
-      rma(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number | IndicatorBase | null): RelativeMovingAverage;
+      rma(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => number | IndicatorBase) | null): RelativeMovingAverage;
       /**
        * Creates a new RateOfChange indicator. This will compute the n-period rate of change in the security.
        * The indicator will be automatically updated on the given resolution.
@@ -5216,7 +5213,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        * @returns The RateOfChange indicator for the requested symbol over the specified period
        */
-      roc(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number | IndicatorBase | null): RateOfChange;
+      roc(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => number | IndicatorBase) | null): RateOfChange;
       /**
        * Creates a new RateOfChangePercent indicator. This will compute the n-period percentage rate of change in the security.
        * The indicator will be automatically updated on the given resolution.
@@ -5226,7 +5223,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        * @returns The RateOfChangePercent indicator for the requested symbol over the specified period
        */
-      rocp(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number | IndicatorBase | null): RateOfChangePercent;
+      rocp(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => number | IndicatorBase) | null): RateOfChangePercent;
       /**
        * Creates a new RateOfChangeRatio indicator.
        * @param symbol The symbol whose ROCR we want
@@ -5235,7 +5232,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        * @returns The RateOfChangeRatio indicator for the requested symbol over the specified period
        */
-      rocr(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number | IndicatorBase | null): RateOfChangeRatio;
+      rocr(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => number | IndicatorBase) | null): RateOfChangeRatio;
       /**
        * Creates a new RelativeStrengthIndex indicator. This will produce an oscillator that ranges from 0 to 100 based
        * on the ratio of average gains to average losses over the specified period.
@@ -5246,7 +5243,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        * @returns The RelativeStrengthIndex indicator for the requested symbol over the specified period
        */
-      rsi(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, movingAverageType?: MovingAverageType | null, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number | IndicatorBase | null): RelativeStrengthIndex;
+      rsi(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, movingAverageType?: MovingAverageType | null, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => number | IndicatorBase) | null): RelativeStrengthIndex;
       /**
        * Creates a new RogersSatchellVolatility indicator for the symbol. The indicator will be automatically
        * updated on the given resolution.
@@ -5256,7 +5253,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns A new RogersSatchellVolatility indicator with the specified smoothing type and period
        */
-      rsv(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => IBaseDataBar | null): RogersSatchellVolatility;
+      rsv(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => IBaseDataBar) | null): RogersSatchellVolatility;
       /**
        * Creates a new RelativeVigorIndex indicator.
        * @param symbol The symbol whose RVI we want
@@ -5266,7 +5263,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns The RelativeVigorIndex indicator for the requested symbol over the specified period
        */
-      rvi(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, movingAverageType?: MovingAverageType | null, resolution?: Resolution | null, selector?: (arg0: IBaseData) => TradeBar | null): RelativeVigorIndex;
+      rvi(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, movingAverageType?: MovingAverageType | null, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => TradeBar) | null): RelativeVigorIndex;
       /**
        * Plot a chart using string series name, with int value. Alias of Plot();
        * Record(string series, int value)
@@ -5284,7 +5281,7 @@ declare global {
        * @param resolution The resolution at which to send data to the indicator, null to use the same resolution as the subscription
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        */
-      registerIndicator(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, indicator: IndicatorsIndicatorBase<IndicatorDataPoint>, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number | IndicatorBase | null): void;
+      registerIndicator(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, indicator: IndicatorsIndicatorBase<IndicatorDataPoint>, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => number | IndicatorBase) | null): void;
       /**
        * Creates and registers a new consolidator to receive automatic updates at the specified resolution as well as configures
        * the indicator to receive updates from the consolidator.
@@ -5293,7 +5290,7 @@ declare global {
        * @param resolution The resolution at which to send data to the indicator, null to use the same resolution as the subscription
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        */
-      registerIndicator(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, indicator: IndicatorsIndicatorBase<IndicatorDataPoint>, resolution?: TimeSpan | null, selector?: (arg0: IBaseData) => number | IndicatorBase | null): void;
+      registerIndicator(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, indicator: IndicatorsIndicatorBase<IndicatorDataPoint>, resolution?: TimeSpan | null, selector?: ((arg0: IBaseData) => number | IndicatorBase) | null): void;
       /**
        * Registers the consolidator to receive automatic updates as well as configures the indicator to receive updates
        * from the consolidator.
@@ -5302,7 +5299,7 @@ declare global {
        * @param consolidator The consolidator to receive raw subscription data
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        */
-      registerIndicator(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, indicator: IndicatorsIndicatorBase<IndicatorDataPoint>, consolidator: IDataConsolidator, selector?: (arg0: IBaseData) => number | IndicatorBase | null): void;
+      registerIndicator(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, indicator: IndicatorsIndicatorBase<IndicatorDataPoint>, consolidator: IDataConsolidator, selector?: ((arg0: IBaseData) => number | IndicatorBase) | null): void;
       /**
        * Registers the consolidator to receive automatic updates as well as configures the indicator to receive updates
        * from the consolidator.
@@ -5330,8 +5327,8 @@ declare global {
        * @param resolution The resolution at which to send data to the indicator, null to use the same resolution as the subscription
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to a cast (x => (T)x)
        */
-      registerIndicator<T extends IBaseData>(tType: ManagedType<T>, symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, indicator: IndicatorsIndicatorBase<T>, resolution: TimeSpan | null, selector?: (arg0: IBaseData) => Arg<T> | null): void;
-      registerIndicator<T extends IBaseData>(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, indicator: IndicatorsIndicatorBase<T>, resolution: TimeSpan | null, selector?: (arg0: IBaseData) => Arg<T> | null): void;
+      registerIndicator<T extends IBaseData>(tType: ManagedType<T>, symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, indicator: IndicatorsIndicatorBase<T>, resolution: TimeSpan | null, selector?: ((arg0: IBaseData) => Arg<T>) | null): void;
+      registerIndicator<T extends IBaseData>(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, indicator: IndicatorsIndicatorBase<T>, resolution: TimeSpan | null, selector?: ((arg0: IBaseData) => Arg<T>) | null): void;
       /**
        * Registers the consolidator to receive automatic updates as well as configures the indicator to receive updates
        * from the consolidator.
@@ -5340,8 +5337,8 @@ declare global {
        * @param consolidator The consolidator to receive raw subscription data
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to a cast (x => (T)x)
        */
-      registerIndicator<T extends IBaseData>(tType: ManagedType<T>, symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, indicator: IndicatorsIndicatorBase<T>, consolidator: IDataConsolidator, selector?: (arg0: IBaseData) => Arg<T> | null): void;
-      registerIndicator<T extends IBaseData>(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, indicator: IndicatorsIndicatorBase<T>, consolidator: IDataConsolidator, selector?: (arg0: IBaseData) => Arg<T> | null): void;
+      registerIndicator<T extends IBaseData>(tType: ManagedType<T>, symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, indicator: IndicatorsIndicatorBase<T>, consolidator: IDataConsolidator, selector?: ((arg0: IBaseData) => Arg<T>) | null): void;
+      registerIndicator<T extends IBaseData>(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, indicator: IndicatorsIndicatorBase<T>, consolidator: IDataConsolidator, selector?: ((arg0: IBaseData) => Arg<T>) | null): void;
       /**
        * Removes the security with the specified symbol. This will cancel all
        * open orders and then liquidate any existing holdings
@@ -5394,7 +5391,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns A ParabolicStopAndReverseExtended configured with the specified periods
        */
-      sarext(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, sarStart?: number | IndicatorBase | null, offsetOnReverse?: number | IndicatorBase | null, afStartShort?: number | IndicatorBase | null, afIncrementShort?: number | IndicatorBase | null, afMaxShort?: number | IndicatorBase | null, afStartLong?: number | IndicatorBase | null, afIncrementLong?: number | IndicatorBase | null, afMaxLong?: number | IndicatorBase | null, resolution?: Resolution | null, selector?: (arg0: IBaseData) => IBaseDataBar | null): ParabolicStopAndReverseExtended;
+      sarext(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, sarStart?: number | IndicatorBase | null, offsetOnReverse?: number | IndicatorBase | null, afStartShort?: number | IndicatorBase | null, afIncrementShort?: number | IndicatorBase | null, afMaxShort?: number | IndicatorBase | null, afStartLong?: number | IndicatorBase | null, afIncrementLong?: number | IndicatorBase | null, afMaxLong?: number | IndicatorBase | null, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => IBaseDataBar) | null): ParabolicStopAndReverseExtended;
       /**
        * Converts a SEDOL identifier into a `Symbol`
        * @param sedol The SEDOL identifier of an asset
@@ -5418,7 +5415,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns The WilderSwingIndex for the given parameters
        */
-      si(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, limitMove: number | IndicatorBase, resolution?: Resolution | null, selector?: (arg0: IBaseData) => TradeBar | null): WilderSwingIndex;
+      si(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, limitMove: number | IndicatorBase, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => TradeBar) | null): WilderSwingIndex;
       /**
        * Creates a Squeeze Momentum indicator to identify market squeezes and potential breakouts.
        * Compares Bollinger Bands and Keltner Channels to signal low or high volatility periods.
@@ -5431,7 +5428,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator. If null, defaults to the Value property of BaseData (x => x.Value).
        * @returns The configured Squeeze Momentum indicator.
        */
-      sm(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, bollingerPeriod?: number | null, bollingerMultiplier?: number | IndicatorBase | null, keltnerPeriod?: number | null, keltnerMultiplier?: number | IndicatorBase | null, resolution?: Resolution | null, selector?: (arg0: IBaseData) => IBaseDataBar | null): SqueezeMomentum;
+      sm(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, bollingerPeriod?: number | null, bollingerMultiplier?: number | IndicatorBase | null, keltnerPeriod?: number | null, keltnerMultiplier?: number | IndicatorBase | null, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => IBaseDataBar) | null): SqueezeMomentum;
       /**
        * Creates a SimpleMovingAverage indicator for the symbol. The indicator will be automatically
        * updated on the given resolution.
@@ -5441,7 +5438,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        * @returns The SimpleMovingAverage for the given parameters
        */
-      sma(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number | IndicatorBase | null): SimpleMovingAverage;
+      sma(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => number | IndicatorBase) | null): SimpleMovingAverage;
       /**
        * Creates a new SmoothedOnBalanceVolume indicator for the symbol. The indicator will be automatically
        * updated on the given resolution.
@@ -5452,7 +5449,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns A new SmoothedOnBalanceVolume indicator with the specified smoothing type and period
        */
-      sobv(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, type?: MovingAverageType | null, resolution?: Resolution | null, selector?: (arg0: IBaseData) => IBaseDataBar | null): SmoothedOnBalanceVolume;
+      sobv(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, type?: MovingAverageType | null, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => IBaseDataBar) | null): SmoothedOnBalanceVolume;
       /**
        * Creates a new Sortino indicator.
        * @param symbol The symbol whose Sortino we want
@@ -5462,7 +5459,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        * @returns The SortinoRatio indicator for the requested symbol over the specified period
        */
-      sortino(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, sortinoPeriod: number, minimumAcceptableReturn?: number | null, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number | IndicatorBase | null): SortinoRatio;
+      sortino(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, sortinoPeriod: number, minimumAcceptableReturn?: number | null, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => number | IndicatorBase) | null): SortinoRatio;
       /**
        * Creates a new SharpeRatio indicator.
        * @param symbol The symbol whose RSR we want
@@ -5472,7 +5469,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        * @returns The SharpeRatio indicator for the requested symbol over the specified period
        */
-      sr(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, sharpePeriod: number, riskFreeRate?: number | IndicatorBase | null, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number | IndicatorBase | null): SharpeRatio;
+      sr(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, sharpePeriod: number, riskFreeRate?: number | IndicatorBase | null, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => number | IndicatorBase) | null): SharpeRatio;
       /**
        * Creates a new Stochastic RSI indicator which will compute the %K and %D
        * @param symbol The symbol whose Stochastic RSI we seek
@@ -5485,7 +5482,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        * @returns A StochasticRelativeStrengthIndex configured with the specified periods and moving average type
        */
-      srsi(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, rsiPeriod: number, stochPeriod: number, kSmoothingPeriod: number, dSmoothingPeriod: number, movingAverageType?: MovingAverageType | null, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number | IndicatorBase | null): StochasticRelativeStrengthIndex;
+      srsi(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, rsiPeriod: number, stochPeriod: number, kSmoothingPeriod: number, dSmoothingPeriod: number, movingAverageType?: MovingAverageType | null, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => number | IndicatorBase) | null): StochasticRelativeStrengthIndex;
       /**
        * Creates a new Schaff Trend Cycle indicator
        * @param symbol The symbol for the indicator to track
@@ -5497,7 +5494,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        * @returns The SchaffTrendCycle indicator for the requested symbol over the specified period
        */
-      stc(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, cyclePeriod: number, fastPeriod: number, slowPeriod: number, movingAverageType?: MovingAverageType | null, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number | IndicatorBase | null): SchaffTrendCycle;
+      stc(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, cyclePeriod: number, fastPeriod: number, slowPeriod: number, movingAverageType?: MovingAverageType | null, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => number | IndicatorBase) | null): SchaffTrendCycle;
       /**
        * Creates a new StandardDeviation indicator. This will return the population standard
        * deviation of samples over the specified period. By default, it consumes the security's
@@ -5510,7 +5507,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        * @returns The StandardDeviation indicator for the requested symbol over the specified period
        */
-      std(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number | IndicatorBase | null): StandardDeviation;
+      std(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => number | IndicatorBase) | null): StandardDeviation;
       /**
        * Creates a new Stochastic indicator.
        * @param symbol The symbol whose stochastic we seek
@@ -5521,7 +5518,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns Stochastic indicator for the requested symbol.
        */
-      sto(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, kPeriod: number, dPeriod: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => TradeBar | null): Stochastic;
+      sto(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, kPeriod: number, dPeriod: number, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => TradeBar) | null): Stochastic;
       /**
        * Overload short hand to create a new Stochastic indicator; defaulting to the 3 period for dStoch
        * @param symbol The symbol whose stochastic we seek
@@ -5530,7 +5527,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns Stochastic indicator for the requested symbol.
        */
-      sto(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => TradeBar | null): Stochastic;
+      sto(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => TradeBar) | null): Stochastic;
       /**
        * Creates a new SuperTrend indicator.
        * @param symbol The symbol whose SuperTrend indicator we want.
@@ -5540,7 +5537,7 @@ declare global {
        * @param resolution The resolution.
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        */
-      str(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, multiplier: number | IndicatorBase, movingAverageType?: MovingAverageType | null, resolution?: Resolution | null, selector?: (arg0: IBaseData) => IBaseDataBar | null): SuperTrend;
+      str(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, multiplier: number | IndicatorBase, movingAverageType?: MovingAverageType | null, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => IBaseDataBar) | null): SuperTrend;
       /**
        * Creates a new Sum indicator.
        * @param symbol The symbol whose Sum we want
@@ -5549,7 +5546,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        * @returns The Sum indicator for the requested symbol over the specified period
        */
-      sum(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number | IndicatorBase | null): Sum;
+      sum(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => number | IndicatorBase) | null): Sum;
       /**
        * Creates Swiss Army Knife transformation for the symbol. The indicator will be automatically
        * updated on the given resolution.
@@ -5561,7 +5558,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        * @returns The calculation using the given tool
        */
-      swiss(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, delta: number, tool: SwissArmyKnifeTool, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number | IndicatorBase | null): SwissArmyKnife;
+      swiss(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, delta: number, tool: SwissArmyKnifeTool, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => number | IndicatorBase) | null): SwissArmyKnife;
       /**
        * Sell stock (alias of Order)
        * @param symbol string Symbol of the asset to trade
@@ -6100,7 +6097,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        * @returns The T3MovingAverage indicator for the requested symbol over the specified period
        */
-      t3(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, volumeFactor?: number | IndicatorBase | null, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number | IndicatorBase | null): T3MovingAverage;
+      t3(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, volumeFactor?: number | IndicatorBase | null, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => number | IndicatorBase) | null): T3MovingAverage;
       /**
        * Creates a new TargetDownsideDeviation indicator. The target downside deviation is defined as the root-mean-square, or RMS, of the deviations of the
        * realized return’s underperformance from the target return where all returns above the target return are treated as underperformance of 0.
@@ -6111,7 +6108,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        * @returns The TargetDownsideDeviation indicator for the requested symbol over the specified period
        */
-      tdd(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, minimumAcceptableReturn?: number | null, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number | IndicatorBase | null): TargetDownsideDeviation;
+      tdd(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, minimumAcceptableReturn?: number | null, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => number | IndicatorBase) | null): TargetDownsideDeviation;
       /**
        * Creates a new TomDemark Sequential candlestick indicator for the symbol. The indicator will be automatically
        * updated on the symbol's subscription resolution.
@@ -6120,7 +6117,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to an IBaseDataBar
        * @returns The TomDemark Sequential indicator for the requested symbol over the specified period
        */
-      tds(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, selector?: (arg0: IBaseData) => IBaseDataBar | null): TomDemarkSequential;
+      tds(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => IBaseDataBar) | null): TomDemarkSequential;
       /**
        * Creates a new TripleExponentialMovingAverage indicator.
        * @param symbol The symbol whose TEMA we want
@@ -6129,7 +6126,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        * @returns The TripleExponentialMovingAverage indicator for the requested symbol over the specified period
        */
-      tema(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number | IndicatorBase | null): TripleExponentialMovingAverage;
+      tema(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => number | IndicatorBase) | null): TripleExponentialMovingAverage;
       /**
        * Creates a Market Profile indicator for the symbol with Time Price Opportunity (TPO) mode. The indicator will be automatically
        * updated on the given resolution.
@@ -6141,7 +6138,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns The Time Profile indicator for the given parameters
        */
-      tp(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period?: number | null, valueAreaVolumePercentage?: number | IndicatorBase | null, priceRangeRoundOff?: number | IndicatorBase | null, resolution?: Resolution | null, selector?: (arg0: IBaseData) => TradeBar | null): TimeProfile;
+      tp(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period?: number | null, valueAreaVolumePercentage?: number | IndicatorBase | null, priceRangeRoundOff?: number | IndicatorBase | null, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => TradeBar) | null): TimeProfile;
       /**
        * Creates a new TrueRange indicator.
        * @param symbol The symbol whose TR we want
@@ -6149,7 +6146,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns The TrueRange indicator for the requested symbol.
        */
-      tr(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, selector?: (arg0: IBaseData) => IBaseDataBar | null): TrueRange;
+      tr(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => IBaseDataBar) | null): TrueRange;
       /**
        * Creates a new TriangularMovingAverage indicator.
        * @param symbol The symbol whose TRIMA we want
@@ -6158,7 +6155,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        * @returns The TriangularMovingAverage indicator for the requested symbol over the specified period
        */
-      trima(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number | IndicatorBase | null): TriangularMovingAverage;
+      trima(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => number | IndicatorBase) | null): TriangularMovingAverage;
       /**
        * Creates a new Arms Index indicator
        * @param symbols The symbols whose Arms Index we want
@@ -6166,7 +6163,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns The Arms Index indicator for the requested symbol over the specified period
        */
-      trin(symbols: Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>, resolution?: Resolution | null, selector?: (arg0: IBaseData) => TradeBar | null): ArmsIndex;
+      trin(symbols: Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => TradeBar) | null): ArmsIndex;
       /**
        * Creates a new Trix indicator.
        * @param symbol The symbol whose TRIX we want
@@ -6175,7 +6172,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        * @returns The Trix indicator for the requested symbol over the specified period
        */
-      trix(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number | IndicatorBase | null): Trix;
+      trix(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => number | IndicatorBase) | null): Trix;
       /**
        * Creates a new Time Series Forecast indicator
        * @param symbol The symbol whose TSF we want
@@ -6184,7 +6181,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to Value property of BaseData (x => x.Value)
        * @returns The TimeSeriesForecast indicator for the requested symbol over the specified period
        */
-      tsf(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number | IndicatorBase | null): TimeSeriesForecast;
+      tsf(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => number | IndicatorBase) | null): TimeSeriesForecast;
       /**
        * Creates a TrueStrengthIndex indicator for the symbol. The indicator will be automatically
        * updated on the given resolution.
@@ -6197,7 +6194,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        * @returns The TrueStrengthIndex indicator for the given parameters
        */
-      tsi(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, longTermPeriod?: number | null, shortTermPeriod?: number | null, signalPeriod?: number | null, signalType?: MovingAverageType | null, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number | IndicatorBase | null): TrueStrengthIndex;
+      tsi(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, longTermPeriod?: number | null, shortTermPeriod?: number | null, signalPeriod?: number | null, signalType?: MovingAverageType | null, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => number | IndicatorBase) | null): TrueStrengthIndex;
       /**
        * Creates a new Time-Series Information Coefficient (TSIC) indicator: the Spearman correlation, over a window of periods,
        * between the signal's value at the end of each period and the asset's return over the next period.
@@ -6209,7 +6206,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator and its signal, if null defaults to the BaseData itself
        * @returns The TimeSeriesInformationCoefficient indicator for the given parameters
        */
-      tsic(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, signal: IIndicator, period: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => IBaseData | null): TimeSeriesInformationCoefficient;
+      tsic(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, signal: IIndicator, period: number, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => IBaseData) | null): TimeSeriesInformationCoefficient;
       /**
        * For the given symbol will resolve the ticker it used at the current algorithm date
        * @param symbol The symbol to get the ticker for
@@ -6290,7 +6287,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns The UltimateOscillator indicator for the requested symbol over the specified period
        */
-      ultosc(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period1: number, period2: number, period3: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => IBaseDataBar | null): UltimateOscillator;
+      ultosc(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period1: number, period2: number, period3: number, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => IBaseDataBar) | null): UltimateOscillator;
       /**
        * Will unregister an indicator and its associated consolidator instance so they stop receiving data updates
        * @param indicator The indicator instance to unregister
@@ -6317,7 +6314,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        * @returns The Variance indicator for the requested symbol over the specified period
        */
-      v(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number | IndicatorBase | null): Variance;
+      v(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => number | IndicatorBase) | null): Variance;
       /**
        * Creates a new Variance indicator. This will return the population variance of samples over the specified period.
        * @param symbol The symbol whose VAR we want
@@ -6327,7 +6324,7 @@ declare global {
        * @returns The Variance indicator for the requested symbol over the specified period
        * @deprecated 'VAR' is obsolete please use 'V' instead
        */
-      var(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number | IndicatorBase | null): Variance;
+      var(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => number | IndicatorBase) | null): Variance;
       /**
        * Creates a new ValueAtRisk indicator.
        * @param symbol The symbol whose VAR we want
@@ -6337,7 +6334,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        * @returns The ValueAtRisk indicator for the requested Symbol, lookback period, and confidence level
        */
-      var(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, confidenceLevel: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number | IndicatorBase | null): ValueAtRisk;
+      var(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, confidenceLevel: number, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => number | IndicatorBase) | null): ValueAtRisk;
       /**
        * Creates a new Chande's Variable Index Dynamic Average indicator.
        * @param symbol The symbol whose VIDYA we want
@@ -6346,7 +6343,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        * @returns The VariableIndexDynamicAverage indicator for the requested symbol over the specified period
        */
-      vidya(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number | IndicatorBase | null): VariableIndexDynamicAverage;
+      vidya(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => number | IndicatorBase) | null): VariableIndexDynamicAverage;
       /**
        * Creates a Market Profile indicator for the symbol with Volume Profile (VOL) mode. The indicator will be automatically
        * updated on the given resolution.
@@ -6358,7 +6355,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns The Volume Profile indicator for the given parameters
        */
-      vp(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period?: number | null, valueAreaVolumePercentage?: number | IndicatorBase | null, priceRangeRoundOff?: number | IndicatorBase | null, resolution?: Resolution | null, selector?: (arg0: IBaseData) => TradeBar | null): VolumeProfile;
+      vp(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period?: number | null, valueAreaVolumePercentage?: number | IndicatorBase | null, priceRangeRoundOff?: number | IndicatorBase | null, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => TradeBar) | null): VolumeProfile;
       /**
        * Creates a new Vortex indicator for the symbol. The indicator will be automatically
        * updated on the given resolution.
@@ -6368,7 +6365,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns A new Vortex indicator with the specified smoothing period
        */
-      vtx(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => IBaseDataBar | null): Vortex;
+      vtx(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => IBaseDataBar) | null): Vortex;
       /**
        * Creates a VolumeWeightedAveragePrice (VWAP) indicator for the symbol. The indicator will be automatically
        * updated on the given resolution.
@@ -6378,7 +6375,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns The VolumeWeightedAveragePrice for the given parameters
        */
-      vwap(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => TradeBar | null): VolumeWeightedAveragePriceIndicator;
+      vwap(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => TradeBar) | null): VolumeWeightedAveragePriceIndicator;
       /**
        * Creates the canonical VWAP indicator that resets each day. The indicator will be automatically
        * updated on the security's configured resolution.
@@ -6395,7 +6392,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns A new VolumeWeightedMovingAverage indicator with the specified smoothing period
        */
-      vwma(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => TradeBar | null): VolumeWeightedMovingAverage;
+      vwma(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => TradeBar) | null): VolumeWeightedMovingAverage;
       /**
        * Creates a new Williams %R indicator. This will compute the percentage change of
        * the current closing price in relation to the high and low of the past N periods.
@@ -6406,7 +6403,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns The Williams %R indicator for the requested symbol over the specified period
        */
-      wilr(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => IBaseDataBar | null): WilliamsPercentR;
+      wilr(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => IBaseDataBar) | null): WilliamsPercentR;
       /**
        * Creates a new WaveTrend Oscillator (WTO) indicator for the symbol.
        * The indicator will be automatically updated on the given resolution.
@@ -6418,7 +6415,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to casting the input value to a TradeBar
        * @returns The WaveTrendOscillator indicator for the requested symbol
        */
-      wto(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, channelPeriod: number, averagePeriod: number, signalPeriod: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => IBaseDataBar | null): WaveTrendOscillator;
+      wto(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, channelPeriod: number, averagePeriod: number, signalPeriod: number, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => IBaseDataBar) | null): WaveTrendOscillator;
       /**
        * Creates a WilderMovingAverage indicator for the symbol.
        * The indicator will be automatically updated on the given resolution.
@@ -6429,7 +6426,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        * @returns The WilderMovingAverage for the given parameters
        */
-      wwma(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number | IndicatorBase | null): WilderMovingAverage;
+      wwma(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => number | IndicatorBase) | null): WilderMovingAverage;
       /**
        * Warms up a given indicator with historical data
        * @param symbol The symbol whose indicator we want
@@ -6437,7 +6434,7 @@ declare global {
        * @param resolution The resolution
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        */
-      warmUpIndicator(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, indicator: IndicatorsIndicatorBase<IndicatorDataPoint>, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number | IndicatorBase | null): void;
+      warmUpIndicator(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, indicator: IndicatorsIndicatorBase<IndicatorDataPoint>, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => number | IndicatorBase) | null): void;
       /**
        * Warms up a given indicator with historical data
        * @param symbol The symbol whose indicator we want
@@ -6445,7 +6442,7 @@ declare global {
        * @param period The necessary period to warm up the indicator
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        */
-      warmUpIndicator(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, indicator: IndicatorsIndicatorBase<IndicatorDataPoint>, period: TimeSpan, selector?: (arg0: IBaseData) => number | IndicatorBase | null): void;
+      warmUpIndicator(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, indicator: IndicatorsIndicatorBase<IndicatorDataPoint>, period: TimeSpan, selector?: ((arg0: IBaseData) => number | IndicatorBase) | null): void;
       /**
        * Warms up a given indicator with historical data
        * @param symbol The symbol whose indicator we want
@@ -6453,8 +6450,8 @@ declare global {
        * @param resolution The resolution
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        */
-      warmUpIndicator<T extends IBaseData>(tType: ManagedType<T>, symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, indicator: IndicatorsIndicatorBase<T>, resolution?: Resolution | null, selector?: (arg0: IBaseData) => Arg<T> | null): void;
-      warmUpIndicator<T extends IBaseData>(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, indicator: IndicatorsIndicatorBase<T>, resolution?: Resolution | null, selector?: (arg0: IBaseData) => Arg<T> | null): void;
+      warmUpIndicator<T extends IBaseData>(tType: ManagedType<T>, symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, indicator: IndicatorsIndicatorBase<T>, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => Arg<T>) | null): void;
+      warmUpIndicator<T extends IBaseData>(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, indicator: IndicatorsIndicatorBase<T>, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => Arg<T>) | null): void;
       /**
        * Warms up a given indicator with historical data
        * @param symbol The symbol whose indicator we want
@@ -6462,8 +6459,8 @@ declare global {
        * @param period The necessary period to warm up the indicator
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to a cast (x => (T)x)
        */
-      warmUpIndicator<T extends IBaseData>(tType: ManagedType<T>, symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, indicator: IndicatorsIndicatorBase<T>, period: TimeSpan, selector?: (arg0: IBaseData) => Arg<T> | null): void;
-      warmUpIndicator<T extends IBaseData>(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, indicator: IndicatorsIndicatorBase<T>, period: TimeSpan, selector?: (arg0: IBaseData) => Arg<T> | null): void;
+      warmUpIndicator<T extends IBaseData>(tType: ManagedType<T>, symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, indicator: IndicatorsIndicatorBase<T>, period: TimeSpan, selector?: ((arg0: IBaseData) => Arg<T>) | null): void;
+      warmUpIndicator<T extends IBaseData>(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, indicator: IndicatorsIndicatorBase<T>, period: TimeSpan, selector?: ((arg0: IBaseData) => Arg<T>) | null): void;
       /**
        * Warms up a given indicator with historical data
        * @param symbols The symbols whose indicator we want
@@ -6471,7 +6468,7 @@ declare global {
        * @param resolution The resolution
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        */
-      warmUpIndicator(symbols: Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>, indicator: IndicatorsIndicatorBase<IndicatorDataPoint>, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number | IndicatorBase | null): void;
+      warmUpIndicator(symbols: Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>, indicator: IndicatorsIndicatorBase<IndicatorDataPoint>, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => number | IndicatorBase) | null): void;
       /**
        * Warms up a given indicator with historical data
        * @param symbols The symbols whose indicator we want
@@ -6479,7 +6476,7 @@ declare global {
        * @param period The necessary period to warm up the indicator
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        */
-      warmUpIndicator(symbols: Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>, indicator: IndicatorsIndicatorBase<IndicatorDataPoint>, period: TimeSpan, selector?: (arg0: IBaseData) => number | IndicatorBase | null): void;
+      warmUpIndicator(symbols: Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>, indicator: IndicatorsIndicatorBase<IndicatorDataPoint>, period: TimeSpan, selector?: ((arg0: IBaseData) => number | IndicatorBase) | null): void;
       /**
        * Warms up a given indicator with historical data
        * @param symbols The symbols whose indicator we want
@@ -6487,8 +6484,8 @@ declare global {
        * @param resolution The resolution
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        */
-      warmUpIndicator<T extends IBaseData>(tType: ManagedType<T>, symbols: Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>, indicator: IndicatorsIndicatorBase<T>, resolution?: Resolution | null, selector?: (arg0: IBaseData) => Arg<T> | null): void;
-      warmUpIndicator<T extends IBaseData>(symbols: Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>, indicator: IndicatorsIndicatorBase<T>, resolution?: Resolution | null, selector?: (arg0: IBaseData) => Arg<T> | null): void;
+      warmUpIndicator<T extends IBaseData>(tType: ManagedType<T>, symbols: Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>, indicator: IndicatorsIndicatorBase<T>, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => Arg<T>) | null): void;
+      warmUpIndicator<T extends IBaseData>(symbols: Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>, indicator: IndicatorsIndicatorBase<T>, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => Arg<T>) | null): void;
       /**
        * Warms up a given indicator with historical data
        * @param symbols The symbols whose indicator we want
@@ -6496,8 +6493,8 @@ declare global {
        * @param period The necessary period to warm up the indicator
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        */
-      warmUpIndicator<T extends IBaseData>(tType: ManagedType<T>, symbols: Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>, indicator: IndicatorsIndicatorBase<T>, period: TimeSpan, selector?: (arg0: IBaseData) => Arg<T> | null): void;
-      warmUpIndicator<T extends IBaseData>(symbols: Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>, indicator: IndicatorsIndicatorBase<T>, period: TimeSpan, selector?: (arg0: IBaseData) => Arg<T> | null): void;
+      warmUpIndicator<T extends IBaseData>(tType: ManagedType<T>, symbols: Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>, indicator: IndicatorsIndicatorBase<T>, period: TimeSpan, selector?: ((arg0: IBaseData) => Arg<T>) | null): void;
+      warmUpIndicator<T extends IBaseData>(symbols: Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>, indicator: IndicatorsIndicatorBase<T>, period: TimeSpan, selector?: ((arg0: IBaseData) => Arg<T>) | null): void;
       /**
        * Creates a ZeroLagExponentialMovingAverage indicator for the symbol. The indicator will be automatically
        * updated on the given resolution.
@@ -6507,7 +6504,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        * @returns The ZeroLagExponentialMovingAverage for the given parameters
        */
-      zlema(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: (arg0: IBaseData) => number | IndicatorBase | null): ZeroLagExponentialMovingAverage;
+      zlema(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, period: number, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => number | IndicatorBase) | null): ZeroLagExponentialMovingAverage;
       /**
        * Creates a ZigZag indicator for the specified symbol, with adjustable sensitivity and minimum trend length.
        * @param symbol The symbol for which to create the ZigZag indicator.
@@ -6517,7 +6514,7 @@ declare global {
        * @param selector Selects a value from the BaseData to send into the indicator, if null defaults to the Value property of BaseData (x => x.Value)
        * @returns The configured ZigZag indicator.
        */
-      zz(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, sensitivity?: number | IndicatorBase | null, minTrendLength?: number | null, resolution?: Resolution | null, selector?: (arg0: IBaseData) => IBaseDataBar | null): ZigZag;
+      zz(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, sensitivity?: number | IndicatorBase | null, minTrendLength?: number | null, resolution?: Resolution | null, selector?: ((arg0: IBaseData) => IBaseDataBar) | null): ZigZag;
       /**
        * Creates a new Gamma indicator for the symbol The indicator will be automatically
        * updated on the symbol's subscription resolution
@@ -10245,7 +10242,7 @@ declare global {
        * @param createAuthHeader An optional delegate for creating an `AuthenticationHeaderValue` from the token type and access token. If not provided, a default implementation is used.
        * @param handler An optional inner `HttpMessageHandler`. If not provided, a default `HttpClientHandler` is used.
        */
-      protected constructor(createAuthHeader?: (arg0: TokenType, arg1: string) => any | null, handler?: any | null);
+      protected constructor(createAuthHeader?: ((arg0: TokenType, arg1: string) => any) | null, handler?: any | null);
     }
     /**
      * Represents a Lean platform token request, including all fields required by the
@@ -12262,7 +12259,7 @@ declare global {
        * @param filter The function that will determine which insight to return
        * @returns A new list containing the selected insights
        */
-      getInsights(filter?: (arg0: Insight) => boolean | null): ManagedList<Insight>;
+      getInsights(filter?: ((arg0: Insight) => boolean) | null): ManagedList<Insight>;
       /**
        * Gets the next expiry time UTC
        */
@@ -20871,7 +20868,7 @@ declare global {
        * @param selector Extracts the value from a data instance to be formed into a new bar which inherits from `IBaseData`. The default value is (x => x.Value) the `Value` property on `IBaseData`
        * @param volumeSelector Extracts the volume from a data instance. The default value is null which does not aggregate volume per bar.
        */
-      protected constructor(selector?: (arg0: IBaseData) => number | IndicatorBase | null, volumeSelector?: (arg0: IBaseData) => number | IndicatorBase | null);
+      protected constructor(selector?: ((arg0: IBaseData) => number | IndicatorBase) | null, volumeSelector?: ((arg0: IBaseData) => number | IndicatorBase) | null);
     }
     interface BaseTimelessConsolidator<T> extends Iterable<IBaseData> { toArray(): IBaseData[]; }
     /**
@@ -20968,7 +20965,7 @@ declare global {
        * @param selector Extracts the value from a data instance to be formed into a `RangeBar`. The default value is (x => x.Value) the `Value` property on `IBaseData`
        * @param volumeSelector Extracts the volume from a data instance. The default value is null which does not aggregate volume per bar, except if the input is a TradeBar.
        */
-      constructor(range: number, selector?: (arg0: IBaseData) => number | IndicatorBase | null, volumeSelector?: (arg0: IBaseData) => number | IndicatorBase | null);
+      constructor(range: number, selector?: ((arg0: IBaseData) => number | IndicatorBase) | null, volumeSelector?: ((arg0: IBaseData) => number | IndicatorBase) | null);
     }
     interface ClassicRangeConsolidator extends Iterable<IBaseData> { toArray(): IBaseData[]; }
     /**
@@ -21021,7 +21018,7 @@ declare global {
        * @param volumeSelector Extracts the volume from a data instance. The default value is null which does not aggregate volume per bar.
        * @param evenBars When true bar open/close will be a multiple of the barSize
        */
-      constructor(barSize: number | IndicatorBase, selector: (arg0: IBaseData) => number | IndicatorBase, volumeSelector?: (arg0: IBaseData) => number | IndicatorBase | null, evenBars?: boolean | null);
+      constructor(barSize: number | IndicatorBase, selector: (arg0: IBaseData) => number | IndicatorBase, volumeSelector?: ((arg0: IBaseData) => number | IndicatorBase) | null, evenBars?: boolean | null);
       /**
        * Initializes a new instance of the `ClassicRenkoConsolidator` class.
        * @param barSize The constant value size of each bar
@@ -21052,7 +21049,7 @@ declare global {
        * @param volumeSelector Extracts the volume from a data instance. The default value is null which does not aggregate volume per bar.
        * @param evenBars When true bar open/close will be a multiple of the barSize
        */
-      constructor(barSize: number | IndicatorBase, selector: (arg0: TInput) => number | IndicatorBase, volumeSelector?: (arg0: TInput) => number | IndicatorBase | null, evenBars?: boolean | null);
+      constructor(barSize: number | IndicatorBase, selector: (arg0: TInput) => number | IndicatorBase, volumeSelector?: ((arg0: TInput) => number | IndicatorBase) | null, evenBars?: boolean | null);
       /**
        * Initializes a new instance of the `ClassicRenkoConsolidator` class using the specified `barSize`.
        * The value selector will by default select `Value`
@@ -21752,7 +21749,7 @@ declare global {
        * @param selector Extracts the value from a data instance to be formed into a `RangeBar`. The default value is (x => x.Value) the `Value` property on `IBaseData`
        * @param volumeSelector Extracts the volume from a data instance. The default value is null which does not aggregate volume per bar, except if the input is a TradeBar.
        */
-      constructor(range: number, selector?: (arg0: IBaseData) => number | IndicatorBase | null, volumeSelector?: (arg0: IBaseData) => number | IndicatorBase | null);
+      constructor(range: number, selector?: ((arg0: IBaseData) => number | IndicatorBase) | null, volumeSelector?: ((arg0: IBaseData) => number | IndicatorBase) | null);
     }
     interface RangeConsolidator extends Iterable<IBaseData> { toArray(): IBaseData[]; }
     /**
@@ -87306,14 +87303,14 @@ declare global {
        * @param universeSettings The universe settings to use
        * @param constituentsFilter User-provided function to filter constituents universe with
        */
-      constructor(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, universeSettings: UniverseSettings, constituentsFilter?: (arg0: Enumerable<T>) => Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string> | null);
+      constructor(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, universeSettings: UniverseSettings, constituentsFilter?: ((arg0: Enumerable<T>) => Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>) | null);
       /**
        * Creates a new instance of the `ConstituentsUniverse`
        * @param subscriptionDataConfig The universe configuration to use
        * @param universeSettings The universe settings to use
        * @param constituentsFilter User-provided function to filter constituents universe with
        */
-      constructor(subscriptionDataConfig: SubscriptionDataConfig, universeSettings: UniverseSettings, constituentsFilter?: (arg0: Enumerable<T>) => Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string> | null);
+      constructor(subscriptionDataConfig: SubscriptionDataConfig, universeSettings: UniverseSettings, constituentsFilter?: ((arg0: Enumerable<T>) => Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>) | null);
     }
     /**
      * Continuous contract universe selection that based on the requested mapping mode will select each symbol
@@ -87517,7 +87514,7 @@ declare global {
        * @param universeSettings Universe settings
        * @param constituentsFilter The filter function used to filter out ETF constituents from the universe
        */
-      constructor(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, universeSettings: UniverseSettings, constituentsFilter?: (arg0: Enumerable<ETFConstituentUniverse>) => Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string> | null);
+      constructor(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, universeSettings: UniverseSettings, constituentsFilter?: ((arg0: Enumerable<ETFConstituentUniverse>) => Iterable<QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string>) | null);
     }
     /**
      * Provides a universe that can be filtered with a `FineFundamental` selection function
@@ -90160,7 +90157,7 @@ declare global {
        * @param onError Callback to invoke in case of unsupported security type
        * @returns True if the security was found or added
        */
-      static getOrAddUnrequestedSecurity(algorithm: IAlgorithm, symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, security: Security | null, onError?: (arg0: ManagedCollection<SecurityType>) => void | null): [boolean, Security | null];
+      static getOrAddUnrequestedSecurity(algorithm: IAlgorithm, symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, security: Security | null, onError?: ((arg0: ManagedCollection<SecurityType>) => void) | null): [boolean, Security | null];
       /**
        * Gets the `OrderDirection` for the specified `quantity`
        */
@@ -99701,7 +99698,7 @@ declare global {
        * @param stalePriceTimeSpan The minimum time span elapsed to consider a fill price as stale
        * @param securitiesForOrders Collection of securities for each order
        */
-      constructor(security: Security, order: Order, configProvider: ISubscriptionDataConfigProvider, stalePriceTimeSpan: TimeSpan, securitiesForOrders: ManagedDictionary<Order, Security> | Map<Order, Security>, onOrderUpdated?: (arg0: Order) => void | null);
+      constructor(security: Security, order: Order, configProvider: ISubscriptionDataConfigProvider, stalePriceTimeSpan: TimeSpan, securitiesForOrders: ManagedDictionary<Order, Security> | Map<Order, Security>, onOrderUpdated?: ((arg0: Order) => void) | null);
     }
     /**
      * Represents the fill model used to simulate order fills for futures
@@ -105129,21 +105126,21 @@ declare global {
        * @param eventUtcTime The date time the event should fire
        * @param callback Delegate to be called when the event time passes
        */
-      constructor(name: string, eventUtcTime: Date, callback?: (arg0: string, arg1: Date) => void | null);
+      constructor(name: string, eventUtcTime: Date, callback?: ((arg0: string, arg1: Date) => void) | null);
       /**
        * Initializes a new instance of the `ScheduledEvent` class
        * @param name An identifier for this event
        * @param orderedEventUtcTimes An enumerable that emits event times
        * @param callback Delegate to be called each time an event passes
        */
-      constructor(name: string, orderedEventUtcTimes: Iterable<Date>, callback?: (arg0: string, arg1: Date) => void | null);
+      constructor(name: string, orderedEventUtcTimes: Iterable<Date>, callback?: ((arg0: string, arg1: Date) => void) | null);
       /**
        * Initializes a new instance of the `ScheduledEvent` class
        * @param name An identifier for this event
        * @param orderedEventUtcTimes An enumerator that emits event times
        * @param callback Delegate to be called each time an event passes
        */
-      constructor(name: string, orderedEventUtcTimes: any, callback?: (arg0: string, arg1: Date) => void | null);
+      constructor(name: string, orderedEventUtcTimes: any, callback?: ((arg0: string, arg1: Date) => void) | null);
     }
     /**
      * Throw this if there is an exception in the callback function of the scheduled event
@@ -110991,14 +110988,14 @@ declare global {
        * @param filter The filter predicate used to find the required order tickets. If null is specified then all tickets are returned
        * @returns An enumerable of opened `OrderTicket` matching the specified `filter`
        */
-      getOpenOrderTickets(filter?: (arg0: OrderTicket) => boolean | null): Iterable<OrderTicket>;
+      getOpenOrderTickets(filter?: ((arg0: OrderTicket) => boolean) | null): Iterable<OrderTicket>;
       /**
        * Gets open orders matching the specified filter. Specifying null will return an enumerable
        * of all open orders.
        * @param filter Delegate used to filter the orders
        * @returns All filtered open orders this order provider currently holds
        */
-      getOpenOrders(filter?: (arg0: Order) => boolean | null): Iterable<Order>;
+      getOpenOrders(filter?: ((arg0: Order) => boolean) | null): Iterable<Order>;
       /**
        * Get the order by its id
        * @param orderId Order id to fetch
@@ -111016,14 +111013,14 @@ declare global {
        * @param filter The filter predicate used to find the required order tickets. If null is specified then all tickets are returned
        * @returns An enumerable of `OrderTicket` matching the specified `filter`
        */
-      getOrderTickets(filter?: (arg0: OrderTicket) => boolean | null): Iterable<OrderTicket>;
+      getOrderTickets(filter?: ((arg0: OrderTicket) => boolean) | null): Iterable<OrderTicket>;
       /**
        * Gets all orders matching the specified filter. Specifying null will return an enumerable
        * of all orders.
        * @param filter Delegate used to filter the orders
        * @returns All orders this order provider currently holds by the specified filter
        */
-      getOrders(filter?: (arg0: Order) => boolean | null): Iterable<Order>;
+      getOrders(filter?: ((arg0: Order) => boolean) | null): Iterable<Order>;
       /**
        * Gets the Lean orders by their brokerage id
        * @param brokerageId The brokerage id to fetch
@@ -118522,7 +118519,7 @@ declare global {
        * @param filter The filter predicate used to find the required order tickets
        * @returns An enumerable of opened `OrderTicket` matching the specified `filter`
        */
-      getOpenOrderTickets(filter?: (arg0: OrderTicket) => boolean | null): Enumerable<OrderTicket>;
+      getOpenOrderTickets(filter?: ((arg0: OrderTicket) => boolean) | null): Enumerable<OrderTicket>;
       /**
        * Get a list of all open orders for a symbol.
        * @param symbol The symbol for which to return the orders
@@ -118535,13 +118532,13 @@ declare global {
        * @param filter Delegate used to filter the orders
        * @returns All filtered open orders this order provider currently holds
        */
-      getOpenOrders(filter?: (arg0: Order) => boolean | null): ManagedList<Order>;
+      getOpenOrders(filter?: ((arg0: Order) => boolean) | null): ManagedList<Order>;
       /**
        * Gets the remaining quantity to be filled from open orders, i.e. order size minus quantity filled
        * @param filter Filters the order tickets to be included in the aggregate quantity remaining to be filled
        * @returns Total quantity that hasn't been filled yet for all orders that were not filtered
        */
-      getOpenOrdersRemainingQuantity(filter?: (arg0: OrderTicket) => boolean | null): number;
+      getOpenOrdersRemainingQuantity(filter?: ((arg0: OrderTicket) => boolean) | null): number;
       /**
        * Gets the remaining quantity to be filled from open orders for a Symbol, i.e. order size minus quantity filled
        * @param symbol Symbol to get the remaining quantity of currently open orders
@@ -118565,14 +118562,14 @@ declare global {
        * @param filter The filter predicate used to find the required order tickets
        * @returns An enumerable of `OrderTicket` matching the specified `filter`
        */
-      getOrderTickets(filter?: (arg0: OrderTicket) => boolean | null): Enumerable<OrderTicket>;
+      getOrderTickets(filter?: ((arg0: OrderTicket) => boolean) | null): Enumerable<OrderTicket>;
       /**
        * Gets all orders matching the specified filter. Specifying null will return an enumerable
        * of all orders.
        * @param filter Delegate used to filter the orders
        * @returns All orders this order provider currently holds by the specified filter
        */
-      getOrders(filter?: (arg0: Order) => boolean | null): Enumerable<Order>;
+      getOrders(filter?: ((arg0: Order) => boolean) | null): Enumerable<Order>;
       /**
        * Gets the order by its brokerage id
        * @param brokerageId The brokerage id to fetch
@@ -120548,7 +120545,7 @@ declare global {
        * @param store The `IObjectStore` instance to wrap
        * @param warn Receives the warnings about sanitized keys, the engine log by default
        */
-      constructor(store: IObjectStore, warn?: (arg0: string) => void | null);
+      constructor(store: IObjectStore, warn?: ((arg0: string) => void) | null);
     }
     interface ObjectStore extends Iterable<KeyValuePair<string, Uint8Array>> { toArray(): KeyValuePair<string, Uint8Array>[]; }
     /**
@@ -120561,7 +120558,7 @@ declare global {
        * @param store The `IObjectStore` instance to wrap
        * @param warn Receives the warnings about sanitized keys, the engine log by default
        */
-      constructor(store: IObjectStore, warn?: (arg0: string) => void | null);
+      constructor(store: IObjectStore, warn?: ((arg0: string) => void) | null);
     }
     interface PythonObjectStore extends Iterable<KeyValuePair<string, Uint8Array>> { toArray(): KeyValuePair<string, Uint8Array>[]; }
     /**
@@ -137201,7 +137198,7 @@ declare global {
        * @param enumeratorFinished Delegate called when the enumerator move next returns false
        * @param handleData Handler for data if HandlesData=true
        */
-      addEnumerator(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, enumerator: any, shouldMoveNext?: () => boolean | null, enumeratorFinished?: (arg0: BaseDataExchange_EnumeratorHandler) => void | null, handleData?: (arg0: BaseData) => void | null): void;
+      addEnumerator(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, enumerator: any, shouldMoveNext?: (() => boolean) | null, enumeratorFinished?: ((arg0: BaseDataExchange_EnumeratorHandler) => void) | null, handleData?: ((arg0: BaseData) => void) | null): void;
       /**
        * True if the given error is fatal for this exchange (see `SetErrorHandler`)
        */
@@ -137275,7 +137272,7 @@ declare global {
        * @param shouldMoveNext Predicate function used to determine if we should call move next on the symbol's enumerator
        * @param handleData Handler for data if HandlesData=true
        */
-      constructor(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, enumerator: any, shouldMoveNext?: () => boolean | null, handleData?: (arg0: BaseData) => void | null);
+      constructor(symbol: QCSymbol | FuturesContract | OptionContract | FutureUniverse | OptionUniverse | Cfd | Crypto | CryptoFuture | Equity | Forex | Future | FutureOption | Index | IndexOption | Option | Security | string, enumerator: any, shouldMoveNext?: (() => boolean) | null, handleData?: ((arg0: BaseData) => void) | null);
     }
     /**
      * Base downloader implementation with some helper methods
@@ -138181,7 +138178,7 @@ declare global {
        * @param minimumIntervalCheck Allows specifying the minimum interval between each enumerator refresh and data check, default is 30 minutes
        * @param fallBackToBackupUniverseFiles Whether to fall back to the backup universe file ("*.backup"), if any, as a last resort when the expected universe file is not available and the market is open or close to opening. Only meaningful for universe subscriptions backed by local files
        */
-      constructor(timeProvider: ITimeProvider, objectStore: IObjectStore, dateAdjustment?: (arg0: Date) => Date | null, minimumIntervalCheck?: TimeSpan | null, fallBackToBackupUniverseFiles?: boolean | null);
+      constructor(timeProvider: ITimeProvider, objectStore: IObjectStore, dateAdjustment?: ((arg0: Date) => Date) | null, minimumIntervalCheck?: TimeSpan | null, fallBackToBackupUniverseFiles?: boolean | null);
     }
     /**
      * Provides an implementation of `ISubscriptionEnumeratorFactory` that uses the `SubscriptionDataReader`
@@ -138854,7 +138851,7 @@ declare global {
        * @param data The collection of `BaseData` to enumerate over.
        * @param keySelector A function that defines the key to sort by. Defaults to sorting by `EndTime`.
        */
-      constructor(data: Iterable<BaseData>, keySelector?: (arg0: BaseData) => Arg<TKey> | null);
+      constructor(data: Iterable<BaseData>, keySelector?: ((arg0: BaseData) => Arg<TKey>) | null);
     }
     /**
      * Event provider that will emit `Split` events
@@ -144925,13 +144922,13 @@ declare global {
        * @param filter The filter predicate used to find the required order tickets
        * @returns An enumerable of opened `OrderTicket` matching the specified `filter`
        */
-      getOpenOrderTickets(filter?: (arg0: OrderTicket) => boolean | null): Enumerable<OrderTicket>;
+      getOpenOrderTickets(filter?: ((arg0: OrderTicket) => boolean) | null): Enumerable<OrderTicket>;
       /**
        * Gets open orders matching the specified filter
        * @param filter Delegate used to filter the orders
        * @returns All open orders this order provider currently holds
        */
-      getOpenOrders(filter?: (arg0: Order) => boolean | null): ManagedList<Order>;
+      getOpenOrders(filter?: ((arg0: Order) => boolean) | null): ManagedList<Order>;
       /**
        * Get the order by its id
        * @param orderId Order id to fetch
@@ -144949,14 +144946,14 @@ declare global {
        * @param filter The filter predicate used to find the required order tickets
        * @returns An enumerable of `OrderTicket` matching the specified `filter`
        */
-      getOrderTickets(filter?: (arg0: OrderTicket) => boolean | null): Enumerable<OrderTicket>;
+      getOrderTickets(filter?: ((arg0: OrderTicket) => boolean) | null): Enumerable<OrderTicket>;
       /**
        * Gets all orders matching the specified filter. Specifying null will return an enumerable
        * of all orders.
        * @param filter Delegate used to filter the orders
        * @returns All orders this order provider currently holds by the specified filter
        */
-      getOrders(filter?: (arg0: Order) => boolean | null): Enumerable<Order>;
+      getOrders(filter?: ((arg0: Order) => boolean) | null): Enumerable<Order>;
       /**
        * Gets the order by its brokerage id
        * @param brokerageId The brokerage id to fetch
