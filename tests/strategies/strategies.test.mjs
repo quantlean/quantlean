@@ -1445,4 +1445,17 @@ describe('strategies written by a user', () => {
     expect(fired.filter((f) => f.startsWith('midnight')).length).toBe(9); // every calendar day, the holiday and the weekend included
     expect(r.find(/^end /)).toBe('end bars=6 fired=27');
   }, 180_000);
+  test('indicator extensions workbench: every composition helper over a moving average, with constants, indicators, the typed and untyped of, weightedBy and update', async () => {
+    const r = await runStrategy('IndicatorExtensionsWorkbench');
+    ok(r);
+    expect(r.all(/^failed /)).toEqual([]);
+    expect(r.find(/^identities /)).toBe('identities plus=true minus=true minusSelf=0 times=true overConst=true overSelf=1 plusInd=true ofEqualsManual=true'); // the chained rate of change equals one fed by hand from the average's updated event
+    const chains = Object.fromEntries(r.all(/^chain /).map((l) => { const m = /^chain (\w+): (.*)$/.exec(l); return [m[1], m[2]]; }));
+    expect(Object.keys(chains).sort()).toEqual(['ema', 'max', 'min', 'minusConst', 'minusSelf', 'ofRoc', 'ofTyped', 'overConst', 'overSelf', 'plusConst', 'plusInd', 'sma', 'timesConst', 'timesInd', 'weightedBy']);
+    expect(chains.ema).toMatch(/^ready=true samples=771 value=\d+\.\d+ type=ExponentialMovingAverage$/); // the average is ready after 10 bars, so its chains see 771 of 780
+    expect(chains.plusConst).toMatch(/^ready=true samples=780 value=\d+\.\d+ type=CompositeIndicator$/); // a composite with a constant updates with every bar
+    expect(chains.ofTyped).toMatch(/^ready=true samples=771 value=-?\d+\.\d+ type=Momentum$/);
+    expect(chains.weightedBy).toMatch(/^ready=true samples=780 value=\d+\.\d+ type=\w+$/);
+    expect(r.find(/^end /)).toMatch(/^end sma=143\.234907 smaSamples=780 manualUpdates=780 manualRoc=-0\.000362 chains=15 allReady=true allFinite=true$/);
+  }, 180_000);
 });
