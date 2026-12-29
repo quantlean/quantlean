@@ -170,6 +170,64 @@ describe('user strategies in a live paper deployment against the backtest', () =
     expect(live.debug.find((l) => /^end /.test(l))).toBe('end lines=12 failed=0 minutes=211 contracts=20');
   }, 10 * 60 * 1000);
 
+  test('order ticket workbench: every ticket, order, event and update reads the same live, prices aside', async () => {
+    const { backtest, live } = await runBoth('OrderTicketWorkbench', { start: '2013-10-07T00:00:00Z', end: '2013-10-07T00:00:00Z' });
+    completed(backtest, 'backtest'); completed(live, 'live');
+    expect(live.debug.map(mask)).toEqual(backtest.debug.map(mask));
+    expect(live.debug.find((l) => /^end /.test(l))).toBe('end lines=19 failed=0 orders=4');
+  }, 10 * 60 * 1000);
+
+  test('time zones workbench: the London clock, the New York bars, the scheduled events and the Time helpers agree live; only the start line differs', async () => {
+    const { backtest, live } = await runBoth('TimeZonesWorkbench', { start: '2013-10-07T00:00:00Z', end: '2013-10-07T00:00:00Z' });
+    completed(backtest, 'backtest'); completed(live, 'live');
+    const others = (r) => r.debug.filter((l) => !/^time init=/.test(l));
+    expect(others(live)).toEqual(others(backtest));
+    // a live deployment starts when the clock does and has no end date
+    expect(live.debug.find((l) => /^time init=/.test(l))).toBe('time init=zone=Europe/London time=2013-10-07T05:00 utc=2013-10-07T04:00 start=2013-10-07T00:00 end=2050-12-31T00:00');
+  }, 10 * 60 * 1000);
+
+  test('security api workbench: the same shape live; prices, volumes and sizes differ with the raw feed', async () => {
+    const { backtest, live } = await runBoth('SecurityApiWorkbench', { start: '2013-10-07T00:00:00Z', end: '2013-10-07T00:00:00Z' });
+    completed(backtest, 'backtest'); completed(live, 'live');
+    const shape = (l) => mask(l).replace(/volume=\d+/g, 'volume=#').replace(/x\d+/g, 'x#');
+    expect(live.debug.map(shape)).toEqual(backtest.debug.map(shape));
+  }, 10 * 60 * 1000);
+
+  test('data classes, Greek spellings and candlestick sweep workbenches: identical output live', async () => {
+    for (const [name, range] of [['DataClassesWorkbench', { start: '2013-10-07T00:00:00Z', end: '2013-10-07T00:00:00Z' }], ['GreekSpellingsWorkbench', { start: '2015-12-24T00:00:00Z', end: '2015-12-25T00:00:00Z' }], ['CandlestickSweepWorkbench', { start: '2013-10-07T00:00:00Z', end: '2013-10-08T00:00:00Z' }]]) {
+      const { backtest, live } = await runBoth(name, range);
+      completed(backtest, 'backtest'); completed(live, 'live');
+      expect(live.debug, name).toEqual(backtest.debug);
+    }
+  }, 20 * 60 * 1000);
+
+  test('slice api workbench: the same shape live, prices aside', async () => {
+    const { backtest, live } = await runBoth('SliceApiWorkbench', { start: '2013-10-07T00:00:00Z', end: '2013-10-07T00:00:00Z' });
+    completed(backtest, 'backtest'); completed(live, 'live');
+    expect(live.debug.map(mask)).toEqual(backtest.debug.map(mask));
+  }, 10 * 60 * 1000);
+
+  test('properties sweep workbench: every property reads the same live except the ones live changes by definition', async () => {
+    const { backtest, live } = await runBoth('PropertiesSweepWorkbench', { start: '2013-10-07T00:00:00Z', end: '2013-10-08T00:00:00Z' });
+    completed(backtest, 'backtest'); completed(live, 'live');
+    const liveOnly = /^prop (AlgorithmMode|BrokerageMessageHandler|EndDate|LiveMode|Name|SubscriptionManager) |^usage /;
+    const others = (r) => r.debug.filter((l) => !liveOnly.test(l));
+    expect(others(live)).toEqual(others(backtest));
+    const find = (r, re) => r.debug.find((l) => re.test(l));
+    expect(find(live, /^prop AlgorithmMode /)).toBe('prop AlgorithmMode init:number:0'); // Live
+    expect(find(live, /^prop BrokerageMessageHandler /)).toBe('prop BrokerageMessageHandler init:NodeBrokerageMessageHandler');
+    expect(find(live, /^prop EndDate /)).toBe('prop EndDate init:Date:2050-12-31T00:00:00.000Z');
+    expect(find(live, /^prop LiveMode /)).toBe('prop LiveMode init:boolean:true');
+    expect(find(live, /^prop Name /)).toMatch(/^prop Name init:string:0-0-PropertiesSweepWorkb/);
+    // the end snapshot of a live deployment is taken while the feed still runs: the benchmark subscription is still there
+    expect(find(live, /^prop SubscriptionManager /)).toBe('prop SubscriptionManager init:SubscriptionManager(count=2) bar:SubscriptionManager(count=3) end:SubscriptionManager(count=3)');
+    // the usage line names what live is: a stopped live deployment (the snapshot is taken after the stop), the live flag, a raw benchmark price, the benchmark subscription still there
+    const usage = (l) => l.replace(/utcNowStatic=\w+/, 'utcNowStatic=?').replace(/status=\w+/, 'status=?').replace(/mode=\w+/, 'mode=?').replace(/flags=false\/\w+/, 'flags=false/?').replace(/benchmark=[\d.]+/, 'benchmark=#').replace(/subscriptions=\d+/, 'subscriptions=?');
+    expect(usage(find(live, /^usage /))).toBe(usage(find(backtest, /^usage /)));
+    expect(find(live, /^usage /)).toMatch(/utcNowStatic=false .* status=Stopped mode=Live target=LocalPlatform flags=false\/true\/USD .* subscriptions=3$/);
+    expect(find(backtest, /^usage /)).toMatch(/utcNowStatic=true .* status=Running mode=Backtesting target=LocalPlatform flags=false\/false\/USD .* subscriptions=2$/);
+  }, 15 * 60 * 1000);
+
   test('consolidator and selector sweeps: every consolidator emits the same counts and every indicator helper reads the same in the live replay (raw prices)', async () => {
     // brick-sized consolidators (renko, range, volume renko) depend on the price scale: the live feed is raw, so the backtest is asked for raw prices too
     const consolidators = await runBoth('ConsolidatorSweepWorkbench', { start: '2013-10-07T00:00:00Z', end: '2013-10-08T00:00:00Z', parameters: { normalization: 'raw' } });
