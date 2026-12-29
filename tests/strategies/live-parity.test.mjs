@@ -40,7 +40,8 @@ export async function runBoth(name, { start, end, parameters = {} }) {
         if (type === 'RuntimeError') runtimeError = p?.Message ?? 'runtime error';
       },
     });
-    return { result, debug, runtimeError, find: (re) => debug.find((l) => re.test(l)), all: (re) => debug.filter((l) => re.test(l)) };
+    const field = (line, key) => (new RegExp(`(?:^|\\s)${key}=(\\S+)`).exec(line ?? '') ?? [])[1];
+    return { result, debug, runtimeError, find: (re) => debug.find((l) => re.test(l)), all: (re) => debug.filter((l) => re.test(l)), field };
   };
   // the replay provider reads its window from the environment of the engine worker (copied at creation)
   const previous = { start: process.env.QC_REPLAY_START, end: process.env.QC_REPLAY_END };
@@ -79,6 +80,64 @@ describe('user strategies in a live paper deployment against the backtest', () =
     expect(backtest.find(/^end /)).toBe('end steps=10 orders=13 filled=3 canceled=10 contingent=12 holdings=0');
     expect(live.debug).toEqual(backtest.debug);
   }, 10 * 60 * 1000);
+
+  // the asset classes beyond equities: the replay provider serves them through the data folder path and entry the engine
+  // describes with every subscription (round 68), so the live loop is exercised with option chains, futures, forex, crypto
+  test('asset classes: equity options, index options, futures, future options, forex and crypto, crypto futures live against the backtest', async () => {
+    // equity options: the chain, Greeks, a straddle, an exercise at expiry; the same lines up to the decimals
+    let { backtest, live } = await runBoth('OptionsWorkbench', { start: '2015-12-23T00:00:00Z', end: '2015-12-24T00:00:00Z' });
+    completed(backtest, 'options backtest'); completed(live, 'options live');
+    expect(live.debug.map(mask)).toEqual(backtest.debug.map(mask));
+    expect(live.find(/^end /)).toMatch(/^end chains=600 contracts=19800 call=1 put=2 shares=0 extraPrice=2\.75 securities=74 orders=3 equity=/);
+    // index options (SPX trades on Chicago hours, its data in Chicago time, the option data in New York time): identical
+    ({ backtest, live } = await runBoth('IndexOptionsWorkbench', { start: '2021-01-04T00:00:00Z', end: '2021-01-05T00:00:00Z' }));
+    completed(backtest, 'index options backtest'); completed(live, 'index options live');
+    expect(live.debug).toEqual(backtest.debug);
+    // futures: the chain, the mapped contract, fills on the front and the mapped contract; the live window starts at Monday
+    // midnight New York and so misses the Sunday evening session the backtest reads, hence fewer chains and other first bars
+    ({ backtest, live } = await runBoth('FuturesWorkbench', { start: '2013-10-07T00:00:00Z', end: '2013-10-11T00:00:00Z' }));
+    completed(backtest, 'futures backtest'); completed(live, 'futures live');
+    for (const r of [backtest, live]) {
+      expect(r.find(/^front /)).toMatch(/^front ES20Z13 expiry=2013-12-20 last=\S+ bid\/ask=\S+ oi=\d+ volume=\d+ contracts=ES20Z13,ES21H14 multiplier=50 leverage=1$/);
+      expect(r.find(/^fill ES20Z13 2 /)).toMatch(/^fill ES20Z13 2 @ \S+ fee=4\.3$/);
+      expect(r.find(/^fill ES20Z13 -1 /)).toMatch(/^fill ES20Z13 -1 @ \S+ fee=2\.15$/);
+      expect(r.find(/^end /)).toMatch(/^end chains=\d+ continuousBars=\d+ mapped=ES20Z13 changes=0 qty=1 avg=\S+ marginUsed=3800\.00 unrealized=\S+ orders=2 equity=/);
+    }
+    expect(Number(live.field(live.find(/^end /), 'chains'))).toBeGreaterThan(1000);
+    // options on futures: the Sunday rows of the file are pre-market for COMEX; LEAN live filters them but fills the last one
+    // forward at Monday's open (LiveFillForwardEnumerator), so the live algorithm sees a quote at 09:40 and buys, while the
+    // backtest never reads the Sunday file and sees its first quote at 15:01 with a price of zero for the underlying
+    ({ backtest, live } = await runBoth('FutureOptionsWorkbench', { start: '2020-01-05T00:00:00Z', end: '2020-01-06T00:00:00Z' }));
+    completed(backtest, 'future options backtest'); completed(live, 'future options live');
+    expect(live.debug.slice(0, 2)).toEqual(backtest.debug.slice(0, 2)); // the future, its chain from the data folder, the contract
+    expect(backtest.find(/^end /)).toBe('end quotes=120 holding=0 avg=0 value=0 securities=2 orders=0');
+    expect(live.find(/^first quote /)).toMatch(/^first quote 2020-01-06T09:40:00\.000Z bid=22\.8 ask=24\.1 price=23\.45 underlyingPrice=1577\.8$/);
+    expect(live.find(/^fill /)).toBe('fill OG    200225C01600000 1 @ 20.4 fee=2.47');
+    expect(live.find(/^end /)).toMatch(/^end quotes=\d+ holding=1 avg=20\.4 value=2345 securities=2 orders=1$/);
+    // forex and crypto (data in UTC, exchanges around the clock): the same fills and refusals; the backtest has the bar that
+    // ends at the window's first midnight, the live window starts there
+    ({ backtest, live } = await runBoth('CryptoForexWorkbench', { start: '2018-04-04T00:00:00Z', end: '2018-04-04T00:00:00Z' }));
+    completed(backtest, 'crypto forex backtest'); completed(live, 'crypto forex live');
+    expect(live.debug.slice(0, -1)).toEqual(backtest.debug.slice(0, -1));
+    expect(backtest.find(/^end /)).toMatch(/^end quoteBars=1441 tradeBars=1441 events=/);
+    expect(live.find(/^end /)).toMatch(/^end quoteBars=1440 tradeBars=1440 events=/);
+    const sansBars = (l) => l.replace(/^end quoteBars=\d+ tradeBars=\d+ /, '').replace(/ total=\S+/, ''); // the total is marked at the last bar
+    expect(sansBars(live.find(/^end /))).toBe(sansBars(backtest.find(/^end /)));
+    // crypto futures (a ZIP64 data file): the same prices, holdings and fills; the margin interest events at 00:00 UTC fall
+    // before the live window, which starts at midnight New York
+    ({ backtest, live } = await runBoth('CryptoFuturesWorkbench', { start: '2022-12-13T00:00:00Z', end: '2022-12-13T00:00:00Z' }));
+    completed(backtest, 'crypto futures backtest'); completed(live, 'crypto futures live');
+    expect(live.debug.slice(0, -1)).toEqual(backtest.debug.slice(0, -1));
+    expect(backtest.find(/^end /)).toMatch(/^end interest=ADAUSDT=1,BTCUSD=3 fills=/);
+    expect(live.find(/^end /)).toMatch(/^end interest=BTCUSD=2 fills=/);
+    const parts = (l) => /^end interest=\S+ fills=(.*) cashbook=(\S+) (.*)$/.exec(l).slice(1);
+    const [fillsB, cashB, restB] = parts(backtest.find(/^end /)), [fillsL, cashL, restL] = parts(live.find(/^end /));
+    expect(fillsL).toBe(fillsB);
+    expect(restL).toBe(restB);
+    // the funding payments the missed interest events would have made differ by a few cents of USDT
+    expect(cashB).toMatch(/^USD:1000000\.0000,BTC:0\.5093,USDT:1999\d\.\d{4},ADA:0\.0000,BUSD:0\.0000$/);
+    expect(cashL).toMatch(/^USD:1000000\.0000,BTC:0\.5093,USDT:1999\d\.\d{4},ADA:0\.0000,BUSD:0\.0000$/);
+  }, 40 * 60 * 1000);
 
   test('events workbench: identical output', async () => {
     const { backtest, live } = await runBoth('EventsWorkbench', { start: '2013-10-07T00:00:00Z', end: '2013-10-07T00:00:00Z' });

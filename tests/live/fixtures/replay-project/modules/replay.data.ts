@@ -1,11 +1,13 @@
-// Replay data provider: pushes LEAN minute trade/quote bars of the subscribed equities from the data folder, driving the
-// engine on a manual clock (one step per minute bar, hourly pulses outside market hours and across days without data, the
-// day's subscriptions read once the clock has reached its midnight). Used by tests/live and as the template for custom
-// live data providers (see docs/09-live.md).
+// Replay data provider: pushes LEAN minute trade/quote bars (and open interest) of the subscribed securities from the data
+// folder, driving the engine on a manual clock (one step per minute bar, hourly pulses outside market hours and across days
+// without data, the day's subscriptions read once the clock has reached its midnight). Equities follow the session filter
+// of a real feed; every other asset class (options, futures, forex, crypto, cfd, index) is read through the zip path and
+// entry name the engine describes with the subscription (dataPath/dataEntry). Used by tests/live and as the template for
+// custom live data providers (see docs/09-live.md).
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { LeanDataProvider, readLeanCsv, zonedTimeToUtc } from 'quantlean/live';
-import type { LiveEngine, LiveSubscription, TradeBarInput, QuoteBarInput, HistoryRequestSnapshot, HistoryAnswer } from 'quantlean/types/live';
+import { LeanDataProvider, readLeanCsv, readZipEntries, zonedTimeToUtc } from 'quantlean/live';
+import type { LiveEngine, LiveSubscription, TradeBarInput, QuoteBarInput, TickInput, HistoryRequestSnapshot, HistoryAnswer } from 'quantlean/types/live';
 
 const DAY = 86_400_000;
 const MINUTE = 60_000;
@@ -21,6 +23,8 @@ export default class ReplayDataProvider extends LeanDataProvider {
 
   initialize(engine: LiveEngine): void {
     super.initialize(engine);
+    // QC_REPLAY_TRACE=1 logs every subscription as the engine describes it (the data folder path and entry it maps to)
+    if (process.env.QC_REPLAY_TRACE === '1') this.onSubscribe = (config: LiveSubscription) => this.engine.log(`replay: subscribe ${JSON.stringify(config)}`);
     if (process.env.QC_REPLAY_START) this.start_ = Date.parse(process.env.QC_REPLAY_START);
     if (process.env.QC_REPLAY_END) this.end_ = Date.parse(process.env.QC_REPLAY_END);
     // the algorithm clock starts at midnight New York of the first day
@@ -47,16 +51,24 @@ export default class ReplayDataProvider extends LeanDataProvider {
       }
       this.days++;
       let ends = [...slots.keys()].sort((a, b) => a - b);
-      pulseTo(ends[0] - 1);
       let subscribed = this.subscriptions.size;
+      pulseTo(ends[0] - 1);
+      if (this.subscriptions.size !== subscribed) {
+        // a selection before the session (an option chain picked at the first step of the day) subscribes streams the day
+        // must carry from its first bar
+        subscribed = this.subscriptions.size;
+        slots = this.loadDay(day);
+        ends = [...slots.keys()].sort((a, b) => a - b);
+      }
       let lastEnd = ends[0];
       for (let i = 0; i < ends.length; i++) {
         const end = ends[i];
         lastEnd = end;
         this.engine.setTime(end);
         for (const [id, data] of slots.get(end)!) {
-          if (data.trade.length) this.pushTradeBars(id, data.trade, { exchangeTime: true });
-          if (data.quote.length) this.pushQuoteBars(id, data.quote, { exchangeTime: true });
+          if (data.trade.length) this.pushTradeBars(id, data.trade, { exchangeTime: !data.utc });
+          if (data.quote.length) this.pushQuoteBars(id, data.quote, { exchangeTime: !data.utc });
+          if (data.ticks?.length) this.pushTicks(id, data.ticks, { exchangeTime: !data.utc });
           this.bars++;
         }
         this.engine.step();
@@ -101,14 +113,21 @@ export default class ReplayDataProvider extends LeanDataProvider {
     return { bars, exchangeTime: true };
   }
 
-  /** end time (UTC ms) → symbol id → bars (local wall clock encoded as UTC, exchangeTime: true) */
-  private loadDay(day: number): Map<number, Map<string, { trade: TradeBarInput[]; quote: QuoteBarInput[] }>> {
-    const slots = new Map<number, Map<string, { trade: TradeBarInput[]; quote: QuoteBarInput[] }>>();
+  /** end time (UTC ms) → symbol id → bars (local wall clock encoded as UTC, exchangeTime: true; or UTC instants when utc) */
+  private loadDay(day: number): Map<number, Map<string, Slot>> {
+    const slots = new Map<number, Map<string, Slot>>();
     const d = new Date(day);
     const stamp = `${d.getUTCFullYear()}${String(d.getUTCMonth() + 1).padStart(2, '0')}${String(d.getUTCDate()).padStart(2, '0')}`;
     for (const [id, configs] of this.subscriptions) {
       const config: LiveSubscription = configs[0];
-      if (config.securityType !== 'Equity') continue;
+      const slot = (end: number) => {
+        let m = slots.get(end);
+        if (!m) slots.set(end, (m = new Map()));
+        let e = m.get(id);
+        if (!e) m.set(id, (e = { trade: [], quote: [], ticks: [], utc: false }));
+        return e;
+      };
+      if (config.securityType !== 'Equity') { this.loadOther(day, stamp, configs, slot); continue; }
       const folder = path.join(this.engine.dataFolder, 'equity', config.market.toLowerCase(), 'minute', config.value.toLowerCase());
       const wantTrade = configs.some((c) => c.tickType === 'Trade');
       const wantQuote = configs.some((c) => c.tickType === 'Quote');
@@ -116,13 +135,6 @@ export default class ReplayDataProvider extends LeanDataProvider {
       // otherwise update the security price with them, which a backtest never sees)
       const extended = configs.some((c) => c.extendedMarketHours);
       const inSession = (msSinceMidnight: number) => extended || (msSinceMidnight >= 9.5 * 3_600_000 && msSinceMidnight < 16 * 3_600_000);
-      const slot = (end: number) => {
-        let m = slots.get(end);
-        if (!m) slots.set(end, (m = new Map()));
-        let e = m.get(id);
-        if (!e) m.set(id, (e = { trade: [], quote: [] }));
-        return e;
-      };
       if (wantTrade) {
         for (const line of readLeanCsv(path.join(folder, `${stamp}_trade.zip`))) {
           const [ms, o, h, l, c, v] = line.split(',').map(Number);
@@ -144,7 +156,38 @@ export default class ReplayDataProvider extends LeanDataProvider {
     }
     return slots;
   }
+
+  /**
+   * Any other asset class, one stream per subscribed config: the zip and entry the engine named for the stream, the day's
+   * stamp in place of "{date}", prices divided by the stream's scale. Times in the file are the data time zone (UTC for
+   * forex and crypto, the exchange zone for the rest), so they are pushed as UTC instants; every row of the file is pushed.
+   */
+  private loadOther(day: number, stamp: string, configs: LiveSubscription[], slot: (end: number) => Slot): void {
+    for (const config of configs) {
+      if (config.resolution !== 'Minute' || !config.dataPath) continue;
+      const file = path.join(this.engine.dataFolder, config.dataPath.replace('{date}', stamp));
+      if (!fs.existsSync(file)) continue;
+      const entry = readZipEntries(file)[config.dataEntry.replace('{date}', stamp)];
+      if (!entry) continue;
+      const scale = config.priceScale || 1;
+      // every row of the file is pushed: these markets have sessions of their own (a future trades around the clock, an
+      // index option from 08:30 Chicago) and LEAN live takes whatever the feed sends, in or out of the regular session
+      for (const line of new TextDecoder().decode(entry).split(/\r?\n/)) {
+        if (!line.length) continue;
+        const f = line.split(',').map(Number);
+        const start = zonedTimeToUtc(day + f[0], config.dataTimeZone);
+        const s = slot(start + MINUTE);
+        s.utc = true;
+        if (config.tickType === 'Trade') s.trade.push({ time: start, open: f[1] / scale, high: f[2] / scale, low: f[3] / scale, close: f[4] / scale, volume: f[5] });
+        else if (config.tickType === 'Quote') {
+          s.quote.push({ time: start, bid: f[4] ? { open: f[1] / scale, high: f[2] / scale, low: f[3] / scale, close: f[4] / scale } : undefined, lastBidSize: f[5], ask: f[9] ? { open: f[6] / scale, high: f[7] / scale, low: f[8] / scale, close: f[9] / scale } : undefined, lastAskSize: f[10] });
+        } else if (config.tickType === 'OpenInterest') s.ticks.push({ time: start, type: 'openInterest', price: f[1] });
+      }
+    }
+  }
 }
+
+type Slot = { trade: TradeBarInput[]; quote: QuoteBarInput[]; ticks: TickInput[]; utc: boolean };
 
 /** [year, month index, day] of a UTC instant in a time zone */
 function dayParts(utcMs: number, timeZone: string): [number, number, number] {
