@@ -80,7 +80,8 @@ declare global {
       remove(key: K): boolean;
       clear(): void;
     }
-    interface KeyValuePair<K, V> {
+    /** a dictionary entry; it also destructures like a Map entry: for (const [key, value] of dictionary) */
+    interface KeyValuePair<K, V> extends Iterable<K | V> {
       readonly key: K;
       readonly value: V;
     }
@@ -91081,6 +91082,10 @@ declare global {
        */
       static api: string;
       /**
+       * The directory used for storing downloaded remote files
+       */
+      static readonly Cache: string;
+      /**
        * Data path to cache folder location
        */
       static readonly CacheDataFolder: string;
@@ -91121,10 +91126,6 @@ declare global {
        * The version of lean
        */
       static readonly Version: string;
-      /**
-       * The directory used for storing downloaded remote files
-       */
-      static readonly Cache: string;
       /**
        * Helper method that will build a data folder path checking if it exists on the cache folder else will return data folder
        */

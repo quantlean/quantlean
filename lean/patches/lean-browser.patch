@@ -633,6 +633,31 @@ index e4c8e45..688fc78 100644
              using (var md5 = MD5.Create())
              {
                  return md5.ComputeHash(stream);
+diff --git a/Common/Globals.cs b/Common/Globals.cs
+index 7eff144..e85a435 100644
+--- a/Common/Globals.cs
++++ b/Common/Globals.cs
+@@ -95,6 +95,9 @@ namespace QuantConnect
+             {
+                 CacheDataFolder = cacheLocation;
+             }
++            // quantlean: downloaded remote files (RemoteFile custom data sources) go next to the cached data folder when one is
++            // configured, instead of ./cache/data of whatever the working directory is
++            Cache = string.IsNullOrEmpty(cacheLocation) ? DefaultCache : Path.Combine(cacheLocation, "remote-files");
+ 
+             LiveMode = Config.GetBool("live-mode");
+ 
+@@ -110,7 +113,9 @@ namespace QuantConnect
+         /// <summary>
+         /// The directory used for storing downloaded remote files
+         /// </summary>
+-        public const string Cache = "./cache/data";
++        public static string Cache { get; private set; } = DefaultCache;
++
++        private const string DefaultCache = "./cache/data";
+ 
+         /// <summary>
+         /// The version of lean
 diff --git a/Common/Isolator.cs b/Common/Isolator.cs
 index 511a945..05a7681 100644
 --- a/Common/Isolator.cs
@@ -1459,7 +1484,7 @@ index 5f9c5b0..e809ac6 100644
              ScheduleEnumerator(symbol, enumerator, enqueueable, data => data, endOnNullDataPoint: true);
              return enqueueable;
 diff --git a/Engine/DataFeeds/Transport/RestSubscriptionStreamReader.cs b/Engine/DataFeeds/Transport/RestSubscriptionStreamReader.cs
-index 23668cf..34b28c9 100644
+index 23668cf..99fe933 100644
 --- a/Engine/DataFeeds/Transport/RestSubscriptionStreamReader.cs
 +++ b/Engine/DataFeeds/Transport/RestSubscriptionStreamReader.cs
 @@ -28,7 +28,7 @@ namespace QuantConnect.Lean.Engine.DataFeeds.Transport
@@ -1471,6 +1496,26 @@ index 23668cf..34b28c9 100644
  
          private readonly string _baseUrl;
          private readonly Dictionary<string, string> _headers;
+@@ -96,6 +96,9 @@ namespace QuantConnect.Lean.Engine.DataFeeds.Transport
+                 Log.Error(err);
+             }
+ 
++            // quantlean: a request that fails (an HTTP error, no connection) counts as delivered, so that a backtest moves on to the
++            // next source instead of asking the same URL forever (EndOfStream stays false while nothing was delivered)
++            _delivered = true;
+             return string.Empty;
+         }
+ 
+@@ -104,7 +107,8 @@ namespace QuantConnect.Lean.Engine.DataFeeds.Transport
+         /// </summary>
+         public void Dispose()
+         {
+-            _client.Dispose();
++            // quantlean: the client is shared by every REST source of the process; disposing it with the first source made every
++            // later request throw ObjectDisposedException, which the catch above turned into an empty line and an endless loop
+         }
+     }
+ }
 diff --git a/Engine/Engine.cs b/Engine/Engine.cs
 index c237069..4083576 100644
 --- a/Engine/Engine.cs

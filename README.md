@@ -59,6 +59,8 @@ export class MyProject extends QCAlgorithm {
 
 Every LEAN type is a global: nothing to import. `import { QCAlgorithm } from 'quantlean'` works when you want explicit imports.
 
+Two conventions worth knowing. A `Date` crossing into the engine is read by its UTC fields, which are the algorithm's wall clock: write `new Date(Date.UTC(2013, 9, 7))` or use the `(year, month, day)` overloads, because `new Date(2013, 9, 7)` is local midnight and lands on the previous day east of Greenwich. Members answer to their Python spelling too (`this.set_holdings`, `Resolution.MINUTE`, `data.bars[symbol]`), so a port from QuantConnect's Python can keep its lines; the typings stay camelCase.
+
 ## Commands
 
 The CLI follows lean-cli. `quantlean --help` lists the commands, `quantlean COMMAND --help` the options of each.
@@ -252,7 +254,7 @@ LEAN's random data generator (a Brownian motion model) for Equity, Forex, CFD, F
 
 #### `quantlean data download`
 
-Downloads historical data through a JavaScript data provider module, the same `getHistory(request)` contract a `LeanBrokerage` implements. Existing files are merged with the new rows unless `--overwrite` is given.
+Downloads historical data through a JavaScript data provider module, the same `getHistory(request)` contract a `LeanBrokerage` implements. Existing files are merged with the new rows unless `--overwrite` is given. The chunks a provider has answered are recorded in `data/.quantlean-download.json`, so a second run over the same range asks it nothing; a failing request is retried with an exponential delay, and past the retries the run goes on with the next chunk and ends with the failures listed.
 
 ```bash
 quantlean data download --data-provider-historical replay --ticker SPY,AAPL --resolution Minute --security-type Equity --start 20130101 --end 20131231
@@ -269,7 +271,9 @@ quantlean data download --data-provider-historical replay --ticker SPY,AAPL --re
 | `--ticker TEXT` | A comma-separated list of tickers. |
 | `--start yyyyMMdd` | The first day to download. |
 | `--end yyyyMMdd` | The last day. Defaults to today. |
-| `--overwrite` | Replace existing local data instead of merging. |
+| `--overwrite` | Replace existing local data instead of merging, and ask the provider again for chunks already downloaded. |
+| `--retries INTEGER` | How many times a failing request is retried. Defaults to 3. |
+| `--retry-delay MS` | The first delay between retries, doubled every retry. Defaults to 1000. |
 | `-y, --yes` | Confirm prompts automatically. |
 
 #### `quantlean data import`

@@ -314,11 +314,24 @@ namespace QuantConnect.Node.Bridge
             if (target is string) return new[] { target };
             if (target is not IEnumerable enumerable) throw new InvalidOperationException($"{target.GetType().Name} is not enumerable");
             var items = enumerable.Cast<object>().ToList();
-            if (items.Count > 0 && items.All(i => i is string)) return items.Cast<string>().ToArray();
-            if (items.Count > 0 && items.All(i => i != null && IsNumeric(i)))
+            return items.Count == 0 ? Marshal.EncodeRefArray(items) : EncodeItems(items);
+        }
+
+        /// <summary>
+        /// The items of a collection for JS: all strings or all numbers as typed arrays, a compact handle array when every item is an
+        /// object, and element by element when a value type the bridge turns into a JS value is among them (a DateTime becomes a Date,
+        /// a bool a boolean, an enum member a number), so that iterating HashSet&lt;DateTime&gt; or List&lt;bool&gt; reads like a property of that type
+        /// </summary>
+        private static object EncodeItems(List<object> items)
+        {
+            if (items.All(i => i is string)) return items.Cast<string>().ToArray();
+            if (items.All(i => i != null && IsNumeric(i)))
             {
                 return items.Select(i => Convert.ToDouble(i, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
             }
+            // a chunk mixing objects with values the bridge turns into JS values (a List<object> of numbers and strings, a DateTime among
+            // nulls) goes element by element too; only a chunk of objects takes the compact handle array
+            if (items.Any(i => i is DateTime || i is bool || i is Enum || i is char || i is string || (i != null && IsNumeric(i)))) return items.Select(Marshal.Encode).ToArray();
             return Marshal.EncodeRefArray(items);
         }
 
@@ -349,12 +362,7 @@ namespace QuantConnect.Node.Bridge
                 (enumerator as IDisposable)?.Dispose();
                 return null;
             }
-            if (items.All(i => i is string)) return items.Cast<string>().ToArray();
-            if (items.All(i => i != null && IsNumeric(i)))
-            {
-                return items.Select(i => Convert.ToDouble(i, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
-            }
-            return Marshal.EncodeRefArray(items);
+            return EncodeItems(items);
         }
 
         /// <summary>Disposes an enumerator abandoned before its end (break out of for..of) and releases its handle</summary>

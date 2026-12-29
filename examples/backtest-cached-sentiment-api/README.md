@@ -20,7 +20,8 @@ How the pieces fit (see the comments in `modules/sentiment.ts`):
   refuses a wrong key, and answers 404 for dates after its "today", which `POST /admin/today` moves.
 
 What LEAN itself caches: a `RemoteFile` source (one URL for the whole series) is downloaded once per URL into
-`storage/cache` and reused by later backtests; a `Rest` source and `download()` are not cached, every call is a request.
+`storage/cache/remote-files` of the workspace (the file is named by the MD5 of the URL) and reused by later backtests, so a URL
+without the date in it is never refreshed until that file is deleted; a `Rest` source and `download()` are not cached, every call is a request.
 The pattern here is for an API billed per request where the rows must be assembled date by date.
 
 ## Run
@@ -97,6 +98,21 @@ npx quantlean live stop .
 for i in $(seq 1 60); do [ -f live/demo/pid ] || break; sleep 1; done
 cat storage/sentiment/SPY/2013-10-09.csv
 kill "$(cat api.pid)"
+```
+
+## A generic cache for any GET
+
+`modules/http-cache.ts` is the same idea without the custom data type: `CachedHttp` keeps every answer of `download()` in the object
+store under its URL with the algorithm's UTC time, and serves it again until it is older than the time-to-live (`ttl: null` keeps it for
+good, `TimeSpan.Zero` caches nothing). The clock is the algorithm's, so a backtest asks each URL once and a later backtest over the same
+dates asks nothing, while in live trading the time-to-live is a real age. An empty answer (an HTTP error, logged by the engine) is not
+stored, so a row the API does not have yet is asked again next time.
+
+```ts
+import { CachedHttp } from './modules/http-cache';
+const api = new CachedHttp(this, { ttl: TimeSpan.fromHours(6), headers: { 'X-Api-Key': this.getParameter('api-key', '') } });
+const quote = api.getJson<{ price: number }>(`${base}/quote/SPY/${this.time.toISOString().slice(0, 10)}`);
+this.debug(`requests=${api.requests} hits=${api.hits}`);
 ```
 
 ## Against a real API

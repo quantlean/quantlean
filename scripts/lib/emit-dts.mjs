@@ -98,7 +98,8 @@ const PRELUDE = `
       remove(key: K): boolean;
       clear(): void;
     }
-    interface KeyValuePair<K, V> {
+    /** a dictionary entry; it also destructures like a Map entry: for (const [key, value] of dictionary) */
+    interface KeyValuePair<K, V> extends Iterable<K | V> {
       readonly key: K;
       readonly value: V;
     }

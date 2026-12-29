@@ -124,6 +124,25 @@ namespace QuantConnect.Node.Bridge
         };
 
         /// <summary>camelCase → PascalCase</summary>
+        /// <summary>
+        /// `total_portfolio_value` → TotalPortfolioValue and `GOOD_TIL_CANCELED` → GoodTilCanceled (a Python member or a Python
+        /// enum-like constant); null when the name is not spelled like one
+        /// </summary>
+        public static string SnakeToPascal(string name)
+        {
+            if (string.IsNullOrEmpty(name) || name.IndexOf('_') <= 0 || name[^1] == '_') return null;
+            var upper = char.IsUpper(name[0]);
+            var parts = name.Split('_');
+            var builder = new System.Text.StringBuilder(name.Length);
+            foreach (var part in parts)
+            {
+                if (part.Length == 0) return null;
+                foreach (var c in part) if (!(upper ? char.IsUpper(c) : char.IsLower(c)) && !char.IsDigit(c)) return null;
+                builder.Append(char.ToUpperInvariant(part[0])).Append(upper ? part.Substring(1).ToLowerInvariant() : part.Substring(1));
+            }
+            return builder.ToString();
+        }
+
         public static string ToPascal(string name)
         {
             if (string.IsNullOrEmpty(name) || char.IsUpper(name[0])) return name;
@@ -165,6 +184,9 @@ namespace QuantConnect.Node.Bridge
             var candidates = new List<string> { ToPascal(jsName) };
             if (jsName != candidates[0]) candidates.Add(jsName);
             if (Aliases.TryGetValue(jsName, out var aliases)) candidates.AddRange(aliases);
+            // the Python spelling of a member (total_portfolio_value, set_start_date), as LEAN's Python wrapper accepts it
+            var snakePascal = SnakeToPascal(jsName);
+            if (snakePascal != null) candidates.Add(snakePascal);
 
             var group = new MemberGroup { Name = jsName };
             foreach (var name in candidates)
@@ -180,8 +202,8 @@ namespace QuantConnect.Node.Bridge
             }
             if (group.IsEmpty)
             {
-                // acronyms: `ema` → EMA, `rsi` → RSI, `ohlc` → OHLC (the generated typings use camelCase for every member)
-                var members = GetMembers(type, ToPascal(jsName), flags | BindingFlags.IgnoreCase);
+                // acronyms: `ema` → EMA, `rsi` → RSI, `ohlc` → OHLC (the generated typings use camelCase for every member); `add_cfd` → AddCfd
+                var members = GetMembers(type, snakePascal ?? ToPascal(jsName), flags | BindingFlags.IgnoreCase);
                 var exact = members.Select(m => m.Name).Distinct(StringComparer.Ordinal).ToArray();
                 if (exact.Length == 1)
                 {

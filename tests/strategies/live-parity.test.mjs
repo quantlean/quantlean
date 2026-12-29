@@ -226,8 +226,14 @@ describe('user strategies in a live paper deployment against the backtest', () =
     expect(fills(live)).toBe('fills=1:PartiallyFilled:100:0 1:Filled:100:16.77 3:Filled:40:3.66 4:Filled:-40:3.59 5:PartiallyFilled:-100:0 5:Filled:-100:16.56');
     const byRealOrder = (r) => r.find(/^end fills=/).match(/\b[1-9]\d*:\w+=\d+/g).join(',');
     expect(byRealOrder(live)).toBe(byRealOrder(backtest));
-    expect(live.find(/^end fills=/)).toMatch(/ feeCalls=10 /);
-    expect(backtest.find(/^end fills=/)).toMatch(/[ ,]0:None=\d{4},/);
+    // the live handler updates portfolio values (and so asks the fee model for the cost of closing) only while the user's exchange is
+    // open by the wall clock (LiveTradingResultHandler.UpdatePortfolioValues → UserExchangeIsOpen(DateTime.UtcNow)): during New York
+    // hours a live replay estimates on every step too, outside them never, so only the calls for real orders are pinned
+    const estimates = (r) => Number((/[ ,]0:None=(\d+)/.exec(r.find(/^end fills=/)) ?? [0, 0])[1]);
+    const feeCalls = (r) => Number(/ feeCalls=(\d+) /.exec(r.find(/^end fills=/))[1]);
+    expect(feeCalls(live) - estimates(live)).toBe(10);
+    expect(feeCalls(backtest) - estimates(backtest)).toBe(10);
+    expect(estimates(backtest)).toBeGreaterThan(1000);
   }, 20 * 60 * 1000);
 
   test('brokerage models workbench: the same checks live, except that LEAN consults the brokerage model about an update in backtests only', async () => {

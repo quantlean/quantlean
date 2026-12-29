@@ -5,46 +5,8 @@
  */
 import path from 'node:path';
 import fs from 'node:fs';
-import { fileURLToPath } from 'node:url';
 import { describe, test, expect } from 'vitest';
-import { runBacktest } from '../../lib/engine/backtest.mjs';
-import { buildEngineConfig } from '../../lib/engine/config.mjs';
-import { dataFolder, runsRoot } from '../regression/helpers.mjs';
-
-const fixtures = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures');
-
-export async function runStrategy(name, parameters = {}, overrides = {}) {
-  const outputDir = path.join(runsRoot, 'strategies', [name, ...Object.values(parameters)].join('-'));
-  fs.rmSync(outputDir, { recursive: true, force: true });
-  fs.mkdirSync(outputDir, { recursive: true });
-  const config = buildEngineConfig({ dataFolder, outputDir, algorithmTypeName: name, parameters, overrides: { 'debug-mode': false, ...overrides } });
-  const packets = [];
-  const log = [];
-  const result = await runBacktest({
-    config,
-    // the fixture is TypeScript unless it is one of the plain JavaScript entry forms (.mjs, .cjs)
-    algorithm: { entry: ['.ts', '.mjs', '.cjs'].map((e) => path.join(fixtures, name + e)).find((f) => fs.existsSync(f)) },
-    onLog: (level, message) => log.push(`${level}: ${message}`),
-    onPacket: (type, packet) => packets.push({ type, packet }),
-  });
-  const strip = (m) => String(m ?? '').replace(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} /, '');
-  const debug = packets.filter((p) => p.type === 'Debug').map((p) => strip(p.packet?.Message));
-  const logFile = path.join(outputDir, `${name}-log.txt`);
-  const lines = fs.existsSync(logFile) ? fs.readFileSync(logFile, 'utf8').split('\n').map(strip) : [];
-  const errors = packets.filter((p) => p.type === 'HandledError').map((p) => strip(p.packet?.Message));
-  const runtimeError = packets.find((p) => p.type === 'RuntimeError')?.packet ?? null;
-  // debug() lines are also written to the log file: search both, once per distinct line
-  const find = (pattern) => debug.find((l) => pattern.test(l)) ?? lines.find((l) => pattern.test(l));
-  const all = (pattern) => [...new Set([...debug, ...lines])].filter((l) => pattern.test(l));
-  const field = (line, key) => (new RegExp(`(?:^|\\s)${key}=(\\S+)`).exec(line ?? '') ?? [])[1];
-  return { ...result, packets, log, debug, lines, errors, runtimeError, find, all, field, outputDir };
-}
-
-const ok = (r) => {
-  expect(r.runtimeError?.Message ?? '', r.runtimeError?.StackTrace ?? '').toBe('');
-  expect(r.summary.hasRuntimeError).toBe(false);
-  expect(r.summary.status).toBe('Completed');
-};
+import { runStrategy, ok } from './helpers/run-strategy.mjs';
 
 describe('strategies written by a user', () => {
   test('indicator workbench: helpers, composition, warm-up, history, windows, charts', async () => {
@@ -523,8 +485,9 @@ describe('strategies written by a user', () => {
       instanceofEquity: 'true', instanceofSecurity: 'true', instanceofQCSymbol: 'true', notInstanceofOption: 'false',
       // one managed object, one proxy: identity holds for the same object, not for an equal one created again
       sameProxy: 'true', equalsOther: 'true', tripleEqualsCreated: 'false',
-      // members resolve lazily: `in` and Object.keys do not see them, a wrong name is undefined, [] is not the indexer
-      inOperator: 'false', inUnknown: 'false', unknownMember: 'undefined', keys: 'ok:0', isArrayList: 'false', indexBracket: 'undefined', getByString: 'SPY',
+      // members resolve lazily: `in` and Object.keys do not see them; on a type with an indexer a bracket read of a non-member key goes
+      // to the indexer (ADR-29), so securities['SPY'] is the security and a wrong name reads as null, like get(key) of a missing key
+      inOperator: 'false', inUnknown: 'false', unknownMember: 'null', keys: 'ok:0', isArrayList: 'false', indexBracket: 'SPY', getByString: 'SPY',
       hasSecurity: 'true', spreadDictionary: '1', valuesArray: '1', constructorName: 'Equity', symbolProps: 'SPY/usa/Equity/1998-01-02',
       dateIsDate: 'true', timeSpanType: 'TimeSpan', enumValue: '2:number', staticConst: 'usa:string', nullReturn: 'false',
       sliceInstance: 'true', barsType: 'TradeBars', sameBarTwice: 'true',
@@ -1437,5 +1400,70 @@ describe('strategies written by a user', () => {
     // the Python-spelled property answers both the engine (is_ready read as IsReady) and JS reading isReady on the instance
     expect(r.find(/^state /)).toBe('state average=true:true:143.14 consolidated=26 points=2 filled=49 ibmFee=SnakeFee spyFee=DuckFee ticket=Filled invested=false fees=92.5');
     expect(r.find(/^handler /)).toBe('handler SnakeHandler sameObject=true');
+  }, 180_000);
+  test('python port workbench: a strategy kept in Python spelling throughout (snake_case members, UPPER_SNAKE enum members, Python hooks)', async () => {
+    const r = await runStrategy('PythonPortWorkbench');
+    ok(r);
+    expect(r.find(/^check enums /)).toBe('check enums true true true true true false'); // every Python enum member equals its camelCase twin and is not enumerated
+    expect(r.find(/^check settings /)).toBe('check settings 0.05 true tif=GoodTilCanceledTimeInForce same=true'); // the snake_case set reached the managed setter
+    expect(r.find(/^check start /)).toBe('check start 2013-10-07 2013-10-07 brokerage=InteractiveBrokersBrokerageModel warming=true');
+    expect(r.find(/^check warmup /)).toBe('check warmup finished at 2013-10-07T00:00:00.000Z fast_ready=true');
+    expect(r.find(/^check ordered /)).toBe('check ordered at 2013-10-07T10:08:00.000Z open=0 is_open=true');
+    expect(r.find(/^check liquidated /)).toBe('check liquidated tickets=1 holdings=0 avg=false');
+    expect(r.all(/^check end of day /).length).toBe(6); // two securities, the warm-up day included
+    expect(r.find(/^fills /)).toBe('fills SPY:327:buy IBM:10:buy SPY:-327:sell');
+    expect(r.find(/^end /)).toBe('end fired=2 invested=true value=true cash=true fees=true history=5 securities=2 ibm=10 total_fees_same=true');
+  }, 180_000);
+  test('python indexing workbench: bracket indexing of windows, slices, securities and the portfolio reads as the method form', async () => {
+    const r = await runStrategy('PythonIndexingWorkbench');
+    ok(r);
+    for (const idiom of ['window[0]', 'window[4]', 'bars[symbol]', 'bars[ticker]', 'slice[symbol]', 'quote_bars[symbol]', 'securities[ticker]', 'securities[symbol].holdings', 'portfolio[symbol]', 'quotes[0]']) {
+      expect(r.find(new RegExp(`^row ${idiom.replace(/[[\]().]/g, '\\$&')}=`)), idiom).toMatch(/=true:/);
+    }
+    expect(r.find(/^row portfolio\[symbol\]=/)).toBe('row portfolio[symbol]=true:343');
+    expect(r.find(/^row missing=/)).toBe('row missing=null typo=null ibmInSlice=true'); // a key the dictionary lacks reads as null, like get(key)
+    expect(r.find(/^row beyond=/)).toBe('row beyond=null grown=8 count=5 ready=true'); // LEAN's rolling window grows for an index past its size, as in Python
+    expect(r.find(/^row in=/)).toBe('row in=false containsKey=true'); // `in` is not supported, containsKey is
+    expect(r.find(/^end /)).toBe('end rows=14 invested=true spy=true');
+  }, 180_000);
+  test('holidays workbench: the market hours database over Thanksgiving week, date collections as Dates, a dictionary entry destructured', async () => {
+    const r = await runStrategy('HolidaysWorkbench');
+    ok(r);
+    expect(r.find(/^isDateOpen /)).toBe('isDateOpen 27=true 28=false 29=true 30=false');
+    expect(r.find(/^nextOpen /)).toBe('nextOpen from 27 16:00 → 11-29T09:30; nextClose from 29 09:30 → 11-29T13:00; nextClose from 26 09:30 → 11-26T16:00');
+    expect(r.find(/^isOpen /)).toBe('isOpen 29 12:30=true 29 13:30=false 28 10:00=false 29 13:30 extended=false');
+    expect(r.find(/^segments /)).toBe('segments 29: PreMarket:04:00:00-09:30:00 Market:09:30:00-13:00:00');
+    expect(r.find(/^holidays /)).toBe('holidays total=293 dates=true in window: 11-28 earlyCloses: 11-29@13:00:00');
+    expect(r.find(/^tradeable /)).toBe('tradeable 11-25,11-26,11-27,11-29,12-02,12-03 dates=true eachDay=11-27,11-28,11-29,11-30');
+    // the dates of a date rule and the UTC event times of a time rule read as Dates, the order types of a brokerage model as enum numbers
+    expect(r.find(/^rule /)).toBe('rule dates=11-25,11-26,11-27,11-29,12-02,12-03 eventTimes=11-27T20:50,11-29T17:50 orderTypes=ComboLegLimit,ComboLimit,ComboMarket,Limit,LimitIfTouched,Market,MarketOnClose,MarketOnOpen,OptionExercise,StopLimit,StopMarket,TrailingStop');
+    expect(r.find(/^bars /)).toBe('bars 11-25T16:00 11-26T16:00 11-27T16:00 11-29T13:00 12-02T16:00 12-03T16:00'); // the half day's bar ends at 13:00
+    const fired = r.all(/^fired /).map((l) => l.slice(6));
+    expect(fired.filter((f) => f.startsWith('close-10'))).toEqual(['close-10 11-25T15:50', 'close-10 11-26T15:50', 'close-10 11-27T15:50', 'close-10 11-29T12:50', 'close-10 12-02T15:50', 'close-10 12-03T15:50']);
+    expect(fired.filter((f) => f.startsWith('open'))).toEqual(['open 11-25T09:30', 'open 11-26T09:30', 'open 11-27T09:30', 'open 11-29T09:30', 'open 12-02T09:30', 'open 12-03T09:30']);
+    expect(fired.filter((f) => f.startsWith('eod'))).toEqual(['eod 11-25T15:50', 'eod 11-26T15:50', 'eod 11-27T15:50', 'eod 11-29T12:50', 'eod 12-02T15:50', 'eod 12-03T15:50']); // ten minutes before each close, none on the holiday
+    expect(fired.filter((f) => f.startsWith('midnight')).length).toBe(9); // every calendar day, the holiday and the weekend included
+    expect(r.find(/^end /)).toBe('end bars=6 fired=27');
+  }, 180_000);
+  test('indicator extensions workbench: every composition helper over a moving average, with constants, indicators, the typed and untyped of, weightedBy and update', async () => {
+    const r = await runStrategy('IndicatorExtensionsWorkbench');
+    ok(r);
+    expect(r.all(/^failed /)).toEqual([]);
+    expect(r.find(/^identities /)).toBe('identities plus=true minus=true minusSelf=0 times=true overConst=true overSelf=1 plusInd=true ofEqualsManual=true'); // the chained rate of change equals one fed by hand from the average's updated event
+    const chains = Object.fromEntries(r.all(/^chain /).map((l) => { const m = /^chain (\w+): (.*)$/.exec(l); return [m[1], m[2]]; }));
+    expect(Object.keys(chains).sort()).toEqual(['ema', 'max', 'min', 'minusConst', 'minusSelf', 'ofRoc', 'ofTyped', 'overConst', 'overSelf', 'plusConst', 'plusInd', 'sma', 'timesConst', 'timesInd', 'weightedBy']);
+    expect(chains.ema).toMatch(/^ready=true samples=771 value=\d+\.\d+ type=ExponentialMovingAverage$/); // the average is ready after 10 bars, so its chains see 771 of 780
+    expect(chains.plusConst).toMatch(/^ready=true samples=780 value=\d+\.\d+ type=CompositeIndicator$/); // a composite with a constant updates with every bar
+    expect(chains.ofTyped).toMatch(/^ready=true samples=771 value=-?\d+\.\d+ type=Momentum$/);
+    expect(chains.weightedBy).toMatch(/^ready=true samples=780 value=\d+\.\d+ type=\w+$/);
+    expect(r.find(/^end /)).toMatch(/^end sma=143\.234907 smaSamples=780 manualUpdates=780 manualRoc=-0\.000362 chains=15 allReady=true allFinite=true$/);
+  }, 180_000);
+  test('setup sweep workbench: every setup overload of the algorithm called once (securities of every type and form, benchmarks, cash, warm-up, statistics, plots, consolidators, training)', async () => {
+    const r = await runStrategy('SetupSweepWorkbench');
+    ok(r);
+    expect(r.all(/^row (lean|bridge) /)).toEqual([]);
+    expect(r.find(/^end /)).toBe('end rows=72 ok=72 lean=0 bridge=0 securities=21 consolidated=186 trained=9 tags=setup,sweep,third name=setup sweep');
+    // the hour, quarter-hour, half-hour, daily and ten-bar consolidators of one minute day, the immediate and the scheduled training
+    expect(r.all(/^row ok /).length).toBe(72);
   }, 180_000);
 });
