@@ -334,6 +334,22 @@ describe('user strategies in a live paper deployment against the backtest', () =
     expect(live.debug.find((l) => /^end /.test(l))).toBe('end bars=6 fired=27');
   }, 15 * 60 * 1000);
 
+  test('settlement workbench: identical output live (settled and unsettled cash through a week of trades)', async () => {
+    const { backtest, live } = await runBoth('SettlementWorkbench', { start: '2013-10-07T00:00:00Z', end: '2013-10-11T00:00:00Z' });
+    completed(backtest, 'backtest'); completed(live, 'live');
+    expect(live.debug).toEqual(backtest.debug);
+  }, 15 * 60 * 1000);
+
+  test('symbol change workbench: the bars carry the new ticker from the rename on, the position stays, both tickers resolve; live raises the event on the calendar day', async () => {
+    const { backtest, live } = await runBoth('SymbolChangeWorkbench', { start: '2013-06-27T00:00:00Z', end: '2013-07-02T00:00:00Z' });
+    completed(backtest, 'backtest'); completed(live, 'live');
+    const end = (r) => r.debug.find((l) => /^end changes=/.test(l));
+    expect(end(backtest)).toContain('changes=hook NWSA->FOXA | 2013-07-01 NWSA->FOXA key=FOXA holding=100 tickers=2013-06-27:NWSA:NWSA 2013-06-28:NWSA:NWSA 2013-07-01:NWSA:FOXA 2013-07-02:NWSA:FOXA byOld=true byNew=true qty=100');
+    // LiveAuxiliaryDataEnumerator raises the new date on Saturday the 29th; the feed is resubscribed with the mapped ticker and the bars read FOXA from Monday on
+    expect(end(live)).toBe(end(backtest).replace('2013-07-01 NWSA->FOXA key=FOXA', '2013-06-29 NWSA->FOXA key=FOXA'));
+    expect(live.debug.filter((l) => !/^end changes=/.test(l))).toEqual(backtest.debug.filter((l) => !/^end changes=/.test(l)));
+  }, 15 * 60 * 1000);
+
   test('consolidator and selector sweeps: every consolidator emits the same counts and every indicator helper reads the same in the live replay (raw prices)', async () => {
     // brick-sized consolidators (renko, range, volume renko) depend on the price scale: the live feed is raw, so the backtest is asked for raw prices too
     const consolidators = await runBoth('ConsolidatorSweepWorkbench', { start: '2013-10-07T00:00:00Z', end: '2013-10-08T00:00:00Z', parameters: { normalization: 'raw' } });

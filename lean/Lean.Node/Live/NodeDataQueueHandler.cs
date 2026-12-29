@@ -59,6 +59,9 @@ namespace QuantConnect.Node.Live
             {
                 _entries[key] = entry = new Entry { Symbol = dataConfig.Symbol, ExchangeTimeZone = dataConfig.ExchangeTimeZone };
             }
+            // a ticker rename resubscribes with the mapped config (LiveSubscriptionEnumerator): the data pushed from then on
+            // carries the new ticker, as a brokerage feed's would
+            entry.Symbol = dataConfig.Symbol;
             entry.Count++;
             Host.DataSubscribe(Describe(dataConfig));
             return enumerator;
