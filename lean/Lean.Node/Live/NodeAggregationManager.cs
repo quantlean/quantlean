@@ -38,8 +38,8 @@ namespace QuantConnect.Node.Live
                         new MarketHourAwareConsolidator(_dailyStrictEndTimeEnabled, config.Resolution, config.Type, config.TickType, extendedMarketHours: false));
                 }
                 return config.Type == typeof(QuoteBar)
-                    ? new MixedInputBarConsolidator(new TickQuoteBarConsolidator(period), new QuoteBarConsolidator(period))
-                    : new MixedInputBarConsolidator(new TickConsolidator(period), new TradeBarConsolidator(period));
+                    ? new MixedInputBarConsolidator(new TickQuoteBarConsolidator(period), new QuoteBarConsolidator(period), period)
+                    : new MixedInputBarConsolidator(new TickConsolidator(period), new TradeBarConsolidator(period), period);
             }
             return base.GetConsolidator(config);
         }

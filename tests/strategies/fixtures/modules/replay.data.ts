@@ -194,7 +194,7 @@ export default class ReplayDataProvider extends LeanDataProvider {
           const [ms, o, h, l, c, v] = line.split(',').map(Number);
           if (!inSession(ms)) continue;
           const localStart = day + ms;
-          slot(zoned(localStart + period)).trade.push({ time: localStart, open: o / 10000, high: h / 10000, low: l / 10000, close: c / 10000, volume: v });
+          slot(zoned(localStart + period)).trade.push({ time: localStart, period, open: o / 10000, high: h / 10000, low: l / 10000, close: c / 10000, volume: v });
         }
       }
       if (wantQuote && fs.existsSync(path.join(folder, `${stamp}_quote.zip`))) {
@@ -204,7 +204,7 @@ export default class ReplayDataProvider extends LeanDataProvider {
           const localStart = day + f[0];
           const bid = f[4] ? { open: f[1] / 10000, high: f[2] / 10000, low: f[3] / 10000, close: f[4] / 10000 } : undefined;
           const ask = f[9] ? { open: f[6] / 10000, high: f[7] / 10000, low: f[8] / 10000, close: f[9] / 10000 } : undefined;
-          slot(zoned(localStart + period)).quote.push({ time: localStart, bid, lastBidSize: f[5], ask, lastAskSize: f[10] });
+          slot(zoned(localStart + period)).quote.push({ time: localStart, period, bid, lastBidSize: f[5], ask, lastAskSize: f[10] });
         }
       }
     }

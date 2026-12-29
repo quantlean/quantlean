@@ -13,12 +13,16 @@ namespace QuantConnect.Node.Live
     {
         private readonly IDataConsolidator _fromTicks;
         private readonly IDataConsolidator _fromBars;
+        private readonly TimeSpan? _period;
         private IBaseData _consolidated;
 
-        public MixedInputBarConsolidator(IDataConsolidator fromTicks, IDataConsolidator fromBars)
+        /// <param name="period">the bar period of the stream; a pushed bar spanning more than it (a daily bar reaching the
+        /// internal minute stream of the same symbol) is dropped instead of raising the consolidator's exception</param>
+        public MixedInputBarConsolidator(IDataConsolidator fromTicks, IDataConsolidator fromBars, TimeSpan? period = null)
         {
             _fromTicks = fromTicks;
             _fromBars = fromBars;
+            _period = period;
             _fromTicks.DataConsolidated += Forward;
             _fromBars.DataConsolidated += Forward;
         }
@@ -41,6 +45,12 @@ namespace QuantConnect.Node.Live
             }
             else if (data != null && _fromBars.InputType.IsInstanceOfType(data))
             {
+                if (_period.HasValue && data.EndTime - data.Time > _period.Value)
+                {
+                    // a coarser bar than the stream cannot be folded into it: a feed that delivers daily bars serves the daily
+                    // subscription alone, the finer streams of the symbol stay silent
+                    return;
+                }
                 _fromBars.Update(data);
             }
         }

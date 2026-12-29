@@ -280,12 +280,12 @@ describe('user strategies in a live paper deployment against the backtest', () =
     expect(end(backtest)).toContain('2014-06-09 SplitOccurred factor=0.1428572 ref=645.57 qty=489 avg=92.44');
   }, 15 * 60 * 1000);
 
-  test('second resolution workbench: second bars arrive live one step a second; the first bar lands a second later and the gaps of the data are not filled by the manual clock', async () => {
+  test('second resolution workbench: second bars arrive live one step a second, the first one as in the backtest; the gaps of the data are not filled by the manual clock', async () => {
     const { backtest, live } = await runBoth('SecondResolutionWorkbench', { start: '2013-10-07T00:00:00Z', end: '2013-10-07T00:00:00Z' });
     completed(backtest, 'backtest'); completed(live, 'live');
     const find = (r, re) => r.debug.find((l) => re.test(l));
     expect(find(backtest, /^first /)).toBe('first 09:30:01 smaReady=false samples=1 secondBar=1s 09:30:00-09:30:01');
-    expect(find(live, /^first /)).toBe('first 09:30:02 smaReady=false samples=1 secondBar=1s 09:30:01-09:30:02');
+    expect(find(live, /^first /)).toBe(find(backtest, /^first /));
     expect(mask(find(live, /^fill /))).toBe(mask(find(backtest, /^fill /)));
     const counts = (r) => JSON.parse(/^end (\{.*\}) sma=/.exec(find(r, /^end /))[1]);
     expect(counts(backtest)).toEqual({ slices: 23400, spy: 23400, spyQuotes: 23400, ibm: 23400, ibmFillForward: 23010, consolidated: 1560, scheduled: 1921, warmup: 0 });
@@ -349,6 +349,52 @@ describe('user strategies in a live paper deployment against the backtest', () =
     expect(end(live)).toBe(end(backtest).replace('2013-07-01 NWSA->FOXA key=FOXA', '2013-06-29 NWSA->FOXA key=FOXA'));
     expect(live.debug.filter((l) => !/^end changes=/.test(l))).toEqual(backtest.debug.filter((l) => !/^end changes=/.test(l)));
   }, 15 * 60 * 1000);
+
+  test('history every bar and runtime io workbenches: the same history answers and the same lines live, timing and prices aside', async () => {
+    const every = await runBoth('HistoryEveryBarWorkbench', { start: '2013-10-07T00:00:00Z', end: '2013-10-07T00:00:00Z' });
+    completed(every.backtest, 'backtest'); completed(every.live, 'live');
+    const timing = (l) => l.replace(/seconds=[\d.]+ barsPerSecond=\d+/, 'seconds=# barsPerSecond=#');
+    expect(every.live.debug.map(timing)).toEqual(every.backtest.debug.map(timing));
+    expect(every.live.debug.find((l) => /^end /.test(l))).toMatch(/^end mode=toArray calls=390 served=39000 lastMean=145\.2904 /); // history comes from the data folder in both
+
+    const io = await runBoth('RuntimeIoWorkbench', { start: '2013-10-07T00:00:00Z', end: '2013-10-08T00:00:00Z' });
+    completed(io.backtest, 'backtest'); completed(io.live, 'live');
+    const shape = (l) => mask(l).replace(/V: \d+/g, 'V: #');
+    // the backtesting result handler drops a debug message identical to the previous one, the live one delivers both
+    const collapsed = io.live.debug.map(shape).filter((l, i, a) => i === 0 || l !== a[i - 1]);
+    expect(collapsed).toEqual(io.backtest.debug.map(shape));
+    expect(io.live.debug.filter((l) => l === 'same line twice')).toHaveLength(2);
+    expect(io.backtest.debug.filter((l) => l === 'same line twice')).toHaveLength(1);
+    expect(io.backtest.debug.length).toBeGreaterThan(400);
+  }, 15 * 60 * 1000);
+
+  test('corporate actions workbench on daily bars: the fill, the dividend cash and the split arrive live; the split dates, the warning reference and the holding profit differ as LEAN live defines them', async () => {
+    const { backtest, live } = await runBoth('CorporateActionsWorkbench', { start: '2014-05-01T00:00:00Z', end: '2014-06-13T00:00:00Z' });
+    completed(backtest, 'backtest'); completed(live, 'live');
+    const find = (r, re) => r.debug.find((l) => re.test(l));
+    expect(find(backtest, /^events /)).toBe('events bought 2014-05-01 at 591.48 | onDividends 1 | dividend 2014-05-08 3.29 ref=592.33 cash=941039.00 | onSplits Warning | split 2014-06-06 Warning factor=0.1428572 ref=647.35 qty=100 avg=592.89 price=647.35 | onSplits SplitOccurred | split 2014-06-09 SplitOccurred factor=0.1428572 ref=645.57 qty=699 avg=84.70 price=92.224322604');
+    // the market-on-open order fills on the next daily bar live as in the backtest (the cash after the dividend agrees to the cent); the
+    // warning comes at 08:00 New York with no last raw price and the day's price, the split on the calendar day after it
+    expect(find(live, /^events /)).toBe('events bought 2014-05-01 at 591.48 | onDividends 1 | dividend 2014-05-08 3.29 ref=592.33 cash=941039.00 | onSplits Warning | split 2014-06-06 Warning factor=0.1428572 ref=0 qty=100 avg=592.89 price=648.31 | onSplits SplitOccurred | split 2014-06-07 SplitOccurred factor=0.1428572 ref=645.57 qty=699 avg=84.70 price=92.24289404');
+    expect(find(live, /^beforeSplit /)).toBe(find(backtest, /^beforeSplit /));
+    expect(find(backtest, /^end /)).toBe('end qty=699 avg=84.70 value=63805 price=91.28 cash=941131.20 profit=328');
+    // the paper brokerage credits a live dividend straight to cash, so the holding's profit does not carry it
+    expect(find(live, /^end /)).toBe('end qty=699 avg=84.70 value=63805 price=91.28 cash=941131.22 profit=-1');
+    const others = (r) => r.debug.filter((l) => !/^(events|beforeSplit|end) /.test(l));
+    expect(others(live)).toEqual(others(backtest));
+  }, 20 * 60 * 1000);
+
+  test('share class split workbench on daily bars: the class rename and the position agree live; the backtest alone starts late by its map file', async () => {
+    const { backtest, live } = await runBoth('ShareClassSplitWorkbench', { start: '2014-03-25T00:00:00Z', end: '2014-04-10T00:00:00Z' });
+    completed(backtest, 'backtest'); completed(live, 'live');
+    const find = (r, re) => r.debug.find((l) => re.test(l));
+    expect(find(backtest, /^slice 2014-03-27 /)).toBe('slice 2014-03-27 GOOG -> GOOCV symbol=GOOCV sameKey=true securityTicker=GOOG holdings=0');
+    expect(find(live, /^slice 2014-03-27 /)).toBe('slice 2014-03-27 GOOG -> GOOCV symbol=GOOCV sameKey=true securityTicker=GOOG holdings=10'); // the live data starts two days earlier, the order has filled
+    expect(find(live, /^slice 2014-04-03 /)).toBe(find(backtest, /^slice 2014-04-03 /));
+    expect(find(backtest, /^end /)).toBe('end googValue=GOOG googSecurityTicker=GOOG byNew=false byOld=true bars={"goog":11,"goocv":11} qty=10');
+    expect(find(live, /^end /)).toBe('end googValue=GOOG googSecurityTicker=GOOG byNew=false byOld=true bars={"goog":13,"goocv":13} qty=10');
+    expect(backtest.debug.filter((l) => /starting date|starting dates/.test(l))).toHaveLength(2); // the factor and map file adjustments are a backtest's
+  }, 20 * 60 * 1000);
 
   test('consolidator and selector sweeps: every consolidator emits the same counts and every indicator helper reads the same in the live replay (raw prices)', async () => {
     // brick-sized consolidators (renko, range, volume renko) depend on the price scale: the live feed is raw, so the backtest is asked for raw prices too
