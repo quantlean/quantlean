@@ -1723,4 +1723,21 @@ describe('strategies written by a user', () => {
     expect(lines.fills).toBe('fills=1:Filled:2:14:31 2:Filled:-4:14:31 3:Filled:2:14:31 7:Filled:2:14:39 8:Filled:-4:14:39 9:Filled:2:14:39 10:Filled:10:14:41 11:Filled:-10:14:42 4:Filled:2:15:18 5:Filled:-4:15:18 6:Filled:2:15:18');
     expect(r.find(/^end /)).toBe('end lines=12 failed=0 orders=12 invested=true');
   }, 180_000);
+  test('universe settings workbench: raw prices, extended hours, no fill forward, a leverage of three and a week-start schedule reach every member; an added security initializer sets the models', async () => {
+    const r = await runStrategy('UniverseSettingsWorkbench');
+    ok(r);
+    expect(r.all(/^failed /)).toEqual([]);
+    const lines = Object.fromEntries(r.all(/^us /).map((l) => [/^us (\w+)=/.exec(l)[1], l.slice(3)]));
+    expect(lines.settings).toBe('settings=res=Daily ext=true norm=Raw ff=false lev=3 min=2 async=false mapping=OpenInterest depth=0 types=null scheduled=true');
+    expect(lines.scheduleDates).toBe('scheduleDates=2014-03-31'); // the only week start inside the range
+    const member = 'configs=1 res=Daily ext=true norm=Raw ff=false mapping=OpenInterest depth=0 lev=3 fee=ConstantFeeModel/1.25 slip=ConstantSlippageModel ext2=true tradable=true';
+    for (const s of ['AAPL', 'IBM', 'SPY']) expect(lines[`member${s}`]).toBe(`member${s}=${member}`);
+    expect(lines.universe).toBe('universe=count=1 symbol=FUNDAMENTALUNIVERSE-USA-0000000001-<id> res=Daily lev=3 members=AAPL+IBM+SPY selected=AAPL+IBM+SPY configRes=Daily type=FundamentalUniverse');
+    // LEAN's data manager asks a scheduled universe once at the start with no rows, then on the schedule
+    expect(lines.selections).toBe('selections=2014-03-25:/0 2014-03-31:AAPL+IBM+SPY/7072');
+    expect(lines.changes).toBe('changes=2014-03-31:+AAPL+IBM+SPY-');
+    // the added initializer runs after the brokerage one (leverage two, no price yet); the universe then applies its own leverage
+    expect(lines.initialized).toBe('initialized=AAPL:2:false IBM:2:false SPY:2:false');
+    expect(r.find(/^end /)).toBe('end lines=9 failed=0 securities=AAPL+IBM+SPY active=AAPL+IBM+SPY');
+  }, 180_000);
 });
