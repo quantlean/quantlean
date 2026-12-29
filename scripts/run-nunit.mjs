@@ -68,7 +68,12 @@ fs.mkdirSync(runDir, { recursive: true });
 const template = JSON.parse(fs.readFileSync(path.join(repoRoot, 'tests', 'nunit', 'config.json'), 'utf8'));
 template['data-folder'] = path.join(repoRoot, 'lean', 'upstream', 'Data') + path.sep;
 const configFile = path.join(runDir, 'config.json');
-fs.writeFileSync(configFile, JSON.stringify(template, null, 2) + '\n');
+// written atomically: nunit-suite starts several fixture processes at once and each one writes this same file while the
+// others may be reading it (LEAN's Config reads it lazily, at the first Config.Get, inside the static initializers of the
+// test assembly); a reader of a truncated file got a TypeInitializationException of QuantConnect.Tests.Symbols
+const configTemp = path.join(runDir, `config.${process.pid}.json`);
+fs.writeFileSync(configTemp, JSON.stringify(template, null, 2) + '\n');
+fs.renameSync(configTemp, configFile);
 
 const args = [...extra];
 const progressFile = progress ?? path.join(runDir, 'progress.log');

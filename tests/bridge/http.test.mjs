@@ -38,6 +38,29 @@ describe('synchronous HTTP helper', () => {
     expect(requestSync({ url: `${server.base}/after` }).status).toBe(200);
   });
 
+  test('eight threads requesting at once, each through its own helper: every answer arrives (the answer can lag the signal under load)', async () => {
+    // an optimization runs several engine workers in one process; the first version threw "signalled without an answer"
+    // when the message was not yet visible on the port right after the Atomics wake-up
+    const code = `
+      const { parentPort, workerData } = require('node:worker_threads');
+      import(workerData.module).then(({ requestSync }) => {
+        let ok = 0; const failures = [];
+        for (let k = 0; k < workerData.count; k++) {
+          try { if (requestSync({ url: workerData.base + '/t' + workerData.i + '/' + k, timeoutMs: 10000 }).status === 200) ok++; else failures.push('status'); }
+          catch (e) { failures.push(e.message); }
+        }
+        parentPort.postMessage({ ok, failures });
+      });`;
+    const { Worker } = await import('node:worker_threads');
+    const module = new URL('../../lib/engine/sync-http.mjs', import.meta.url).href;
+    const results = await Promise.all(Array.from({ length: 8 }, (_, i) => new Promise((resolve, reject) => {
+      const w = new Worker(code, { eval: true, workerData: { i, count: 150, base: server.base, module } });
+      w.on('message', resolve); w.on('error', reject);
+    })));
+    expect(results.map((r) => r.failures).flat()).toEqual([]);
+    expect(results.reduce((n, r) => n + r.ok, 0)).toBe(8 * 150);
+  }, 120_000);
+
   test('downloadSync: basic auth header, empty body with a log line on HTTP errors and network errors', () => {
     const log = [];
     const body = downloadSync(`${server.base}/d`, '{}', 'user', 'secret', { log: (l, m) => log.push(`${l}: ${m}`) });

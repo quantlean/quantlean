@@ -89,6 +89,8 @@ describe('user strategies in a live paper deployment against the backtest', () =
     completed(backtest, 'options backtest'); completed(live, 'options live');
     expect(live.debug.map(mask)).toEqual(backtest.debug.map(mask));
     expect(live.find(/^end /)).toMatch(/^end chains=600 contracts=19800 call=1 put=2 shares=0 extraPrice=2\.75 securities=74 orders=3 equity=/);
+    // the live loop keeps no managed handles behind: the replay yields to the event loop, the bridge sweeps, a final sweep ends the job
+    expect(live.result.liveHandles).toBeLessThanOrEqual(10);
     // index options (SPX trades on Chicago hours, its data in Chicago time, the option data in New York time): identical
     ({ backtest, live } = await runBoth('IndexOptionsWorkbench', { start: '2021-01-04T00:00:00Z', end: '2021-01-05T00:00:00Z' }));
     completed(backtest, 'index options backtest'); completed(live, 'index options live');
@@ -144,6 +146,209 @@ describe('user strategies in a live paper deployment against the backtest', () =
     completed(backtest, 'backtest'); completed(live, 'live');
     expect(live.debug).toEqual(backtest.debug);
   }, 10 * 60 * 1000);
+
+  test('combo orders workbench: the combo market, combo limit and combo leg limit orders, their updates and the one-updates-other pair fill identically live', async () => {
+    const { backtest, live } = await runBoth('ComboOrdersWorkbench', { start: '2015-12-24T00:00:00Z', end: '2015-12-25T00:00:00Z' });
+    completed(backtest, 'backtest'); completed(live, 'live');
+    expect(live.debug).toEqual(backtest.debug);
+    expect(live.debug.find((l) => /^end /.test(l))).toBe('end lines=12 failed=0 orders=12 invested=true');
+  }, 10 * 60 * 1000);
+
+  test('universe settings workbench: every setting reaches the members live as in the backtest; the scheduled universe is not asked at the start with no rows', async () => {
+    const { backtest, live } = await runBoth('UniverseSettingsWorkbench', { start: '2014-03-25T00:00:00Z', end: '2014-04-05T00:00:00Z' });
+    completed(backtest, 'backtest'); completed(live, 'live');
+    const others = (r) => r.debug.filter((l) => !/^us selections=/.test(l));
+    expect(others(live)).toEqual(others(backtest));
+    expect(backtest.debug.find((l) => /^us selections=/.test(l))).toBe('us selections=2014-03-25:/0 2014-03-31:AAPL+IBM+SPY/7072');
+    expect(live.debug.find((l) => /^us selections=/.test(l))).toBe('us selections=2014-03-31:AAPL+IBM+SPY/7072');
+  }, 15 * 60 * 1000);
+
+  test('algorithm miscellany workbench: identical output live (the chained option universe, optionChain(), removeOptionContract, the indicators, typed history)', async () => {
+    const { backtest, live } = await runBoth('AlgorithmMiscWorkbench', { start: '2015-12-24T00:00:00Z', end: '2015-12-25T00:00:00Z' });
+    completed(backtest, 'backtest'); completed(live, 'live');
+    expect(live.debug).toEqual(backtest.debug);
+    expect(live.debug.find((l) => /^end /.test(l))).toBe('end lines=12 failed=0 minutes=211 contracts=20');
+  }, 10 * 60 * 1000);
+
+  test('order ticket workbench: every ticket, order, event and update reads the same live, prices aside', async () => {
+    const { backtest, live } = await runBoth('OrderTicketWorkbench', { start: '2013-10-07T00:00:00Z', end: '2013-10-07T00:00:00Z' });
+    completed(backtest, 'backtest'); completed(live, 'live');
+    expect(live.debug.map(mask)).toEqual(backtest.debug.map(mask));
+    expect(live.debug.find((l) => /^end /.test(l))).toBe('end lines=19 failed=0 orders=4');
+  }, 10 * 60 * 1000);
+
+  test('time zones workbench: the London clock, the New York bars, the scheduled events and the Time helpers agree live; only the start line differs', async () => {
+    const { backtest, live } = await runBoth('TimeZonesWorkbench', { start: '2013-10-07T00:00:00Z', end: '2013-10-07T00:00:00Z' });
+    completed(backtest, 'backtest'); completed(live, 'live');
+    const others = (r) => r.debug.filter((l) => !/^time init=/.test(l));
+    expect(others(live)).toEqual(others(backtest));
+    // a live deployment starts when the clock does and has no end date
+    expect(live.debug.find((l) => /^time init=/.test(l))).toBe('time init=zone=Europe/London time=2013-10-07T05:00 utc=2013-10-07T04:00 start=2013-10-07T00:00 end=2050-12-31T00:00');
+  }, 10 * 60 * 1000);
+
+  test('security api workbench: the same shape live; prices, volumes and sizes differ with the raw feed', async () => {
+    const { backtest, live } = await runBoth('SecurityApiWorkbench', { start: '2013-10-07T00:00:00Z', end: '2013-10-07T00:00:00Z' });
+    completed(backtest, 'backtest'); completed(live, 'live');
+    const shape = (l) => mask(l).replace(/volume=\d+/g, 'volume=#').replace(/x\d+/g, 'x#');
+    expect(live.debug.map(shape)).toEqual(backtest.debug.map(shape));
+  }, 10 * 60 * 1000);
+
+  test('data classes, Greek spellings and candlestick sweep workbenches: identical output live', async () => {
+    for (const [name, range] of [['DataClassesWorkbench', { start: '2013-10-07T00:00:00Z', end: '2013-10-07T00:00:00Z' }], ['GreekSpellingsWorkbench', { start: '2015-12-24T00:00:00Z', end: '2015-12-25T00:00:00Z' }], ['CandlestickSweepWorkbench', { start: '2013-10-07T00:00:00Z', end: '2013-10-08T00:00:00Z' }]]) {
+      const { backtest, live } = await runBoth(name, range);
+      completed(backtest, 'backtest'); completed(live, 'live');
+      expect(live.debug, name).toEqual(backtest.debug);
+    }
+  }, 20 * 60 * 1000);
+
+  test('slice api workbench: the same shape live, prices aside', async () => {
+    const { backtest, live } = await runBoth('SliceApiWorkbench', { start: '2013-10-07T00:00:00Z', end: '2013-10-07T00:00:00Z' });
+    completed(backtest, 'backtest'); completed(live, 'live');
+    expect(live.debug.map(mask)).toEqual(backtest.debug.map(mask));
+  }, 10 * 60 * 1000);
+
+  test('properties sweep workbench: every property reads the same live except the ones live changes by definition', async () => {
+    const { backtest, live } = await runBoth('PropertiesSweepWorkbench', { start: '2013-10-07T00:00:00Z', end: '2013-10-08T00:00:00Z' });
+    completed(backtest, 'backtest'); completed(live, 'live');
+    const liveOnly = /^prop (AlgorithmMode|BrokerageMessageHandler|EndDate|LiveMode|Name|SubscriptionManager) |^usage /;
+    const others = (r) => r.debug.filter((l) => !liveOnly.test(l));
+    expect(others(live)).toEqual(others(backtest));
+    const find = (r, re) => r.debug.find((l) => re.test(l));
+    expect(find(live, /^prop AlgorithmMode /)).toBe('prop AlgorithmMode init:number:0'); // Live
+    expect(find(live, /^prop BrokerageMessageHandler /)).toBe('prop BrokerageMessageHandler init:NodeBrokerageMessageHandler');
+    expect(find(live, /^prop EndDate /)).toBe('prop EndDate init:Date:2050-12-31T00:00:00.000Z');
+    expect(find(live, /^prop LiveMode /)).toBe('prop LiveMode init:boolean:true');
+    expect(find(live, /^prop Name /)).toMatch(/^prop Name init:string:0-0-PropertiesSweepWorkb/);
+    // the end snapshot of a live deployment is taken while the feed still runs: the benchmark subscription is still there
+    expect(find(live, /^prop SubscriptionManager /)).toBe('prop SubscriptionManager init:SubscriptionManager(count=2) bar:SubscriptionManager(count=3) end:SubscriptionManager(count=3)');
+    // the usage line names what live is: a stopped live deployment (the snapshot is taken after the stop), the live flag, a raw benchmark price, the benchmark subscription still there
+    const usage = (l) => l.replace(/utcNowStatic=\w+/, 'utcNowStatic=?').replace(/status=\w+/, 'status=?').replace(/mode=\w+/, 'mode=?').replace(/flags=false\/\w+/, 'flags=false/?').replace(/benchmark=[\d.]+/, 'benchmark=#').replace(/subscriptions=\d+/, 'subscriptions=?');
+    expect(usage(find(live, /^usage /))).toBe(usage(find(backtest, /^usage /)));
+    expect(find(live, /^usage /)).toMatch(/utcNowStatic=false .* status=Stopped mode=Live target=LocalPlatform flags=false\/true\/USD .* subscriptions=3$/);
+    expect(find(backtest, /^usage /)).toMatch(/utcNowStatic=true .* status=Running mode=Backtesting target=LocalPlatform flags=false\/false\/USD .* subscriptions=2$/);
+  }, 15 * 60 * 1000);
+
+  test('option strategies, statics sweep, modern syntax and hook styles workbenches: identical output live', async () => {
+    for (const [name, range] of [['OptionStrategiesWorkbench', { start: '2015-12-23T00:00:00Z', end: '2015-12-24T00:00:00Z' }], ['StaticsSweepWorkbench', { start: '2013-10-07T00:00:00Z', end: '2013-10-07T00:00:00Z' }], ['ModernSyntaxWorkbench', { start: '2013-10-07T00:00:00Z', end: '2013-10-07T00:00:00Z' }], ['HookStylesWorkbench', { start: '2013-10-07T00:00:00Z', end: '2013-10-07T00:00:00Z' }]]) {
+      const { backtest, live } = await runBoth(name, range);
+      completed(backtest, 'backtest'); completed(live, 'live');
+      expect(live.debug, name).toEqual(backtest.debug);
+    }
+  }, 25 * 60 * 1000);
+
+  test('option Greeks and slice types workbenches: the same shape live, prices aside', async () => {
+    for (const [name, range] of [['OptionGreeksWorkbench', { start: '2015-12-24T00:00:00Z', end: '2015-12-24T00:00:00Z' }], ['SliceTypesWorkbench', { start: '2013-10-07T00:00:00Z', end: '2013-10-08T00:00:00Z' }]]) {
+      const { backtest, live } = await runBoth(name, range);
+      completed(backtest, 'backtest'); completed(live, 'live');
+      expect(live.debug.map(mask), name).toEqual(backtest.debug.map(mask));
+    }
+  }, 15 * 60 * 1000);
+
+  test('setter sweep workbench: every setter reads back the same live; the runtime statistics line is timing', async () => {
+    const { backtest, live } = await runBoth('SetterSweepWorkbench', { start: '2013-10-07T00:00:00Z', end: '2013-10-07T00:00:00Z' });
+    completed(backtest, 'backtest'); completed(live, 'live');
+    const others = (r) => r.debug.filter((l) => !/^Dps \d+\. /.test(l));
+    expect(others(live)).toEqual(others(backtest));
+    expect(live.debug.find((l) => /^Dps \d+\. /.test(l))).toMatch(/^Dps \d+\. HistoryDps \d+\. TotalRuntime: /);
+  }, 10 * 60 * 1000);
+
+  test('time zone workbench (Tokyo): the exchange, the bars and the scheduled events agree live from the moment the deployment starts', async () => {
+    const { backtest, live } = await runBoth('TimeZoneWorkbench', { start: '2013-10-08T00:00:00Z', end: '2013-10-08T00:00:00Z' });
+    completed(backtest, 'backtest'); completed(live, 'live');
+    // the backtest starts at Tokyo midnight of the 8th (15:00 UTC on the 7th, inside the New York session) and sees the
+    // 7th's last bars and events; the live deployment starts at 13:00 Tokyo on the 8th and sees the 8th's session alone
+    const find = (r, re) => r.debug.find((l) => re.test(l));
+    expect(find(backtest, /^fired /)).toBe('fired midnight 10-08T00:00 | endOfDay SPY 10-08T04:50 | close-1 10-08T04:59 | at10 10-08T10:00 | open+1 10-08T22:31 utc=10-08T13:31 | at10NY 10-08T23:00 utc=10-08T14:00 | midnight 10-09T00:00');
+    expect(find(live, /^fired /)).toBe('fired open+1 10-08T22:31 utc=10-08T13:31 | at10NY 10-08T23:00 utc=10-08T14:00 | midnight 10-09T00:00 | endOfDay SPY 10-09T04:50 | close-1 10-09T04:59');
+    expect(find(live, /^line init /)).toBe('line init time=10-08T13:00 utc=10-08T04:00 zone=Asia/Tokyo start=10-08T00:00 end=12-31T00:00');
+    expect(find(live, /^line firstBar /)).toBe('line firstBar time=10-08T22:31 utc=10-08T13:31 barTime=10-08T09:30 barEnd=10-08T09:31 sliceTime=10-08T22:31 sliceUtc=10-08T13:31');
+    expect(find(live, /^line exchange /)).toBe('line exchange open=true isOpenNow=true localTime=10-08T09:31 nextClose=10-08T16:00');
+    expect(find(backtest, /^line algoMidnightBar /)).toBe('line algoMidnightBar time=10-08T00:00 barEnd=10-07T11:00 utc=10-07T15:00');
+    expect(find(live, /^line algoMidnightBar /)).toBe('line algoMidnightBar time=10-09T00:00 barEnd=10-08T11:00 utc=10-08T15:00'); // the next Tokyo midnight, inside the 8th's New York session
+    expect(find(live, /^end /)).toBe('end time=10-09T05:00 utc=10-08T20:00');
+  }, 10 * 60 * 1000);
+
+  test('split workbench: the split warning and the split arrive live as LEAN live delivers them, the warning without a reference price and the split on the calendar day after the warning', async () => {
+    const { backtest, live } = await runBoth('SplitWorkbench', { start: '2014-06-05T00:00:00Z', end: '2014-06-09T00:00:00Z' });
+    completed(backtest, 'backtest'); completed(live, 'live');
+    const others = (r) => r.debug.filter((l) => !/^end splits=/.test(l));
+    expect(others(live)).toEqual(others(backtest));
+    const end = (r) => r.debug.find((l) => /^end splits=/.test(l));
+    // LiveAuxiliaryDataEnumerator raises a new tradable date on every calendar day (eight hours after New York midnight) with no
+    // last raw price: the warning carries referencePrice 0 and the split follows on Saturday the 7th, not on Monday the 9th
+    expect(end(live)).toBe(end(backtest).replace('Warning factor=0.1428572 ref=646.97', 'Warning factor=0.1428572 ref=0').replace('2014-06-09 SplitOccurred', '2014-06-07 SplitOccurred'));
+    expect(end(backtest)).toContain('2014-06-09 SplitOccurred factor=0.1428572 ref=645.57 qty=489 avg=92.44');
+  }, 15 * 60 * 1000);
+
+  test('second resolution workbench: second bars arrive live one step a second; the first bar lands a second later and the gaps of the data are not filled by the manual clock', async () => {
+    const { backtest, live } = await runBoth('SecondResolutionWorkbench', { start: '2013-10-07T00:00:00Z', end: '2013-10-07T00:00:00Z' });
+    completed(backtest, 'backtest'); completed(live, 'live');
+    const find = (r, re) => r.debug.find((l) => re.test(l));
+    expect(find(backtest, /^first /)).toBe('first 09:30:01 smaReady=false samples=1 secondBar=1s 09:30:00-09:30:01');
+    expect(find(live, /^first /)).toBe('first 09:30:02 smaReady=false samples=1 secondBar=1s 09:30:01-09:30:02');
+    expect(mask(find(live, /^fill /))).toBe(mask(find(backtest, /^fill /)));
+    const counts = (r) => JSON.parse(/^end (\{.*\}) sma=/.exec(find(r, /^end /))[1]);
+    expect(counts(backtest)).toEqual({ slices: 23400, spy: 23400, spyQuotes: 23400, ibm: 23400, ibmFillForward: 23010, consolidated: 1560, scheduled: 1921, warmup: 0 });
+    const liveCounts = counts(live);
+    expect(liveCounts.slices).toBeGreaterThan(22000); // the seconds with data (the backtest fills the rest forward)
+    expect(liveCounts.spy).toBe(liveCounts.slices);
+    expect(liveCounts.consolidated).toBe(1560);
+    expect(liveCounts.scheduled).toBe(1921);
+  }, 20 * 60 * 1000);
+
+  test('data access and tick workbenches: ticks arrive live through the queue handler, batched by the second and without an exchange code', async () => {
+    const access = await runBoth('DataAccessWorkbench', { start: '2013-10-07T00:00:00Z', end: '2013-10-07T00:00:00Z' });
+    completed(access.backtest, 'backtest'); completed(access.live, 'live');
+    const find = (r, re) => r.debug.find((l) => re.test(l));
+    expect(find(access.backtest, /^check first tick slice /)).toMatch(/^check first tick slice time=2013-10-07T09:30:00.072Z count=4 type=Trade price=[\d.]+ quantity=268 exchange=ARCA time=2013-10-07T09:30:00.072Z barsInSlice=0 kinds=Quote,Trade$/);
+    // the ticks of the first second arrive together at 09:30:01, each with its own time; the packed tick carries no exchange
+    expect(find(access.live, /^check first tick slice /)).toMatch(/^check first tick slice time=2013-10-07T09:30:01.000Z count=25 type=Trade price=[\d.]+ quantity=200 exchange= time=2013-10-07T09:30:00.072Z barsInSlice=0 kinds=Quote,Trade$/);
+    expect(find(access.live, /^end /)).toBe('end slices=12502 ticks=132104 fillForward=0'); // every tick of the day, in a slice per second
+    expect(find(access.backtest, /^end /)).toBe('end slices=57850 ticks=132104 fillForward=0');
+
+    const tick = await runBoth('TickWorkbench', { start: '2013-10-07T00:00:00Z', end: '2013-10-07T00:00:00Z' });
+    completed(tick.backtest, 'backtest'); completed(tick.live, 'live');
+    expect(find(tick.live, /^first trade /)).toMatch(/^first trade time=2013-10-07T09:30:00.007Z price=[\d.]+ last=[\d.]+ quantity=500 exchange= code= sale= parsed=0$/);
+    expect(find(tick.live, /^first quote /)).toMatch(/^first quote time=2013-10-07T09:30:00.007Z bid=[\d.]+x1700 ask=0x0 price=[\d.]+$/);
+    expect(find(tick.live, /^exchanges /)).toBe('exchanges 1 top =38113');
+    expect(mask(find(tick.live, /^order /))).toBe(mask(find(tick.backtest, /^order /)));
+    const end = (r) => Object.fromEntries([...find(r, /^end /).matchAll(/(\w+)=(\S+)/g)].map((m) => [m[1], m[2]]));
+    const b = end(tick.backtest); const l = end(tick.live);
+    expect(b).toMatchObject({ slices: '189103', trades: '38131', quotes: '355594', counted: '658781', suspicious: '0' });
+    // the session filter of the feed drops the ticks of the closing second (the backtest keeps them); the counts agree within a tenth of a percent
+    expect(Math.abs(Number(l.trades) - 38131)).toBeLessThan(40);
+    expect(Math.abs(Number(l.quotes) - 355594)).toBeLessThan(400);
+    expect(Number(l.slices)).toBeLessThan(6000); // a slice per second with ticks, plus the bars
+    expect(l.suspicious).toBe('0');
+  }, 30 * 60 * 1000);
+
+  test('holidays workbench: daily bars arrive live ten minutes after each close, the early close included; every scheduled event and market-hours answer agrees', async () => {
+    const { backtest, live } = await runBoth('HolidaysWorkbench', { start: '2013-11-25T00:00:00Z', end: '2013-12-03T00:00:00Z' });
+    completed(backtest, 'backtest'); completed(live, 'live');
+    const others = (r) => r.debug.filter((l) => !/^bars /.test(l));
+    expect(others(live)).toEqual(others(backtest));
+    const bars = (r) => r.debug.find((l) => /^bars /.test(l));
+    expect(bars(backtest)).toBe('bars 11-25T16:00 11-26T16:00 11-27T16:00 11-29T13:00 12-02T16:00 12-03T16:00');
+    // LiveFillForwardEnumerator.GetMaximumDataTimeout gives a daily bar ten minutes to arrive; the replay provider delivers the day's bar at its close
+    expect(bars(live)).toBe('bars 11-25T16:10 11-26T16:10 11-27T16:10 11-29T13:10 12-02T16:10 12-03T16:10');
+    expect(live.debug.find((l) => /^end /.test(l))).toBe('end bars=6 fired=27');
+  }, 15 * 60 * 1000);
+
+  test('settlement workbench: identical output live (settled and unsettled cash through a week of trades)', async () => {
+    const { backtest, live } = await runBoth('SettlementWorkbench', { start: '2013-10-07T00:00:00Z', end: '2013-10-11T00:00:00Z' });
+    completed(backtest, 'backtest'); completed(live, 'live');
+    expect(live.debug).toEqual(backtest.debug);
+  }, 15 * 60 * 1000);
+
+  test('symbol change workbench: the bars carry the new ticker from the rename on, the position stays, both tickers resolve; live raises the event on the calendar day', async () => {
+    const { backtest, live } = await runBoth('SymbolChangeWorkbench', { start: '2013-06-27T00:00:00Z', end: '2013-07-02T00:00:00Z' });
+    completed(backtest, 'backtest'); completed(live, 'live');
+    const end = (r) => r.debug.find((l) => /^end changes=/.test(l));
+    expect(end(backtest)).toContain('changes=hook NWSA->FOXA | 2013-07-01 NWSA->FOXA key=FOXA holding=100 tickers=2013-06-27:NWSA:NWSA 2013-06-28:NWSA:NWSA 2013-07-01:NWSA:FOXA 2013-07-02:NWSA:FOXA byOld=true byNew=true qty=100');
+    // LiveAuxiliaryDataEnumerator raises the new date on Saturday the 29th; the feed is resubscribed with the mapped ticker and the bars read FOXA from Monday on
+    expect(end(live)).toBe(end(backtest).replace('2013-07-01 NWSA->FOXA key=FOXA', '2013-06-29 NWSA->FOXA key=FOXA'));
+    expect(live.debug.filter((l) => !/^end changes=/.test(l))).toEqual(backtest.debug.filter((l) => !/^end changes=/.test(l)));
+  }, 15 * 60 * 1000);
 
   test('consolidator and selector sweeps: every consolidator emits the same counts and every indicator helper reads the same in the live replay (raw prices)', async () => {
     // brick-sized consolidators (renko, range, volume renko) depend on the price scale: the live feed is raw, so the backtest is asked for raw prices too

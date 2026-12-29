@@ -19,6 +19,7 @@ export default class ReplayDataProvider extends LeanDataProvider {
   hold = process.env.REPLAY_HOLD === '1';
   days = 0;
   bars = 0;
+  stepsSinceYield = 0;
 
   initialize(engine: LiveEngine): void {
     super.initialize(engine);
@@ -44,6 +45,9 @@ export default class ReplayDataProvider extends LeanDataProvider {
         }
         this.engine.step();
         if (this.engine.state?.finished) return;
+        // a manual clock steps the engine from one JavaScript job; the proxies the strategy dropped are released only when
+        // that job ends, so the loop yields to the event loop every fifty steps (the bridge collects between steps)
+        if (++this.stepsSinceYield >= 50) { this.stepsSinceYield = 0; await new Promise((r) => setImmediate(r)); }
       }
       clock = ends[ends.length - 1];
       await new Promise((r) => setImmediate(r)); // let the host deliver logs and commands between days

@@ -1,0 +1,1 @@
+{ "algorithm-language": "TypeScript", "parameters": { "period": "10" }, "description": "remote custom data files shared by the backtests of an optimization (optimize test fixture)" }

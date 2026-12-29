@@ -1,0 +1,1 @@
+{ "algorithm-language": "TypeScript", "parameters": { "period": "10" }, "description": "cached API reads under the optimizer" }

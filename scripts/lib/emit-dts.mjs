@@ -24,7 +24,9 @@ const PRELUDE = `
     /** What a parameter declared as a type parameter accepts: a Symbol-typed key also takes a ticker string or a Security */
     type Arg<T> = T extends QCSymbol ? QCSymbol | string | Security : T;
     /** A managed type passed as a value: a proxy class (TradeBar, SimpleMovingAverage, …) or an enum object */
-    type ManagedType<T = unknown> = (abstract new (...args: any[]) => T) | { readonly prototype: T; readonly name: string } | { readonly name: string; readonly fullName: string; readonly [key: string]: unknown };
+    type ManagedType<T = unknown> = (abstract new (...args: any[]) => T) | { readonly prototype: T; readonly name: string } | { readonly name: string; readonly fullName: string; readonly [key: string]: unknown } | PrimitiveType<T>;
+    /** a JavaScript constructor standing for a primitive managed type in a type argument: ticket.get(Boolean, field) is Get<bool>, Number is decimal, BigInt is long */
+    type PrimitiveType<T> = T extends boolean ? BooleanConstructor : T extends number ? NumberConstructor : T extends string ? StringConstructor : T extends Date ? DateConstructor : T extends bigint ? BigIntConstructor : never;
     /** System.TimeSpan as exposed by the bridge (a managed struct proxy) */
     class TimeSpan {
       constructor(ticks: number);
@@ -98,11 +100,8 @@ const PRELUDE = `
       remove(key: K): boolean;
       clear(): void;
     }
-    /** a dictionary entry; it also destructures like a Map entry: for (const [key, value] of dictionary) */
-    interface KeyValuePair<K, V> extends Iterable<K | V> {
-      readonly key: K;
-      readonly value: V;
-    }
+    /** a dictionary entry; it also destructures like a Map entry, with the key and the value typed apart: for (const [symbol, bar] of data.bars) */
+    type KeyValuePair<K, V> = readonly [K, V] & { readonly key: K; readonly value: V };
     /** A managed event: obj.someEvent.add(handler); remove(handler) takes the same function off again */
     interface ManagedEvent<F extends (...args: any[]) => any> {
       add(handler: F): void;
@@ -343,7 +342,9 @@ function params(list, ctx, tps) {
     optionalSeen = optional;
     if (p.out) { parts.push(`${paramName(p.name)}: ${type} | null`); continue; } // placeholder for an out parameter
     // an optional parameter also takes null: a C# default of null, Python's None, and the bridge reads null and undefined alike
-    parts.push(`${paramName(p.name)}${optional ? '?' : ''}: ${type}${optional && !/\| null$/.test(type) ? ' | null' : ''}`);
+    // a function type must be parenthesised before "| null", or the null reads as part of the callback's return type
+    const nullable = optional && !/\| null$/.test(type) ? `${/=>/.test(type) ? `(${type})` : type} | null` : type;
+    parts.push(`${paramName(p.name)}${optional ? '?' : ''}: ${nullable}`);
   }
   return parts.join(', ');
 }

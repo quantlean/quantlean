@@ -1483,6 +1483,23 @@ index 5f9c5b0..e809ac6 100644
              var enqueueable = new EnqueueableEnumerator<BaseData>(blocking: true);
              ScheduleEnumerator(symbol, enumerator, enqueueable, data => data, endOnNullDataPoint: true);
              return enqueueable;
+diff --git a/Engine/DataFeeds/Transport/RemoteFileSubscriptionStreamReader.cs b/Engine/DataFeeds/Transport/RemoteFileSubscriptionStreamReader.cs
+index 4f41b51..b330576 100644
+--- a/Engine/DataFeeds/Transport/RemoteFileSubscriptionStreamReader.cs
++++ b/Engine/DataFeeds/Transport/RemoteFileSubscriptionStreamReader.cs
+@@ -113,7 +113,11 @@ namespace QuantConnect.Lean.Engine.DataFeeds.Transport
+             // whole subscription silently yield no data, and with caching enabled the empty file would be reused.
+             if (bytes != null && bytes.Length > 0)
+             {
+-                File.WriteAllBytes(LocalFileName, bytes);
++                // written to a temporary name and moved into place: several backtests of an optimization share the cache folder,
++                // and a reader must never see a half-written file
++                var temporary = LocalFileName + "." + Guid.NewGuid().ToString("N") + ".tmp";
++                File.WriteAllBytes(temporary, bytes);
++                File.Move(temporary, LocalFileName, overwrite: true);
+ 
+                 // Send the file to the dataCacheProvider so it is available when the streamReader asks for it
+                 dataCacheProvider.Store(LocalFileName, bytes);
 diff --git a/Engine/DataFeeds/Transport/RestSubscriptionStreamReader.cs b/Engine/DataFeeds/Transport/RestSubscriptionStreamReader.cs
 index 23668cf..99fe933 100644
 --- a/Engine/DataFeeds/Transport/RestSubscriptionStreamReader.cs
@@ -1692,7 +1709,7 @@ index efbc4f7..d92daff 100644
              base.Exit();
          }
 diff --git a/Engine/Results/BacktestingResultHandler.cs b/Engine/Results/BacktestingResultHandler.cs
-index bc5eb24..f6fde71 100644
+index bc5eb24..471d180 100644
 --- a/Engine/Results/BacktestingResultHandler.cs
 +++ b/Engine/Results/BacktestingResultHandler.cs
 @@ -67,7 +67,7 @@ namespace QuantConnect.Lean.Engine.Results
@@ -1704,7 +1721,23 @@ index bc5eb24..f6fde71 100644
  
          /// <summary>
          /// Whether or not to run the results analysis at the end of the backtest.
-@@ -799,6 +799,11 @@ namespace QuantConnect.Lean.Engine.Results
+@@ -781,12 +781,14 @@ namespace QuantConnect.Lean.Engine.Results
+             if (!ExitTriggered)
+             {
+                 Log.Trace("BacktestingResultHandler.Exit(): starting...");
++                // the algorithm's message queues are drained before the log store is copied: the lines a strategy printed in
++                // its last step or in OnEndOfAlgorithm before a runtime error would otherwise reach the packets but not the log file
++                ProcessSynchronousEvents(true);
+                 List<LogEntry> copy;
+                 lock (LogStore)
+                 {
+                     copy = LogStore.ToList();
+                 }
+-                ProcessSynchronousEvents(true);
+                 Log.Trace("BacktestingResultHandler.Exit(): Saving logs...");
+                 var logLocation = SaveLogs(_algorithmId, copy);
+                 SystemDebugMessage("Your log was successfully created and can be retrieved from: " + logLocation);
+@@ -799,6 +801,11 @@ namespace QuantConnect.Lean.Engine.Results
  
                  SendFinalResult();
  
@@ -1716,7 +1749,7 @@ index bc5eb24..f6fde71 100644
                  base.Exit();
              }
          }
-@@ -878,6 +883,13 @@ namespace QuantConnect.Lean.Engine.Results
+@@ -878,6 +885,13 @@ namespace QuantConnect.Lean.Engine.Results
                      RuntimeStatistic(pair.Key, pair.Value);
                  }
              }
@@ -1842,6 +1875,31 @@ index f4da219..5ac9ab0 100644
  
                          //Set the source impl for the event scheduling
                          algorithm.Schedule.SetEventSchedule(parameters.RealTimeHandler);
+diff --git a/Engine/Storage/FileHandler.cs b/Engine/Storage/FileHandler.cs
+index 299409f..5e5b717 100644
+--- a/Engine/Storage/FileHandler.cs
++++ b/Engine/Storage/FileHandler.cs
+@@ -13,6 +13,7 @@
+  * limitations under the License.
+ */
+ 
++using System;
+ using System.IO;
+ using System.Collections.Generic;
+ 
+@@ -45,7 +46,11 @@ namespace QuantConnect.Lean.Engine.Storage
+         /// </summary>
+         public virtual void WriteAllBytes(string path, byte[] data)
+         {
+-            File.WriteAllBytes(path, data);
++            // written to a temporary name and moved into place: the object store folder is shared by the backtests of an
++            // optimization running at once, and a reader must never see a half-written key
++            var temporary = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
++            File.WriteAllBytes(temporary, data);
++            File.Move(temporary, path, overwrite: true);
+         }
+ 
+         /// <summary>
 diff --git a/Engine/TransactionHandlers/BrokerageTransactionHandler.cs b/Engine/TransactionHandlers/BrokerageTransactionHandler.cs
 index de59f2f..7334d42 100644
 --- a/Engine/TransactionHandlers/BrokerageTransactionHandler.cs

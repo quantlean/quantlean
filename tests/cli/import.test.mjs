@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, test, expect, beforeAll, afterAll } from 'vitest';
 import zlib from 'node:zlib';
 import { parquetWriteFile } from 'hyparquet-writer';
-import { readLeanCsv } from '../../lib/live/zip.mjs';
+import { readLeanCsv, readZipEntries } from '../../lib/live/zip.mjs';
 import { parseTime, parseWithFormat, readCsv, readJson, readTable, readBatches, resolveRoles, inferKind, convertRows, parseColumnMap, parseColumnList, dedupeByTime, listImportFiles, detectFormat, detectCompression } from '../../lib/data/import.mjs';
 import { readXlsxRows, isDateFormat, columnIndex, WallClock } from '../../lib/data/xlsx.mjs';
 import { writeXlsx } from './helpers/xlsx-writer.mjs';
@@ -330,6 +330,60 @@ export class Zzz extends QCAlgorithm {
     expect(b.stdout).toMatch(/Purchased ZZZ 146\.15/);
     expect(b.stdout).toMatch(/bars=252/);
     expect(b.stdout).toMatch(/Total Orders\s+1/);
+  });
+
+  test('other asset classes: a crypto trade file, a forex quote file and a futures contract (root plus expiry code) land in their LEAN folders and a backtest reads them', () => {
+    const iso = (ms) => new Date(ms).toISOString().slice(0, 19).replace('T', ' ');
+    const day = (y, m, d) => Date.UTC(y, m - 1, d);
+    const btc = readLeanCsv(path.join(upstreamData, 'crypto', 'coinbase', 'minute', 'btcusd', '20161007_trade.zip'));
+    fs.writeFileSync(path.join(datasets, 'btcusd.csv'), 'time,open,high,low,close,volume\n' + btc.map((l) => { const [ms, ...rest] = l.split(','); return `${iso(day(2016, 10, 7) + Number(ms))},${rest.join(',')}`; }).join('\n') + '\n');
+    const fx = readLeanCsv(path.join(upstreamData, 'forex', 'oanda', 'minute', 'eurusd', '20140501_quote.zip'));
+    fs.writeFileSync(path.join(datasets, 'eurusd.csv'), 'time,bidopen,bidhigh,bidlow,bidclose,bidsize,askopen,askhigh,asklow,askclose,asksize\n' + fx.map((l) => { const [ms, ...rest] = l.split(','); return `${iso(day(2014, 5, 1) + Number(ms))},${rest.join(',')}`; }).join('\n') + '\n');
+    const es = readZipEntries(path.join(upstreamData, 'future', 'cme', 'minute', 'es', '20131007_trade.zip'))['20131007_es_minute_trade_201312.csv'].toString('utf8').split('\n').filter(Boolean);
+    fs.writeFileSync(path.join(datasets, 'es20z13.csv'), 'time,open,high,low,close,volume\n' + es.map((l) => { const [ms, ...rest] = l.split(','); return `${iso(day(2013, 10, 7) + Number(ms))},${rest.join(',')}`; }).join('\n') + '\n');
+
+    const crypto = qc(['data', 'import', '--file', path.join(datasets, 'btcusd.csv'), '--security-type', 'Crypto', '--market', 'coinbase', '--resolution', 'Minute', '--ticker', 'BTCUSD']);
+    expect(crypto.code, crypto.out).toBe(0);
+    expect(crypto.stdout).toMatch(/Successfully imported 1419 data points of BTCUSD/);
+    expect(readLeanCsv(dataFile('crypto', 'coinbase', 'minute', 'btcusd', '20161007_trade.zip'))).toEqual(btc);
+    const forex = qc(['data', 'import', '--file', path.join(datasets, 'eurusd.csv'), '--security-type', 'Forex', '--market', 'oanda', '--resolution', 'Minute', '--ticker', 'EURUSD']);
+    expect(forex.code, forex.out).toBe(0);
+    expect(forex.stdout).toMatch(/Successfully imported 1363 data points of EURUSD/);
+    const numbers = (lines) => lines.map((l) => l.split(',').map(Number)); // the writer drops trailing zeros of a price
+    expect(numbers(readLeanCsv(dataFile('forex', 'oanda', 'minute', 'eurusd', '20140501_quote.zip')))).toEqual(numbers(fx));
+    // a futures contract: the ticker is LEAN's contract form, root plus expiry code; the file is the root's, the entry the contract's
+    const future = qc(['data', 'import', '--file', path.join(datasets, 'es20z13.csv'), '--security-type', 'Future', '--market', 'cme', '--resolution', 'Minute', '--ticker', 'ES20Z13']);
+    expect(future.code, future.out).toBe(0);
+    expect(future.stdout).toMatch(/Successfully imported 1344 data points of ES20Z13/);
+    expect(fs.existsSync(dataFile('future', 'cme', 'minute', 'es20z13'))).toBe(false); // the first version wrote a canonical "/ES20Z13" folder
+    const entries = readZipEntries(dataFile('future', 'cme', 'minute', 'es', '20131007_trade.zip'));
+    expect(Object.keys(entries)).toEqual(['20131007_es_minute_trade_201312.csv']);
+    expect(Buffer.from(entries['20131007_es_minute_trade_201312.csv']).toString('utf8').split('\n').filter(Boolean)).toEqual(es);
+
+    // a backtest over the imported crypto day and the imported contract
+    expect(qc(['create-project', 'Imported']).code).toBe(0);
+    fs.writeFileSync(path.join(workspace, 'Imported', 'main.ts'), `
+export class Imported extends QCAlgorithm {
+  private btc!: QCSymbol; private es!: QCSymbol; private btcBars = 0; private esBars = 0;
+  initialize(): void {
+    this.setStartDate(2013, 10, 7); this.setEndDate(2016, 10, 7); this.setCash(100000);
+    this.btc = this.addCrypto('BTCUSD', Resolution.Minute, Market.Coinbase).symbol;
+    this.es = this.addFutureContract(QCSymbol.createFuture(Futures.Indices.SP500EMini, Market.CME, new Date(Date.UTC(2013, 11, 20))), Resolution.Minute).symbol;
+  }
+  onData(data: Slice): void {
+    if (data.bars.containsKey(this.btc)) { this.btcBars++; if (this.btcBars === 1) this.debug('first BTC ' + data.bars.get(this.btc).close + ' at ' + this.time.toISOString()); }
+    if (data.bars.containsKey(this.es)) { this.esBars++; if (this.esBars === 1) this.debug('first ES ' + data.bars.get(this.es).close + ' at ' + this.time.toISOString()); }
+  }
+  onEndOfAlgorithm(): void { this.debug('bars btc=' + this.btcBars + ' es=' + this.esBars); }
+}
+`);
+    const b = qc(['backtest', 'Imported']);
+    expect(b.code, b.out).toBe(0);
+    // times are the algorithm's (New York): the first UTC minute of the crypto day is 20:01 the evening before, the contract's
+    // first bar comes at the Chicago open (the rows before it are outside the session); the contract is filled forward to its expiry
+    expect(b.stdout).toMatch(/first BTC 611\.9 at 2016-10-06T20:01:00/);
+    expect(b.stdout).toMatch(/first ES 1669\.5 at 2013-10-07T09:31:00/);
+    expect(b.stdout).toMatch(/bars btc=1680 es=24195/);
   });
 
   test('a multi-symbol CSV with a ticker column and dd.MM.yyyy dates; --ticker overrides the column', () => {

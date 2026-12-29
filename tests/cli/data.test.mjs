@@ -40,6 +40,13 @@ describe('quantlean data generate', () => {
     expect(qc(['data', 'generate', '--start', '19970101', '--symbol-count', '1']).stderr).toMatch(/19980101/);
   });
 
+  test('a derivative range without a Friday is refused by the generator with a hint', () => {
+    // LEAN picks the expiry on a Friday inside the range: Tuesday to Thursday has none
+    const r = qc(['data', 'generate', '--start', '20240102', '--end', '20240104', '--tickers', 'AAA', '--security-type', 'Option', '--resolution', 'Minute']);
+    expect(r.code).toBe(1);
+    expect(r.stderr).toMatch(/requested day of week.*Option and Future data need an expiry inside the range.*Fridays/);
+  });
+
   test('daily equity data with map files and coarse universe files; a backtest reads the generated ticker', () => {
     const r = qc(['data', 'generate', '--start', '20240102', '--end', '20240329', '--symbol-count', '2', '--resolution', 'Daily', '--random-seed', '7', '--ipo-percentage', '0', '--rename-percentage', '0', '--splits-percentage', '0', '--dividends-percentage', '0']);
     expect(r.code, r.out).toBe(0);
@@ -133,6 +140,101 @@ describe('quantlean data generate: other asset classes', () => {
     expect(b.stdout, b.out).toMatch(/abc=true/);
     expect(b.stdout).toMatch(/Total Orders\s+1/);
   });
+
+  test('minute futures on CME: contract data, universe files and the daily files; a backtest reads the chain and buys the front contract', () => {
+    // the generator places the expiry on a Friday of the range and names the data by that contract month; the backtest resolves the
+    // month through LEAN's expiry functions, so the ticker must be one LEAN knows and the range must sit inside a listed contract
+    // month (ES lists March, June, September, December): March 2024 expires on the 15th
+    const futures = qc(['data', 'generate', '--start', '20240301', '--end', '20240318', '--tickers', 'ES', '--security-type', 'Future', '--market', 'cme', '--resolution', 'Minute', '--random-seed', '7']);
+    expect(futures.code, futures.out).toBe(0);
+    expect(futures.stdout).toMatch(/Successfully generated data for 1 Future symbol\(s\) \(cme, Minute, 20240301\.\.20240318\)/);
+    const es = path.join(workspace, 'data', 'future', 'cme', 'minute', 'es');
+    const days = fs.readdirSync(es).sort();
+    expect(days.filter((n) => n.endsWith('_trade.zip'))[0]).toBe('20240301_trade.zip');
+    expect(days.filter((n) => n.endsWith('_quote.zip')).length).toBeGreaterThanOrEqual(10);
+    expect(days.filter((n) => n.endsWith('_openinterest.zip')).length).toBeGreaterThanOrEqual(10);
+    const universes = fs.readdirSync(path.join(workspace, 'data', 'future', 'cme', 'universes', 'es')).sort();
+    expect(universes[0]).toBe('20240301.csv');
+    const universe = fs.readFileSync(path.join(workspace, 'data', 'future', 'cme', 'universes', 'es', '20240304.csv'), 'utf8').trim().split('\n');
+    expect(universe[0]).toBe('#expiry,open,high,low,close,volume,open_interest');
+    expect(universe[1]).toMatch(/^202403,[\d.]+,[\d.]+,[\d.]+,[\d.]+,\d+,\d+$/);
+    expect(fs.readdirSync(path.join(workspace, 'data', 'future', 'cme', 'daily')).sort()).toEqual(['es_openinterest.zip', 'es_trade.zip']); // the daily files feed the universe: trades and open interest, no quotes
+
+    const project = path.join(workspace, 'GenFutures');
+    fs.mkdirSync(project);
+    fs.writeFileSync(path.join(project, 'config.json'), JSON.stringify({ 'algorithm-language': 'TypeScript', parameters: {}, 'local-id': 3 }));
+    fs.writeFileSync(path.join(project, 'main.ts'), `export class GenFutures extends QCAlgorithm {
+  private es!: Future;
+  private chains = 0; private contracts = new Set<string>(); private added: string[] = [];
+  initialize(): void {
+    this.setStartDate(2024, 3, 1); this.setEndDate(2024, 3, 14); this.setCash(1_000_000);
+    this.es = this.addFuture('ES', Resolution.Minute, Market.CME);
+    this.es.setFilter(0, 90);
+  }
+  onSecuritiesChanged(changes: SecurityChanges): void { for (const s of changes.addedSecurities) this.added.push(\`\${s.symbol.value}/\${s.symbol.id.date.toISOString().slice(0, 10)}\`); }
+  onData(data: Slice): void {
+    const chain = data.futureChains.get(this.es.symbol);
+    if (!chain) return;
+    this.chains++;
+    for (const c of chain) this.contracts.add(c.symbol.value);
+    if (!this.portfolio.invested && this.chains > 10) { const front = [...chain].sort((a, b) => a.expiry.getTime() - b.expiry.getTime())[0]; this.marketOrder(front.symbol, 1); }
+  }
+  onEndOfAlgorithm(): void { this.debug(\`added=\${this.added.join(',')} chains=\${this.chains} contracts=\${[...this.contracts].join(',')} invested=\${this.portfolio.invested} orders=\${this.transactions.ordersCount}\`); }
+}
+`);
+    const b = qc(['backtest', 'GenFutures']);
+    expect(b.code, b.out).toBe(0);
+    const end = b.stdout.match(/added=.*orders=\d+/)?.[0] ?? b.out;
+    expect(end).toMatch(/^added=\/ES\/1899-12-30,ES15H24\/2024-03-15 chains=\d{4} contracts=ES15H24 invested=true orders=1$/); // the canonical, then the March contract with LEAN's expiry
+    expect(b.stdout).toMatch(/Total Orders\s+1/);
+  }, 900_000);
+
+  test('minute options on usa: the first day warms the volatility model up, the contracts follow; a backtest reads the chain and buys the put', () => {
+    // option ticks are discarded until the underlying's volatility model is ready: at the default Daily resolution that is thirty
+    // trading days, at Minute it is half an hour, so the second day holds contract data; a strike pair costs the QuantLib model a
+    // price per tick, so a single pair and sparse ticks keep this to a minute
+    const options = qc(['data', 'generate', '--start', '20240103', '--end', '20240106', '--tickers', 'AAA', '--security-type', 'Option', '--market', 'usa', '--resolution', 'Minute', '--random-seed', '7', '--chain-symbol-count', '1', '--volatility-model-resolution', 'Minute', '--data-density', 'Sparse']);
+    expect(options.code, options.out).toBe(0);
+    expect(options.stdout).toMatch(/Successfully generated data for 1 Option symbol\(s\) \(usa, Minute, 20240103\.\.20240106\)/);
+    expect(options.stdout).toMatch(/\[\d+(\.\d+)?%\] Generating tick data/); // the progress lines show without --verbose
+    const aaa = path.join(workspace, 'data', 'option', 'usa', 'minute', 'aaa');
+    expect(fs.readdirSync(aaa).sort()).toEqual(['20240104_openinterest_american.zip', '20240104_quote_american.zip', '20240104_trade_american.zip', '20240105_openinterest_american.zip', '20240105_quote_american.zip', '20240105_trade_american.zip']);
+    const universes = path.join(workspace, 'data', 'option', 'usa', 'universes', 'aaa');
+    expect(fs.readdirSync(universes).sort()).toEqual(['20240103.csv', '20240104.csv', '20240105.csv']);
+    const rows = (day) => fs.readFileSync(path.join(universes, `${day}.csv`), 'utf8').trim().split('\n').slice(1).map((l) => l.split(',').slice(0, 3).join(','));
+    expect(rows('20240103')).toEqual([',,']); // the underlying alone
+    expect(rows('20240104')).toEqual([',,', '20240112,128.000,C', '20240112,128.000,P']); // the expiry is the Friday after the range's Friday; the strike is random
+    expect(fs.existsSync(path.join(workspace, 'data', 'equity', 'usa', 'minute', 'aaa', '20240103_trade.zip'))).toBe(true); // the underlying is generated too
+
+    const project = path.join(workspace, 'GenOptions');
+    fs.mkdirSync(project);
+    fs.writeFileSync(path.join(project, 'config.json'), JSON.stringify({ 'algorithm-language': 'TypeScript', parameters: {}, 'local-id': 4 }));
+    fs.writeFileSync(path.join(project, 'main.ts'), `export class GenOptions extends QCAlgorithm {
+  private option!: Option;
+  private chains = 0; private contracts = new Set<string>(); private underlyingBars = 0;
+  initialize(): void {
+    this.setStartDate(2024, 1, 4); this.setEndDate(2024, 1, 5); this.setCash(100_000);
+    this.addEquity('AAA', Resolution.Minute);
+    this.option = this.addOption('AAA', Resolution.Minute);
+    this.option.setFilter(-50, 50, 0, 30);
+  }
+  onData(data: Slice): void {
+    if (data.bars.containsKey(this.option.symbol.underlying)) this.underlyingBars++;
+    const chain = data.optionChains.get(this.option.symbol);
+    if (!chain) return;
+    this.chains++;
+    for (const c of chain) this.contracts.add(\`\${OptionRight[c.right]}@\${c.strike}/\${c.expiry.toISOString().slice(0, 10)}\`);
+    if (!this.portfolio.invested) { const priced = [...chain].filter((c) => c.lastPrice > 0)[0]; if (priced) { this.marketOrder(priced.symbol, 1); this.debug(\`bought \${priced.symbol.value} \${OptionRight[priced.right]} underlying=\${priced.underlyingLastPrice > 0} time=\${this.time.toISOString().slice(0, 16)}\`); } }
+  }
+  onEndOfAlgorithm(): void { this.debug(\`end underlyingBars=\${this.underlyingBars} chains=\${this.chains} contracts=\${[...this.contracts].sort().join(',')} invested=\${this.portfolio.invested} orders=\${this.transactions.ordersCount}\`); }
+}
+`);
+    const b = qc(['backtest', 'GenOptions']);
+    expect(b.code, b.out).toBe(0);
+    // the chain of January 5 comes from the universe file of the 4th; the 4th itself has the underlying's file of the 3rd, with no contracts
+    expect(b.stdout).toMatch(/bought AAA {3}240112P00128000 Put underlying=true time=2024-01-05T09:31/); // the first chain of the day; the call is out of the money and priced at zero
+    expect(b.stdout.match(/end underlyingBars=\d+ chains=390 contracts=Call@128\/2024-01-12,Put@128\/2024-01-12 invested=true orders=1/), b.out).toBeTruthy();
+  }, 900_000);
 });
 
 describe('quantlean data download', () => {
