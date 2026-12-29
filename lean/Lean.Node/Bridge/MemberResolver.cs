@@ -865,7 +865,9 @@ namespace QuantConnect.Node.Bridge
         private static string Describe(Type type, string name, object[] args, IEnumerable<MethodBase> overloads)
         {
             var signature = string.Join(", ", args.Select(Describe));
-            var available = string.Join("\n  ", overloads.Select(m => $"{m.Name}({string.Join(", ", m.GetParameters().Select(p => p.ParameterType.Name + " " + p.Name))})"));
+            // the candidates can hold one overload several times (a method of the type and of a base, or the same one reached by two
+            // spellings): the listing shows each signature once
+            var available = string.Join("\n  ", overloads.Select(m => $"{m.Name}({string.Join(", ", m.GetParameters().Select(p => p.ParameterType.Name + " " + p.Name))})").Distinct());
             // NaN or Infinity never converts to a decimal or an integer: say which argument it is, the signature alone reads as a plain Double
             var nonFinite = args.Select((a, i) => a is double d && !double.IsFinite(d) ? $"argument {i + 1} is {(double.IsNaN(d) ? "NaN" : d > 0 ? "Infinity" : "-Infinity")}" : null).Where(x => x != null).ToList();
             var hint = nonFinite.Count > 0 ? $" ({string.Join(", ", nonFinite)}: not a decimal or an integer)" : "";

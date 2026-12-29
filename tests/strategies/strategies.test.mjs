@@ -1528,4 +1528,17 @@ describe('strategies written by a user', () => {
     expect(firing.length).toBe(37);
     expect(firing).toEqual(expect.arrayContaining(['Doji:86', 'Doji*:86', 'Engulfing:27', 'Hikkake:53', 'LongLineCandle:156', 'DarkCloudCover:1', 'DarkCloudCover*:1'])); // the selector form of the doji agrees with the plain one
   }, 180_000);
+  test('accounting workbench: every holding, portfolio, cash book and cash property, the transaction queries and the identities between them over a daily trade sequence with a cash dividend', async () => {
+    const r = await runStrategy('AccountingWorkbench');
+    ok(r);
+    expect(r.all(/^failed /)).toEqual([]); // every identity held on every step: values, costs, unrealized and realized profits, fees, sales, margin, the free buffer
+    expect(r.find(/^holding SPY /)).toBe('holding SPY qty=100 avg=179.37 price=178.54 invested=true long=true short=false leverage=1 target=null lastTradeProfit=0 totalDividends=0 totalFees=1 totalSaleVolume=17937 type=Equity');
+    // a working limit of 10 on a holding of 50: the remaining quantity, the projected holding, the tickets by symbol and by brokerage id
+    expect(r.find(/^openOrders /)).toBe('openOrders open=1 openSpyTickets=1 remaining=10 projected=50/10/60 spyTickets=4 byBrokerageId=1 lastOrderId=5 ordersCount=5 minimumOrderSize=0');
+    expect(r.find(/^cash /)).toBe('cash usd=91285.43 symbol=USD currencySymbol=$ rate=1 valueInAccount=91285.43 securitySymbols=0 total=91285.43 keys=USD convert=10/10 unsettled=0 unsettledKeys=USD');
+    expect(r.find(/^ibm closed /)).toBe('ibm closed qty=0 invested=false profit=-108.07 netProfit=-110.07 fees=2 lastTradeProfit=-108.07 saleVolume=13428.98 unrealized=0 holdingsValue=0 avg=0');
+    // SPY's December 2013 dividend (0.99 a share, raw prices) paid on the 50 shares held at the ex-date
+    expect(r.find(/^spy after dividend /)).toBe('spy after dividend qty=50 totalDividends=49.5 dividends=SPY:0.99@181.5');
+    expect(r.find(/^end /)).toBe('end steps=9 failures=0 invested=false cash=100412.93 tpv=100412.93 profit=418.93 netProfit=412.93 fees=6 sales=85568.48 orders=7 spyDividends=49.5 count=2 keys=IBM,SPY');
+  }, 180_000);
 });
