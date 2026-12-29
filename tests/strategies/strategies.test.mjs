@@ -1700,4 +1700,27 @@ describe('strategies written by a user', () => {
     expect(r.all(/^fired /)).toEqual(['fired open+1 algo=2013-10-07T14:31 utc=2013-10-07T13:31', 'fired london15 algo=2013-10-07T15:00 utc=2013-10-07T14:00', 'fired newyork10 algo=2013-10-07T15:00 utc=2013-10-07T14:00']);
     expect(r.find(/^end /)).toBe('end lines=10 fired=3 failed=0 endTime=2013-10-07T21:00 endUtc=2013-10-07T20:00'); // the New York close, 16:00, is 21:00 in London
   }, 180_000);
+  test('combo orders workbench: a butterfly of GOOG calls as a combo market, a combo limit updated into the market and a combo leg limit updated per leg; one updates other on the equity', async () => {
+    const r = await runStrategy('ComboOrdersWorkbench');
+    ok(r);
+    expect(r.all(/^failed /)).toEqual([]);
+    const lines = Object.fromEntries(r.all(/^combo /).map((l) => [/^combo (\w+)=/.exec(l)[1], l.slice(6)]));
+    expect(lines.legs).toBe('legs=745x1@16.4 747.5x-2@15 750x1@13.55 combo=-0.05 expiry=2016-01-15 time=09:31');
+    // three tickets in one group, filled together
+    expect(lines.market).toBe('market=ComboMarket:2:Filled:g1 ComboMarket:-4:Filled:g1 ComboMarket:2:Filled:g1 group=q2/n3/dirBuy/abs2 orders=3 sameGroup=true');
+    // the group limit sits five dollars under the combo price, the update request is applied at the next step (the first ticket carries UpdateSubmitted), and the fill comes later in the day
+    expect(lines.limitPlaced).toBe('limitPlaced=ComboLimit:2:Submitted:g2 ComboLimit:-4:Submitted:g2 ComboLimit:2:Submitted:g2 combo=0.1 limit=-4.9');
+    expect(lines.limitUpdated).toBe('limitUpdated=None limit=-4.9 before=ComboLimit:2:Submitted:g2 ComboLimit:-4:Submitted:g2 ComboLimit:2:Submitted:g2');
+    expect(lines.limitAfter).toBe('limitAfter=ComboLimit:2:UpdateSubmitted:g2 ComboLimit:-4:Submitted:g2 ComboLimit:2:Submitted:g2 fills=0,0,0 limit=1 combo=0.15');
+    // a price per leg, away from the market, then updated to a marketable one; every fill respects its leg limit
+    expect(lines.legLimitPlaced).toBe('legLimitPlaced=ComboLegLimit:2:Submitted:g3 ComboLegLimit:-4:Submitted:g3 ComboLegLimit:2:Submitted:g3 limits=11.83,20.02,9.83');
+    expect(lines.legLimitUpdated).toBe('legLimitUpdated=None:11.83 None:20.02 None:9.83');
+    expect(lines.legLimitAfter).toBe('legLimitAfter=ComboLegLimit:2:Filled:g3 ComboLegLimit:-4:Filled:g3 ComboLegLimit:2:Filled:g3 fills=2,-4,2 underLimit=true');
+    // one updates other: the take profit fills, the stop loss is canceled
+    expect(lines.ouo).toBe('ouo=Limit:-10:Submitted:g- StopMarket:-20:Submitted:g- links=OneUpdatesOther OneUpdatesOther waiting=false,false count=2');
+    expect(lines.ouoAfter).toBe('ouoAfter=Limit:-10:Filled:g- StopMarket:-20:Canceled:g- stopQuantity=-20 tags=Take profit|Stop loss');
+    expect(lines.tickets).toBe('tickets=12 groups=4 comboTypes=ComboLegLimit,ComboLimit,ComboMarket');
+    expect(lines.fills).toBe('fills=1:Filled:2:14:31 2:Filled:-4:14:31 3:Filled:2:14:31 7:Filled:2:14:39 8:Filled:-4:14:39 9:Filled:2:14:39 10:Filled:10:14:41 11:Filled:-10:14:42 4:Filled:2:15:18 5:Filled:-4:15:18 6:Filled:2:15:18');
+    expect(r.find(/^end /)).toBe('end lines=12 failed=0 orders=12 invested=true');
+  }, 180_000);
 });
