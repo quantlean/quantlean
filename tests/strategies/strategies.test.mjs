@@ -1541,4 +1541,19 @@ describe('strategies written by a user', () => {
     expect(r.find(/^spy after dividend /)).toBe('spy after dividend qty=50 totalDividends=49.5 dividends=SPY:0.99@181.5');
     expect(r.find(/^end /)).toBe('end steps=9 failures=0 invested=false cash=100412.93 tpv=100412.93 profit=418.93 netProfit=412.93 fees=6 sales=85568.48 orders=7 spyDividends=49.5 count=2 keys=IBM,SPY');
   }, 180_000);
+  test('properties sweep workbench: every property of QCAlgorithm read through the bridge at initialize, the first bar and the end; the calendar, statistics, queues and clocks used as a user would', async () => {
+    const r = await runStrategy('PropertiesSweepWorkbench');
+    ok(r);
+    expect(r.all(/^failed /)).toEqual([]);
+    expect(r.find(/^end /)).toBe('end props=64 failed=0 nulls=2'); // PandasConverter (no Python) and RunTimeError (none) are the nulls
+    const props = Object.fromEntries(r.all(/^prop /).map((l) => { const [, name, ...rest] = l.split(' '); return [name, rest.join(' ')]; }));
+    expect(props.Benchmark).toBe('init:null bar:SecurityBenchmark end:SecurityBenchmark'); // set by LEAN after initialize
+    expect(props.CurrentSlice).toBe('init:null bar:Slice(count=1) end:Slice(count=1)');
+    expect(props.IsWarmingUp).toBe('init:boolean:true');
+    expect(props.Portfolio).toBe('init:SecurityPortfolioManager(count=1)');
+    expect(props.DebugMessages).toMatch(/^init:ConcurrentQueue`1\(count=0\)/);
+    expect(props.UtcTime).toBe('init:Date:2013-10-07T04:00:00.000Z');
+    expect(props.TimeZone).toBe('init:CachedDateTimeZone');
+    expect(r.find(/^usage /)).toMatch(/^usage tradingDays=5\/5 thanksgivingWeekBusinessDays=4 runtimeStatistics=custom statsSummary=true statsTrades=0 debugQueue=true logQueue=0 utcNowStatic=true timeKeeper=2013-10-08T20:00:00\.000Z zone=America\/New_York algorithmId=PropertiesSweepWorkbench status=Running mode=Backtesting target=LocalPlatform flags=false\/false\/USD counts=tags=0 insights=0 active=1 securities=1 universes=1 benchmark=143\.07840976\d currentSlice=2013-10-08T16:00:00\.000Z settings=0\.0025\/true subscriptions=2$/);
+  }, 180_000);
 });
