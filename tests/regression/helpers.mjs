@@ -6,6 +6,7 @@
  * The algorithm is run by the wasm engine in a worker thread and compared line by line (string equality),
  * exactly like AlgorithmRunner.AssertAlgorithmState.
  */
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -19,6 +20,30 @@ export const dataFolder = process.env.QC_DATA_FOLDER ?? path.join(leanRoot, 'Dat
 export const runsRoot = process.env.QC_RUNS_ROOT ?? path.join(repoRoot, 'tests', '.runs');
 /** Shared download cache (remote custom data), stable across runs and independent of the working directory */
 export const cacheDir = process.env.QC_CACHE_DIR ?? path.join(repoRoot, 'cache');
+
+/**
+ * Seed `<cacheDir>/remote-files` with the snapshots of the remote custom data files the regression algorithms download
+ * (tests/regression/remote-files/manifest.json), each under the name LEAN derives from its URL (the MD5 of the URL without
+ * the fragment, plus the path's extension), so the corpus runs without the network. A file already in the cache is kept.
+ * @returns {number} the number of files written
+ */
+export function seedRemoteFiles(targetCacheDir = cacheDir) {
+  const snapshotDir = path.join(testsRoot, 'remote-files');
+  const manifest = JSON.parse(fs.readFileSync(path.join(snapshotDir, 'manifest.json'), 'utf8'));
+  const remoteFiles = path.join(targetCacheDir, 'remote-files');
+  fs.mkdirSync(remoteFiles, { recursive: true });
+  let written = 0;
+  for (const [file, urls] of Object.entries(manifest.files)) {
+    for (const url of urls) {
+      const name = crypto.createHash('md5').update(url, 'utf8').digest('hex') + path.extname(new URL(url).pathname);
+      const target = path.join(remoteFiles, name);
+      if (fs.existsSync(target)) continue;
+      fs.copyFileSync(path.join(snapshotDir, file), target);
+      written++;
+    }
+  }
+  return written;
+}
 
 /**
  * LEAN's regression tests run with the working directory at Tests/bin/<Configuration> and several algorithms rely on it:
@@ -150,6 +175,7 @@ export async function runRegressionCase(entry, { language = 'CSharp', timeoutMs 
   const parameters = { 'ema-fast': 10, 'ema-slow': 20, ...(extraParameters ?? {}) };
   // a native-reference entry computed on generated data names its folder (relative to the repository)
   const entryDataFolder = entry.dataFolder ? path.join(repoRoot, entry.dataFolder) : dataFolder;
+  seedRemoteFiles(cacheDir);
   const config = buildEngineConfig({ dataFolder: entryDataFolder, outputDir, cacheDir, algorithmTypeName: entry.name, algorithmLocation, parameters, overrides });
   enterLeanTestsWorkingDirectory();
 
