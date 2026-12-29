@@ -1652,4 +1652,32 @@ describe('strategies written by a user', () => {
     expect(lines.string).toBe('string=SPY');
     expect(r.find(/^end /)).toBe('end lines=19 failed=0');
   }, 180_000);
+  test('order ticket workbench: every field of the ticket, the order, the event and the response; every update helper on working orders; a boolean field through get(Boolean, field)', async () => {
+    const r = await runStrategy('OrderTicketWorkbench');
+    ok(r);
+    expect(r.all(/^failed /)).toEqual([]);
+    const lines = Object.fromEntries(r.all(/^ticket /).map((l) => [/^ticket (\w+)=/.exec(l)[1], l.slice(7)]));
+    expect(lines.market).toBe('market=Filled qty=10 filled=10 remaining=0 avg=144.78 hasOrder=true type=Market secType=Equity tag=market time=2013-10-07T13:31 events=2 updates=0 cancel=true');
+    expect(lines.marketFields).toBe('marketFields=refused: Unable to get field LimitPrice on order of type Market'); // LEAN's own refusal
+    expect(lines.requests).toBe('requests=Submit Processed tag=market qty=10 recent=Submit response=true/false/true code=None id=1');
+    expect(lines.stopLimitFields).toBe('stopLimitFields=Submitted stop=159.25 limit=160.7 remaining=10');
+    expect(lines.litFields).toBe('litFields=Submitted trigger=130.3 limit=131.74');
+    expect(lines.trailingFields).toBe('trailingFields=Submitted amount=0.05 stop=true');
+    // get(field) is LEAN's Get<decimal>, which cannot cast the boolean; get(Boolean, field) is Get<bool> (a JavaScript constructor names the primitive type)
+    expect(lines.trailingPercentage).toBe('trailingPercentage=plain=refused: Specified cast is not valid. typed=true');
+    expect(lines.updates).toBe('updates=true:None true:None true:None true:None true:None true:None true:None');
+    expect(lines.badUpdate).toBe('badUpdate=false InvalidOrderStatus Unable to update order with id 1 because it already has Fill');
+    expect(lines.badOrder).toBe('badOrder=Invalid OrderQuantityZero false');
+    expect(lines.order).toBe('order=Market Filled Buy qty=10 abs=10 price=144.78 value=1447.82 currency=USD marketable=true created=2013-10-07T13:31 lastFill=2013-10-07T13:31 lastUpdate=none canceled=none tif=GoodTilCanceledTimeInForce tag=market brokerIds=1 exchange=none getValue=1447.13 group=true');
+    expect(lines.submission).toBe('submission=bid=144.77 ask=144.78 last=144.77'); // the prices at submission
+    expect(lines.orderClone).toBe('orderClone=StopLimitOrder true true StopLimit');
+    expect(lines.event).toBe('event=Filled id=2 order=1 Buy fill=10/10@144.78 USD fee=1USD qty=10 type=Market itm=false assignment=false limit=null/null/null trailing=null/null utc=2013-10-07T13:31 local=2013-10-07T13:31 ticket=true tag=market msg=true');
+    expect(lines.eventStrings).toBe('eventStrings=10/07/2013 13:31:00 OID:1 SPY Filled Q:10 FQ:10 FP:$144.7817 OF:$1 USD | Time: 10/07/2013 13:31:00 OrderID: 1 Eve');
+    // the seven updates were applied on the next step: prices, quantity, tags; the trailing amount; the update time set
+    expect(lines.applied).toBe('applied=stop=173.66/176.55 qty=20 tag=fields status=UpdateSubmitted updates=4 litTrigger=115.77 litTag=lit retagged trailing=0.02 lastUpdate=set');
+    expect(lines.cancel).toBe('cancel=true request=true tag=no longer needed');
+    expect(lines.canceled).toBe('canceled=Canceled orderClosed=true canceledTime=set events=Submitted,UpdateSubmitted,UpdateSubmitted,CancelPending,Canceled recent=Cancel');
+    expect(lines.open).toBe('open=2 tickets=4 byId=2');
+    expect(r.find(/^end /)).toBe('end lines=19 failed=0 orders=4');
+  }, 180_000);
 });

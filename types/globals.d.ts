@@ -6,7 +6,9 @@ declare global {
     /** What a parameter declared as a type parameter accepts: a Symbol-typed key also takes a ticker string or a Security */
     type Arg<T> = T extends QCSymbol ? QCSymbol | string | Security : T;
     /** A managed type passed as a value: a proxy class (TradeBar, SimpleMovingAverage, …) or an enum object */
-    type ManagedType<T = unknown> = (abstract new (...args: any[]) => T) | { readonly prototype: T; readonly name: string } | { readonly name: string; readonly fullName: string; readonly [key: string]: unknown };
+    type ManagedType<T = unknown> = (abstract new (...args: any[]) => T) | { readonly prototype: T; readonly name: string } | { readonly name: string; readonly fullName: string; readonly [key: string]: unknown } | PrimitiveType<T>;
+    /** a JavaScript constructor standing for a primitive managed type in a type argument: ticket.get(Boolean, field) is Get<bool>, Number is decimal, BigInt is long */
+    type PrimitiveType<T> = T extends boolean ? BooleanConstructor : T extends number ? NumberConstructor : T extends string ? StringConstructor : T extends Date ? DateConstructor : T extends bigint ? BigIntConstructor : never;
     /** System.TimeSpan as exposed by the bridge (a managed struct proxy) */
     class TimeSpan {
       constructor(ticks: number);
