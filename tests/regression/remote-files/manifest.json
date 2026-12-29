@@ -1,0 +1,13 @@
+{
+  "_comment": "Snapshots of the remote custom data files LEAN's regression algorithms download (taken 2026-12-28). The regression harness copies each into <cache>/remote-files under the MD5 name LEAN's RemoteFileSubscriptionStreamReader derives from the URL, so the corpus runs without the network and the external services' outages or rate limits cannot change a verdict. The backtest periods of the algorithms lie years before the snapshot date, so later rows cannot matter.",
+  "files": {
+    "bitfinex-btcusd.csv": [
+      "https://www.quantconnect.com/api/v2/proxy/nasdaq/api/v3/datatables/QDL/BITFINEX.csv?code=BTCUSD&api_key=WyAazVXnq7ATy_fefTqm",
+      "https://www.quantconnect.com/api/v2/proxy/nasdaq/api/v3/datatables/QDL/BITFINEX.csv?code=BTCUSD&api_key=qAWKpUfmSVFnU3bRQwKy"
+    ],
+    "bitstamp-usd.csv": ["https://www.quantconnect.com/api/v2/proxy/quandl/api/v3/datasets/BCHARTS/BITSTAMPUSD.csv?order=asc&api_key=WyAazVXnq7ATy_fefTqm"],
+    "dropbox-path-to-my-csv-data.csv": ["https://www.dl.dropboxusercontent.com/s/d83xvd7mm9fzpk0/path_to_my_csv_data.csv?dl=0"],
+    "dropbox-cape.csv": ["https://www.dropbox.com/s/ggt6blmib54q36e/CAPE.csv?dl=1"],
+    "dropbox-daily-stock-picker-backtest.csv": ["https://www.dropbox.com/s/ae1couew5ir3z9y/daily-stock-picker-backtest.csv?dl=1"]
+  }
+}

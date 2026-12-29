@@ -20,6 +20,15 @@ export interface LiveSubscription {
   exchangeTimeZone: string;
   dataTimeZone: string;
   extendedMarketHours: boolean;
+  /**
+   * Where LEAN keeps this stream in a data folder: the zip path relative to the folder and the csv entry name, with the
+   * calendar day (yyyyMMdd) as "{date}" where the layout has one, e.g. "option/usa/minute/goog/{date}_quote_american.zip" and
+   * "{date}_goog_minute_quote_american_call_7525000_20151224.csv"; a replay provider reads any asset class with them
+   */
+  dataPath: string;
+  dataEntry: string;
+  /** the factor the csv prices of this stream are scaled by: 10000 for equities and equity options, 1 otherwise */
+  priceScale: number;
 }
 
 /** Date, epoch milliseconds or ISO string */

@@ -157,7 +157,20 @@ namespace QuantConnect.Node.Live
                 ["exchangeTimeZone"] = config.ExchangeTimeZone.Id,
                 ["dataTimeZone"] = config.DataTimeZone.Id,
                 ["extendedMarketHours"] = config.ExtendedMarketHours,
+                // where LEAN would keep this stream in a data folder: the relative zip path and the entry name, with the
+                // calendar day as "{date}" (yyyyMMdd); and the factor the csv prices are scaled by (10000 for equities and
+                // equity options, 1 otherwise). A replay provider reads the data folder with them, whatever the asset class.
+                ["dataPath"] = DataTemplate(LeanData.GenerateRelativeZipFilePath(config.Symbol, SentinelDate, config.Resolution, config.TickType)),
+                ["dataEntry"] = DataTemplate(LeanData.GenerateZipEntryName(config.Symbol, SentinelDate, config.Resolution, config.TickType)),
+                ["priceScale"] = config.SecurityType == SecurityType.Equity || LeanData.OptionUseScaleFactor(config.Symbol) ? 10000 : 1,
             }.ToString(Newtonsoft.Json.Formatting.None);
+        }
+
+        private static readonly DateTime SentinelDate = new DateTime(1900, 1, 1);
+
+        private static string DataTemplate(string path)
+        {
+            return path.Replace("\\", "/").Replace("19000101", "{date}");
         }
     }
 }

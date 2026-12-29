@@ -95,6 +95,8 @@ Globals are installed by `installGlobals`: all public types of the `QuantConnect
 | `FuncSecuritySeeder(self.get_last_known_prices)` | `new FuncSecuritySeeder((s: Security) => this.getLastKnownPrices(s))` |
 | `coin["High"] = float(data[2])` (PythonData) | `coin.high = Number(data[2])` (`declare high: number` in a class `extends JsData`) |
 | `datetime.strptime(data[1], "%Y-%m-%d")` | `new Date(Date.UTC(y, m - 1, d))` (UTC fields = data time) |
+| `self.d(symbol, None, 0.01)` (a skipped optional argument) | `this.d(symbol, null, 0.01)` or `undefined`: every optional parameter is typed `?: T \| null`, the bridge reads both alike |
+| `self.Δ(symbol)` / `self.d(symbol)` (option Greeks) | `this.Δ(symbol)`, `this.δ(symbol)` or `this.d(symbol)`: the Greek letter in either case and the Latin letter; LEAN's Greek-letter helpers default to Black-Scholes, the letter helpers to the model of the option style |
 
 ### What a user's TypeScript hits (from `tests/strategies/`)
 

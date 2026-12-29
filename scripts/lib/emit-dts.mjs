@@ -342,7 +342,8 @@ function params(list, ctx, tps) {
     const optional = p.optional || optionalSeen;
     optionalSeen = optional;
     if (p.out) { parts.push(`${paramName(p.name)}: ${type} | null`); continue; } // placeholder for an out parameter
-    parts.push(`${paramName(p.name)}${optional ? '?' : ''}: ${type}`);
+    // an optional parameter also takes null: a C# default of null, Python's None, and the bridge reads null and undefined alike
+    parts.push(`${paramName(p.name)}${optional ? '?' : ''}: ${type}${optional && !/\| null$/.test(type) ? ' | null' : ''}`);
   }
   return parts.join(', ');
 }
