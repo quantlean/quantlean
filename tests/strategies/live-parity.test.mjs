@@ -89,6 +89,8 @@ describe('user strategies in a live paper deployment against the backtest', () =
     completed(backtest, 'options backtest'); completed(live, 'options live');
     expect(live.debug.map(mask)).toEqual(backtest.debug.map(mask));
     expect(live.find(/^end /)).toMatch(/^end chains=600 contracts=19800 call=1 put=2 shares=0 extraPrice=2\.75 securities=74 orders=3 equity=/);
+    // the live loop keeps no managed handles behind: the replay yields to the event loop, the bridge sweeps, a final sweep ends the job
+    expect(live.result.liveHandles).toBeLessThanOrEqual(10);
     // index options (SPX trades on Chicago hours, its data in Chicago time, the option data in New York time): identical
     ({ backtest, live } = await runBoth('IndexOptionsWorkbench', { start: '2021-01-04T00:00:00Z', end: '2021-01-05T00:00:00Z' }));
     completed(backtest, 'index options backtest'); completed(live, 'index options live');
