@@ -1483,6 +1483,23 @@ index 5f9c5b0..e809ac6 100644
              var enqueueable = new EnqueueableEnumerator<BaseData>(blocking: true);
              ScheduleEnumerator(symbol, enumerator, enqueueable, data => data, endOnNullDataPoint: true);
              return enqueueable;
+diff --git a/Engine/DataFeeds/Transport/RemoteFileSubscriptionStreamReader.cs b/Engine/DataFeeds/Transport/RemoteFileSubscriptionStreamReader.cs
+index 4f41b51..b330576 100644
+--- a/Engine/DataFeeds/Transport/RemoteFileSubscriptionStreamReader.cs
++++ b/Engine/DataFeeds/Transport/RemoteFileSubscriptionStreamReader.cs
+@@ -113,7 +113,11 @@ namespace QuantConnect.Lean.Engine.DataFeeds.Transport
+             // whole subscription silently yield no data, and with caching enabled the empty file would be reused.
+             if (bytes != null && bytes.Length > 0)
+             {
+-                File.WriteAllBytes(LocalFileName, bytes);
++                // written to a temporary name and moved into place: several backtests of an optimization share the cache folder,
++                // and a reader must never see a half-written file
++                var temporary = LocalFileName + "." + Guid.NewGuid().ToString("N") + ".tmp";
++                File.WriteAllBytes(temporary, bytes);
++                File.Move(temporary, LocalFileName, overwrite: true);
+ 
+                 // Send the file to the dataCacheProvider so it is available when the streamReader asks for it
+                 dataCacheProvider.Store(LocalFileName, bytes);
 diff --git a/Engine/DataFeeds/Transport/RestSubscriptionStreamReader.cs b/Engine/DataFeeds/Transport/RestSubscriptionStreamReader.cs
 index 23668cf..99fe933 100644
 --- a/Engine/DataFeeds/Transport/RestSubscriptionStreamReader.cs

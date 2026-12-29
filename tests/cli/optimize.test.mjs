@@ -29,6 +29,7 @@ beforeAll(async () => {
   expect(qc(['init', '--language', 'typescript']).code).toBe(0);
   fs.cpSync(fixture, path.join(workspace, 'ParamSma'), { recursive: true });
   fs.cpSync(path.join(repoRoot, 'tests', 'cli', 'fixtures', 'cached-opt'), path.join(workspace, 'CachedOpt'), { recursive: true });
+  fs.cpSync(path.join(repoRoot, 'tests', 'cli', 'fixtures', 'remote-opt'), path.join(workspace, 'RemoteOpt'), { recursive: true });
   apiServer = await startApiServer();
   process.env.QC_TEST_API_BASE = apiServer.base;
 });
@@ -135,5 +136,27 @@ describe('quantlean optimize', () => {
     expect(Object.keys(stats.paths).filter((k) => k !== '*').length).toBe(200);
     expect(requests).toBeLessThanOrEqual(800); // at most the first wave fetching everything
     expect(fs.readdirSync(path.join(workspace, 'storage', 'http-cache')).length).toBe(200);
+  }, 10 * 60 * 1000);
+  test('parallel backtests share the remote file cache: a 30,000-row remote file and a dated one per day, every backtest parses every row', async () => {
+    // LEAN caches a RemoteFile source under <cache-location>/remote-files, one folder for the workspace; the first wave of
+    // four downloads and writes the same files at once (now to a temporary name moved into place), the second wave reads them
+    await apiServer.reset();
+    const r = qc(['optimize', 'RemoteOpt', '--strategy', 'Grid Search', '--target', 'Sharpe Ratio', '--target-direction', 'max', '--parameter', 'period', '5', '40', '5', '--max-concurrent-backtests', '4']);
+    expect(r.code, r.out).toBe(0);
+    expect(r.out).not.toMatch(/runtime error|Error::/);
+    const outputDir = path.join(workspace, 'RemoteOpt', 'optimizations', fs.readdirSync(path.join(workspace, 'RemoteOpt', 'optimizations')).sort().at(-1));
+    const ends = fs.readdirSync(outputDir).filter((n) => fs.statSync(path.join(outputDir, n)).isDirectory())
+      .map((n) => /end parsedBig=\S+ bigPoints=\S+ parsedDaily=\S+ dailyPoints=\S+/.exec(fs.readFileSync(path.join(outputDir, n, 'log.txt'), 'utf8'))?.[0]);
+    expect(ends.length).toBe(8);
+    // every backtest parsed the same rows of the big file (up to the end date) and every dated file; the points received are
+    // the rows inside the five days
+    for (const e of ends) expect(e).toMatch(/^end parsedBig=\d+ bigPoints=5 parsedDaily=5 dailyPoints=5$/);
+    expect(new Set(ends).size).toBe(1);
+    expect(Number(/parsedBig=(\d+)/.exec(ends[0])[1])).toBe(8686); // the rows from 1990-01-01 to the end date: the reader stops there
+    const stats = await apiServer.stats();
+    expect(stats.paths['/big.csv?rows=30000']).toBeLessThanOrEqual(4); // fetched by the first wave at most, never by the second
+    expect(Object.keys(stats.paths).filter((k) => k.startsWith('/daily.csv?date=')).length).toBe(5);
+    expect(fs.readdirSync(path.join(workspace, 'storage', 'cache', 'remote-files')).filter((f) => f.endsWith('.csv')).length).toBe(6);
+    expect(fs.readdirSync(path.join(workspace, 'storage', 'cache', 'remote-files')).filter((f) => f.endsWith('.tmp'))).toEqual([]);
   }, 10 * 60 * 1000);
 });

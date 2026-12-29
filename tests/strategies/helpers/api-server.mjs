@@ -1,6 +1,6 @@
 // A small "paid API" for the external-API tests, in a worker thread (the engine blocks its own thread while a synchronous
 // download waits). Every route counts its requests; /__stats reports the counts, /__reset clears them. Bodies carry the
-// request count (`served`) so that a strategy can tell a cached answer from a fresh one.
+// request count (`served`) so that a strategy can tell a cached answer from a fresh one; /big.csv?rows=N is a large file.
 import { Worker, isMainThread, parentPort } from 'node:worker_threads';
 import http from 'node:http';
 import zlib from 'node:zlib';
@@ -37,6 +37,13 @@ if (!isMainThread) {
       return json(200, { ticker, date: iso, price: 100 + ticker.length + Number(iso.slice(8)), served });
     }
     if (path === '/latest.csv') return text(200, `time,value\n2013-10-04,${served}\n2013-10-07,${served}\n2013-10-08,${served}\n2013-10-09,${served}\n2013-10-10,${served}\n2013-10-11,${served}\n`);
+    if (path === '/big.csv') {
+      // a large remote file: rows of a daily series from 1990 on, so that a torn read by a parallel backtest would show as fewer rows
+      const rows = Number(url.searchParams.get('rows') ?? 10000);
+      const lines = ['time,value'];
+      for (let i = 0; i < rows; i++) { const d = new Date(Date.UTC(1990, 0, 1) + i * 86_400_000); lines.push(`${d.toISOString().slice(0, 10)},${(i % 1000) / 10}`); }
+      return text(200, lines.join('\n') + '\n');
+    }
     if (path === '/daily.csv') { const iso = url.searchParams.get('date'); return text(200, `time,value\n${iso},${served}\n`); }
     if ((m = /^\/rest\/(\w+)$/.exec(path))) { const iso = url.searchParams.get('date'); return json(200, { ticker: m[1], time: iso, value: served, total }); }
     if (path === '/etag') {
