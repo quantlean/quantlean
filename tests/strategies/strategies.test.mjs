@@ -1556,4 +1556,19 @@ describe('strategies written by a user', () => {
     expect(props.TimeZone).toBe('init:CachedDateTimeZone');
     expect(r.find(/^usage /)).toMatch(/^usage tradingDays=5\/5 thanksgivingWeekBusinessDays=4 runtimeStatistics=custom statsSummary=true statsTrades=0 debugQueue=true logQueue=0 utcNowStatic=true timeKeeper=2013-10-08T20:00:00\.000Z zone=America\/New_York algorithmId=PropertiesSweepWorkbench status=Running mode=Backtesting target=LocalPlatform flags=false\/false\/USD counts=tags=0 insights=0 active=1 securities=1 universes=1 benchmark=143\.07840976\d currentSlice=2013-10-08T16:00:00\.000Z settings=0\.0025\/true subscriptions=2$/);
   }, 180_000);
+  test('end error workbench: the lines printed before a failure in onEndOfAlgorithm or in the last bar reach the packets and the log file', async () => {
+    for (const where of ['end', 'data']) {
+      const r = await runStrategy('EndErrorWorkbench', { where });
+      expect(r.summary.status).toBe('RuntimeError');
+      expect(r.runtimeError?.Message).toMatch(where === 'end' ? /failure in onEndOfAlgorithm/ : /failure in onData at the last bar/);
+      const printed = where === 'end' ? ['summary bars=390', 'log line before the failure', 'error line before the failure'] : ['last bar reached', 'log before the failure in onData'];
+      // packets (what the console shows) and the log file (what LEAN saves on exit; its upstream Exit copied the log store
+      // before draining the queues, so these lines were lost from the file)
+      for (const line of printed) {
+        expect(r.debug.concat(r.packets.filter((p) => p.type === 'Log' || p.type === 'HandledError').map((p) => String(p.packet?.Message ?? '').replace(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} /, ''))), `packet: ${line}`).toContain(line);
+        expect(r.lines.some((l) => l.endsWith(line)), `log file: ${line}`).toBe(true);
+      }
+      expect(r.lines.some((l) => /Runtime Error: Error: failure in/.test(l))).toBe(true);
+    }
+  }, 180_000);
 });

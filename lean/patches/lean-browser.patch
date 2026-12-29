@@ -1709,7 +1709,7 @@ index efbc4f7..d92daff 100644
              base.Exit();
          }
 diff --git a/Engine/Results/BacktestingResultHandler.cs b/Engine/Results/BacktestingResultHandler.cs
-index bc5eb24..f6fde71 100644
+index bc5eb24..471d180 100644
 --- a/Engine/Results/BacktestingResultHandler.cs
 +++ b/Engine/Results/BacktestingResultHandler.cs
 @@ -67,7 +67,7 @@ namespace QuantConnect.Lean.Engine.Results
@@ -1721,7 +1721,23 @@ index bc5eb24..f6fde71 100644
  
          /// <summary>
          /// Whether or not to run the results analysis at the end of the backtest.
-@@ -799,6 +799,11 @@ namespace QuantConnect.Lean.Engine.Results
+@@ -781,12 +781,14 @@ namespace QuantConnect.Lean.Engine.Results
+             if (!ExitTriggered)
+             {
+                 Log.Trace("BacktestingResultHandler.Exit(): starting...");
++                // the algorithm's message queues are drained before the log store is copied: the lines a strategy printed in
++                // its last step or in OnEndOfAlgorithm before a runtime error would otherwise reach the packets but not the log file
++                ProcessSynchronousEvents(true);
+                 List<LogEntry> copy;
+                 lock (LogStore)
+                 {
+                     copy = LogStore.ToList();
+                 }
+-                ProcessSynchronousEvents(true);
+                 Log.Trace("BacktestingResultHandler.Exit(): Saving logs...");
+                 var logLocation = SaveLogs(_algorithmId, copy);
+                 SystemDebugMessage("Your log was successfully created and can be retrieved from: " + logLocation);
+@@ -799,6 +801,11 @@ namespace QuantConnect.Lean.Engine.Results
  
                  SendFinalResult();
  
@@ -1733,7 +1749,7 @@ index bc5eb24..f6fde71 100644
                  base.Exit();
              }
          }
-@@ -878,6 +883,13 @@ namespace QuantConnect.Lean.Engine.Results
+@@ -878,6 +885,13 @@ namespace QuantConnect.Lean.Engine.Results
                      RuntimeStatistic(pair.Key, pair.Value);
                  }
              }
