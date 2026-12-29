@@ -135,7 +135,7 @@ describe('quantlean optimize', () => {
     const requests = Object.entries(stats.paths).filter(([k]) => k !== '*').reduce((n, [, v]) => n + v, 0);
     expect(Object.keys(stats.paths).filter((k) => k !== '*').length).toBe(200);
     expect(requests).toBeLessThanOrEqual(800); // at most the first wave fetching everything
-    expect(fs.readdirSync(path.join(workspace, 'storage', 'http-cache')).length).toBe(200);
+    expect(fs.readdirSync(path.join(workspace, 'storage', 'http-cache')).length).toBe(200); // and no temporary file of the atomic writes left behind
   }, 10 * 60 * 1000);
   test('parallel backtests share the remote file cache: a 30,000-row remote file and a dated one per day, every backtest parses every row', async () => {
     // LEAN caches a RemoteFile source under <cache-location>/remote-files, one folder for the workspace; the first wave of

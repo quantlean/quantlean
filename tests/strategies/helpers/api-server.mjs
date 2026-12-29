@@ -24,8 +24,10 @@ if (!isMainThread) {
   const server = http.createServer((req, res) => {
     const url = new URL(req.url, 'http://x');
     const path = url.pathname;
-    const json = (status, body, headers = {}) => { res.writeHead(status, { 'content-type': 'application/json', ...headers }); res.end(JSON.stringify(body)); };
-    const text = (status, body, headers = {}) => { res.writeHead(status, { 'content-type': 'text/csv', ...headers }); res.end(body); };
+    // every answer closes its connection: a test that asks /__stats minutes after /__reset would otherwise reuse a keep-alive
+    // socket the server has meanwhile closed ("other side closed")
+    const json = (status, body, headers = {}) => { res.writeHead(status, { 'content-type': 'application/json', connection: 'close', ...headers }); res.end(JSON.stringify(body)); };
+    const text = (status, body, headers = {}) => { res.writeHead(status, { 'content-type': 'text/csv', connection: 'close', ...headers }); res.end(body); };
     if (path === '/__stats') { const paths = Object.fromEntries([...counts].sort()); return json(200, { paths, total: [...counts.values()].reduce((a, b) => a + b, 0) }); }
     if (path === '/__reset') { counts.clear(); return json(200, { ok: true }); }
     const served = count(path + url.search);

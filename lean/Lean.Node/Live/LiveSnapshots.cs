@@ -49,6 +49,34 @@ namespace QuantConnect.Node.Live
             }
             var securityType = Enum.Parse<SecurityType>(obj["securityType"]?.Value<string>() ?? "Equity", true);
             var market = obj["market"]?.Value<string>() ?? Market.USA;
+            return CreateSymbol(value, securityType, market);
+        }
+
+        /// <summary>
+        /// A symbol from a ticker, security type and market. A futures ticker in LEAN's contract form (ES20Z13, "ES" root plus the
+        /// expiry code) gives that contract, not a canonical future named after the whole string; an option ticker in the OSI
+        /// form (GOOG  151224C00752500) gives that contract. Anything else goes through Symbol.Create as before.
+        /// </summary>
+        public static Symbol CreateSymbol(string value, SecurityType securityType, string market)
+        {
+            if (securityType == SecurityType.Future && !string.IsNullOrEmpty(value) && value.Length > 3 && !value.StartsWith("/"))
+            {
+                var parsed = SymbolRepresentation.ParseFutureTicker(value);
+                if (parsed != null && parsed.ExpirationMonth >= 1 && parsed.ExpirationMonth <= 12)
+                {
+                    var contract = SymbolRepresentation.ParseFutureSymbol(value);
+                    if (contract != null)
+                    {
+                        // the market the caller named wins over the one the symbol properties database guessed from the root
+                        return contract.ID.Market == market ? contract : QuantConnect.Symbol.CreateFuture(parsed.Underlying, market, contract.ID.Date);
+                    }
+                }
+            }
+            if ((securityType == SecurityType.Option || securityType == SecurityType.IndexOption) && !string.IsNullOrEmpty(value) && value.Length >= 16 && value.Contains(' '))
+            {
+                try { return SymbolRepresentation.ParseOptionTickerOSI(value, securityType, market); }
+                catch (Exception) { /* not an OSI ticker: fall through */ }
+            }
             return QuantConnect.Symbol.Create(value, securityType, market);
         }
 

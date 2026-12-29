@@ -1859,6 +1859,31 @@ index f4da219..5ac9ab0 100644
  
                          //Set the source impl for the event scheduling
                          algorithm.Schedule.SetEventSchedule(parameters.RealTimeHandler);
+diff --git a/Engine/Storage/FileHandler.cs b/Engine/Storage/FileHandler.cs
+index 299409f..5e5b717 100644
+--- a/Engine/Storage/FileHandler.cs
++++ b/Engine/Storage/FileHandler.cs
+@@ -13,6 +13,7 @@
+  * limitations under the License.
+ */
+ 
++using System;
+ using System.IO;
+ using System.Collections.Generic;
+ 
+@@ -45,7 +46,11 @@ namespace QuantConnect.Lean.Engine.Storage
+         /// </summary>
+         public virtual void WriteAllBytes(string path, byte[] data)
+         {
+-            File.WriteAllBytes(path, data);
++            // written to a temporary name and moved into place: the object store folder is shared by the backtests of an
++            // optimization running at once, and a reader must never see a half-written key
++            var temporary = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
++            File.WriteAllBytes(temporary, data);
++            File.Move(temporary, path, overwrite: true);
+         }
+ 
+         /// <summary>
 diff --git a/Engine/TransactionHandlers/BrokerageTransactionHandler.cs b/Engine/TransactionHandlers/BrokerageTransactionHandler.cs
 index de59f2f..7334d42 100644
 --- a/Engine/TransactionHandlers/BrokerageTransactionHandler.cs
