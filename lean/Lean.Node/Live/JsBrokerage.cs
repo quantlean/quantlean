@@ -44,9 +44,7 @@ namespace QuantConnect.Node.Live
         private readonly Dictionary<int, decimal> _caughtUp = new();
         // the fills the reconciliation credited from a snapshot's fills list without a trade id, per order: a later report of
         // exactly that quantity and price is the brokerage's own account of it
-        private readonly Dictionary<int, List<(decimal quantity, decimal price)>> _creditedFills = new();
-        // the orders whose credit came from a fills list: their later reports are matched exactly, never by quantity alone
-        private readonly HashSet<int> _creditedExactly = new();
+        private readonly Dictionary<int, List<(decimal quantity, decimal price, string tradeId)>> _creditedFills = new();
         private bool _lookupOrder;
         private bool _connected;
         private bool _providesHistory;
@@ -353,11 +351,16 @@ namespace QuantConnect.Node.Live
             }
             if (isFill && !Has(e, "cumulativeFillQuantity") && orderEvent.FillQuantity != 0m && _creditedFills.TryGetValue(orderEvent.OrderId, out var credited))
             {
-                // the brokerage's own report of a fill the reconciliation credited from the snapshot's fills list: the same
-                // quantity and price, so a new fill of another price is told apart and applied with its own price and time
-                var index = credited.FindIndex(f => f.quantity == orderEvent.FillQuantity && f.price == orderEvent.FillPrice);
+                // the brokerage's own report of a fill the reconciliation credited: the same quantity and price (within a tick: a
+                // snapshot and a report of one exchange round differently), when at least one side has no id (two ids that differ
+                // are two fills, however alike: an iceberg fills in equal parts at one price); a new fill of another price is told
+                // apart and applied with its own price and time
+                var tolerance = PriceTolerance(orderEvent.Symbol, orderEvent.FillPrice);
+                var index = credited.FindIndex(f => f.quantity == orderEvent.FillQuantity && Math.Abs(f.price - orderEvent.FillPrice) <= tolerance
+                    && (f.tradeId == null || string.IsNullOrEmpty(tradeId)));
                 if (index >= 0)
                 {
+                    if (!string.IsNullOrEmpty(tradeId)) _seenTrades.Add($"{orderEvent.OrderId}:{tradeId}");
                     credited.RemoveAt(index);
                     if (credited.Count == 0) _creditedFills.Remove(orderEvent.OrderId);
                     if (_caughtUp.TryGetValue(orderEvent.OrderId, out var left)) { left -= orderEvent.FillQuantity; if (left == 0m) _caughtUp.Remove(orderEvent.OrderId); else _caughtUp[orderEvent.OrderId] = left; }
@@ -367,9 +370,13 @@ namespace QuantConnect.Node.Live
                     orderEvent.FillQuantity = 0m;
                 }
             }
-            if (isFill && !Has(e, "cumulativeFillQuantity") && orderEvent.FillQuantity != 0m && !_creditedExactly.Contains(orderEvent.OrderId)
+            if (isFill && !Has(e, "cumulativeFillQuantity") && orderEvent.FillQuantity != 0m && string.IsNullOrEmpty(tradeId)
                 && _caughtUp.TryGetValue(orderEvent.OrderId, out var remaining) && remaining != 0m && Math.Sign(remaining) == Math.Sign(orderEvent.FillQuantity))
             {
+                // an anonymous report that matches no credited fill, for an order the reconciliation credited without a report:
+                // the safety net against a doubled position is absorption by quantity, whatever the credit came from (a rounding
+                // mismatch between a snapshot and a report must cost at most the order of two fills, never a position). A report
+                // with an id the order has not seen is a new fill by its identity and is never absorbed
                 // an incremental report of a fill the reconciliation already credited (a cumulative one needs nothing: its
                 // increment is taken from the ticket, which holds the credit)
                 var absorbed = Math.Min(Math.Abs(remaining), Math.Abs(orderEvent.FillQuantity)) * Math.Sign(remaining);
@@ -390,7 +397,6 @@ namespace QuantConnect.Node.Live
                 _seenTrades.RemoveWhere(k => k.StartsWith($"{orderEvent.OrderId}:", StringComparison.Ordinal));
                 _caughtUp.Remove(orderEvent.OrderId);
                 _creditedFills.Remove(orderEvent.OrderId);
-                _creditedExactly.Remove(orderEvent.OrderId);
             }
             return true;
         }
@@ -544,8 +550,8 @@ namespace QuantConnect.Node.Live
                 Log.Trace($"JsBrokerage.Reconcile(): {text}");
                 OnMessage(new BrokerageMessageEvent(BrokerageMessageType.Warning, "reconcile", text));
                 _caughtUp[order.Id] = (_caughtUp.TryGetValue(order.Id, out var credited) ? credited : 0m) + delta;
-                if (!_creditedFills.TryGetValue(order.Id, out var signatures)) _creditedFills[order.Id] = signatures = new List<(decimal, decimal)>();
-                signatures.Add((delta, price));
+                if (!_creditedFills.TryGetValue(order.Id, out var signatures)) _creditedFills[order.Id] = signatures = new List<(decimal, decimal, string)>();
+                signatures.Add((delta, price, null));
                 OnOrderEvent(new OrderEvent(order, utcNow, OrderFee.Zero, $"Fill caught up by the reconciliation ({context})") { Status = fillStatus, FillQuantity = delta, FillPrice = price });
                 if (fillStatus == OrderStatus.Filled) return;
             }
@@ -564,7 +570,6 @@ namespace QuantConnect.Node.Live
         /// </summary>
         private bool CatchUpFromFills(Order order, JArray fills, decimal filledSoFar, decimal filled, OrderStatus status, DateTime utcNow, string context)
         {
-            _creditedExactly.Add(order.Id);
             var running = 0m;
             var creditedTotal = 0m;
             foreach (var fill in fills.OfType<JObject>())
@@ -587,11 +592,9 @@ namespace QuantConnect.Node.Live
                 var held = (_orderProvider?.GetOrderTicket(order.Id)?.QuantityFilled ?? filledSoFar) + credit;
                 var fillStatus = Math.Abs(held) >= Math.Abs(order.Quantity) ? OrderStatus.Filled : OrderStatus.PartiallyFilled;
                 if (!string.IsNullOrEmpty(tradeId)) _seenTrades.Add($"{order.Id}:{tradeId}");
-                else
-                {
-                    if (!_creditedFills.TryGetValue(order.Id, out var signatures)) _creditedFills[order.Id] = signatures = new List<(decimal, decimal)>();
-                    signatures.Add((credit, price));
-                }
+                // the signature serves a report of this fill that carries no id (an execution list with ids, a stream without)
+                if (!_creditedFills.TryGetValue(order.Id, out var signatures)) _creditedFills[order.Id] = signatures = new List<(decimal, decimal, string)>();
+                signatures.Add((credit, price, string.IsNullOrEmpty(tradeId) ? null : tradeId));
                 _caughtUp[order.Id] = (_caughtUp.TryGetValue(order.Id, out var soFar) ? soFar : 0m) + credit;
                 var text = $"order {order.Id} filled {credit} @ {price} while the link was down ({context}){(fee == 0m ? "; the fee is not known" : string.Empty)}";
                 Log.Trace($"JsBrokerage.Reconcile(): {text}");
@@ -600,6 +603,14 @@ namespace QuantConnect.Node.Live
                 if (fillStatus == OrderStatus.Filled) return true;
             }
             return creditedTotal != 0m && Math.Abs(filledSoFar + creditedTotal) >= Math.Abs(order.Quantity) && status == OrderStatus.Filled;
+        }
+
+        /// <summary>One tick of the security (its minimum price variation), or a millionth of the price when the security is not known</summary>
+        private decimal PriceTolerance(Symbol symbol, decimal price)
+        {
+            var tick = 0m;
+            if (symbol != null && _algorithm != null && _algorithm.Securities.TryGetValue(symbol, out var security)) tick = security.SymbolProperties?.MinimumPriceVariation ?? 0m;
+            return Math.Max(tick, Math.Abs(price) * 0.000001m);
         }
 
         /// <summary>The brokerage's positions against the algorithm's after a reconnect: a difference is a Warning to the strategy</summary>

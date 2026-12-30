@@ -331,6 +331,15 @@ describe('chaos exchange: the reconciliation snapshot against the fill reports (
     expect(r.endField('qty')).toBe('1.5');
   }, 120_000);
 
+  test('fills listed without ids and rounded differently from the report: matched within a tick, the position is not doubled', async () => {
+    const r = await runChaos({ chaos: 'late-report-rounded', scenario: 'disconnect:1500:700', durationMs: 6000 });
+    expect(r.error, r.text.slice(-3000)).toBeNull();
+    expect(r.events(1).find((l) => / Filled /.test(l)), r.events(1).join('\n')).toContain('Fill caught up by the reconciliation');
+    expect(r.text).toMatch(/matches one the reconciliation credited, ignored|duplicate fill report for order 1, already filled, ignored/);
+    expect(r.endField('first')).toBe('Filled');
+    expect(r.endField('qty')).toBe('1.5');
+  }, 120_000);
+
   test('a new fill reported before the late report of the credited one keeps its own price; the late report is dropped', async () => {
     const r = await runChaos({ chaos: 'race-order', scenario: 'disconnect:1500:700', durationMs: 6000 });
     expect(r.error, r.text.slice(-3000)).toBeNull();
