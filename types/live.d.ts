@@ -358,13 +358,18 @@ export class LeanBrokerage extends LeanDataProvider {
    * to update order" and an Error line); as in LEAN itself the new fields are already applied to LEAN's copy of the order
    */
   updateOrder(order: OrderSnapshot): Promise<boolean>;
-  /** awaited: false (or a rejection) fails LEAN's cancel request and the order keeps its status */
+  /** awaited: false (or a rejection) fails LEAN's cancel request and the order keeps its status; bounded by live-brokerage-order-timeout (10 s) */
   cancelOrder(order: OrderSnapshot): Promise<boolean>;
   /**
    * optional: one order's state at the brokerage, found by brokerIds or, when they are empty, by the LEAN id sent as the
    * client order id; null when the brokerage has no such order. With status, filledQuantity and averageFillPrice filled in
    */
   getOrder(order: OrderSnapshot): Promise<OrderSnapshot | null>;
+  /**
+   * optional: several orders at once (the reconciliation asks for every LEAN order gone from the open ones in one call);
+   * default: getOrder for each in turn. An array aligned with the argument, null where the brokerage has no such order
+   */
+  getOrders(orders: OrderSnapshot[]): Promise<(OrderSnapshot | null)[]>;
   /** optional: asked by the silence watcher (heartbeatTimeoutMs) before the link is declared lost; true means alive */
   ping?(): Promise<boolean>;
   getCashBalance(): Promise<CashAmountInput[]>;
