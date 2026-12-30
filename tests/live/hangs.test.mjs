@@ -79,6 +79,18 @@ describe('a dead brokerage transport', () => {
   });
 });
 
+describe('the adapter timeouts', () => {
+  test('order calls get the short order timeout, history its own, the rest the sync timeout', () => {
+    const adapter = new BrokerAdapter({ endpoint: createBrokerChannel().engine, syncTimeoutMs: 60_000, historyTimeoutMs: 300_000, orderTimeoutMs: 10_000 });
+    expect(adapter.timeoutFor('cancelOrder')).toBe(10_000);
+    expect(adapter.timeoutFor('updateOrder')).toBe(10_000);
+    expect(adapter.timeoutFor('getOrder')).toBe(10_000);
+    expect(adapter.timeoutFor('getOrders')).toBe(60_000); // one call for a whole list
+    expect(adapter.timeoutFor('getHistory')).toBe(300_000);
+    expect(adapter.timeoutFor('getCashBalance')).toBe(60_000);
+  });
+});
+
 describe('a brokerage that cannot become ready', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'quantlean-hangs-'));
   const write = (name, source) => { const file = path.join(dir, name); fs.writeFileSync(file, source); return file; };

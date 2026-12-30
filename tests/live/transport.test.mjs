@@ -31,8 +31,16 @@ export class Counting extends LeanBrokerage {
     this.calls.open++;
     return [{ id: 7, brokerIds: ['x-7'], symbol: { value: 'BTCUSD', market: 'coinbase', securityType: 'Crypto' }, type: 'Limit', quantity: 1, limitPrice: 1, status: 'Submitted', time: Date.now() }];
   }
-  async cancelOrder(order) { this.calls.cancels++; this.log('cancel ' + order.brokerIds.join(',')); return true; }
+  async cancelOrder(order) {
+    this.calls.cancels++;
+    this.log('cancel ' + order.brokerIds.join(','));
+    if (this.settings['slow-cancel']) await new Promise(() => {}); // an exchange that never answers the cancel
+    return true;
+  }
   async placeOrder() { return true; }
+  async getOrder(order) { return order.id === 2 ? null : { ...order, status: 'Filled', filledQuantity: order.quantity, averageFillPrice: 10 }; }
+  get heartbeatTimeoutMs() { return Number(this.settings['heartbeat'] ?? 0); }
+  async ping() { if (this.settings['hung-ping']) await new Promise(() => {}); return true; }
   start() { this.timer = setTimeout(() => this.emitAccountChanged('USD', 1), 150); }
   stop() { clearTimeout(this.timer); }
 }
@@ -89,6 +97,44 @@ describe('the kill switch of a fresh brokerage instance', () => {
       expect(logs.join('\n')).toMatch(/running the kill switch \(cancel-orders\)/);
       expect(logs.join('\n')).toMatch(/Counting: connected/);
       expect(logs.join('\n')).toMatch(/Counting: cancel x-7/);
+    } finally { await transport.terminate(); }
+  });
+});
+
+describe('the order calls', () => {
+  test('a cancel the exchange never answers fails after the order timeout, not the sync timeout', async () => {
+    const { transport, client } = open({ 'slow-cancel': '1' });
+    try {
+      await transport.ready;
+      const started = Date.now();
+      // the engine side (BrokerAdapter) asks with its order timeout: here the client stands in for it
+      expect(() => client.call('cancelOrder', { id: 1, brokerIds: ['x-1'] }, 300)).toThrow(/did not answer 'cancelOrder' within/);
+      expect(Date.now() - started).toBeLessThan(2000);
+    } finally { await transport.terminate(); }
+  });
+
+  test('getOrders answers for a list in one call, falling back to getOrder for each; null where the exchange has no such order', async () => {
+    const { transport, client } = open({});
+    try {
+      await transport.ready;
+      const orders = [1, 2, 3].map((id) => ({ id, brokerIds: [`x-${id}`], symbol: { value: 'BTCUSD', market: 'coinbase', securityType: 'Crypto' }, type: 'Market', quantity: id, status: 'Submitted', time: Date.now() }));
+      const found = client.call('getOrders', orders, 5000);
+      expect(found.map((o) => o && o.status)).toEqual(['Filled', null, 'Filled']);
+      expect(found[2].filledQuantity).toBe(3);
+    } finally { await transport.terminate(); }
+  });
+});
+
+describe('the silence watcher', () => {
+  test('a ping that never answers counts as a lost link: the watcher goes on and reports the disconnect', async () => {
+    const { transport } = open({ heartbeat: '300', 'hung-ping': '1' });
+    const events = [];
+    transport.engineEndpoint.eventPort.on('message', (m) => { if (m?.t === 'event') events.push(m.kind); });
+    try {
+      await transport.ready;
+      transport.engineEndpoint.eventPort.postMessage({ t: 'call', method: 'start', args: null });
+      await sleep(1500);
+      expect(events).toContain('disconnected');
     } finally { await transport.terminate(); }
   });
 });

@@ -28,6 +28,7 @@ namespace QuantConnect.Node.Live
         private readonly IOrderProvider _orderProvider;
         private readonly IAlgorithm _algorithm;
         private readonly HashSet<string> _seenTrades = new();
+        private const int MaxLookupsPerReconcile = 200;
         private bool _lookupOrder;
         private bool _connected;
         private bool _providesHistory;
@@ -262,8 +263,8 @@ namespace QuantConnect.Node.Live
 
         /// <summary>
         /// After a reconnect: LEAN's open orders are compared with the brokerage's. One still open there has the fills reported
-        /// while the link was down caught up from its `filledQuantity`; one gone from the open orders is looked up with
-        /// `getOrder` when the brokerage has it (filled while the link was down, or cancelled), and cancelled when nothing is
+        /// while the link was down caught up from its `filledQuantity`; those gone from the open orders are looked up in one call
+        /// (`getOrders`) when the brokerage has it (filled while the link was down, or cancelled), and cancelled when nothing is
         /// known about it; brokerage orders unknown to LEAN are reported through NewBrokerageOrderNotification (the message
         /// handler decides). The positions are then compared and a difference is a Warning to the strategy. Enabled by the
         /// brokerage (reconcileOnReconnect).
@@ -281,24 +282,39 @@ namespace QuantConnect.Node.Live
                 return;
             }
             var leanOpen = _orderProvider?.GetOpenOrders() ?? new List<Order>();
+            var missing = new List<Order>();
             foreach (var order in leanOpen)
             {
                 var match = brokerageOrders.FirstOrDefault(b => b.order.Id == order.Id || b.order.BrokerId.Any(order.BrokerId.Contains));
-                if (match.order != null)
+                if (match.order != null) CatchUp(order, match.json, utcNow, "still open at the brokerage after the reconnect");
+                else missing.Add(order);
+            }
+            // the orders gone from the open ones are looked up in one blocking call (getOrders; the transport falls back to
+            // getOrder for each), capped so that a reconnect never parks the engine behind an unbounded list
+            var lookedUp = new Dictionary<int, JObject>();
+            if (_lookupOrder && missing.Count > 0)
+            {
+                var batch = missing.Take(MaxLookupsPerReconcile).ToList();
+                if (missing.Count > batch.Count)
                 {
-                    CatchUp(order, match.json, utcNow, "still open at the brokerage after the reconnect");
-                    continue;
+                    OnMessage(new BrokerageMessageEvent(BrokerageMessageType.Warning, "reconcile", $"{missing.Count} open orders of LEAN are not open at the brokerage; only the first {batch.Count} are looked up, the rest are cancelled"));
                 }
-                if (_lookupOrder)
+                try
                 {
-                    JObject found = null;
-                    try { found = Invoke("getOrder", LiveSnapshots.Order(order)) as JObject; }
-                    catch (Exception err) { Log.Error(err, $"JsBrokerage.Reconcile(): getOrder({order.Id}) failed"); }
-                    if (found != null)
+                    var answers = Invoke("getOrders", new JArray(batch.Select(LiveSnapshots.Order))) as JArray;
+                    for (var i = 0; i < batch.Count && answers != null && i < answers.Count; i++)
                     {
-                        CatchUp(order, found, utcNow, "looked up at the brokerage after the reconnect");
-                        continue;
+                        if (answers[i] is JObject found) lookedUp[batch[i].Id] = found;
                     }
+                }
+                catch (Exception err) { Log.Error(err, $"JsBrokerage.Reconcile(): getOrders({batch.Count}) failed"); }
+            }
+            foreach (var order in missing)
+            {
+                if (lookedUp.TryGetValue(order.Id, out var found))
+                {
+                    CatchUp(order, found, utcNow, "looked up at the brokerage after the reconnect");
+                    continue;
                 }
                 Log.Trace($"JsBrokerage.Reconcile(): order {order.Id} is not open at the brokerage any more, cancelling");
                 OnOrderEvent(new OrderEvent(order, utcNow, OrderFee.Zero, "Order not found at the brokerage after reconnect") { Status = OrderStatus.Canceled });
