@@ -20,8 +20,8 @@ const runsRoot = path.join(repoRoot, 'tests', '.runs', 'live');
 
 const STEP_MS = 100;
 
-async function runChaos({ chaos = 'plain', scenario = '', durationMs = 5000, overrides = {}, timeoutMs = 3 * 60 * 1000 }) {
-  const outputDir = path.join(runsRoot, `chaos-${chaos}-${scenario.replace(/[^a-z0-9]+/gi, '_') || 'none'}`);
+async function runChaos({ chaos = 'plain', scenario = '', durationMs = 5000, overrides = {}, settings = {}, timeoutMs = 3 * 60 * 1000 }) {
+  const outputDir = path.join(runsRoot, `chaos-${chaos}-${scenario.replace(/[^a-z0-9]+/gi, '_') || 'none'}${Object.keys(settings).length ? '-' + Object.values(settings).join('_') : ''}`);
   fs.rmSync(outputDir, { recursive: true, force: true });
   fs.mkdirSync(outputDir, { recursive: true });
   const config = buildEngineConfig({
@@ -47,7 +47,7 @@ async function runChaos({ chaos = 'plain', scenario = '', durationMs = 5000, ove
     result = await runEngineJob({
       config, job: 'live', timeoutMs,
       algorithm: { entry: path.join(fixture, 'main.ts'), className: 'ChaosLive', projectDir: fixture },
-      live: { brokerage: { file: brokerageFile, settings: { 'chaos-latency-ms': '30' } } },
+      live: { brokerage: { file: brokerageFile, settings: { 'chaos-latency-ms': '30', ...settings } } },
       onLog: (level, message) => logs.push(`${level}: ${message}`),
       onPacket: (type, p) => {
         if (type === 'Debug' && p?.Message) debug.push(p.Message.replace(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} /, ''));
@@ -196,5 +196,83 @@ describe('chaos exchange: connection', () => {
     expect(r.result.status).toBe('Completed');
     expect(r.endField('first')).toBe('Filled');
     expect(Number(r.endField('ticks'))).toBeLessThan(20);
+  }, 120_000);
+});
+
+describe('chaos exchange: round 98, what the engine takes off the adapter', () => {
+  test('a partial fill replayed with the same trade id is counted once', async () => {
+    const r = await runChaos({ chaos: 'dup-partial' });
+    expect(r.error, r.text.slice(-3000)).toBeNull();
+    const first = r.events(1);
+    expect(first.filter((l) => / PartiallyFilled /.test(l)), first.join('\n')).toHaveLength(2);
+    expect(first.filter((l) => / Filled /.test(l))).toHaveLength(1);
+    expect(r.text).toMatch(/fill 'trade-1-1' of order 1 reported again, ignored/);
+    expect(r.endField('qty')).toBe('1.5'); // 1 from the first order, 0.5 from the second
+    expect(r.endField('first')).toBe('Filled');
+  }, 120_000);
+
+  test('fills reported as cumulative quantities and average prices: the increments are applied, a report with no new quantity is dropped', async () => {
+    const r = await runChaos({ chaos: 'cumulative' });
+    expect(r.error, r.text.slice(-3000)).toBeNull();
+    const first = r.events(1);
+    expect(first.filter((l) => / PartiallyFilled /.test(l)), first.join('\n')).toHaveLength(2);
+    expect(first.filter((l) => / Filled /.test(l))).toHaveLength(1);
+    expect(first.find((l) => / Filled /.test(l))).toMatch(/ticketFilled=1\b/);
+    expect(r.text).toMatch(/order 1 reported Filled with no new quantity, ignored/);
+    expect(r.endField('qty')).toBe('1.5');
+  }, 120_000);
+
+  test('an order filled while the link was down: getOrder tells the reconciliation, the fill is caught up instead of a cancel', async () => {
+    const r = await runChaos({ chaos: 'dark-fill', scenario: 'disconnect:1500:700', durationMs: 6000 });
+    expect(r.error, r.text.slice(-3000)).toBeNull();
+    expect(r.result.hasRuntimeError, r.text.slice(-3000)).toBe(false);
+    expect(r.endField('reconnects')).toBe('1');
+    expect(r.events(1).find((l) => / Filled /.test(l)), r.events(1).join('\n')).toContain('Fill caught up by the reconciliation');
+    expect(r.endField('first')).toBe('Filled');
+    expect(r.text).toMatch(/BrokerageMessage Warning reconcile .*filled 1 @ .* while the link was down/);
+    expect(r.text).not.toMatch(/positions differ after the reconnect/);
+    expect(r.endField('qty')).toBe('1.5');
+  }, 120_000);
+
+  test('a placeOrder that fails after the exchange took the order: the order is recovered through getOrder, not reported Invalid', async () => {
+    const r = await runChaos({ chaos: 'timeout-place' });
+    expect(r.error, r.text.slice(-3000)).toBeNull();
+    const first = r.events(1);
+    expect(first.find((l) => / Submitted /.test(l)), first.join('\n')).toContain('recovered after a failed placeOrder');
+    expect(first.some((l) => / Invalid /.test(l))).toBe(false);
+    expect(r.text).toMatch(/BrokerageMessage Warning placeOrder .*placeOrder of order 1 failed \(simulated timeout .*\) but the exchange holds the order/);
+    expect(r.endField('first')).toBe('Filled');
+    expect(r.endField('qty')).toBe('1.5');
+  }, 120_000);
+
+  test('an update the exchange refuses fails the request: the strategy gets the failed event and the error line, the order stays open', async () => {
+    const r = await runChaos({ chaos: 'update-refused' });
+    expect(r.error, r.text.slice(-3000)).toBeNull();
+    expect(r.result.hasRuntimeError, r.text.slice(-3000)).toBe(false);
+    // the request itself is accepted for processing (LEAN answers Processing); the refusal comes back as an event
+    expect(r.debug.find((l) => /^Update /.test(l))).toMatch(/^Update ok/);
+    expect(r.events(1).find((l) => /Brokerage failed to update order/.test(l)), r.events(1).join('\n')).toMatch(/ Submitted /);
+    expect(r.text).toMatch(/Brokerage failed to update order with id 1/);
+    expect(r.text).toMatch(/updateOrder of order 1 was refused/);
+    expect(r.endField('first')).toBe('Submitted');
+    expect(r.endField('second')).toBe('Filled');
+  }, 120_000);
+
+  test('the silence watcher: an exchange that stops talking is reported disconnected, and reconnected when it resumes', async () => {
+    const r = await runChaos({ chaos: 'plain', scenario: 'silent:1200:1500', durationMs: 5000, settings: { 'chaos-heartbeat-ms': '500' } });
+    expect(r.error, r.text.slice(-3000)).toBeNull();
+    expect(r.result.hasRuntimeError, r.text.slice(-3000)).toBe(false);
+    expect(r.endField('disconnects')).toBe('1');
+    expect(r.endField('reconnects')).toBe('1');
+    expect(r.text).toMatch(/no messages from the brokerage for \d+ s/);
+    expect(r.text).toMatch(/messages from the brokerage resumed/);
+    expect(r.endField('second')).toBe('Filled');
+  }, 120_000);
+
+  test('an order the exchange took and never reported gets a Warning after the acknowledgement timeout', async () => {
+    const r = await runChaos({ chaos: 'no-ack', settings: { 'chaos-ack-ms': '400' } });
+    expect(r.error, r.text.slice(-3000)).toBeNull();
+    expect(r.text).toMatch(/BrokerageMessage Warning order-ack .*no report for order 1 within 0 s/);
+    expect(r.endField('second')).toBe('Filled');
   }, 120_000);
 });

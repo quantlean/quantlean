@@ -189,16 +189,48 @@ describe('the live driver on a fake engine', () => {
     expect(started.state).toBe('resolved');
   });
 
-  test('a deferred engine continuation makes the driver step again at once', async () => {
+  test('a deferred engine continuation is stepped again on the next macrotask, never synchronously (no stack overflow)', async () => {
+    const engine = fakeEngine();
+    const driver = makeDriver(engine, { clock: 'manual' }, { 'live-step-interval': 10_000 }); // no timer steps during the test
+    driver.start();
+    await sleep(10);
+    // the real runtime keeps reporting `deferred` until the event loop has run the continuation: the fake clears it only
+    // from a macrotask of its own
+    engine.state.deferred = true;
+    setImmediate(() => { engine.state.deferred = false; });
+    const before = engine.steps;
+    expect(() => driver.step('data')).not.toThrow();
+    expect(engine.steps - before).toBe(1); // nothing more in this macrotask
+    await sleep(20);
+    expect(engine.steps - before).toBe(2); // one more step once the continuation had its turn
+    driver.requestStop('done');
+  });
+
+  test('a provider that asks for a step from every step does not recurse: one synchronous re-step, then the event loop', async () => {
     const engine = fakeEngine();
     const driver = makeDriver(engine, { clock: 'manual' });
     driver.start();
-    engine.state.deferred = true;
+    await sleep(10);
+    const original = engine.exports.LiveStep;
+    let asked = 0;
+    engine.exports.LiveStep = () => { if (asked++ < 10_000) driver.step('nested'); return original(); };
     const before = engine.steps;
-    engine.exports.LiveStep = ((original) => () => { engine.state.deferred = engine.steps < before + 1; return original(); })(engine.exports.LiveStep);
-    driver.step('data');
+    expect(() => driver.step('outer')).not.toThrow();
     expect(engine.steps - before).toBe(2);
+    await sleep(50);
+    expect(engine.steps - before).toBeGreaterThan(2);
     driver.requestStop('done');
+  });
+
+  test('a stop requested while the provider initializes ends the deployment without starting the engine', async () => {
+    const engine = fakeEngine();
+    const driver = makeDriver(engine, { initialize: () => sleep(100) });
+    const started = driver.start();
+    await sleep(20);
+    driver.requestStop('SIGINT');
+    const result = await started;
+    expect(result.status).toBe('Stopped');
+    expect(engine.calls).toEqual([]);
   });
 
   test('a command result is written whole: a reader never sees a partial file', async () => {

@@ -191,6 +191,10 @@ export interface OrderSnapshot {
   contingentId?: number;
   securityType?: string;
   group?: { id: number; quantity: number; count: number; limitPrice: number; direction: string };
+  /** getOpenOrders / getOrder results: what has filled so far (signed); the reconciliation after a reconnect catches LEAN up to it */
+  filledQuantity?: number;
+  /** getOpenOrders / getOrder results: the average price of what has filled so far */
+  averageFillPrice?: number;
 }
 
 /** What a brokerage reports about an order (emitOrderEvent) */
@@ -198,8 +202,17 @@ export interface OrderEventInput {
   orderId: number;
   status: OrderStatusName;
   fillPrice?: number;
-  /** signed */
+  /** signed, the quantity of this fill (an increment) */
   fillQuantity?: number;
+  /**
+   * instead of fillQuantity: what has filled so far (signed), as exchanges that report cumulative quantities send it; the
+   * engine applies the increment over what LEAN has credited, and a report with no new quantity and no new status is dropped
+   */
+  cumulativeFillQuantity?: number;
+  /** with cumulativeFillQuantity: the average fill price so far; the price of the increment follows from it when fillPrice is absent */
+  averageFillPrice?: number;
+  /** the exchange's id of this fill: a fill reported again with the same id is dropped (a replay after a reconnect) */
+  tradeId?: string;
   fee?: number;
   feeCurrency?: string;
   message?: string;
@@ -292,8 +305,19 @@ export class LeanBrokerage extends LeanDataProvider {
   static providesHistory: boolean;
   /** lookupSymbols answers option/future chain requests */
   static providesSymbolLookup: boolean;
-  /** after emitReconnected: LEAN open orders missing at the brokerage are cancelled, unknown ones reported */
+  /**
+   * after emitReconnected: LEAN's open orders are compared with getOpenOrders() (fills missed while the link was down are
+   * caught up from filledQuantity), an order gone from them is looked up with getOrder() when the class has one and
+   * cancelled otherwise, unknown ones are reported, and the positions are compared (a difference is a Warning)
+   */
   static reconcileOnReconnect: boolean;
+  /**
+   * this many ms without a message from the brokerage (a push, an event) is a lost link: ping() is asked when the class has
+   * one, else emitDisconnected is sent for the brokerage, and emitReconnected once messages resume; 0 (default) disables it
+   */
+  static heartbeatTimeoutMs: number;
+  /** an order placed without a single report within this many ms gets a Warning to the strategy (30000; 0 disables it) */
+  static orderAckTimeoutMs: number;
   /** engine thread lost: 'cancel-orders' (default) | 'liquidate' | 'none' */
   static killSwitch: 'cancel-orders' | 'liquidate' | 'none';
   /**
@@ -318,10 +342,25 @@ export class LeanBrokerage extends LeanDataProvider {
   connect(): Promise<void>;
   disconnect(): Promise<void>;
   isConnected(): boolean;
-  /** false (or a rejection) → the order is reported Invalid to LEAN */
+  /**
+   * false (or a rejection) → the order is reported Invalid to LEAN. A rejection after the exchange took the order (a timeout
+   * on the way back) is recovered through getOrder() when the class has one: the order is kept with the state read back
+   */
   placeOrder(order: OrderSnapshot): Promise<boolean>;
+  /**
+   * awaited: false (or a rejection) fails LEAN's update request (BrokerageFailedToUpdateOrder, an order event "Brokerage failed
+   * to update order" and an Error line); as in LEAN itself the new fields are already applied to LEAN's copy of the order
+   */
   updateOrder(order: OrderSnapshot): Promise<boolean>;
+  /** awaited: false (or a rejection) fails LEAN's cancel request and the order keeps its status */
   cancelOrder(order: OrderSnapshot): Promise<boolean>;
+  /**
+   * optional: one order's state at the brokerage, found by brokerIds or, when they are empty, by the LEAN id sent as the
+   * client order id; null when the brokerage has no such order. With status, filledQuantity and averageFillPrice filled in
+   */
+  getOrder(order: OrderSnapshot): Promise<OrderSnapshot | null>;
+  /** optional: asked by the silence watcher (heartbeatTimeoutMs) before the link is declared lost; true means alive */
+  ping?(): Promise<boolean>;
   getCashBalance(): Promise<CashAmountInput[]>;
   getAccountHoldings(): Promise<HoldingSnapshot[]>;
   getOpenOrders(): Promise<OrderSnapshot[]>;
