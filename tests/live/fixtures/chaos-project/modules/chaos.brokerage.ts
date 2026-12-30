@@ -12,7 +12,8 @@
 //               ever reported); round 101: late-report (filled while the link is down, the report comes well after the
 //               reconciliation), fill-after-snapshot (filled and reported right after the reconciliation read it open);
 //               round 102: every fill carries a trade id and the snapshots list the fills, late-report-anonymous (no fills in
-//               the snapshot, no id in the report), race-order (a new fill reported before the late report of the credited one)
+//               the snapshot, no id in the report), race-order (a new fill reported before the late report of the credited one),
+//               late-report-rounded (the fills of the snapshot without ids and with eight decimals, the report with two)
 //   QC_CHAOS_SCENARIO: disconnect:<at ms>:<for ms> (with a foreign open order appearing meanwhile), flap:<at ms>:<count>,
 //               reconcile-throws:<at ms>:<for ms> (getOpenOrders fails on reconnect), crash:<at ms> (an uncaught exception in
 //               the brokerage thread), silent:<at ms>[:<for ms>] (the exchange stops sending ticks without a disconnect, for
@@ -54,6 +55,7 @@ export default class ChaosBrokerage extends LeanBrokerage {
   private paused = false;
   private silent = false;
   private openOrdersThrow = false;
+  private fillAfterSnapshot = 0;
 
   private get latency(): number { return Number(this.settings['chaos-latency-ms'] ?? 30); }
 
@@ -84,6 +86,15 @@ export default class ChaosBrokerage extends LeanBrokerage {
     if (this.openOrdersThrow) throw new Error('simulated getOpenOrders outage');
     const open = [...this.orders.values()].filter((o) => o.open).map((o) => this.describe(o));
     if (this.foreign) open.push(this.foreign);
+    if (this.fillAfterSnapshot) {
+      // the reconciliation has just read the order open: the exchange fills part of it and reports at once, before the answer
+      // is applied (the order stays open, so the answer still looks at it); the rest fills later
+      const id = this.fillAfterSnapshot;
+      this.fillAfterSnapshot = 0;
+      const o = this.orders.get(id)!;
+      this.timers.push(setTimeout(() => this.fill(id, o.snapshot.limitPrice ?? this.price, 0.4 * o.snapshot.quantity), 1));
+      this.timers.push(setTimeout(() => this.fill(id, o.snapshot.limitPrice ?? this.price, 0.6 * o.snapshot.quantity), 600));
+    }
     return open;
   }
 
@@ -99,8 +110,12 @@ export default class ChaosBrokerage extends LeanBrokerage {
     const done = Math.abs(o.filled - o.snapshot.quantity) < 1e-9;
     const status = o.open ? (o.filled !== 0 ? 'PartiallyFilled' : 'Submitted') : done ? 'Filled' : o.canceled ? 'Canceled' : 'Invalid';
     const snapshot: OrderSnapshot = { ...o.snapshot, brokerIds: [o.brokerId], status: status as OrderSnapshot['status'], filledQuantity: o.filled, averageFillPrice: o.averagePrice };
+    const tag = o.snapshot.tag ?? '';
     // an exchange that does not list the fills of an order: the engine credits one fill at the average price
-    if ((o.snapshot.tag ?? '') !== 'late-report-anonymous') snapshot.fills = o.fills.map((f) => ({ ...f }));
+    if (tag === 'late-report-anonymous') return snapshot;
+    // an exchange whose executions carry no ids and eight decimals, while its reports carry two
+    if (tag === 'late-report-rounded') { snapshot.fills = o.fills.map((f) => ({ quantity: f.quantity, price: f.price + 0.00001234, time: f.time })); return snapshot; }
+    snapshot.fills = o.fills.map((f) => ({ ...f }));
     return snapshot;
   }
 
@@ -198,7 +213,7 @@ export default class ChaosBrokerage extends LeanBrokerage {
             if (o.open && o.snapshot.tag === 'vanish') { o.open = false; o.vanished = true; }
             // matched while the link was down: the exchange knows, nobody was told
             if (o.open && o.snapshot.tag === 'dark-fill') this.fill(o.snapshot.id, o.snapshot.limitPrice ?? this.price, o.snapshot.quantity, { silent: true });
-            if (o.open && (o.snapshot.tag === 'late-report' || o.snapshot.tag === 'late-report-anonymous')) {
+            if (o.open && (o.snapshot.tag === 'late-report' || o.snapshot.tag === 'late-report-anonymous' || o.snapshot.tag === 'late-report-rounded')) {
               // matched while the link was down, and the report of it comes long after the reconciliation has read the state
               const price = o.snapshot.limitPrice ?? this.price;
               this.fill(o.snapshot.id, price, o.snapshot.quantity, { silent: true });
@@ -215,12 +230,9 @@ export default class ChaosBrokerage extends LeanBrokerage {
               after(400, () => this.fill(o.snapshot.id, price * 1.1, 0.4 * o.snapshot.quantity));
               after(700, () => this.emitOrderEvent({ orderId: o.snapshot.id, status: 'PartiallyFilled', fillPrice: recorded.price, fillQuantity: recorded.quantity, tradeId: recorded.tradeId, message: 'late report of the fill' }));
             }
-            if (o.open && o.snapshot.tag === 'fill-after-snapshot') {
-              // the reconciliation reads the order still open, then the exchange fills part of it and reports at once, before the
-              // answer is applied (the order stays open, so the answer still looks at it); the rest fills later
-              after(45, () => this.fill(o.snapshot.id, o.snapshot.limitPrice ?? this.price, 0.4 * o.snapshot.quantity));
-              after(650, () => this.fill(o.snapshot.id, o.snapshot.limitPrice ?? this.price, 0.6 * o.snapshot.quantity));
-            }
+            // fill-after-snapshot: armed here, fired by the next getOpenOrders (the reconciliation's read), so that the fill is
+            // reported after the snapshot and before the answer whatever the latencies
+            if (o.open && o.snapshot.tag === 'fill-after-snapshot') this.fillAfterSnapshot = o.snapshot.id;
           }
           if (kind === 'disconnect') {
             // an order placed outside LEAN while the link was down (another client of the same account)
