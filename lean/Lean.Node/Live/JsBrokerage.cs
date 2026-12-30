@@ -91,6 +91,8 @@ namespace QuantConnect.Node.Live
             // connect() returned without throwing: connected, unless the brokerage's own isConnected() says otherwise, in which
             // case the setup handler reports "Unable to connect to brokerage" instead of trading on a link the class denies
             if (info is not JObject answer || answer["connected"] == null || answer["connected"].Type == JTokenType.Null) _connected = true;
+            // what the brokerage declared, once in the log (round 105): which of its members the engine will call
+            Log.Trace($"JsBrokerage.Connect(): connected {_connected}, providesHistory {_providesHistory}, lookupSymbols {CanLookupSymbols}, reconcileOnReconnect {_reconcileOnReconnect}, lookupOrder {_lookupOrder}, accountInstantlyUpdated {_accountInstantlyUpdated}");
         }
 
         public override void Disconnect()
@@ -252,8 +254,20 @@ namespace QuantConnect.Node.Live
         /// </summary>
         public override IEnumerable<BaseData> GetHistory(QuantConnect.Data.HistoryRequest request)
         {
+            // said in the log (round 105): LEAN's HistoryProviderManager swallows a provider's exception without a line, so a
+            // history call that fails on the way to the brokerage would otherwise fall through to the data folder unseen
+            Log.Trace($"JsBrokerage.GetHistory(): {request.Symbol.Value} {request.Resolution} {request.TickType} {request.StartTimeUtc:O}..{request.EndTimeUtc:O}{(_providesHistory ? string.Empty : " (the brokerage does not provide history, left to the next provider)")}");
             if (!_providesHistory) return null;
-            var answer = Invoke("getHistory", LiveSnapshots.HistoryRequest(request)) as JObject;
+            JObject answer;
+            try
+            {
+                answer = Invoke("getHistory", LiveSnapshots.HistoryRequest(request)) as JObject;
+            }
+            catch (Exception err)
+            {
+                Log.Error(err, $"JsBrokerage.GetHistory(): the request for {request.Symbol.Value} failed");
+                throw;
+            }
             if (answer == null) return null;
             var values = (answer["values"] as JArray)?.Select(v => v.Value<double>()).ToArray() ?? Array.Empty<double>();
             var kind = answer["kind"]?.Value<string>() ?? (request.TickType == TickType.Quote ? "quoteBars" : request.Resolution == Resolution.Tick ? "ticks" : "tradeBars");

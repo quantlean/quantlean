@@ -1,0 +1,6 @@
+{
+  "algorithm-language": "TypeScript",
+  "parameters": {},
+  "description": "Live fixture: a brokerage whose getHistory never answers, for the SIGINT test of the live command (round 105)",
+  "local-id": 3
+}
