@@ -396,6 +396,40 @@ describe('user strategies in a live paper deployment against the backtest', () =
     expect(backtest.debug.filter((l) => /starting date|starting dates/.test(l))).toHaveLength(2); // the factor and map file adjustments are a backtest's
   }, 20 * 60 * 1000);
 
+  test('accounting workbench on daily bars: the same orders, holdings and open tickets live; the adjusted IBM prices of the backtest and the live dividend path differ', async () => {
+    const { backtest, live } = await runBoth('AccountingWorkbench', { start: '2013-12-16T00:00:00Z', end: '2013-12-27T00:00:00Z' });
+    completed(backtest, 'backtest'); completed(live, 'live');
+    const find = (r, re) => r.debug.find((l) => re.test(l));
+    for (const re of [/^holding /, /^openOrders /]) expect(find(live, re)).toBe(find(backtest, re));
+    expect(find(backtest, /^holding /)).toBe('holding SPY qty=100 avg=179.37 price=178.54 invested=true long=true short=false leverage=1 target=null lastTradeProfit=0 totalDividends=0 totalFees=1 totalSaleVolume=17937 type=Equity');
+    // IBM is subscribed in the default adjusted mode: the backtest trades it at adjusted prices, the live feed at raw ones; SPY is raw in both
+    const numbers = (l) => l.replace(/-?\d+(\.\d+)?/g, '#');
+    expect(numbers(find(live, /^ibm closed /))).toBe(numbers(find(backtest, /^ibm closed /)));
+    expect(find(live, /^ibm closed /)).toMatch(/^ibm closed qty=0 invested=false profit=-\d+(\.\d+)? netProfit=-\d+(\.\d+)? fees=2 /);
+    // the paper brokerage credits a live dividend straight to cash: the holding's total dividends stay zero
+    expect(find(backtest, /^spy after dividend /)).toBe('spy after dividend qty=50 totalDividends=49.5 dividends=SPY:0.99@181.5');
+    expect(find(live, /^spy after dividend /)).toBe('spy after dividend qty=50 totalDividends=0 dividends=SPY:0.99@181.5');
+    expect(numbers(find(live, /^end /))).toBe(numbers(find(backtest, /^end /)));
+    expect(find(live, /^end /)).toMatch(/^end steps=9 failures=0 invested=false .* fees=6 .* orders=7 spyDividends=0 count=2 keys=IBM,SPY$/);
+  }, 15 * 60 * 1000);
+
+  test('callbacks workbench on hourly bars: every hook fires the same number of times live but onFrameworkData, which runs on every live time slice; the split dates follow the calendar-day rule', async () => {
+    const { backtest, live } = await runBoth('CallbacksWorkbench', { start: '2014-06-06T00:00:00Z', end: '2014-06-10T00:00:00Z' });
+    completed(backtest, 'backtest'); completed(live, 'live');
+    const find = (r, re) => r.debug.find((l) => re.test(l));
+    const counts = (l) => l.replace(/onFrameworkData=\d+/, 'onFrameworkData=#');
+    expect(counts(find(live, /^counts /))).toBe(counts(find(backtest, /^counts /)));
+    expect(find(backtest, /^counts /)).toMatch(/ onFrameworkData=27 /);
+    expect(Number(/onFrameworkData=(\d+)/.exec(find(live, /^counts /))[1])).toBeGreaterThan(1000); // a call per live time slice, pulses included
+    expect(find(backtest, /^warmupFinishedAt=/)).toBe('warmupFinishedAt=2014-06-06T00:00:00.000Z firstDataAt=2014-06-06T00:00:00.000Z');
+    expect(find(live, /^warmupFinishedAt=/)).toBe('warmupFinishedAt=2014-06-06T00:00:00.000Z firstDataAt=2014-06-06T08:01:00.000Z'); // the first live slice carries the day's auxiliary data
+    expect(find(live, /^changes .*\+IBM /)).toBe('changes 2014-06-09T11:01:00.000Z +IBM - count=1'); // the security added at 11:00 is seen on the next slice
+    expect(find(backtest, /^changes .*\+IBM /)).toBe('changes 2014-06-09T11:00:00.000Z +IBM - count=1');
+    expect(find(live, /^onSplits AAPL Warning /)).toBe('onSplits AAPL Warning factor=0.1428572 price=0 at 2014-06-06T08:01:00.000Z holdings=0@0');
+    expect(find(live, /^onSplits AAPL SplitOccurred /)).toBe('onSplits AAPL SplitOccurred factor=0.1428572 price=645.57 at 2014-06-07T08:00:00.000Z holdings=69@92.85718');
+    expect(find(backtest, /^onSplits AAPL SplitOccurred /)).toBe('onSplits AAPL SplitOccurred factor=0.1428572 price=645.57 at 2014-06-09T00:00:00.000Z holdings=69@92.85718');
+  }, 15 * 60 * 1000);
+
   test('consolidator and selector sweeps: every consolidator emits the same counts and every indicator helper reads the same in the live replay (raw prices)', async () => {
     // brick-sized consolidators (renko, range, volume renko) depend on the price scale: the live feed is raw, so the backtest is asked for raw prices too
     const consolidators = await runBoth('ConsolidatorSweepWorkbench', { start: '2013-10-07T00:00:00Z', end: '2013-10-08T00:00:00Z', parameters: { normalization: 'raw' } });
