@@ -30,6 +30,7 @@ beforeAll(async () => {
   fs.cpSync(fixture, path.join(workspace, 'ParamSma'), { recursive: true });
   fs.cpSync(path.join(repoRoot, 'tests', 'cli', 'fixtures', 'cached-opt'), path.join(workspace, 'CachedOpt'), { recursive: true });
   fs.cpSync(path.join(repoRoot, 'tests', 'cli', 'fixtures', 'remote-opt'), path.join(workspace, 'RemoteOpt'), { recursive: true });
+  fs.cpSync(path.join(repoRoot, 'tests', 'cli', 'fixtures', 'hang-opt'), path.join(workspace, 'HangOpt'), { recursive: true });
   apiServer = await startApiServer();
   process.env.QC_TEST_API_BASE = apiServer.base;
 });
@@ -158,5 +159,22 @@ describe('quantlean optimize', () => {
     expect(Object.keys(stats.paths).filter((k) => k.startsWith('/daily.csv?date=')).length).toBe(5);
     expect(fs.readdirSync(path.join(workspace, 'storage', 'cache', 'remote-files')).filter((f) => f.endsWith('.csv')).length).toBe(6);
     expect(fs.readdirSync(path.join(workspace, 'storage', 'cache', 'remote-files')).filter((f) => f.endsWith('.tmp'))).toEqual([]);
+  }, 10 * 60 * 1000);
+});
+
+describe('quantlean optimize: a backtest that never returns', () => {
+  test('the step limit of lean.json ends the hanging backtest, the optimizer counts it as failed and finishes', () => {
+    // LEAN's isolator does not run in wasm: algorithm-manager-time-loop-maximum (minutes) is enforced by the host of each backtest
+    const leanJson = path.join(workspace, 'lean.json');
+    const original = fs.readFileSync(leanJson, 'utf8');
+    fs.writeFileSync(leanJson, original.replace(/^\{/, '{\n  "algorithm-manager-time-loop-maximum": 0.05,'));
+    try {
+      const r = qc(['optimize', 'HangOpt', '--strategy', 'Grid Search', '--target', 'Sharpe Ratio', '--target-direction', 'max', '--parameter', 'hang', '0', '1', '1']);
+      expect(r.code, r.out).toBe(0);
+      expect(r.stdout).toMatch(/Backtests: 1 completed, 1 failed/);
+      expect(r.out).toMatch(/did not return to its event loop/);
+    } finally {
+      fs.writeFileSync(leanJson, original);
+    }
   }, 10 * 60 * 1000);
 });

@@ -104,6 +104,7 @@ Results (4 CPUs, 100 ms step): tick latency — median 2 ms, maximum ~60 ms (the
 
 ## Limitations
 
+- Since round 97 a transport that dies or hangs before `ready`, a dead transport under a blocking call, and a `stop()` cut short by the host are handled (readiness timeout, dead marker, confirmed stop; `docs/09-live.md`, "Hangs, limits and the watchdog"); the host's watchdog names a blocking call that outlives `algorithm-manager-time-loop-maximum`.
 - The transport is created before `LiveStart`, so `connect()` is called from `BrokerageSetupHandler.Setup` synchronously (SyncBridge): a long login blocks the engine, but this is how it is in LEAN too.
 - `getHistory` answers only when the brokerage declared `providesHistory`; otherwise LEAN takes history from the data folder.
 - `engine.state` is not available in the transport (`null`): the engine state is in another thread.

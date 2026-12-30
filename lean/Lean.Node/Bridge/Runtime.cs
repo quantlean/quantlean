@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Reflection;
+using Newtonsoft.Json.Linq;
 using QuantConnect.Configuration;
 using QuantConnect.Lean.Engine;
 using QuantConnect.Lean.Engine.Server;
@@ -22,7 +23,7 @@ namespace QuantConnect.Node.Bridge
         /// <summary>
         /// Loads the given configuration file (lean.json format, already merged by the host) and prepares the engine statics
         /// </summary>
-        public static void Initialize(string configPath)
+        public static void Initialize(string configPath, string configOverridesJson = null)
         {
             // the host's locale (LANG/LC_ALL on Linux and macOS, the user locale on Windows) reaches the wasm runtime through
             // Node's ICU; LEAN's own formatting is invariant where it matters, but engine messages formatted with the current
@@ -36,6 +37,15 @@ namespace QuantConnect.Node.Bridge
             QuantConnect.Util.HttpClientFactory.HandlerFactory ??= () => new Providers.NodeHttpHandler();
             Config.SetConfigurationFile(configPath);
             Config.Reset();
+            if (!string.IsNullOrEmpty(configOverridesJson))
+            {
+                // on Windows the host hands over the configuration with its absolute paths in the runtime's POSIX spelling
+                // (lib/engine/host-paths.mjs) instead of writing a second config file next to the one it reads itself
+                foreach (var property in JObject.Parse(configOverridesJson).Properties())
+                {
+                    Config.Set(property.Name, property.Value);
+                }
+            }
             Globals.Reset();
             Log.DebuggingEnabled = Config.GetBool("debug-mode", false);
 

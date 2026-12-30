@@ -23,7 +23,7 @@ namespace QuantConnect.Node.Bridge
         /// Loads the configuration file written by the host and prepares the engine
         /// </summary>
         [JSExport]
-        public static void Init(string configPath) => Runtime.Initialize(configPath);
+        public static void Init(string configPath, string configOverridesJson) => Runtime.Initialize(configPath, configOverridesJson);
 
         /// <summary>
         /// Runs a backtest with the current configuration. Returns a JSON summary (status, dataPoints, hasRuntimeError, ...)

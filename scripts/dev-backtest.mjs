@@ -42,7 +42,7 @@ const { exports } = await bootRuntime(path.resolve('lean/Lean.Node/bin/Release/n
   onPacket(type, json) { packets.push([type, json]); if (type !== 'BacktestResult') console.log(`[${type}] ${json.slice(0, 300)}`); },
 });
 console.log('boot', Date.now() - t0, 'ms', exports.Ping(), exports.Version());
-exports.Init(configPath);
+exports.Init(configPath, '');
 const t1 = Date.now();
 let status;
 try { status = exports.RunBacktest(); }

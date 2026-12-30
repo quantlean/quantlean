@@ -1,0 +1,211 @@
+/**
+ * The places where a deployment used to hang (an audit of 2026-12-30), without the engine: the brokerage plumbing and the
+ * live driver on fakes. The engine-side guards (a step that never returns, the maximum runtime) are in hangs-engine.test.mjs.
+ */
+import { Worker } from 'node:worker_threads';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { describe, test, expect } from 'vitest';
+import { createBrokerChannel, SyncClient, markTransportDead } from '../../lib/live/sync-bridge.mjs';
+import { BrokerAdapter } from '../../lib/live/broker-adapter.mjs';
+import { createBrokerTransport } from '../../lib/live/transport.mjs';
+import { LiveDriver } from '../../lib/live/driver.mjs';
+
+const settle = (promise) => {
+  const s = { state: 'pending' };
+  promise.then(() => { s.state = 'resolved'; }, (e) => { s.state = `rejected: ${e?.message ?? e}`; });
+  return s;
+};
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+describe('a dead brokerage transport', () => {
+  test('wakes a call parked in Atomics.wait at once, and every later call fails without waiting', async () => {
+    const channel = createBrokerChannel();
+    const worker = new Worker(`
+      import { workerData } from 'node:worker_threads';
+      import { serveSyncRequests } from ${JSON.stringify(new URL('../../lib/live/sync-bridge.mjs', import.meta.url).href)};
+      serveSyncRequests(workerData, async () => { await new Promise((r) => setTimeout(r, 10_000)); return null; });
+    `, { eval: true, workerData: channel.transport, transferList: [channel.transport.eventPort, channel.transport.syncPort] });
+    try {
+      const client = new SyncClient(channel.engine);
+      // the owner of the transport marks it dead while the engine thread (here: a worker) is parked on a 60 s call
+      const caller = new Worker(`
+        import { workerData, parentPort } from 'node:worker_threads';
+        import { SyncClient } from ${JSON.stringify(new URL('../../lib/live/sync-bridge.mjs', import.meta.url).href)};
+        const client = new SyncClient(workerData);
+        const started = Date.now();
+        try { client.call('slow', null, 60_000); parentPort.postMessage({ ok: true }); }
+        catch (e) { parentPort.postMessage({ error: e.message, ms: Date.now() - started }); }
+      `, { eval: true, workerData: channel.engine, transferList: [channel.engine.eventPort, channel.engine.syncPort] });
+      const answer = new Promise((resolve) => caller.on('message', resolve));
+      await sleep(200);
+      markTransportDead(channel.engine.sab);
+      const m = await answer;
+      expect(m.error).toMatch(/the brokerage transport is gone: 'slow'/);
+      expect(m.ms).toBeLessThan(5_000);
+      await caller.terminate();
+      // the next call does not even post
+      expect(() => client.call('getCashBalance', null, 60_000)).toThrow(/the brokerage transport is gone/);
+    } finally {
+      await worker.terminate();
+    }
+  });
+
+  test('the adapter: a loss before ready rejects the readiness wait, a stopped adapter refuses calls, stop() resolves on the confirmation or a timeout', async () => {
+    const channel = createBrokerChannel();
+    const adapter = new BrokerAdapter({ endpoint: channel.engine });
+    const ready = settle(adapter.ready);
+    adapter.lost('the brokerage thread exited with code 13');
+    await sleep(10);
+    expect(ready.state).toMatch(/^rejected: the brokerage transport is gone: the brokerage thread exited with code 13/);
+    expect(() => adapter.invoke('getCashBalance', null)).toThrow(/the brokerage transport is gone: 'getCashBalance'/);
+    const stopped = settle(adapter.stop({ timeoutMs: 200 }));
+    await sleep(20);
+    expect(stopped.state).toBe('resolved'); // lost() counts as the confirmation
+
+    const fresh = new BrokerAdapter({ endpoint: createBrokerChannel().engine });
+    fresh.driver = null;
+    const waiting = settle(fresh.stop({ timeoutMs: 150 }));
+    await sleep(50);
+    expect(waiting.state).toBe('pending');
+    await sleep(200);
+    expect(waiting.state).toBe('resolved'); // nobody answered: the timeout lets the job end
+    const confirmed = new BrokerAdapter({ endpoint: createBrokerChannel().engine });
+    const c = settle(confirmed.stop({ timeoutMs: 5_000 }));
+    confirmed.onMessage({ t: 'stopped' });
+    await sleep(10);
+    expect(c.state).toBe('resolved');
+  });
+});
+
+describe('a brokerage that cannot become ready', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'quantlean-hangs-'));
+  const write = (name, source) => { const file = path.join(dir, name); fs.writeFileSync(file, source); return file; };
+  const run = async (file) => {
+    let lost = null;
+    let adapter = null;
+    const logs = [];
+    // wired as the engine job wires it (lib/engine/job.mjs): the loss of the thread reaches the adapter
+    const transport = createBrokerTransport({ file, settings: {}, projectDir: dir, workspaceDir: dir, config: {}, onLog: (l, m) => logs.push(`${l}: ${m}`), onLost: (m) => { lost = m; adapter?.lost(m); } });
+    adapter = new BrokerAdapter({ endpoint: transport.engineEndpoint });
+    const ready = settle(adapter.ready);
+    const transportReady = settle(transport.ready);
+    try {
+      for (let i = 0; i < 50 && ready.state === 'pending'; i++) await sleep(100);
+      return { ready: ready.state, transportReady: transportReady.state, lost, logs };
+    } finally {
+      await transport.terminate();
+    }
+  };
+
+  test('an initialize() that never settles: the thread ends (an unsettled top-level await) and the readiness wait fails with it', async () => {
+    const r = await run(write('hang.brokerage.mjs', `import { LeanBrokerage } from 'quantlean/live';\nexport class Hang extends LeanBrokerage { async initialize() { await new Promise(() => {}); } }\n`));
+    expect(r.ready).toMatch(/^rejected: the brokerage transport is gone: the brokerage thread exited with code 13/);
+    expect(r.lost).toMatch(/exited with code 13/);
+  }, 15_000);
+
+  test('an exception thrown from a timer during initialize(): fatal with the message, not a silent death', async () => {
+    const r = await run(write('timer.brokerage.mjs', `import { LeanBrokerage } from 'quantlean/live';\nexport class Timer extends LeanBrokerage { async initialize() { setTimeout(() => { throw new Error('socket error without a handler'); }, 50); await new Promise((r) => setTimeout(r, 2_000)); } }\n`));
+    expect(r.ready).toMatch(/^rejected: brokerage transport: uncaught exception: socket error without a handler/);
+    expect(r.transportReady).toMatch(/^rejected: brokerage transport: uncaught exception/);
+  }, 15_000);
+
+  test('a module that cannot be imported: fatal with the loader error', async () => {
+    const r = await run(write('bad.brokerage.mjs', `import 'this-module-does-not-exist';\nexport class Bad {}\n`));
+    expect(r.ready).toMatch(/^rejected: .*this-module-does-not-exist/);
+  }, 15_000);
+});
+
+describe('the live driver on a fake engine', () => {
+  const fakeEngine = () => {
+    const calls = [];
+    let stopped = false;
+    let steps = 0;
+    const state = { finished: false, hasRuntimeError: false, error: null, deferred: false };
+    const exports = {
+      LiveStart: () => { calls.push('start'); return JSON.stringify({ finished: false, steps: 0, status: 'Running' }); },
+      LiveStep: () => { calls.push('step'); steps++; return JSON.stringify({ ...state, finished: state.finished || stopped, steps, status: 'Running' }); },
+      LiveStop: () => { calls.push('stop'); stopped = true; return JSON.stringify({ ...state, finished: true, steps, status: 'Stopped' }); },
+      LiveSetTime: () => {}, LiveUseRealTime: () => {}, LiveCommand: () => {},
+    };
+    return { exports, calls, state, get steps() { return steps; } };
+  };
+  const makeDriver = (engine, provider, config = {}) => {
+    const outputDir = fs.mkdtempSync(path.join(os.tmpdir(), 'quantlean-driver-'));
+    const driver = new LiveDriver({ exports: engine.exports, bridge: null, config: { 'live-step-interval': 30, ...config }, outputDir, log: () => {}, onPacket: () => {} });
+    driver.provider = { clock: 'real', subscriptions: new Map(), initialize() {}, subscribe() {}, unsubscribe() {}, start() {}, stop() {}, ...provider };
+    return driver;
+  };
+
+  test("start() settles when the algorithm stops although the provider's start() never does", async () => {
+    const engine = fakeEngine();
+    let providerStopped = false;
+    const driver = makeDriver(engine, { start: () => new Promise(() => {}), stop: () => { providerStopped = true; } });
+    const started = settle(driver.start());
+    await sleep(100);
+    driver.requestStop('test');
+    await sleep(50);
+    expect(driver.finished).toBe(true);
+    expect(providerStopped).toBe(true);
+    expect(started.state).toBe('resolved');
+  });
+
+  test('a stop requested before start() ends the deployment without starting the engine', async () => {
+    const engine = fakeEngine();
+    const driver = makeDriver(engine, {});
+    driver.requestStop('SIGINT');
+    const result = await driver.start();
+    expect(result.status).toBe('Stopped');
+    expect(engine.calls).toEqual([]);
+  });
+
+  test('a step asked from inside a step runs right after it, so data pushed from a subscribe callback reaches the algorithm', async () => {
+    const engine = fakeEngine();
+    const driver = makeDriver(engine, { clock: 'manual' });
+    driver.start();
+    await sleep(10);
+    let nested = 0;
+    const original = engine.exports.LiveStep;
+    engine.exports.LiveStep = () => { if (nested++ === 0) driver.step('nested'); return original(); };
+    const before = engine.steps;
+    driver.step('outer');
+    expect(engine.steps - before).toBe(2);
+    driver.requestStop('done');
+  });
+
+  test('an engine stuck in a runtime error is stopped after ten steps and ended after twenty', async () => {
+    const engine = fakeEngine();
+    engine.state.hasRuntimeError = true; engine.state.error = 'The maximum number of attempts for brokerage cash sync has been reached.';
+    const stopCalls = () => engine.calls.filter((c) => c === 'stop').length;
+    const driver = makeDriver(engine, {});
+    // the fake keeps reporting the error without ending even after LiveStop
+    engine.exports.LiveStop = () => { engine.calls.push('stop'); return JSON.stringify({ ...engine.state, finished: false, status: 'Running' }); };
+    const started = settle(driver.start());
+    for (let i = 0; i < 25 && !driver.finished; i++) driver.step('timer');
+    expect(stopCalls()).toBe(1);
+    expect(driver.finished).toBe(true);
+    await sleep(10);
+    expect(started.state).toBe('resolved');
+  });
+
+  test('a deferred engine continuation makes the driver step again at once', async () => {
+    const engine = fakeEngine();
+    const driver = makeDriver(engine, { clock: 'manual' });
+    driver.start();
+    engine.state.deferred = true;
+    const before = engine.steps;
+    engine.exports.LiveStep = ((original) => () => { engine.state.deferred = engine.steps < before + 1; return original(); })(engine.exports.LiveStep);
+    driver.step('data');
+    expect(engine.steps - before).toBe(2);
+    driver.requestStop('done');
+  });
+
+  test('a command result is written whole: a reader never sees a partial file', async () => {
+    const engine = fakeEngine();
+    const driver = makeDriver(engine, {});
+    driver.onPacket('CommandResult', JSON.stringify({ id: 'abc', result: { Success: true } }));
+    expect(JSON.parse(fs.readFileSync(path.join(driver.outputDir, 'result-abc.json'), 'utf8'))).toEqual({ Success: true });
+    expect(fs.existsSync(path.join(driver.outputDir, 'result-abc.json.tmp'))).toBe(false);
+  });
+});
