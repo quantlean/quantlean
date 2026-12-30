@@ -45,7 +45,8 @@ async function run({ name, job = 'backtest', parameters = {}, overrides = {}, li
 describe('the host watchdog', () => {
   test('a backtest whose onData never returns ends with a message after the step limit (algorithm-manager-time-loop-maximum)', async () => {
     const r = await run({ name: 'loop', parameters: { mode: 'loop' }, overrides: { 'algorithm-manager-time-loop-maximum': 0.05 } });
-    expect(r.error?.message, r.logs.join('\n')).toMatch(/the engine did not return to its event loop for \d+ minutes: inside a step of the algorithm/);
+    // the loop starts at the third bar, which the first call (BacktestStart: initialize, warm-up, the first slices) already runs
+    expect(r.error?.message, r.logs.join('\n')).toMatch(/the engine did not return to its event loop for \d+ minutes: (inside a step of the algorithm|blocked in the first step of the algorithm \(BacktestStart)/);
     expect(r.error.message).toMatch(/algorithm-manager-time-loop-maximum \(0\.05 minutes\)/);
     // the Debug line written before the loop never leaves the engine: the result handler flushes at the end of the step
     expect(r.seconds).toBeLessThan(60);

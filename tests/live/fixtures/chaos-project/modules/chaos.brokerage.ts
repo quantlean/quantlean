@@ -4,22 +4,38 @@
 //               reject-async (Submitted, then Invalid from the exchange), throw (placeOrder throws), out-of-order (Filled before
 //               Submitted), late-fill (a limit order: the cancel is confirmed, then the exchange reports it filled anyway),
 //               vanish (a limit order that is gone from the exchange after a disconnect), unknown (a fill for an order id LEAN
-//               never placed is emitted along with the real one), plain (nothing special)
+//               never placed is emitted along with the real one), plain (nothing special); round 98: dup-partial (three partial
+//               fills with trade ids, the second reported twice), cumulative (the fills reported as cumulative quantities and
+//               average prices, the last report twice), dark-fill (a limit order the exchange fills while the link is down,
+//               without a report: getOrder tells after the reconnect), timeout-place (placeOrder throws after the exchange
+//               took the order), update-refused (updateOrder returns false), no-ack (placeOrder returns true and nothing is
+//               ever reported)
 //   QC_CHAOS_SCENARIO: disconnect:<at ms>:<for ms> (with a foreign open order appearing meanwhile), flap:<at ms>:<count>,
 //               reconcile-throws:<at ms>:<for ms> (getOpenOrders fails on reconnect), crash:<at ms> (an uncaught exception in
-//               the brokerage thread), silent:<at ms> (the exchange stops sending ticks without a disconnect)
-//   QC_CHAOS_DURATION_MS stops the deployment.
+//               the brokerage thread), silent:<at ms>[:<for ms>] (the exchange stops sending ticks without a disconnect, for
+//               good or for a while)
+//   QC_CHAOS_DURATION_MS stops the deployment. Settings chaos-heartbeat-ms and chaos-ack-ms set the silence and the
+//   acknowledgement watchers of the transport (off and 30 s by default).
 import { LeanBrokerage } from 'quantlean/live';
 import type { LiveSubscription, OrderSnapshot, HoldingSnapshot, CashAmountInput, SymbolSnapshot } from 'quantlean/types/live';
 
 const delay = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-interface ChaosOrder { snapshot: OrderSnapshot; brokerId: string; open: boolean; filled: number }
+interface ChaosOrder { snapshot: OrderSnapshot; brokerId: string; open: boolean; filled: number; averagePrice: number; vanished?: boolean; canceled?: boolean }
+interface FillOptions { repeat?: boolean; tradeId?: string; cumulative?: boolean; silent?: boolean }
 
 export default class ChaosBrokerage extends LeanBrokerage {
   static brokerageName = 'Chaos Exchange';
-  static options = [{ name: 'chaos-latency-ms', env: 'CHAOS_LATENCY_MS', default: '30', help: 'Simulated REST latency in ms' }];
+  static options = [
+    { name: 'chaos-latency-ms', env: 'CHAOS_LATENCY_MS', default: '30', help: 'Simulated REST latency in ms' },
+    { name: 'chaos-heartbeat-ms', env: 'CHAOS_HEARTBEAT_MS', default: '0', help: 'Silence watcher of the transport (heartbeatTimeoutMs), 0 = off' },
+    { name: 'chaos-ack-ms', env: 'CHAOS_ACK_MS', default: '30000', help: 'Acknowledgement watcher of the transport (orderAckTimeoutMs), 0 = off' },
+  ];
   static reconcileOnReconnect = true;
+
+  // the instance values win over the statics in the transport: the tests choose them per run
+  get heartbeatTimeoutMs(): number { return Number(this.settings['chaos-heartbeat-ms'] ?? 0); }
+  get orderAckTimeoutMs(): number { return Number(this.settings['chaos-ack-ms'] ?? 30000); }
 
   accountBaseCurrency = 'USD';
   private connected = false;
@@ -62,9 +78,23 @@ export default class ChaosBrokerage extends LeanBrokerage {
   async getOpenOrders(): Promise<OrderSnapshot[]> {
     await delay(this.latency);
     if (this.openOrdersThrow) throw new Error('simulated getOpenOrders outage');
-    const open = [...this.orders.values()].filter((o) => o.open).map((o) => ({ ...o.snapshot, brokerIds: [o.brokerId], status: 'Submitted' as const }));
+    const open = [...this.orders.values()].filter((o) => o.open).map((o) => this.describe(o));
     if (this.foreign) open.push(this.foreign);
     return open;
+  }
+
+  /** by brokerIds, or by the LEAN id used as the client order id; null for an order the exchange has forgotten */
+  async getOrder(order: OrderSnapshot): Promise<OrderSnapshot | null> {
+    await delay(this.latency);
+    const found = [...this.orders.values()].find((o) => order.brokerIds?.includes(o.brokerId)) ?? this.orders.get(order.id);
+    if (!found || found.vanished) return null;
+    return this.describe(found);
+  }
+
+  private describe(o: ChaosOrder): OrderSnapshot {
+    const done = Math.abs(o.filled - o.snapshot.quantity) < 1e-9;
+    const status = o.open ? (o.filled !== 0 ? 'PartiallyFilled' : 'Submitted') : done ? 'Filled' : o.canceled ? 'Canceled' : 'Invalid';
+    return { ...o.snapshot, brokerIds: [o.brokerId], status: status as OrderSnapshot['status'], filledQuantity: o.filled, averageFillPrice: o.averagePrice };
   }
 
   async placeOrder(order: OrderSnapshot): Promise<boolean> {
@@ -72,9 +102,15 @@ export default class ChaosBrokerage extends LeanBrokerage {
     const tag = order.tag ?? '';
     if (tag === 'reject-sync') return false;
     if (tag === 'throw') throw new Error('simulated exchange error 503');
+    if (tag === 'no-ack') return true; // taken, never reported
     const brokerId = `chaos-${this.nextBrokerId++}`;
-    this.orders.set(order.id, { snapshot: order, brokerId, open: true, filled: 0 });
+    this.orders.set(order.id, { snapshot: order, brokerId, open: true, filled: 0, averagePrice: 0 });
     const submitted = { orderId: order.id, status: 'Submitted' as const, brokerIds: [brokerId] };
+    if (tag === 'timeout-place') {
+      // the exchange took the order (it fills a little later) but the answer never came back
+      this.timers.push(setTimeout(() => this.fill(order.id, this.price, order.quantity), this.latency * 6));
+      throw new Error('simulated timeout waiting for the exchange answer');
+    }
     if (tag === 'out-of-order') {
       // the fill report overtakes the acknowledgement
       this.fill(order.id, this.price, order.quantity);
@@ -92,15 +128,21 @@ export default class ChaosBrokerage extends LeanBrokerage {
       return true;
     }
     if (order.type !== 'Market') return true;
-    if (tag === 'partial') {
+    if (tag === 'partial' || tag === 'dup-partial' || tag === 'cumulative') {
       const parts = [0.3, 0.3, 0.4].map((f) => f * order.quantity);
-      parts.forEach((q, i) => this.timers.push(setTimeout(() => this.fill(order.id, this.price, q), this.latency * (i + 1))));
+      parts.forEach((q, i) => this.timers.push(setTimeout(() => {
+        const tradeId = tag === 'dup-partial' ? `trade-${order.id}-${i}` : undefined;
+        this.fill(order.id, this.price, q, { tradeId, cumulative: tag === 'cumulative' });
+        // the exchange replays the second part (same trade id) / sends the final report twice (same cumulative quantity)
+        if (tag === 'dup-partial' && i === 1) this.fill(order.id, this.price, q, { repeat: true, tradeId });
+        if (tag === 'cumulative' && i === 2) this.fill(order.id, this.price, q, { repeat: true, cumulative: true });
+      }, this.latency * (i + 1))));
       return true;
     }
     this.timers.push(setTimeout(() => {
       if (tag === 'unknown') this.emitOrderEvent({ orderId: 9999, status: 'Filled', fillPrice: this.price, fillQuantity: 1, message: 'fill for an order LEAN never placed' });
       this.fill(order.id, this.price, order.quantity);
-      if (tag === 'duplicate') this.fill(order.id, this.price, order.quantity, true);
+      if (tag === 'duplicate') this.fill(order.id, this.price, order.quantity, { repeat: true });
     }, this.latency));
     return true;
   }
@@ -109,6 +151,7 @@ export default class ChaosBrokerage extends LeanBrokerage {
     await delay(this.latency);
     const existing = this.orders.get(order.id);
     if (!existing?.open) return false;
+    if ((existing.snapshot.tag ?? '') === 'update-refused') return false; // the exchange does not allow amendments
     existing.snapshot = order;
     this.emitOrderEvent({ orderId: order.id, status: 'UpdateSubmitted', message: 'updated' });
     return true;
@@ -119,6 +162,7 @@ export default class ChaosBrokerage extends LeanBrokerage {
     const existing = this.orders.get(order.id);
     if (!existing?.open) return false;
     existing.open = false;
+    existing.canceled = true;
     this.emitOrderEvent({ orderId: order.id, status: 'Canceled', message: 'canceled' });
     // LEAN rewrites the order's tag with the cancel request's tag: the scenario is in the tag the order was placed with
     if ((existing.snapshot.tag ?? '') === 'late-fill') {
@@ -143,7 +187,11 @@ export default class ChaosBrokerage extends LeanBrokerage {
         this.emitDisconnected('simulated link loss');
         after(Number(b), () => {
           this.paused = false;
-          for (const o of this.orders.values()) if (o.open && o.snapshot.tag === 'vanish') o.open = false;
+          for (const o of this.orders.values()) {
+            if (o.open && o.snapshot.tag === 'vanish') { o.open = false; o.vanished = true; }
+            // matched while the link was down: the exchange knows, nobody was told
+            if (o.open && o.snapshot.tag === 'dark-fill') this.fill(o.snapshot.id, o.snapshot.limitPrice ?? this.price, o.snapshot.quantity, { silent: true });
+          }
           if (kind === 'disconnect') {
             // an order placed outside LEAN while the link was down (another client of the same account)
             const first = [...this.orders.values()][0]?.snapshot;
@@ -164,6 +212,7 @@ export default class ChaosBrokerage extends LeanBrokerage {
       after(at, () => { throw new Error('simulated crash of the brokerage thread'); });
     } else if (kind === 'silent') {
       after(at, () => { this.silent = true; });
+      if (b) after(at + Number(b), () => { this.silent = false; });
     }
     const duration = Number(process.env.QC_CHAOS_DURATION_MS ?? 0);
     if (duration > 0) after(duration, () => this.engine?.stop());
@@ -190,10 +239,11 @@ export default class ChaosBrokerage extends LeanBrokerage {
     }
   }
 
-  private fill(orderId: number, price: number, quantity: number, repeat = false): void {
+  private fill(orderId: number, price: number, quantity: number, { repeat = false, tradeId, cumulative = false, silent = false }: FillOptions = {}): void {
     const o = this.orders.get(orderId);
     if (!o || (!o.open && !repeat)) return;
     if (!repeat) {
+      o.averagePrice = o.filled + quantity !== 0 ? (o.averagePrice * o.filled + price * quantity) / (o.filled + quantity) : 0;
       o.filled += quantity;
       const fee = Math.round(Math.abs(quantity * price) * 0.001 * 100) / 100;
       this.cash -= quantity * price + fee;
@@ -204,9 +254,13 @@ export default class ChaosBrokerage extends LeanBrokerage {
       this.positions.set(key, pos);
       if (Math.abs(o.filled - o.snapshot.quantity) < 1e-9) o.open = false;
     }
+    if (silent) return;
     const fee = Math.round(Math.abs(quantity * price) * 0.001 * 100) / 100;
     const done = Math.abs(o.filled - o.snapshot.quantity) < 1e-9;
-    this.emitOrderEvent({ orderId, status: done ? 'Filled' : 'PartiallyFilled', fillPrice: price, fillQuantity: quantity, fee, feeCurrency: 'USD', message: repeat ? 'duplicate report' : done ? 'filled' : 'partial' });
+    const status = done ? 'Filled' as const : 'PartiallyFilled' as const;
+    const message = repeat ? 'duplicate report' : done ? 'filled' : 'partial';
+    if (cumulative) this.emitOrderEvent({ orderId, status, cumulativeFillQuantity: o.filled, averageFillPrice: o.averagePrice, fee, feeCurrency: 'USD', message, tradeId });
+    else this.emitOrderEvent({ orderId, status, fillPrice: price, fillQuantity: quantity, fee, feeCurrency: 'USD', message, tradeId });
     if (!repeat) this.emitAccountChanged('USD', this.cash);
   }
 }

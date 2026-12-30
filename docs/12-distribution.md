@@ -45,6 +45,10 @@ Triggered by: push to `main`, `v*` tags, pull request, manually (`workflow_dispa
 
 A user installing the package from npm gets `runtime/` in the tarball; they do not need `quantlean build`, which remains a maintainer's tool.
 
+## The runtime and the JavaScript must match
+
+The package ships the runtime built from the same checkout; a runtime kept from an older build (`quantlean config set engine-runtime DIR`) does not work with newer JavaScript when an export changed its signature: round 97 gave `Init` a second argument (the translated configuration), so the JavaScript of 1.1.0 needs a runtime of build 54 or later, and the first backtest of the distribution test exercises that call. `quantlean build` writes `runtime/build.json` (mode, configuration, time) next to the runtime.
+
 ## Locating the runtime in the installed package
 
 `lib/engine/runtime-path.mjs`: `QUANTLEAN_RUNTIME` → `engine-runtime` of the user config → `lean/Lean.Node/bin/.../AppBundle` (checkout only: a fresh publish matters more than a stale copy of `runtime/`) → `<package>/runtime`. With a global install `<package>` = `<prefix>/lib/node_modules/quantlean`, `AppBundle` is absent and `runtime/` kicks in without configuration. `quantlean build --output DIR` on a machine with the SDK saves `engine-runtime` for a non-standard location.

@@ -27,7 +27,7 @@ export class ChaosLive extends QCAlgorithm {
     if (price <= 0) return;
     if (this.stage === 0 && this.ticks >= 3) {
       this.stage = 1;
-      if (this.chaos === 'late-fill' || this.chaos === 'vanish') {
+      if (this.chaos === 'late-fill' || this.chaos === 'vanish' || this.chaos === 'dark-fill' || this.chaos === 'update-refused') {
         // a resting limit order far from the market
         this.firstId = this.limitOrder(this.btc, 1, Math.round(price * 0.5 * 100) / 100, false, this.chaos).orderId;
       } else {
@@ -38,6 +38,13 @@ export class ChaosLive extends QCAlgorithm {
       this.stage = 2;
       const response = this.transactions.getOrderTicket(this.firstId).cancel('cancel the resting order');
       this.debug(`Cancel requested ${response.isSuccess ? 'ok' : response.errorMessage}`);
+    } else if (this.stage === 1 && this.ticks >= 8 && this.chaos === 'update-refused') {
+      this.stage = 2;
+      // the exchange refuses amendments: LEAN's request must fail and the order keep its price
+      const ticket = this.transactions.getOrderTicket(this.firstId);
+      const before = ticket.get(OrderField.LimitPrice);
+      const response = ticket.update(Object.assign(new UpdateOrderFields(), { limitPrice: Math.round(price * 0.6 * 100) / 100 }));
+      this.debug(`Update ${response.isSuccess ? 'ok' : `failed ${OrderResponseErrorCode[response.errorCode] ?? response.errorCode}`} limit ${before} -> ${ticket.get(OrderField.LimitPrice)}`);
     } else if (this.stage < 3 && this.ticks >= 25) {
       this.stage = 3;
       this.secondId = this.marketOrder(this.btc, 0.5, false, 'plain').orderId;

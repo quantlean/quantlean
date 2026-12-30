@@ -18,13 +18,17 @@ namespace QuantConnect.Node.Live
     /// <summary>
     /// LEAN <see cref="Brokerage"/> implemented by a JavaScript <c>LeanBrokerage</c> (PLAN §7.2/7.3). Every abstract member is a
     /// host call (<see cref="Host.BrokerInvoke"/>): the synchronous ones (connect, cash, holdings, open orders, history, symbol
-    /// lookup) block the wasm thread until the brokerage transport answers through the SyncBridge; order methods are posted and
-    /// return true ("accepted for sending"), the outcome arrives as order events like with LEAN's asynchronous brokerages.
+    /// lookup, and since round 98 updateOrder and cancelOrder) block the wasm thread until the brokerage transport answers
+    /// through the SyncBridge; placeOrder is posted and returns true ("accepted for sending"), the outcome arrives as order
+    /// events like with LEAN's asynchronous brokerages.
     /// Events from JavaScript enter through <see cref="DispatchEvent"/>.
     /// </summary>
     public class JsBrokerage : Brokerage
     {
         private readonly IOrderProvider _orderProvider;
+        private readonly IAlgorithm _algorithm;
+        private readonly HashSet<string> _seenTrades = new();
+        private bool _lookupOrder;
         private bool _connected;
         private bool _providesHistory;
         private bool _reconcileOnReconnect;
@@ -36,6 +40,7 @@ namespace QuantConnect.Node.Live
             : base(Config.Get("js-brokerage-name", "JsBrokerage"))
         {
             _orderProvider = algorithm?.Transactions;
+            _algorithm = algorithm;
             Current = this;
             ApplyInfo(Invoke("info"));
         }
@@ -62,9 +67,12 @@ namespace QuantConnect.Node.Live
 
         public override bool PlaceOrder(Order order) => Invoke("placeOrder", LiveSnapshots.Order(order))?.Value<bool>() ?? true;
 
-        public override bool UpdateOrder(Order order) => Invoke("updateOrder", LiveSnapshots.Order(order))?.Value<bool>() ?? true;
+        // awaited through the SyncBridge (round 98): a refusal fails LEAN's request (BrokerageFailedToUpdateOrder /
+        // BrokerageFailedToCancelOrder) and the order keeps its fields and status, instead of LEAN applying an update the
+        // exchange never took
+        public override bool UpdateOrder(Order order) => Invoke("updateOrder", LiveSnapshots.Order(order))?.Value<bool>() ?? false;
 
-        public override bool CancelOrder(Order order) => Invoke("cancelOrder", LiveSnapshots.Order(order))?.Value<bool>() ?? true;
+        public override bool CancelOrder(Order order) => Invoke("cancelOrder", LiveSnapshots.Order(order))?.Value<bool>() ?? false;
 
         public override List<Order> GetOpenOrders()
         {
@@ -134,12 +142,20 @@ namespace QuantConnect.Node.Live
                 case "orderEvent":
                 {
                     var orderEvent = ParseOrderEvent(e, now);
-                    if (Accept(orderEvent)) OnOrderEvent(orderEvent);
+                    if (AcceptReport(e, orderEvent)) OnOrderEvent(orderEvent);
                     break;
                 }
                 case "orderEvents":
-                    OnOrderEvents((e["events"] as JArray ?? new JArray()).OfType<JObject>().Select(x => ParseOrderEvent(x, now)).Where(Accept).ToList());
+                {
+                    var accepted = new List<OrderEvent>();
+                    foreach (var x in (e["events"] as JArray ?? new JArray()).OfType<JObject>())
+                    {
+                        var orderEvent = ParseOrderEvent(x, now);
+                        if (AcceptReport(x, orderEvent)) accepted.Add(orderEvent);
+                    }
+                    OnOrderEvents(accepted);
                     break;
+                }
                 case "orderIdChanged":
                     OnOrderIdChangedEvent(new BrokerageOrderIdChangedEvent
                     {
@@ -188,6 +204,36 @@ namespace QuantConnect.Node.Live
         /// back to Submitted). A fill reported for an order already cancelled is applied, since the exchange matched it before
         /// the cancel, and logged.
         /// </summary>
+        private static bool Has(JObject e, string key) => e[key] != null && e[key].Type != JTokenType.Null;
+
+        /// <summary>
+        /// The checks that need the report itself (round 98): a fill with a `tradeId` the order has already been credited with is
+        /// a repeated report (a replay after a reconnect) and is dropped, which the status alone cannot tell for an order still
+        /// open; a cumulative quantity that has not moved is a repeated report unless it carries a new status.
+        /// </summary>
+        private bool AcceptReport(JObject e, OrderEvent orderEvent)
+        {
+            var isFill = orderEvent.Status == OrderStatus.Filled || orderEvent.Status == OrderStatus.PartiallyFilled;
+            var tradeId = e["tradeId"]?.Value<string>();
+            if (isFill && !string.IsNullOrEmpty(tradeId) && !_seenTrades.Add($"{orderEvent.OrderId}:{tradeId}"))
+            {
+                Log.Error($"JsBrokerage.AcceptReport(): fill '{tradeId}' of order {orderEvent.OrderId} reported again, ignored: {orderEvent}");
+                return false;
+            }
+            if (isFill && Has(e, "cumulativeFillQuantity") && !Has(e, "fillQuantity") && orderEvent.FillQuantity == 0m)
+            {
+                var order = _orderProvider?.GetOrderById(orderEvent.OrderId);
+                if (order != null && order.Status == orderEvent.Status)
+                {
+                    Log.Trace($"JsBrokerage.AcceptReport(): order {orderEvent.OrderId} reported {orderEvent.Status} with no new quantity, ignored");
+                    return false;
+                }
+            }
+            if (!Accept(orderEvent)) return false;
+            if (orderEvent.Status.IsClosed()) _seenTrades.RemoveWhere(k => k.StartsWith($"{orderEvent.OrderId}:", StringComparison.Ordinal));
+            return true;
+        }
+
         private bool Accept(OrderEvent orderEvent)
         {
             var order = _orderProvider?.GetOrderById(orderEvent.OrderId);
@@ -215,35 +261,120 @@ namespace QuantConnect.Node.Live
         }
 
         /// <summary>
-        /// After a reconnect: LEAN's open orders missing at the brokerage are cancelled, brokerage orders unknown to LEAN are
-        /// reported through NewBrokerageOrderNotification (the message handler decides). Enabled by the brokerage (reconcileOnReconnect).
+        /// After a reconnect: LEAN's open orders are compared with the brokerage's. One still open there has the fills reported
+        /// while the link was down caught up from its `filledQuantity`; one gone from the open orders is looked up with
+        /// `getOrder` when the brokerage has it (filled while the link was down, or cancelled), and cancelled when nothing is
+        /// known about it; brokerage orders unknown to LEAN are reported through NewBrokerageOrderNotification (the message
+        /// handler decides). The positions are then compared and a difference is a Warning to the strategy. Enabled by the
+        /// brokerage (reconcileOnReconnect).
         /// </summary>
         private void Reconcile(DateTime utcNow)
         {
-            List<Order> brokerageOrders;
-            try { brokerageOrders = GetOpenOrders(); }
+            List<(Order order, JObject json)> brokerageOrders;
+            try
+            {
+                brokerageOrders = (Invoke("getOpenOrders") as JArray ?? new JArray()).OfType<JObject>().Select(o => (LiveSnapshots.ParseOrder(o, utcNow), o)).ToList();
+            }
             catch (Exception err)
             {
                 Log.Error(err, "JsBrokerage.Reconcile(): getOpenOrders failed");
                 return;
             }
             var leanOpen = _orderProvider?.GetOpenOrders() ?? new List<Order>();
-            var knownIds = new HashSet<int>(brokerageOrders.Select(o => o.Id));
-            var knownBrokerIds = new HashSet<string>(brokerageOrders.SelectMany(o => o.BrokerId));
             foreach (var order in leanOpen)
             {
-                if (knownIds.Contains(order.Id) || order.BrokerId.Any(knownBrokerIds.Contains)) continue;
+                var match = brokerageOrders.FirstOrDefault(b => b.order.Id == order.Id || b.order.BrokerId.Any(order.BrokerId.Contains));
+                if (match.order != null)
+                {
+                    CatchUp(order, match.json, utcNow, "still open at the brokerage after the reconnect");
+                    continue;
+                }
+                if (_lookupOrder)
+                {
+                    JObject found = null;
+                    try { found = Invoke("getOrder", LiveSnapshots.Order(order)) as JObject; }
+                    catch (Exception err) { Log.Error(err, $"JsBrokerage.Reconcile(): getOrder({order.Id}) failed"); }
+                    if (found != null)
+                    {
+                        CatchUp(order, found, utcNow, "looked up at the brokerage after the reconnect");
+                        continue;
+                    }
+                }
                 Log.Trace($"JsBrokerage.Reconcile(): order {order.Id} is not open at the brokerage any more, cancelling");
                 OnOrderEvent(new OrderEvent(order, utcNow, OrderFee.Zero, "Order not found at the brokerage after reconnect") { Status = OrderStatus.Canceled });
             }
             var leanIds = new HashSet<int>(leanOpen.Select(o => o.Id));
             var leanBrokerIds = new HashSet<string>(leanOpen.SelectMany(o => o.BrokerId));
-            foreach (var order in brokerageOrders)
+            foreach (var (order, _) in brokerageOrders)
             {
                 if ((order.Id > 0 && leanIds.Contains(order.Id)) || order.BrokerId.Any(leanBrokerIds.Contains)) continue;
                 if (order.Id > 0 && _orderProvider?.GetOrderById(order.Id) != null) continue;
                 OnNewBrokerageOrderNotification(new NewBrokerageOrderNotificationEventArgs(order));
             }
+            CompareHoldings();
+        }
+
+        /// <summary>
+        /// Brings a LEAN order up to the state a brokerage snapshot reports: the filled quantity beyond what LEAN has credited
+        /// is applied as a fill (the price from the average fill prices when given, else the order price; the fee is unknown and
+        /// zero), a Canceled or Invalid status is applied, new broker ids are learnt.
+        /// </summary>
+        private void CatchUp(Order order, JObject snapshot, DateTime utcNow, string context)
+        {
+            var ticket = _orderProvider?.GetOrderTicket(order.Id);
+            var filledSoFar = ticket?.QuantityFilled ?? 0m;
+            var status = Enum.TryParse<OrderStatus>(snapshot["status"]?.Value<string>() ?? string.Empty, true, out var parsed) ? parsed : OrderStatus.Submitted;
+            var filled = Has(snapshot, "filledQuantity") ? snapshot["filledQuantity"].Value<decimal>() : status == OrderStatus.Filled ? order.Quantity : filledSoFar;
+            var brokerIds = (snapshot["brokerIds"] as JArray)?.Select(t => t.Value<string>()).Where(x => !string.IsNullOrEmpty(x)).ToList();
+            if (brokerIds != null && brokerIds.Count > 0 && !order.BrokerId.SequenceEqual(brokerIds))
+            {
+                OnOrderIdChangedEvent(new BrokerageOrderIdChangedEvent { OrderId = order.Id, BrokerId = brokerIds });
+            }
+            var delta = filled - filledSoFar;
+            if (delta != 0m)
+            {
+                var average = Has(snapshot, "averageFillPrice") ? snapshot["averageFillPrice"].Value<decimal>() : 0m;
+                var previousAverage = ticket?.AverageFillPrice ?? 0m;
+                var price = average != 0m ? (average * filled - previousAverage * filledSoFar) / delta : order.Price;
+                var fillStatus = status == OrderStatus.Filled || Math.Abs(filled) >= Math.Abs(order.Quantity) ? OrderStatus.Filled : OrderStatus.PartiallyFilled;
+                var text = $"order {order.Id} filled {delta} @ {price} while the link was down ({context}); the fee is not known";
+                Log.Trace($"JsBrokerage.Reconcile(): {text}");
+                OnMessage(new BrokerageMessageEvent(BrokerageMessageType.Warning, "reconcile", text));
+                OnOrderEvent(new OrderEvent(order, utcNow, OrderFee.Zero, $"Fill caught up by the reconciliation ({context})") { Status = fillStatus, FillQuantity = delta, FillPrice = price });
+                if (fillStatus == OrderStatus.Filled) return;
+            }
+            if (status == OrderStatus.Canceled || status == OrderStatus.Invalid)
+            {
+                Log.Trace($"JsBrokerage.Reconcile(): order {order.Id} is {status} at the brokerage ({context})");
+                OnOrderEvent(new OrderEvent(order, utcNow, OrderFee.Zero, $"Order {status} at the brokerage ({context})") { Status = status });
+            }
+        }
+
+        /// <summary>The brokerage's positions against the algorithm's after a reconnect: a difference is a Warning to the strategy</summary>
+        private void CompareHoldings()
+        {
+            if (_algorithm == null) return;
+            List<Holding> holdings;
+            try { holdings = GetAccountHoldings(); }
+            catch (Exception err)
+            {
+                Log.Error(err, "JsBrokerage.Reconcile(): getAccountHoldings failed");
+                return;
+            }
+            var differences = new List<string>();
+            var seen = new HashSet<Symbol>();
+            foreach (var holding in holdings)
+            {
+                seen.Add(holding.Symbol);
+                var lean = _algorithm.Securities.TryGetValue(holding.Symbol, out var security) ? security.Holdings.Quantity : 0m;
+                if (lean != holding.Quantity) differences.Add($"{holding.Symbol.Value}: brokerage {holding.Quantity}, LEAN {lean}");
+            }
+            foreach (var security in _algorithm.Securities.Values)
+            {
+                if (security.Invested && !seen.Contains(security.Symbol)) differences.Add($"{security.Symbol.Value}: brokerage 0, LEAN {security.Holdings.Quantity}");
+            }
+            if (differences.Count == 0) return;
+            OnMessage(new BrokerageMessageEvent(BrokerageMessageType.Warning, "reconcile", $"positions differ after the reconnect: {string.Join("; ", differences)}"));
         }
 
         private OrderEvent ParseOrderEvent(JObject e, DateTime utcNow)
@@ -257,6 +388,21 @@ namespace QuantConnect.Node.Live
             var message = e["message"]?.Value<string>() ?? string.Empty;
             var fillPrice = e["fillPrice"]?.Value<decimal>() ?? 0m;
             var fillQuantity = e["fillQuantity"]?.Value<decimal>() ?? 0m;
+            if (Has(e, "cumulativeFillQuantity") && !Has(e, "fillQuantity"))
+            {
+                // the exchange reports what has filled so far (round 98): the increment over what LEAN has credited is the fill,
+                // and the price of that increment follows from the average fill prices when the report carries one
+                var ticket = orderId > 0 ? _orderProvider?.GetOrderTicket(orderId) : null;
+                var cumulative = e["cumulativeFillQuantity"].Value<decimal>();
+                var filledSoFar = ticket?.QuantityFilled ?? 0m;
+                fillQuantity = cumulative - filledSoFar;
+                if (fillPrice == 0m && fillQuantity != 0m && Has(e, "averageFillPrice"))
+                {
+                    var average = e["averageFillPrice"].Value<decimal>();
+                    var previousAverage = ticket?.AverageFillPrice ?? 0m;
+                    fillPrice = (average * cumulative - previousAverage * filledSoFar) / fillQuantity;
+                }
+            }
             var brokerIds = (e["brokerIds"] as JArray)?.Select(t => t.Value<string>()).ToList();
 
             var order = _orderProvider?.GetOrderById(orderId);
@@ -287,6 +433,7 @@ namespace QuantConnect.Node.Live
             if (info["providesHistory"] != null && info["providesHistory"].Type != JTokenType.Null) _providesHistory = info["providesHistory"].Value<bool>();
             if (info["lookupSymbols"] != null && info["lookupSymbols"].Type != JTokenType.Null) CanLookupSymbols = info["lookupSymbols"].Value<bool>();
             if (info["reconcileOnReconnect"] != null && info["reconcileOnReconnect"].Type != JTokenType.Null) _reconcileOnReconnect = info["reconcileOnReconnect"].Value<bool>();
+            if (info["lookupOrder"] != null && info["lookupOrder"].Type != JTokenType.Null) _lookupOrder = info["lookupOrder"].Value<bool>();
         }
 
         private static JToken Invoke(string method, JToken payload = null)
