@@ -12,6 +12,7 @@ using QuantConnect.Orders;
 using QuantConnect.Orders.Fees;
 using QuantConnect.Packets;
 using QuantConnect.Securities;
+using QuantConnect.Util;
 
 namespace QuantConnect.Node.Live
 {
@@ -28,7 +29,16 @@ namespace QuantConnect.Node.Live
         private readonly IOrderProvider _orderProvider;
         private readonly IAlgorithm _algorithm;
         private readonly HashSet<string> _seenTrades = new();
-        private const int MaxLookupsPerReconcile = 200;
+        // the cash sync and the reconciliation without a blocking call (round 100): a request is posted to the transport and
+        // the answer comes back as an event, so the loop keeps stepping while the exchange is asked
+        private readonly TimeSpan _cashSyncTime;
+        private readonly TimeSpan _answerTimeout;
+        private bool _cashSyncedToday;
+        private DateTime _cashSyncDate;
+        private DateTime? _cashSyncRequestedUtc;
+        private bool _cashSyncFailed;
+        private Func<TimeSpan> _timeSinceLastFill;
+        private DateTime? _reconcileRequestedUtc;
         private bool _lookupOrder;
         private bool _connected;
         private bool _providesHistory;
@@ -42,6 +52,12 @@ namespace QuantConnect.Node.Live
         {
             _orderProvider = algorithm?.Transactions;
             _algorithm = algorithm;
+            // LEAN syncs the cash once a day after this New York time (07:45 upstream); both are keys here so that a test can
+            // ask for a sync at once; `live-brokerage-cash-synced-at-start` false asks for one on the first step
+            _cashSyncTime = TimeSpan.TryParse(Config.Get("live-brokerage-cash-sync-time", "07:45"), out var at) ? at : new TimeSpan(7, 45, 0);
+            _cashSyncedToday = Config.GetBool("live-brokerage-cash-synced-at-start", true);
+            _cashSyncDate = LiveClock.UtcNow.ConvertFromUtc(TimeZones.NewYork).Date;
+            _answerTimeout = TimeSpan.FromMilliseconds(Math.Max(1000, Config.GetInt("live-brokerage-sync-timeout", 60000)));
             Current = this;
             ApplyInfo(Invoke("info"));
         }
@@ -74,6 +90,97 @@ namespace QuantConnect.Node.Live
         public override bool UpdateOrder(Order order) => Invoke("updateOrder", LiveSnapshots.Order(order))?.Value<bool>() ?? false;
 
         public override bool CancelOrder(Order order) => Invoke("cancelOrder", LiveSnapshots.Order(order))?.Value<bool>() ?? false;
+
+        /// <summary>
+        /// LEAN's rule (Brokerage.ShouldPerformCashSync) with this brokerage's own state: once a day after the sync time, while
+        /// connected, and not while an answer to the last request is still on its way.
+        /// </summary>
+        public override bool ShouldPerformCashSync(DateTime currentTimeUtc)
+        {
+            var newYork = currentTimeUtc.ConvertFromUtc(TimeZones.NewYork);
+            if (_cashSyncedToday && newYork.Date != _cashSyncDate) _cashSyncedToday = false;
+            if (_cashSyncedToday || newYork.TimeOfDay < _cashSyncTime || !IsConnected) return false;
+            return !(_cashSyncRequestedUtc.HasValue && currentTimeUtc - _cashSyncRequestedUtc.Value < _answerTimeout);
+        }
+
+        /// <summary>
+        /// The cash sync without parking the engine thread: the balance is requested from the transport and applied when the
+        /// `cashBalances` event comes (ApplyCashBalances). A request that failed, or never answered within the timeout, is
+        /// reported as a failed attempt on the next call, so the transaction handler's attempt counter (five, then a runtime
+        /// error) keeps its meaning.
+        /// </summary>
+        public override bool PerformCashSync(IAlgorithm algorithm, DateTime currentTimeUtc, Func<TimeSpan> getTimeSinceLastFill)
+        {
+            _timeSinceLastFill = getTimeSinceLastFill;
+            var failed = _cashSyncFailed || _cashSyncRequestedUtc.HasValue;
+            if (_cashSyncRequestedUtc.HasValue) Log.Error($"JsBrokerage.PerformCashSync(): no answer to the cash balance request of {_cashSyncRequestedUtc:O}, asking again");
+            _cashSyncFailed = false;
+            _cashSyncRequestedUtc = currentTimeUtc;
+            Log.Trace("JsBrokerage.PerformCashSync(): cash balance requested (answered by the cashBalances event, the loop is not blocked)");
+            try { Invoke("requestCashBalance"); }
+            catch (Exception err)
+            {
+                Log.Error(err, "JsBrokerage.PerformCashSync()");
+                _cashSyncRequestedUtc = null;
+                return false;
+            }
+            return !failed;
+        }
+
+        /// <summary>The answer to PerformCashSync: what Brokerage.PerformCashSync does with the balances, a step later</summary>
+        private void ApplyCashBalances(JObject e)
+        {
+            _cashSyncRequestedUtc = null;
+            var error = e["error"]?.Value<string>();
+            if (!string.IsNullOrEmpty(error) || _algorithm == null)
+            {
+                Log.Error($"JsBrokerage.PerformCashSync(): the cash balance request failed: {error ?? "no algorithm"}");
+                _cashSyncFailed = true;
+                return;
+            }
+            if (_timeSinceLastFill != null && _timeSinceLastFill() <= TimeSpan.FromSeconds(10))
+            {
+                // LEAN syncs only ten seconds after the last fill: a fill came while the exchange was asked, the balance is stale
+                Log.Trace("JsBrokerage.PerformCashSync(): a fill came while the balance was asked, it is asked again later");
+                return;
+            }
+            var balances = (e["balances"] as JArray ?? new JArray()).OfType<JObject>().Select(LiveSnapshots.ParseCashAmount).ToList();
+            var portfolio = _algorithm.Portfolio;
+            foreach (var balance in balances)
+            {
+                if (portfolio.CashBook.ContainsKey(balance.Currency)) continue;
+                if (!CashAmountUtil.ShouldAddCashBalance(balance, _algorithm.AccountCurrency))
+                {
+                    Log.Trace($"JsBrokerage.PerformCashSync(): Skipping {balance.Currency} cash because quantity is zero");
+                    continue;
+                }
+                Log.Trace($"JsBrokerage.PerformCashSync(): Unexpected cash found {balance.Currency} {balance.Amount}", true);
+                portfolio.SetCash(balance.Currency, balance.Amount, 0);
+            }
+            var threshold = portfolio.TotalPortfolioValue * 0.02m;
+            foreach (var kvp in portfolio.CashBook)
+            {
+                var cash = kvp.Value;
+                var balanceCash = balances.Find(b => b.Currency == cash.Symbol);
+                if (balanceCash != default(CashAmount))
+                {
+                    var delta = cash.Amount - balanceCash.Amount;
+                    if (cash.ConversionRate == 0 || Math.Abs(portfolio.CashBook.ConvertToAccountCurrency(delta, cash.Symbol)) > threshold)
+                    {
+                        Log.Trace($"JsBrokerage.PerformCashSync(): {balanceCash.Currency} Delta: {delta:0.00}", true);
+                    }
+                    portfolio.CashBook[cash.Symbol].SetAmount(balanceCash.Amount);
+                }
+                else
+                {
+                    Log.Trace($"JsBrokerage.PerformCashSync(): {cash.Symbol} was not found in brokerage cash balance, setting the amount to 0", true);
+                    portfolio.CashBook[cash.Symbol].SetAmount(0);
+                }
+            }
+            _cashSyncedToday = true;
+            _cashSyncDate = LiveClock.UtcNow.ConvertFromUtc(TimeZones.NewYork).Date;
+            Log.Trace("JsBrokerage.PerformCashSync(): cash balance applied");
+        }
 
         public override List<Order> GetOpenOrders()
         {
@@ -182,7 +289,13 @@ namespace QuantConnect.Node.Live
                 case "reconnected":
                     _connected = true;
                     OnMessage(BrokerageMessageEvent.Reconnected(e["text"]?.Value<string>() ?? "Connection with the brokerage restored"));
-                    if (_reconcileOnReconnect) Reconcile(now);
+                    if (_reconcileOnReconnect) RequestReconcile(now);
+                    break;
+                case "reconcile":
+                    ApplyReconcile(e, now);
+                    break;
+                case "cashBalances":
+                    ApplyCashBalances(e);
                     break;
                 case "optionAssignment":
                     OnOptionPositionAssigned(ParseOrderEvent(e, now));
@@ -262,55 +375,66 @@ namespace QuantConnect.Node.Live
         }
 
         /// <summary>
-        /// After a reconnect: LEAN's open orders are compared with the brokerage's. One still open there has the fills reported
-        /// while the link was down caught up from its `filledQuantity`; those gone from the open orders are looked up in one call
-        /// (`getOrders`) when the brokerage has it (filled while the link was down, or cancelled), and cancelled when nothing is
-        /// known about it; brokerage orders unknown to LEAN are reported through NewBrokerageOrderNotification (the message
-        /// handler decides). The positions are then compared and a difference is a Warning to the strategy. Enabled by the
-        /// brokerage (reconcileOnReconnect).
+        /// After a reconnect: the transport is asked to gather the brokerage's open orders, the state of every LEAN order gone
+        /// from them (`getOrders`, at most 200) and the positions, without parking the engine thread; the answer comes back as
+        /// the `reconcile` event (ApplyReconcile). Enabled by the brokerage (reconcileOnReconnect).
         /// </summary>
-        private void Reconcile(DateTime utcNow)
+        private void RequestReconcile(DateTime utcNow)
         {
-            List<(Order order, JObject json)> brokerageOrders;
-            try
+            if (_reconcileRequestedUtc.HasValue && utcNow - _reconcileRequestedUtc.Value < _answerTimeout)
             {
-                brokerageOrders = (Invoke("getOpenOrders") as JArray ?? new JArray()).OfType<JObject>().Select(o => (LiveSnapshots.ParseOrder(o, utcNow), o)).ToList();
-            }
-            catch (Exception err)
-            {
-                Log.Error(err, "JsBrokerage.Reconcile(): getOpenOrders failed");
+                Log.Trace("JsBrokerage.Reconcile(): a reconciliation is already in progress");
                 return;
             }
+            _reconcileRequestedUtc = utcNow;
             var leanOpen = _orderProvider?.GetOpenOrders() ?? new List<Order>();
-            var missing = new List<Order>();
+            Log.Trace($"JsBrokerage.Reconcile(): requested for {leanOpen.Count} open order(s) of LEAN (answered by the reconcile event, the loop is not blocked)");
+            try { Invoke("reconcile", new JObject { ["orders"] = new JArray(leanOpen.Select(LiveSnapshots.Order)) }); }
+            catch (Exception err)
+            {
+                Log.Error(err, "JsBrokerage.Reconcile(): the request failed");
+                _reconcileRequestedUtc = null;
+            }
+        }
+
+        /// <summary>
+        /// The answer of the transport: one of LEAN's open orders still open at the brokerage has the fills reported while the
+        /// link was down caught up from its `filledQuantity`; one gone from them is brought to the state `getOrders` found
+        /// (filled while the link was down, or cancelled), and cancelled when nothing is known about it; brokerage orders unknown
+        /// to LEAN are reported through NewBrokerageOrderNotification (the message handler decides); the positions are compared
+        /// and a difference is a Warning to the strategy. An order placed after the request is left alone.
+        /// </summary>
+        private void ApplyReconcile(JObject e, DateTime utcNow)
+        {
+            _reconcileRequestedUtc = null;
+            var error = e["error"]?.Value<string>();
+            if (!string.IsNullOrEmpty(error))
+            {
+                Log.Error($"JsBrokerage.Reconcile(): getOpenOrders failed: {error}");
+                return;
+            }
+            var brokerageOrders = (e["openOrders"] as JArray ?? new JArray()).OfType<JObject>().Select(o => (order: LiveSnapshots.ParseOrder(o, utcNow), json: o)).ToList();
+            var asked = new HashSet<int>((e["asked"] as JArray ?? new JArray()).Select(t => t.Value<int>()));
+            var lookedUp = new Dictionary<int, JObject>();
+            foreach (var item in (e["lookedUp"] as JArray ?? new JArray()).OfType<JObject>())
+            {
+                if (item["order"] is JObject found) lookedUp[item["id"].Value<int>()] = found;
+            }
+            var skipped = e["skipped"]?.Value<int>() ?? 0;
+            if (skipped > 0)
+            {
+                OnMessage(new BrokerageMessageEvent(BrokerageMessageType.Warning, "reconcile", $"{skipped} open order(s) of LEAN beyond the first {asked.Count - skipped} looked up are not open at the brokerage and are cancelled unverified"));
+            }
+            var leanOpen = _orderProvider?.GetOpenOrders() ?? new List<Order>();
             foreach (var order in leanOpen)
             {
+                if (!asked.Contains(order.Id)) continue;
                 var match = brokerageOrders.FirstOrDefault(b => b.order.Id == order.Id || b.order.BrokerId.Any(order.BrokerId.Contains));
-                if (match.order != null) CatchUp(order, match.json, utcNow, "still open at the brokerage after the reconnect");
-                else missing.Add(order);
-            }
-            // the orders gone from the open ones are looked up in one blocking call (getOrders; the transport falls back to
-            // getOrder for each), capped so that a reconnect never parks the engine behind an unbounded list
-            var lookedUp = new Dictionary<int, JObject>();
-            if (_lookupOrder && missing.Count > 0)
-            {
-                var batch = missing.Take(MaxLookupsPerReconcile).ToList();
-                if (missing.Count > batch.Count)
+                if (match.order != null)
                 {
-                    OnMessage(new BrokerageMessageEvent(BrokerageMessageType.Warning, "reconcile", $"{missing.Count} open orders of LEAN are not open at the brokerage; only the first {batch.Count} are looked up, the rest are cancelled"));
+                    CatchUp(order, match.json, utcNow, "still open at the brokerage after the reconnect");
+                    continue;
                 }
-                try
-                {
-                    var answers = Invoke("getOrders", new JArray(batch.Select(LiveSnapshots.Order))) as JArray;
-                    for (var i = 0; i < batch.Count && answers != null && i < answers.Count; i++)
-                    {
-                        if (answers[i] is JObject found) lookedUp[batch[i].Id] = found;
-                    }
-                }
-                catch (Exception err) { Log.Error(err, $"JsBrokerage.Reconcile(): getOrders({batch.Count}) failed"); }
-            }
-            foreach (var order in missing)
-            {
                 if (lookedUp.TryGetValue(order.Id, out var found))
                 {
                     CatchUp(order, found, utcNow, "looked up at the brokerage after the reconnect");
@@ -327,7 +451,9 @@ namespace QuantConnect.Node.Live
                 if (order.Id > 0 && _orderProvider?.GetOrderById(order.Id) != null) continue;
                 OnNewBrokerageOrderNotification(new NewBrokerageOrderNotificationEventArgs(order));
             }
-            CompareHoldings();
+            var holdingsError = e["holdingsError"]?.Value<string>();
+            if (!string.IsNullOrEmpty(holdingsError)) Log.Error($"JsBrokerage.Reconcile(): getAccountHoldings failed: {holdingsError}");
+            else if (e["holdings"] is JArray holdings) CompareHoldings(holdings.OfType<JObject>().Select(LiveSnapshots.ParseHolding).ToList());
         }
 
         /// <summary>
@@ -367,16 +493,9 @@ namespace QuantConnect.Node.Live
         }
 
         /// <summary>The brokerage's positions against the algorithm's after a reconnect: a difference is a Warning to the strategy</summary>
-        private void CompareHoldings()
+        private void CompareHoldings(List<Holding> holdings)
         {
             if (_algorithm == null) return;
-            List<Holding> holdings;
-            try { holdings = GetAccountHoldings(); }
-            catch (Exception err)
-            {
-                Log.Error(err, "JsBrokerage.Reconcile(): getAccountHoldings failed");
-                return;
-            }
             var differences = new List<string>();
             var seen = new HashSet<Symbol>();
             foreach (var holding in holdings)
