@@ -9,7 +9,8 @@
 //               average prices, the last report twice), dark-fill (a limit order the exchange fills while the link is down,
 //               without a report: getOrder tells after the reconnect), timeout-place (placeOrder throws after the exchange
 //               took the order), update-refused (updateOrder returns false), no-ack (placeOrder returns true and nothing is
-//               ever reported)
+//               ever reported); round 101: late-report (filled while the link is down, the report comes well after the
+//               reconciliation), fill-after-snapshot (filled and reported right after the reconciliation read it open)
 //   QC_CHAOS_SCENARIO: disconnect:<at ms>:<for ms> (with a foreign open order appearing meanwhile), flap:<at ms>:<count>,
 //               reconcile-throws:<at ms>:<for ms> (getOpenOrders fails on reconnect), crash:<at ms> (an uncaught exception in
 //               the brokerage thread), silent:<at ms>[:<for ms>] (the exchange stops sending ticks without a disconnect, for
@@ -191,6 +192,18 @@ export default class ChaosBrokerage extends LeanBrokerage {
             if (o.open && o.snapshot.tag === 'vanish') { o.open = false; o.vanished = true; }
             // matched while the link was down: the exchange knows, nobody was told
             if (o.open && o.snapshot.tag === 'dark-fill') this.fill(o.snapshot.id, o.snapshot.limitPrice ?? this.price, o.snapshot.quantity, { silent: true });
+            if (o.open && o.snapshot.tag === 'late-report') {
+              // matched while the link was down, and the report of it comes long after the reconciliation has read the state
+              const price = o.snapshot.limitPrice ?? this.price;
+              this.fill(o.snapshot.id, price, o.snapshot.quantity, { silent: true });
+              after(600, () => this.emitOrderEvent({ orderId: o.snapshot.id, status: 'Filled', fillPrice: price, fillQuantity: o.snapshot.quantity, message: 'late report of the fill' }));
+            }
+            if (o.open && o.snapshot.tag === 'fill-after-snapshot') {
+              // the reconciliation reads the order still open, then the exchange fills part of it and reports at once, before the
+              // answer is applied (the order stays open, so the answer still looks at it); the rest fills later
+              after(45, () => this.fill(o.snapshot.id, o.snapshot.limitPrice ?? this.price, 0.4 * o.snapshot.quantity));
+              after(650, () => this.fill(o.snapshot.id, o.snapshot.limitPrice ?? this.price, 0.6 * o.snapshot.quantity));
+            }
           }
           if (kind === 'disconnect') {
             // an order placed outside LEAN while the link was down (another client of the same account)
