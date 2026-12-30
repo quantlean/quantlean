@@ -10,7 +10,9 @@
 //               without a report: getOrder tells after the reconnect), timeout-place (placeOrder throws after the exchange
 //               took the order), update-refused (updateOrder returns false), no-ack (placeOrder returns true and nothing is
 //               ever reported); round 101: late-report (filled while the link is down, the report comes well after the
-//               reconciliation), fill-after-snapshot (filled and reported right after the reconciliation read it open)
+//               reconciliation), fill-after-snapshot (filled and reported right after the reconciliation read it open);
+//               round 102: every fill carries a trade id and the snapshots list the fills, late-report-anonymous (no fills in
+//               the snapshot, no id in the report), race-order (a new fill reported before the late report of the credited one)
 //   QC_CHAOS_SCENARIO: disconnect:<at ms>:<for ms> (with a foreign open order appearing meanwhile), flap:<at ms>:<count>,
 //               reconcile-throws:<at ms>:<for ms> (getOpenOrders fails on reconnect), crash:<at ms> (an uncaught exception in
 //               the brokerage thread), silent:<at ms>[:<for ms>] (the exchange stops sending ticks without a disconnect, for
@@ -22,7 +24,8 @@ import type { LiveSubscription, OrderSnapshot, HoldingSnapshot, CashAmountInput,
 
 const delay = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-interface ChaosOrder { snapshot: OrderSnapshot; brokerId: string; open: boolean; filled: number; averagePrice: number; vanished?: boolean; canceled?: boolean }
+interface ChaosFill { tradeId: string; quantity: number; price: number; time: number }
+interface ChaosOrder { snapshot: OrderSnapshot; brokerId: string; open: boolean; filled: number; averagePrice: number; fills: ChaosFill[]; vanished?: boolean; canceled?: boolean }
 interface FillOptions { repeat?: boolean; tradeId?: string; cumulative?: boolean; silent?: boolean }
 
 export default class ChaosBrokerage extends LeanBrokerage {
@@ -95,7 +98,10 @@ export default class ChaosBrokerage extends LeanBrokerage {
   private describe(o: ChaosOrder): OrderSnapshot {
     const done = Math.abs(o.filled - o.snapshot.quantity) < 1e-9;
     const status = o.open ? (o.filled !== 0 ? 'PartiallyFilled' : 'Submitted') : done ? 'Filled' : o.canceled ? 'Canceled' : 'Invalid';
-    return { ...o.snapshot, brokerIds: [o.brokerId], status: status as OrderSnapshot['status'], filledQuantity: o.filled, averageFillPrice: o.averagePrice };
+    const snapshot: OrderSnapshot = { ...o.snapshot, brokerIds: [o.brokerId], status: status as OrderSnapshot['status'], filledQuantity: o.filled, averageFillPrice: o.averagePrice };
+    // an exchange that does not list the fills of an order: the engine credits one fill at the average price
+    if ((o.snapshot.tag ?? '') !== 'late-report-anonymous') snapshot.fills = o.fills.map((f) => ({ ...f }));
+    return snapshot;
   }
 
   async placeOrder(order: OrderSnapshot): Promise<boolean> {
@@ -105,7 +111,7 @@ export default class ChaosBrokerage extends LeanBrokerage {
     if (tag === 'throw') throw new Error('simulated exchange error 503');
     if (tag === 'no-ack') return true; // taken, never reported
     const brokerId = `chaos-${this.nextBrokerId++}`;
-    this.orders.set(order.id, { snapshot: order, brokerId, open: true, filled: 0, averagePrice: 0 });
+    this.orders.set(order.id, { snapshot: order, brokerId, open: true, filled: 0, averagePrice: 0, fills: [] });
     const submitted = { orderId: order.id, status: 'Submitted' as const, brokerIds: [brokerId] };
     if (tag === 'timeout-place') {
       // the exchange took the order (it fills a little later) but the answer never came back
@@ -192,11 +198,22 @@ export default class ChaosBrokerage extends LeanBrokerage {
             if (o.open && o.snapshot.tag === 'vanish') { o.open = false; o.vanished = true; }
             // matched while the link was down: the exchange knows, nobody was told
             if (o.open && o.snapshot.tag === 'dark-fill') this.fill(o.snapshot.id, o.snapshot.limitPrice ?? this.price, o.snapshot.quantity, { silent: true });
-            if (o.open && o.snapshot.tag === 'late-report') {
+            if (o.open && (o.snapshot.tag === 'late-report' || o.snapshot.tag === 'late-report-anonymous')) {
               // matched while the link was down, and the report of it comes long after the reconciliation has read the state
               const price = o.snapshot.limitPrice ?? this.price;
               this.fill(o.snapshot.id, price, o.snapshot.quantity, { silent: true });
-              after(600, () => this.emitOrderEvent({ orderId: o.snapshot.id, status: 'Filled', fillPrice: price, fillQuantity: o.snapshot.quantity, message: 'late report of the fill' }));
+              const recorded = o.fills[o.fills.length - 1];
+              const tradeId = o.snapshot.tag === 'late-report' ? recorded.tradeId : undefined;
+              after(600, () => this.emitOrderEvent({ orderId: o.snapshot.id, status: 'Filled', fillPrice: price, fillQuantity: o.snapshot.quantity, tradeId, message: 'late report of the fill' }));
+            }
+            if (o.open && o.snapshot.tag === 'race-order') {
+              // 0.6 matched while the link was down (reported late), then a new fill of 0.4 at another price reported at once,
+              // before the late report: the new fill must keep its own price, the late report must be dropped
+              const price = o.snapshot.limitPrice ?? this.price;
+              this.fill(o.snapshot.id, price, 0.6 * o.snapshot.quantity, { silent: true });
+              const recorded = o.fills[o.fills.length - 1];
+              after(400, () => this.fill(o.snapshot.id, price * 1.1, 0.4 * o.snapshot.quantity));
+              after(700, () => this.emitOrderEvent({ orderId: o.snapshot.id, status: 'PartiallyFilled', fillPrice: recorded.price, fillQuantity: recorded.quantity, tradeId: recorded.tradeId, message: 'late report of the fill' }));
             }
             if (o.open && o.snapshot.tag === 'fill-after-snapshot') {
               // the reconciliation reads the order still open, then the exchange fills part of it and reports at once, before the
@@ -255,7 +272,11 @@ export default class ChaosBrokerage extends LeanBrokerage {
   private fill(orderId: number, price: number, quantity: number, { repeat = false, tradeId, cumulative = false, silent = false }: FillOptions = {}): void {
     const o = this.orders.get(orderId);
     if (!o || (!o.open && !repeat)) return;
+    // every fill has the exchange's id; a repeat carries the id of the fill it repeats (cumulative reports carry none)
+    if (!repeat) tradeId ??= `trade-${orderId}-${o.fills.length}`;
+    else tradeId ??= o.fills[o.fills.length - 1]?.tradeId;
     if (!repeat) {
+      o.fills.push({ tradeId: tradeId!, quantity, price, time: Date.now() });
       o.averagePrice = o.filled + quantity !== 0 ? (o.averagePrice * o.filled + price * quantity) / (o.filled + quantity) : 0;
       o.filled += quantity;
       const fee = Math.round(Math.abs(quantity * price) * 0.001 * 100) / 100;

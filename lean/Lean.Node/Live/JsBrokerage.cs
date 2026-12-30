@@ -42,6 +42,11 @@ namespace QuantConnect.Node.Live
         // what the reconciliation credited without a report from the brokerage, per order: the brokerage's own report of
         // those fills may still come (the snapshot was ahead of the events) and must not be counted again
         private readonly Dictionary<int, decimal> _caughtUp = new();
+        // the fills the reconciliation credited from a snapshot's fills list without a trade id, per order: a later report of
+        // exactly that quantity and price is the brokerage's own account of it
+        private readonly Dictionary<int, List<(decimal quantity, decimal price)>> _creditedFills = new();
+        // the orders whose credit came from a fills list: their later reports are matched exactly, never by quantity alone
+        private readonly HashSet<int> _creditedExactly = new();
         private bool _lookupOrder;
         private bool _connected;
         private bool _providesHistory;
@@ -346,7 +351,23 @@ namespace QuantConnect.Node.Live
                     return false;
                 }
             }
-            if (isFill && !Has(e, "cumulativeFillQuantity") && orderEvent.FillQuantity != 0m
+            if (isFill && !Has(e, "cumulativeFillQuantity") && orderEvent.FillQuantity != 0m && _creditedFills.TryGetValue(orderEvent.OrderId, out var credited))
+            {
+                // the brokerage's own report of a fill the reconciliation credited from the snapshot's fills list: the same
+                // quantity and price, so a new fill of another price is told apart and applied with its own price and time
+                var index = credited.FindIndex(f => f.quantity == orderEvent.FillQuantity && f.price == orderEvent.FillPrice);
+                if (index >= 0)
+                {
+                    credited.RemoveAt(index);
+                    if (credited.Count == 0) _creditedFills.Remove(orderEvent.OrderId);
+                    if (_caughtUp.TryGetValue(orderEvent.OrderId, out var left)) { left -= orderEvent.FillQuantity; if (left == 0m) _caughtUp.Remove(orderEvent.OrderId); else _caughtUp[orderEvent.OrderId] = left; }
+                    Log.Trace($"JsBrokerage.AcceptReport(): the report of a fill of {orderEvent.FillQuantity} @ {orderEvent.FillPrice} for order {orderEvent.OrderId} matches one the reconciliation credited, ignored");
+                    var order = _orderProvider?.GetOrderById(orderEvent.OrderId);
+                    if (orderEvent.Status != OrderStatus.Filled || order == null || order.Status.IsClosed()) return false;
+                    orderEvent.FillQuantity = 0m;
+                }
+            }
+            if (isFill && !Has(e, "cumulativeFillQuantity") && orderEvent.FillQuantity != 0m && !_creditedExactly.Contains(orderEvent.OrderId)
                 && _caughtUp.TryGetValue(orderEvent.OrderId, out var remaining) && remaining != 0m && Math.Sign(remaining) == Math.Sign(orderEvent.FillQuantity))
             {
                 // an incremental report of a fill the reconciliation already credited (a cumulative one needs nothing: its
@@ -368,6 +389,8 @@ namespace QuantConnect.Node.Live
             {
                 _seenTrades.RemoveWhere(k => k.StartsWith($"{orderEvent.OrderId}:", StringComparison.Ordinal));
                 _caughtUp.Remove(orderEvent.OrderId);
+                _creditedFills.Remove(orderEvent.OrderId);
+                _creditedExactly.Remove(orderEvent.OrderId);
             }
             return true;
         }
@@ -497,6 +520,13 @@ namespace QuantConnect.Node.Live
                 OnOrderIdChangedEvent(new BrokerageOrderIdChangedEvent { OrderId = order.Id, BrokerId = brokerIds });
             }
             var delta = filled - filledSoFar;
+            if (delta != 0m && Math.Sign(delta) == Math.Sign(order.Quantity) && snapshot["fills"] is JArray fills && fills.Count > 0)
+            {
+                // the snapshot names the fills: each one beyond what LEAN holds is credited with its own price and time, its
+                // trade id (or its quantity and price) remembered, so the brokerage's later report of it is told from a new fill
+                if (CatchUpFromFills(order, fills, filledSoFar, filled, status, utcNow, context)) return;
+                delta = filled - (_orderProvider?.GetOrderTicket(order.Id)?.QuantityFilled ?? filledSoFar);
+            }
             if (delta != 0m && Math.Sign(delta) != Math.Sign(order.Quantity))
             {
                 // the brokerage reported fills since the snapshot was taken and LEAN applied them: the snapshot is behind, and
@@ -514,6 +544,8 @@ namespace QuantConnect.Node.Live
                 Log.Trace($"JsBrokerage.Reconcile(): {text}");
                 OnMessage(new BrokerageMessageEvent(BrokerageMessageType.Warning, "reconcile", text));
                 _caughtUp[order.Id] = (_caughtUp.TryGetValue(order.Id, out var credited) ? credited : 0m) + delta;
+                if (!_creditedFills.TryGetValue(order.Id, out var signatures)) _creditedFills[order.Id] = signatures = new List<(decimal, decimal)>();
+                signatures.Add((delta, price));
                 OnOrderEvent(new OrderEvent(order, utcNow, OrderFee.Zero, $"Fill caught up by the reconciliation ({context})") { Status = fillStatus, FillQuantity = delta, FillPrice = price });
                 if (fillStatus == OrderStatus.Filled) return;
             }
@@ -522,6 +554,52 @@ namespace QuantConnect.Node.Live
                 Log.Trace($"JsBrokerage.Reconcile(): order {order.Id} is {status} at the brokerage ({context})");
                 OnOrderEvent(new OrderEvent(order, utcNow, OrderFee.Zero, $"Order {status} at the brokerage ({context})") { Status = status });
             }
+        }
+
+        /// <summary>
+        /// Credits the fills of a snapshot's fills list that LEAN does not hold yet (in their order, the first ones being what
+        /// LEAN already applied), each with its own quantity, price and time. A fill with a trade id LEAN has seen is skipped,
+        /// and the ids of the credited ones are remembered; a credited fill without an id is remembered by quantity and price.
+        /// Returns true when the order ended Filled.
+        /// </summary>
+        private bool CatchUpFromFills(Order order, JArray fills, decimal filledSoFar, decimal filled, OrderStatus status, DateTime utcNow, string context)
+        {
+            _creditedExactly.Add(order.Id);
+            var running = 0m;
+            var creditedTotal = 0m;
+            foreach (var fill in fills.OfType<JObject>())
+            {
+                var quantity = fill["quantity"]?.Value<decimal>() ?? 0m;
+                if (quantity == 0m) continue;
+                var tradeId = fill["tradeId"]?.Value<string>();
+                var before = running;
+                running += quantity;
+                if (!string.IsNullOrEmpty(tradeId) && _seenTrades.Contains($"{order.Id}:{tradeId}")) continue; // reported and applied
+                // what lies within the quantity LEAN already holds was applied without an id (or before this deployment)
+                var alreadyHeld = Math.Max(0m, Math.Min(Math.Abs(running), Math.Abs(filledSoFar)) - Math.Abs(before));
+                var credit = (Math.Abs(quantity) - alreadyHeld) * Math.Sign(quantity);
+                if (credit == 0m) continue;
+                var price = fill["price"]?.Value<decimal>() ?? order.Price;
+                var time = LiveSnapshots.FromUnixMs(fill["time"], utcNow);
+                var fee = fill["fee"] != null && fill["fee"].Type != JTokenType.Null ? fill["fee"].Value<decimal>() : 0m;
+                var orderFee = fee == 0m ? OrderFee.Zero : new OrderFee(new CashAmount(fee, fill["feeCurrency"]?.Value<string>() ?? AccountBaseCurrency ?? Currencies.USD));
+                creditedTotal += credit;
+                var held = (_orderProvider?.GetOrderTicket(order.Id)?.QuantityFilled ?? filledSoFar) + credit;
+                var fillStatus = Math.Abs(held) >= Math.Abs(order.Quantity) ? OrderStatus.Filled : OrderStatus.PartiallyFilled;
+                if (!string.IsNullOrEmpty(tradeId)) _seenTrades.Add($"{order.Id}:{tradeId}");
+                else
+                {
+                    if (!_creditedFills.TryGetValue(order.Id, out var signatures)) _creditedFills[order.Id] = signatures = new List<(decimal, decimal)>();
+                    signatures.Add((credit, price));
+                }
+                _caughtUp[order.Id] = (_caughtUp.TryGetValue(order.Id, out var soFar) ? soFar : 0m) + credit;
+                var text = $"order {order.Id} filled {credit} @ {price} while the link was down ({context}){(fee == 0m ? "; the fee is not known" : string.Empty)}";
+                Log.Trace($"JsBrokerage.Reconcile(): {text}");
+                OnMessage(new BrokerageMessageEvent(BrokerageMessageType.Warning, "reconcile", text));
+                OnOrderEvent(new OrderEvent(order, time, orderFee, $"Fill caught up by the reconciliation ({context})") { Status = fillStatus, FillQuantity = credit, FillPrice = price });
+                if (fillStatus == OrderStatus.Filled) return true;
+            }
+            return creditedTotal != 0m && Math.Abs(filledSoFar + creditedTotal) >= Math.Abs(order.Quantity) && status == OrderStatus.Filled;
         }
 
         /// <summary>The brokerage's positions against the algorithm's after a reconnect: a difference is a Warning to the strategy</summary>
