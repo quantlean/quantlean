@@ -28,7 +28,15 @@ namespace QuantConnect.Node.Live
     {
         private readonly IOrderProvider _orderProvider;
         private readonly IAlgorithm _algorithm;
-        private readonly HashSet<string> _seenTrades = new();
+        // the trade ids of the fills each order has been credited with: a report carrying an id the order has seen is a replay.
+        // Kept once the order closes (round 104): a replay after a reconnect can come when the order is already Canceled,
+        // where the status alone cannot tell it from a late fill the exchange matched before the cancel; the ids of the last
+        // MaxClosedOrdersRemembered closed orders are kept, as LEAN keeps its last 10 000 complete orders
+        private readonly Dictionary<int, HashSet<string>> _seenTrades = new();
+        private readonly Queue<int> _closedOrders = new();
+        private readonly HashSet<int> _closedOrderIds = new();
+        private const int MaxClosedOrdersRemembered = 10000;
+        private bool _accountChangedIgnoredLogged;
         // the cash sync and the reconciliation without a blocking call (round 100): a request is posted to the transport and
         // the answer comes back as an event, so the loop keeps stepping while the exchange is asked
         private readonly TimeSpan _cashSyncTime;
@@ -77,8 +85,11 @@ namespace QuantConnect.Node.Live
 
         public override void Connect()
         {
-            ApplyInfo(Invoke("connect"));
-            if (!_connected) _connected = true;
+            var info = Invoke("connect");
+            ApplyInfo(info);
+            // connect() returned without throwing: connected, unless the brokerage's own isConnected() says otherwise, in which
+            // case the setup handler reports "Unable to connect to brokerage" instead of trading on a link the class denies
+            if (info is not JObject answer || answer["connected"] == null || answer["connected"].Type == JTokenType.Null) _connected = true;
         }
 
         public override void Disconnect()
@@ -278,6 +289,14 @@ namespace QuantConnect.Node.Live
                     });
                     break;
                 case "accountChanged":
+                    if (!_accountInstantlyUpdated && !_accountChangedIgnoredLogged)
+                    {
+                        // LEAN's transaction handler applies an AccountEvent to the cash book only when the brokerage declares that
+                        // its account pushes are instant (BrokerageTransactionHandler.HandleAccountChanged); said once, so that the
+                        // author of a brokerage learns why the balances it emits do not move the portfolio
+                        _accountChangedIgnoredLogged = true;
+                        Log.Trace("JsBrokerage.HandleEvent(): accountChanged events do not change the cash book: LEAN applies them only when the brokerage declares accountInstantlyUpdated = true; until then the balances come from the daily cash sync");
+                    }
                     OnAccountChanged(new AccountEvent(e["currency"]?.Value<string>() ?? AccountBaseCurrency ?? Currencies.USD, e["cashBalance"].Value<decimal>()));
                     break;
                 case "message":
@@ -335,7 +354,7 @@ namespace QuantConnect.Node.Live
         {
             var isFill = orderEvent.Status == OrderStatus.Filled || orderEvent.Status == OrderStatus.PartiallyFilled;
             var tradeId = e["tradeId"]?.Value<string>();
-            if (isFill && !string.IsNullOrEmpty(tradeId) && !_seenTrades.Add($"{orderEvent.OrderId}:{tradeId}"))
+            if (isFill && !string.IsNullOrEmpty(tradeId) && !SeeTrade(orderEvent.OrderId, tradeId))
             {
                 Log.Error($"JsBrokerage.AcceptReport(): fill '{tradeId}' of order {orderEvent.OrderId} reported again, ignored: {orderEvent}");
                 return false;
@@ -360,7 +379,7 @@ namespace QuantConnect.Node.Live
                     && (f.tradeId == null || string.IsNullOrEmpty(tradeId)));
                 if (index >= 0)
                 {
-                    if (!string.IsNullOrEmpty(tradeId)) _seenTrades.Add($"{orderEvent.OrderId}:{tradeId}");
+                    if (!string.IsNullOrEmpty(tradeId)) SeeTrade(orderEvent.OrderId, tradeId);
                     credited.RemoveAt(index);
                     if (credited.Count == 0) _creditedFills.Remove(orderEvent.OrderId);
                     if (_caughtUp.TryGetValue(orderEvent.OrderId, out var left)) { left -= orderEvent.FillQuantity; if (left == 0m) _caughtUp.Remove(orderEvent.OrderId); else _caughtUp[orderEvent.OrderId] = left; }
@@ -392,13 +411,39 @@ namespace QuantConnect.Node.Live
                 }
             }
             if (!Accept(orderEvent)) return false;
-            if (orderEvent.Status.IsClosed())
-            {
-                _seenTrades.RemoveWhere(k => k.StartsWith($"{orderEvent.OrderId}:", StringComparison.Ordinal));
-                _caughtUp.Remove(orderEvent.OrderId);
-                _creditedFills.Remove(orderEvent.OrderId);
-            }
+            if (orderEvent.Status.IsClosed()) RememberClosed(orderEvent.OrderId);
             return true;
+        }
+
+        /// <summary>Records a trade id of an order; false when the order had already seen it (a replayed report)</summary>
+        private bool SeeTrade(int orderId, string tradeId)
+        {
+            if (!_seenTrades.TryGetValue(orderId, out var ids)) _seenTrades[orderId] = ids = new HashSet<string>();
+            return ids.Add(tradeId);
+        }
+
+        private bool HasSeenTrade(int orderId, string tradeId)
+        {
+            return _seenTrades.TryGetValue(orderId, out var ids) && ids.Contains(tradeId);
+        }
+
+        /// <summary>
+        /// A closed order keeps what it has seen (its trade ids, the fills the reconciliation credited): a replay of one of its
+        /// fills after a reconnect is dropped by its id, or matched to a credit, instead of being applied as a late fill. The
+        /// memory of the oldest closed orders goes once more than MaxClosedOrdersRemembered have closed.
+        /// </summary>
+        private void RememberClosed(int orderId)
+        {
+            if (!_closedOrderIds.Add(orderId)) return;
+            _closedOrders.Enqueue(orderId);
+            while (_closedOrders.Count > MaxClosedOrdersRemembered)
+            {
+                var forgotten = _closedOrders.Dequeue();
+                _closedOrderIds.Remove(forgotten);
+                _seenTrades.Remove(forgotten);
+                _caughtUp.Remove(forgotten);
+                _creditedFills.Remove(forgotten);
+            }
         }
 
         private bool Accept(OrderEvent orderEvent)
@@ -579,7 +624,7 @@ namespace QuantConnect.Node.Live
                 var tradeId = fill["tradeId"]?.Value<string>();
                 var before = running;
                 running += quantity;
-                if (!string.IsNullOrEmpty(tradeId) && _seenTrades.Contains($"{order.Id}:{tradeId}")) continue; // reported and applied
+                if (!string.IsNullOrEmpty(tradeId) && HasSeenTrade(order.Id, tradeId)) continue; // reported and applied
                 // what lies within the quantity LEAN already holds was applied without an id (or before this deployment)
                 var alreadyHeld = Math.Max(0m, Math.Min(Math.Abs(running), Math.Abs(filledSoFar)) - Math.Abs(before));
                 var credit = (Math.Abs(quantity) - alreadyHeld) * Math.Sign(quantity);
@@ -591,7 +636,7 @@ namespace QuantConnect.Node.Live
                 creditedTotal += credit;
                 var held = (_orderProvider?.GetOrderTicket(order.Id)?.QuantityFilled ?? filledSoFar) + credit;
                 var fillStatus = Math.Abs(held) >= Math.Abs(order.Quantity) ? OrderStatus.Filled : OrderStatus.PartiallyFilled;
-                if (!string.IsNullOrEmpty(tradeId)) _seenTrades.Add($"{order.Id}:{tradeId}");
+                if (!string.IsNullOrEmpty(tradeId)) SeeTrade(order.Id, tradeId);
                 // the signature serves a report of this fill that carries no id (an execution list with ids, a stream without)
                 if (!_creditedFills.TryGetValue(order.Id, out var signatures)) _creditedFills[order.Id] = signatures = new List<(decimal, decimal, string)>();
                 signatures.Add((credit, price, string.IsNullOrEmpty(tradeId) ? null : tradeId));
@@ -659,9 +704,35 @@ namespace QuantConnect.Node.Live
                     fillPrice = (average * cumulative - previousAverage * filledSoFar) / fillQuantity;
                 }
             }
-            var brokerIds = (e["brokerIds"] as JArray)?.Select(t => t.Value<string>()).ToList();
+            var brokerIds = (e["brokerIds"] as JArray)?.Select(t => t.Value<string>()).Where(x => !string.IsNullOrEmpty(x)).ToList();
 
-            var order = _orderProvider?.GetOrderById(orderId);
+            var order = orderId > 0 ? _orderProvider?.GetOrderById(orderId) : null;
+            if (order == null && _orderProvider != null && brokerIds != null && brokerIds.Count > 0)
+            {
+                // the brokerage knows the order by its own ids only: one open at the brokerage before the deployment, which LEAN
+                // gave an id of its own at start (BrokerageTransactionHandler.AddOpenOrder), or a report sent before the brokerage
+                // learnt the LEAN id. Found through the broker ids, as LEAN's own brokerages find their orders (round 104)
+                order = brokerIds.Select(id => _orderProvider.GetOrdersByBrokerageId(id)?.FirstOrDefault()).FirstOrDefault(o => o != null);
+                if (order != null)
+                {
+                    Log.Trace($"JsBrokerage.ParseOrderEvent(): the {status} report for brokerage id(s) {string.Join(",", brokerIds)} is order {order.Id} of LEAN");
+                    orderId = order.Id;
+                    if (Has(e, "cumulativeFillQuantity") && !Has(e, "fillQuantity"))
+                    {
+                        // the increment was computed against no ticket: again, against the order's
+                        var ticket = _orderProvider.GetOrderTicket(order.Id);
+                        var cumulative = e["cumulativeFillQuantity"].Value<decimal>();
+                        var filledSoFar = ticket?.QuantityFilled ?? 0m;
+                        fillQuantity = cumulative - filledSoFar;
+                        if (e["fillPrice"]?.Value<decimal>() is null or 0m && fillQuantity != 0m && Has(e, "averageFillPrice"))
+                        {
+                            var average = e["averageFillPrice"].Value<decimal>();
+                            var previousAverage = ticket?.AverageFillPrice ?? 0m;
+                            fillPrice = (average * cumulative - previousAverage * filledSoFar) / fillQuantity;
+                        }
+                    }
+                }
+            }
             if (order != null)
             {
                 if (brokerIds != null && brokerIds.Count > 0 && !order.BrokerId.SequenceEqual(brokerIds))

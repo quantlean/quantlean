@@ -14,10 +14,14 @@
 //               round 102: every fill carries a trade id and the snapshots list the fills, late-report-anonymous (no fills in
 //               the snapshot, no id in the report), race-order (a new fill reported before the late report of the credited one),
 //               late-report-rounded (the fills of the snapshot without ids and with eight decimals, the report with two)
+//               round 104: cancel-replay (a limit order partially filled, cancelled by the strategy, and the partial fill
+//               replayed by the exchange after the cancel with the same trade id), hang-place (placeOrder never settles)
 //   QC_CHAOS_SCENARIO: disconnect:<at ms>:<for ms> (with a foreign open order appearing meanwhile), flap:<at ms>:<count>,
 //               reconcile-throws:<at ms>:<for ms> (getOpenOrders fails on reconnect), crash:<at ms> (an uncaught exception in
 //               the brokerage thread), silent:<at ms>[:<for ms>] (the exchange stops sending ticks without a disconnect, for
-//               good or for a while)
+//               good or for a while; ping() answers false while silent, so the watcher sees a lost link), preexisting:<at ms>
+//               (a limit order resting at the exchange before the deployment, which fills at <at>: the report carries no LEAN id,
+//               only the exchange's)
 //   QC_CHAOS_DURATION_MS stops the deployment. Settings chaos-heartbeat-ms and chaos-ack-ms set the silence and the
 //   acknowledgement watchers of the transport (off and 30 s by default).
 import { LeanBrokerage } from 'quantlean/live';
@@ -56,12 +60,23 @@ export default class ChaosBrokerage extends LeanBrokerage {
   private silent = false;
   private openOrdersThrow = false;
   private fillAfterSnapshot = 0;
+  /** an order resting at the exchange before the deployment (scenario preexisting): known to the exchange by its own id only */
+  private preexisting: OrderSnapshot | null = null;
 
   private get latency(): number { return Number(this.settings['chaos-latency-ms'] ?? 30); }
 
   async connect(): Promise<void> {
     await delay(this.latency);
     this.connected = true;
+    if ((process.env.QC_CHAOS_SCENARIO ?? '').startsWith('preexisting')) {
+      this.preexisting = { id: 0, brokerIds: ['pre-1'], symbol: { value: 'BTCUSD', market: 'coinbase', securityType: 'Crypto' }, type: 'Limit', quantity: 0.25, absoluteQuantity: 0.25, limitPrice: 1, status: 'Submitted', time: Date.now(), tag: 'resting before the deployment' };
+    }
+  }
+
+  /** the link is probed by the transport's silence watcher: an exchange that went silent does not answer */
+  async ping(): Promise<boolean> {
+    await delay(this.latency);
+    return this.connected && !this.silent;
   }
 
   async disconnect(): Promise<void> {
@@ -86,6 +101,7 @@ export default class ChaosBrokerage extends LeanBrokerage {
     if (this.openOrdersThrow) throw new Error('simulated getOpenOrders outage');
     const open = [...this.orders.values()].filter((o) => o.open).map((o) => this.describe(o));
     if (this.foreign) open.push(this.foreign);
+    if (this.preexisting) open.push(this.preexisting);
     if (this.fillAfterSnapshot) {
       // the reconciliation has just read the order open: the exchange fills part of it and reports at once, before the answer
       // is applied (the order stays open, so the answer still looks at it); the rest fills later
@@ -125,6 +141,7 @@ export default class ChaosBrokerage extends LeanBrokerage {
     if (tag === 'reject-sync') return false;
     if (tag === 'throw') throw new Error('simulated exchange error 503');
     if (tag === 'no-ack') return true; // taken, never reported
+    if (tag === 'hang-place') return new Promise<boolean>(() => {}); // the call never settles (a socket that never answers)
     const brokerId = `chaos-${this.nextBrokerId++}`;
     this.orders.set(order.id, { snapshot: order, brokerId, open: true, filled: 0, averagePrice: 0, fills: [] });
     const submitted = { orderId: order.id, status: 'Submitted' as const, brokerIds: [brokerId] };
@@ -147,6 +164,12 @@ export default class ChaosBrokerage extends LeanBrokerage {
         if (o) o.open = false;
         this.emitOrderEvent({ orderId: order.id, status: 'Invalid', message: 'insufficient funds at the exchange' });
       }, this.latency));
+      return true;
+    }
+    if (tag === 'cancel-replay') {
+      // a resting limit order the exchange fills in part; the strategy cancels it later, and the exchange replays the partial
+      // fill's report after the cancel (cancelOrder)
+      this.timers.push(setTimeout(() => this.fill(order.id, order.limitPrice ?? this.price, 0.3 * order.quantity), this.latency * 2));
       return true;
     }
     if (order.type !== 'Market') return true;
@@ -193,6 +216,11 @@ export default class ChaosBrokerage extends LeanBrokerage {
         existing.open = true;
         this.fill(order.id, existing.snapshot.limitPrice ?? this.price, existing.snapshot.quantity);
       }, this.latency * 2));
+    }
+    if ((existing.snapshot.tag ?? '') === 'cancel-replay' && existing.fills.length) {
+      // the exchange replays the execution report of the partial fill (the same trade id) once the order is cancelled
+      const recorded = existing.fills[existing.fills.length - 1];
+      this.timers.push(setTimeout(() => this.fill(order.id, recorded.price, recorded.quantity, { repeat: true, tradeId: recorded.tradeId }), this.latency * 2));
     }
     return true;
   }
@@ -255,6 +283,21 @@ export default class ChaosBrokerage extends LeanBrokerage {
     } else if (kind === 'silent') {
       after(at, () => { this.silent = true; });
       if (b) after(at + Number(b), () => { this.silent = false; });
+    } else if (kind === 'preexisting') {
+      // the resting order fills: the exchange reports it under its own id, LEAN gave it an id of its own at start
+      after(at, () => {
+        const resting = this.preexisting;
+        if (!resting) return;
+        this.preexisting = null;
+        const price = this.price;
+        const key = resting.symbol.id ?? resting.symbol.value;
+        const pos = this.positions.get(key) ?? { symbol: resting.symbol, quantity: 0, averagePrice: 0 };
+        pos.averagePrice = (pos.averagePrice * pos.quantity + price * resting.quantity) / (pos.quantity + resting.quantity);
+        pos.quantity += resting.quantity;
+        this.positions.set(key, pos);
+        this.cash -= resting.quantity * price;
+        this.emitOrderEvent({ orderId: 0, brokerIds: ['pre-1'], status: 'Filled', fillPrice: price, fillQuantity: resting.quantity, fee: 1, feeCurrency: 'USD', tradeId: 'pre-trade-1', message: 'the resting order filled' });
+      });
     }
     const duration = Number(process.env.QC_CHAOS_DURATION_MS ?? 0);
     if (duration > 0) after(duration, () => this.engine?.stop());

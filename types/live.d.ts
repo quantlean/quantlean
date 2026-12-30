@@ -219,6 +219,11 @@ export interface FillSnapshot {
 
 /** What a brokerage reports about an order (emitOrderEvent) */
 export interface OrderEventInput {
+  /**
+   * the LEAN id the order was placed with. An order the brokerage knows only by its own ids (one open at the brokerage
+   * before the deployment, which LEAN numbers at start) is reported with 0 here and its ids in `brokerIds`: the engine
+   * finds the order through them
+   */
   orderId: number;
   status: OrderStatusName;
   fillPrice?: number;
@@ -236,9 +241,9 @@ export interface OrderEventInput {
   fee?: number;
   feeCurrency?: string;
   message?: string;
-  /** UTC ms (default now) */
+  /** UTC ms; without it the engine's clock stamps the event (the manual clock of a replay included) */
   time?: TimeInput;
-  /** brokerage ids learnt with this event (LEAN's order gets them) */
+  /** brokerage ids learnt with this event (LEAN's order gets them), and the key to the order when `orderId` is 0 */
   brokerIds?: string[];
   /** for events of orders LEAN does not know */
   symbol?: SymbolSnapshot;
@@ -332,11 +337,17 @@ export class LeanBrokerage extends LeanDataProvider {
    */
   static reconcileOnReconnect: boolean;
   /**
-   * this many ms without a message from the brokerage (a push, an event) is a lost link: ping() is asked when the class has
-   * one, else emitDisconnected is sent for the brokerage, and emitReconnected once messages resume; 0 (default) disables it
+   * this many ms without a message from the brokerage (a push, an event) is a silence the transport acts on. With a ping()
+   * on the class the link is probed, and a probe that does not answer true is a lost link: emitDisconnected is sent for the
+   * brokerage, emitReconnected once messages resume. Without a ping() the silence is a Warning to the strategy, not a
+   * disconnect (a quiet market cannot be told from a lost link, and a disconnect ends the algorithm at LEAN's reconnect
+   * deadline). 0 (default) disables it
    */
   static heartbeatTimeoutMs: number;
-  /** an order placed without a single report within this many ms gets a Warning to the strategy (30000; 0 disables it) */
+  /**
+   * an order placed without a single report within this many ms gets a Warning to the strategy (30000; 0 disables it); the
+   * timer runs from the call of placeOrder(), so a call that never settles is reported too
+   */
   static orderAckTimeoutMs: number;
   /**
    * the engine's synchronous getCashBalance / getAccountHoldings / getOpenOrders are answered from a snapshot at most this
@@ -363,6 +374,10 @@ export class LeanBrokerage extends LeanDataProvider {
   /** `static endpoints[isTestnet ? 'testnet' : 'live']`, null when the class declares no endpoints */
   readonly endpoint: any;
   accountBaseCurrency: string;
+  /**
+   * true when the balances pushed with emitAccountChanged are the account's truth: LEAN then sets the cash book from them
+   * at once. false (the default) leaves those events logged only, and the balances to the daily cash sync
+   */
   accountInstantlyUpdated: boolean;
 
   connect(): Promise<void>;
@@ -403,6 +418,7 @@ export class LeanBrokerage extends LeanDataProvider {
   emitOrderEvent(e: OrderEventInput): void;
   emitOrderEvents(events: OrderEventInput[]): void;
   emitOrderIdChanged(orderId: number, brokerIds: string[]): void;
+  /** a pushed balance: applied to the cash book only when `accountInstantlyUpdated` is true, logged otherwise */
   emitAccountChanged(currency: string, cashBalance: number): void;
   emitMessage(type: BrokerageMessageTypeName, code: string | number, text: string): void;
   emitDisconnected(text?: string): void;

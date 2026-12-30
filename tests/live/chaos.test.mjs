@@ -94,7 +94,9 @@ describe('chaos exchange: order reports', () => {
     expect(r.events(1).filter((l) => / Filled /.test(l)), r.events(1).join('\n')).toHaveLength(1);
     // the second Submitted arrives while the order is still open: harmless (the status is Submitted either way)
     expect(r.events(1).filter((l) => / Submitted /.test(l)).length).toBeLessThanOrEqual(2);
-    expect(r.text).toMatch(/duplicate fill report for order 1, already filled, ignored/);
+    // the replay carries the trade id of the fill, so it is dropped by its id (round 104 keeps the ids of a closed order);
+    // a replay without an id is dropped by the status ("already filled")
+    expect(r.text).toMatch(/fill 'trade-1-0' of order 1 reported again, ignored|duplicate fill report for order 1, already filled, ignored/);
   }, 120_000);
 
   test('rejections: placeOrder returning false, an Invalid report after Submitted, and placeOrder throwing all end as Invalid, the next order fills', async () => {
@@ -218,7 +220,9 @@ describe('chaos exchange: round 98, what the engine takes off the adapter', () =
     expect(first.filter((l) => / PartiallyFilled /.test(l)), first.join('\n')).toHaveLength(2);
     expect(first.filter((l) => / Filled /.test(l))).toHaveLength(1);
     expect(first.find((l) => / Filled /.test(l))).toMatch(/ticketFilled=1\b/);
-    expect(r.text).toMatch(/order 1 reported Filled with no new quantity, ignored/);
+    // the repeated final report carries the trade id of the last fill: dropped by its id (round 104); one without an id is
+    // dropped for bringing no new quantity
+    expect(r.text).toMatch(/fill 'trade-1-2' of order 1 reported again, ignored|order 1 reported Filled with no new quantity, ignored/);
     expect(r.endField('qty')).toBe('1.5');
   }, 120_000);
 
@@ -365,5 +369,59 @@ describe('chaos exchange: the reconciliation snapshot against the fill reports (
     expect(r.events(1).some((l) => /fill=-/.test(l)), r.events(1).join('\n')).toBe(false);
     expect(r.endField('first')).toBe('Filled');
     expect(r.endField('qty')).toBe('1.5');
+  }, 120_000);
+});
+
+describe('chaos exchange: round 104', () => {
+  test('an order resting at the exchange before the deployment: its fill is reported under the exchange id only and reaches the order LEAN numbered at start', async () => {
+    const r = await runChaos({ chaos: 'plain', scenario: 'preexisting:1500', durationMs: 6000 });
+    expect(r.error).toBeNull();
+    // LEAN gave the resting order id 1 at start; the strategy's own orders are 2 and 3
+    expect(r.events(1).find((l) => / Filled /.test(l)), r.text).toMatch(/fill=0\.25 /);
+    expect(r.events(1).find((l) => / Filled /.test(l))).toContain('the resting order filled');
+    expect(r.events(2).some((l) => / Filled /.test(l)), r.events(2).join('\n')).toBe(true);
+    expect(Number(r.endField('qty'))).toBeCloseTo(1.75, 6);
+    expect(r.text).toMatch(/report for brokerage id\(s\) pre-1 is order 1 of LEAN/);
+  }, 120_000);
+
+  test('a partial fill replayed after the order was cancelled: dropped by its trade id, the position is not doubled', async () => {
+    const r = await runChaos({ chaos: 'cancel-replay', durationMs: 6000 });
+    expect(r.error).toBeNull();
+    const first = r.events(1);
+    expect(first.filter((l) => / PartiallyFilled /.test(l)), first.join('\n')).toHaveLength(1);
+    expect(first.some((l) => / Canceled /.test(l))).toBe(true);
+    expect(r.endField('first')).toBe('Canceled');
+    expect(Number(r.endField('qty'))).toBeCloseTo(0.8, 6);
+    expect(r.text).toMatch(/fill 'trade-1-0' of order 1 reported again, ignored/);
+  }, 120_000);
+
+  test('a placeOrder that never settles is reported by the acknowledgement watcher, the next order fills', async () => {
+    const r = await runChaos({ chaos: 'hang-place', durationMs: 6000, settings: { 'chaos-ack-ms': '500' } });
+    expect(r.error).toBeNull();
+    expect(r.text).toMatch(/placeOrder\(\) of order 1 has not returned within 1 s/);
+    expect(r.events(2).some((l) => / Filled /.test(l)), r.events(2).join('\n')).toBe(true);
+  }, 120_000);
+
+  test('the kill switch is not run for a job that failed before the engine started', async () => {
+    const outputDir = path.join(runsRoot, 'chaos-no-provider');
+    fs.rmSync(outputDir, { recursive: true, force: true });
+    fs.mkdirSync(outputDir, { recursive: true });
+    const config = buildEngineConfig({
+      dataFolder, outputDir, cacheDir: path.join(repoRoot, 'cache'), algorithmTypeName: 'ChaosLive', parameters: { chaos: 'plain' },
+      overrides: { ...LIVE_ENGINE_DEFAULTS, 'live-mode-brokerage': 'JsBrokerage', 'js-brokerage': brokerageFile, 'js-brokerage-name': 'Chaos Exchange', 'transaction-handler': 'QuantConnect.Node.Live.NodeBrokerageTransactionHandler' },
+    });
+    const logs = [];
+    let error = null;
+    try {
+      await runEngineJob({
+        config, job: 'live', timeoutMs: 120_000,
+        algorithm: { entry: path.join(fixture, 'main.ts'), className: 'ChaosLive', projectDir: fixture },
+        live: { brokerage: { file: brokerageFile, settings: { 'chaos-latency-ms': '30' } }, dataProvider: 'no-such-provider' },
+        onLog: (level, message) => logs.push(`${level}: ${message}`),
+      });
+    } catch (e) { error = e; }
+    expect(error?.message).toMatch(/cannot find the live data provider 'no-such-provider'/);
+    expect(logs.join('\n')).not.toMatch(/running the kill switch/);
+    expect(logs.join('\n')).toMatch(/the kill switch is not run/);
   }, 120_000);
 });
