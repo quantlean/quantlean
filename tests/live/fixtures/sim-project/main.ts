@@ -7,22 +7,31 @@ export class SimLive extends QCAlgorithm {
   private limitId = 0;
   private limitStage = 0;
   private commandsSeen = 0;
+  private bars: string[] = [];
+  private quoteBars = 0;
 
   initialize(): void {
     this.setCash(100000);
-    this.btc = this.addCrypto('BTCUSD', Resolution.Tick, Market.Coinbase).symbol;
+    // the resolution parameter (Tick by default) puts LEAN's live aggregation on the real clock between the ticks and the strategy
+    const resolution = this.getParameter('resolution', 'Tick') === 'Second' ? Resolution.Second : Resolution.Tick;
+    this.btc = this.addCrypto('BTCUSD', resolution, Market.Coinbase).symbol;
     this.debug(`Init ${this.btc.id} ${this.brokerageModel.constructor.name}`);
   }
 
   onData(data: Slice): void {
+    if (data.bars.containsKey(this.btc)) {
+      const bar = data.bars.get(this.btc);
+      this.bars.push(`${bar.endTime.toISOString().slice(11, 19)}:${(bar.endTime.getTime() - bar.time.getTime()) / 1000}s:${bar.volume}:${bar.low <= bar.close && bar.close <= bar.high}`);
+    }
+    if (data.quoteBars.containsKey(this.btc)) this.quoteBars++;
     const ticks = data.ticks.get(this.btc);
-    if (!ticks) return;
+    if (!ticks && !data.bars.containsKey(this.btc)) return;
     const now = Date.now();
-    for (const tick of ticks) {
+    for (const tick of ticks ?? []) {
       if (tick.tickType === TickType.Trade) this.latencies.push(now - tick.endTime.getTime());
     }
     const price = this.securities.get(this.btc).price;
-    if (!this.placed && price > 0 && this.latencies.length >= 3) {
+    if (!this.placed && price > 0 && (this.latencies.length >= 3 || this.bars.length >= 3)) {
       this.placed = true;
       this.marketOrder(this.btc, 0.5, false, 'first');
     }
@@ -73,6 +82,7 @@ export class SimLive extends QCAlgorithm {
     const median = sorted.length ? sorted[Math.floor(sorted.length / 2)] : -1;
     const max = sorted.length ? sorted[sorted.length - 1] : -1;
     this.debug(`Latency count=${sorted.length} median=${median} max=${max}`);
+    if (this.bars.length) this.debug(`Bars count=${this.bars.length} quoteBars=${this.quoteBars} ${this.bars.join(' ')}`);
     this.debug(`End qty=${this.portfolio.get(this.btc).quantity} cash=${this.portfolio.cashBook.get('USD').amount} fees=${this.portfolio.totalFees} limitStage=${this.limitStage} commands=${this.commandsSeen}`);
   }
 }

@@ -26,11 +26,11 @@ const bin = path.join(repoRoot, 'bin', 'quantlean.mjs');
 
 const STEP_MS = 100;
 
-async function runSim({ scenario, durationMs, overrides = {}, settings = {} }) {
+async function runSim({ scenario, durationMs, overrides = {}, settings = {}, parameters = {} }) {
   const outputDir = path.join(runsRoot, `sim-${Date.now()}`);
   fs.mkdirSync(outputDir, { recursive: true });
   const config = buildEngineConfig({
-    dataFolder, outputDir, cacheDir: path.join(repoRoot, 'cache'), algorithmTypeName: 'SimLive', parameters: {},
+    dataFolder, outputDir, cacheDir: path.join(repoRoot, 'cache'), algorithmTypeName: 'SimLive', parameters,
     overrides: {
       ...LIVE_ENGINE_DEFAULTS,
       'live-mode-brokerage': 'JsBrokerage',
@@ -94,6 +94,25 @@ describe('JavaScript brokerage (simulated exchange)', () => {
     expect(max, `max latency ${max} ms`).toBeLessThanOrEqual(2500);
 
     expect(result.statistics?.['Total Orders']).toBe('2');
+  }, 120_000);
+
+  test('a second-resolution subscription on the real clock: the ticks of the exchange are aggregated into one-second bars as the wall clock passes', async () => {
+    const { result, debug, logs } = await runSim({ durationMs: 8000, parameters: { resolution: 'Second' } });
+    const text = [...debug, ...logs].join('\n');
+    expect(result.hasRuntimeError, text.slice(-4000)).toBe(false);
+    expect(result.status).toBe('Completed');
+    const bars = /^Bars count=(\d+) quoteBars=(\d+) (.*)$/.exec(debug.find((l) => l.startsWith('Bars ')) ?? '');
+    expect(bars, debug.join('\n')).toBeTruthy();
+    const [, count, quoteBars, list] = bars;
+    expect(Number(count)).toBeGreaterThanOrEqual(4); // ~8 s of ticks at 10/s, the first and last seconds partial
+    expect(Number(quoteBars)).toBeGreaterThanOrEqual(4);
+    const entries = list.split(' ').map((e) => e.split(':'));
+    // every bar spans one second, holds the ticks' volume and a close inside its range; the end times advance a second at a time
+    for (const e of entries) { expect(e[3]).toBe('1s'); expect(Number(e[4])).toBeGreaterThan(0); expect(e[5]).toBe('true'); }
+    const seconds = entries.map((e) => Number(e[0]) * 3600 + Number(e[1]) * 60 + Number(e[2]));
+    for (let i = 1; i < seconds.length; i++) expect(seconds[i] - seconds[i - 1], list).toBe(1);
+    // the strategy still trades on the aggregated bars: the market order fills through the brokerage
+    expect(debug.find((l) => /^OrderEvent 1 Filled 0\.5 @ /.test(l)), text).toBeTruthy();
   }, 120_000);
 
   test('a brokerage that stays disconnected past the deadline ends the algorithm with a runtime error', async () => {
