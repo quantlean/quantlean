@@ -331,7 +331,7 @@ Starts live trading a project. `--brokerage` is `"Paper Trading"` (LEAN's paper 
 
 #### `quantlean live stop PROJECT`
 
-Stops the deployment: the algorithm runs `onEndOfAlgorithm`, stores its final results and the process exits.
+Stops the deployment: the algorithm runs `onEndOfAlgorithm`, stores its final results and the process exits. The command returns once the deployment has ended, or says that it took the stop but is still finishing after a minute.
 
 #### `quantlean live liquidate PROJECT`
 

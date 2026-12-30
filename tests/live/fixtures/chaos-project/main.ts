@@ -27,14 +27,14 @@ export class ChaosLive extends QCAlgorithm {
     if (price <= 0) return;
     if (this.stage === 0 && this.ticks >= 3) {
       this.stage = 1;
-      if (['late-fill', 'vanish', 'dark-fill', 'update-refused', 'late-report', 'late-report-anonymous', 'late-report-rounded', 'fill-after-snapshot', 'race-order'].includes(this.chaos)) {
+      if (['late-fill', 'cancel-replay', 'vanish', 'dark-fill', 'update-refused', 'late-report', 'late-report-anonymous', 'late-report-rounded', 'fill-after-snapshot', 'race-order'].includes(this.chaos)) {
         // a resting limit order far from the market
         this.firstId = this.limitOrder(this.btc, 1, Math.round(price * 0.5 * 100) / 100, false, this.chaos).orderId;
       } else {
         this.firstId = this.marketOrder(this.btc, 1, false, this.chaos).orderId;
       }
       this.debug(`Placed first ${this.firstId}`);
-    } else if (this.stage === 1 && this.ticks >= 8 && this.chaos === 'late-fill') {
+    } else if (this.stage === 1 && this.ticks >= 8 && (this.chaos === 'late-fill' || this.chaos === 'cancel-replay')) {
       this.stage = 2;
       const response = this.transactions.getOrderTicket(this.firstId).cancel('cancel the resting order');
       this.debug(`Cancel requested ${response.isSuccess ? 'ok' : response.errorMessage}`);

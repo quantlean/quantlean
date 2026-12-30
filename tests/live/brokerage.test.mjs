@@ -193,9 +193,25 @@ describe('quantlean live deploy with a JavaScript brokerage (CLI)', () => {
     expect(cancel.stdout).toMatch(/Successfully executed CancelOrderCommand on 'SimLive'/);
     await waitFor(() => /OrderEvent 3 Canceled/.test(logText()), 30 * 1000, 'the cancelled order');
 
+    // a command file the engine cannot read is answered with a failed result at once (round 104), not with a timeout and a
+    // guess that the engine is blocked; the CLI only writes JSON, so the file is written here as a foreign tool might
+    const deployDir = fs.readdirSync(path.join(projectDir, 'live')).map((d) => path.join(projectDir, 'live', d)).find((d) => fs.existsSync(path.join(d, 'pid')));
+    fs.writeFileSync(path.join(deployDir, 'command-broken-1.json'), 'this is not json');
+    await waitFor(() => fs.existsSync(path.join(deployDir, 'result-broken-1.json')), 30 * 1000, 'the failed result of the unreadable command');
+    const broken = JSON.parse(fs.readFileSync(path.join(deployDir, 'result-broken-1.json'), 'utf8'));
+    expect(broken.Success).toBe(false);
+    expect(broken.Error).toMatch(/./);
+    // a payload LEAN cannot deserialize as one of its commands goes to the strategy's onCommand as a callback command, whose
+    // verdict is null here: neither a success nor a failure (before round 104 the CLI printed "Failed" and exited 0)
+    const callback = run(['live', 'command', 'SimLive', '--data', '{"$type": "QuantConnect.Commands.NoSuchCommand, QuantConnect.Common"}']);
+    expect(callback.code, callback.out).toBe(0);
+    expect(callback.stdout).toMatch(/Executed .* on 'SimLive' \(the strategy's onCommand returned no verdict\)/);
+
+    // `live stop` returns once the deployment has ended: the pid file is gone when it says so (round 104)
     const stop = run(['live', 'stop', 'SimLive']);
     expect(stop.code, stop.out).toBe(0);
-    await waitFor(() => !fs.readdirSync(path.join(projectDir, 'live')).some((d) => fs.existsSync(path.join(projectDir, 'live', d, 'pid'))), 60 * 1000, 'the deployment to exit');
+    expect(stop.stdout).toMatch(/Live trading of 'SimLive' stopped/);
+    expect(fs.readdirSync(path.join(projectDir, 'live')).some((d) => fs.existsSync(path.join(projectDir, 'live', d, 'pid')))).toBe(false);
     const log = logText();
     expect(log).toMatch(/End qty=0\.5/);
     expect(log).toMatch(/brokerage transport: Sim Exchange loaded/);
@@ -215,7 +231,7 @@ describe('quantlean live deploy with a JavaScript brokerage (CLI)', () => {
     expect(flag.stdout).toMatch(/Sim Exchange runs in TESTNET mode: orders go to the sandbox of the venue, not to live trading/);
     expect(flag.stdout).toMatch(/connected to https:\/\/testnet\.sim\.exchange \(testnet\)/);
     expect(flag.stdout).toMatch(/brokerage transport: Sim Exchange loaded from sim\.brokerage\.ts \[TESTNET\] \(endpoint \{"rest":"https:\/\/testnet\.sim\.exchange"/);
-    expect(flag.stdout).toMatch(/live step #\d+: .*engine time \d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}, status Running, data points \d+ \(\+\d+\), pushed \d+ in \d+ call\(s\), subscriptions \d+, pending commands \d+, bridge \d+ gc run\(s\) released \d+ handle\(s\) in \d+ ms \(live proxies \d+, managed handles \d+, proxies created \d+\), elapsed [\d.]+ s/);
+    expect(flag.stdout).toMatch(/live step #\d+: .*engine time \d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}, status Running, data points \d+ \(\+\d+\), pushed \d+ in \d+ call\(s\), brokerage events \d+, subscriptions \d+, pending commands \d+, bridge \d+ gc run\(s\) released \d+ handle\(s\) in \d+ ms \(live proxies \d+, managed handles \d+, proxies created \d+\), elapsed [\d.]+ s/);
     expect(flag.stdout).toMatch(/live step #\d+ \(final\)/);
     expect(configOf(flag.stdout)?.['brokerage-testnet']).toBe(true);
     expect(configOf(flag.stdout)?.['step-log']).toBe(true);

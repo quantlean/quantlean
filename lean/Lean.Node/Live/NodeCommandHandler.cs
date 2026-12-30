@@ -82,7 +82,35 @@ namespace QuantConnect.Node.Live
             {
                 Log.Error(exception, $"NodeCommandHandler.Parse(): {json}");
             }
+            // a command that cannot be run still gets its answer (round 104): the CLI waits for result-<id>.json and, without
+            // one, could only guess that the engine is blocked; the failed result names the reason instead
+            Reject(json, exception?.Message ?? "the command is neither a LEAN command nor a payload for onCommand");
             return Array.Empty<ICommand>();
+        }
+
+        private static void Reject(string json, string error)
+        {
+            string id = null;
+            string type = null;
+            try
+            {
+                var token = JToken.Parse(json) as JObject;
+                id = token?["Id"]?.Value<string>() ?? token?["id"]?.Value<string>();
+                type = token?["$type"]?.Value<string>();
+            }
+            catch (Exception)
+            {
+                // not JSON at all: the id, if any, is taken by the host from the file name
+            }
+            var name = string.IsNullOrEmpty(type) ? "unknown command" : type.Split(',')[0].Split('.')[^1];
+            Host.OnPacket("CommandResult", new JObject
+            {
+                ["id"] = id,
+                ["command"] = name,
+                ["success"] = false,
+                ["error"] = error,
+                ["result"] = new JObject { ["CommandName"] = name, ["Success"] = false, ["Error"] = error },
+            }.ToString(Formatting.None));
         }
     }
 }

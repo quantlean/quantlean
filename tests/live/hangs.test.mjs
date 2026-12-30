@@ -11,6 +11,7 @@ import { createBrokerChannel, SyncClient, markTransportDead } from '../../lib/li
 import { BrokerAdapter } from '../../lib/live/broker-adapter.mjs';
 import { createBrokerTransport } from '../../lib/live/transport.mjs';
 import { LiveDriver } from '../../lib/live/driver.mjs';
+import { runBacktestLoop } from '../../lib/engine/job.mjs';
 
 const settle = (promise) => {
   const s = { state: 'pending' };
@@ -251,5 +252,114 @@ describe('the live driver on a fake engine', () => {
     driver.onPacket('CommandResult', JSON.stringify({ id: 'abc', result: { Success: true } }));
     expect(JSON.parse(fs.readFileSync(path.join(driver.outputDir, 'result-abc.json'), 'utf8'))).toEqual({ Success: true });
     expect(fs.existsSync(path.join(driver.outputDir, 'result-abc.json.tmp'))).toBe(false);
+  });
+});
+
+describe('round 104: the brokerage events wait for the step', () => {
+  const fakeDriver = () => {
+    const calls = [];
+    const driver = {
+      finished: false, stepsScheduled: 0,
+      exports: { BrokerEvent: (kind, json) => calls.push([kind, JSON.parse(json)]) },
+      log: () => {}, scheduleStep: () => { driver.stepsScheduled++; },
+    };
+    return { driver, calls };
+  };
+
+  test('an event is not applied in the message callback: the adapter queues it and asks for a step, flushEvents applies it', () => {
+    const { driver, calls } = fakeDriver();
+    const adapter = new BrokerAdapter({ endpoint: createBrokerChannel().engine });
+    adapter.attach(driver);
+    adapter.onMessage({ t: 'event', kind: 'orderEvent', payload: { orderId: 1, status: 'Filled' } });
+    adapter.onMessage({ t: 'event', kind: 'accountChanged', payload: { currency: 'USD', cashBalance: 5 } });
+    expect(calls).toEqual([]);
+    expect(driver.stepsScheduled).toBe(2);
+    expect(adapter.flushEvents()).toBe(2);
+    expect(calls.map(([k]) => k)).toEqual(['orderEvent', 'accountChanged']);
+    expect(adapter.flushEvents()).toBe(0);
+  });
+
+  test('the lost transport reaches the engine the same way, as an Error message applied at the next step', () => {
+    const { driver, calls } = fakeDriver();
+    const adapter = new BrokerAdapter({ endpoint: createBrokerChannel().engine });
+    adapter.attach(driver);
+    adapter.lost('the brokerage thread exited with code 1');
+    expect(calls).toEqual([]);
+    expect(driver.stepsScheduled).toBe(1);
+    adapter.flushEvents();
+    expect(calls[0][0]).toBe('message');
+    expect(calls[0][1].type).toBe('Error');
+    expect(calls[0][1].text).toMatch(/exited with code 1/);
+  });
+
+  test('the live driver flushes the events at the start of every step and before a stop', async () => {
+    const engine = (() => {
+      const order = [];
+      let steps = 0;
+      return {
+        order,
+        exports: {
+          LiveStart: () => JSON.stringify({ finished: false, steps: 0, status: 'Running' }),
+          LiveStep: () => { order.push('step'); steps++; return JSON.stringify({ finished: false, steps, status: 'Running' }); },
+          LiveStop: () => { order.push('stop'); return JSON.stringify({ finished: true, steps, status: 'Stopped' }); },
+          BrokerEvent: (kind) => order.push(`event:${kind}`),
+          LiveSetTime: () => {}, LiveCommand: () => {},
+        },
+      };
+    })();
+    const outputDir = fs.mkdtempSync(path.join(os.tmpdir(), 'quantlean-driver-'));
+    const driver = new LiveDriver({ exports: engine.exports, bridge: null, config: { 'live-step-interval': 10_000 }, outputDir, log: () => {}, onPacket: () => {} });
+    const adapter = new BrokerAdapter({ endpoint: createBrokerChannel().engine });
+    driver.useBrokerage(adapter);
+    driver.provider = { clock: 'real', subscriptions: new Map(), initialize() {}, subscribe() {}, unsubscribe() {}, start() {}, stop() {} };
+    driver.start();
+    await sleep(10);
+    adapter.onMessage({ t: 'event', kind: 'orderEvent', payload: { orderId: 1, status: 'Filled' } });
+    await sleep(20); // the scheduled step
+    expect(engine.order).toEqual(['event:orderEvent', 'step']);
+    adapter.onMessage({ t: 'event', kind: 'orderEvent', payload: { orderId: 2, status: 'Filled' } });
+    driver.requestStop('test'); // before the scheduled step runs: the stop flushes first
+    expect(engine.order.slice(2)).toEqual(['event:orderEvent', 'stop']);
+  });
+});
+
+describe('round 104: the transport thread marks itself dead', () => {
+  test('a thread that dies while the engine thread is parked on it wakes the call, with no owner able to write the marker', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'quantlean-hangs-'));
+    const file = path.join(dir, 'dying.brokerage.mjs');
+    // getCashBalance never settles; a timer kills the thread while the call is parked
+    fs.writeFileSync(file, `import { LeanBrokerage } from 'quantlean/live';\nexport class Dying extends LeanBrokerage { async getCashBalance() { setTimeout(() => { throw new Error('socket closed'); }, 200); await new Promise(() => {}); } }\n`);
+    // the owner of the transport is this very thread, which is about to park: its 'exit' handler cannot run meanwhile (the
+    // process host of --debug inspector is in this position)
+    const transport = createBrokerTransport({ file, settings: {}, projectDir: dir, workspaceDir: dir, config: {}, onLog: () => {}, onLost: () => {} });
+    try {
+      await transport.ready;
+      const client = new SyncClient(transport.engineEndpoint);
+      const started = Date.now();
+      expect(() => client.call('getCashBalance', null, 20_000)).toThrow(/the brokerage transport is gone: 'getCashBalance'/);
+      expect(Date.now() - started).toBeLessThan(5_000);
+    } finally {
+      await transport.terminate();
+    }
+  }, 30_000);
+});
+
+describe('round 104: the backtest loop and a continuation that never runs', () => {
+  test('a deferred state without a time slice ends the backtest with a message after the bound, instead of spinning', async () => {
+    let steps = 0;
+    const exports = { BacktestStep: () => { steps++; return JSON.stringify({ finished: false, deferred: true, slices: 10 }); } };
+    const started = Date.now();
+    await expect(runBacktestLoop({ exports, bridge: null, sweepLog: null, state: { finished: false, deferred: false, slices: 10 }, deferredTimeoutMs: 300 }))
+      .rejects.toThrow(/the engine loop has been deferred for \d+ s without a time slice/);
+    expect(Date.now() - started).toBeLessThan(5_000);
+    expect(steps).toBeGreaterThan(1);
+  });
+
+  test('a deferred state that resolves goes on; slices moving reset the bound', async () => {
+    let n = 0;
+    const exports = { BacktestStep: () => { n++; return JSON.stringify({ finished: n >= 6, deferred: n % 2 === 1, slices: n }); } };
+    const state = await runBacktestLoop({ exports, bridge: null, sweepLog: null, state: { finished: false, slices: 0 }, deferredTimeoutMs: 300 });
+    expect(state.finished).toBe(true);
+    expect(n).toBe(6);
   });
 });

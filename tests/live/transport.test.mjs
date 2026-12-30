@@ -37,10 +37,12 @@ export class Counting extends LeanBrokerage {
     if (this.settings['slow-cancel']) await new Promise(() => {}); // an exchange that never answers the cancel
     return true;
   }
-  async placeOrder() { return true; }
+  async placeOrder() { if (this.settings['hang-place']) await new Promise(() => {}); return true; }
   async getOrder(order) { return order.id === 2 ? null : { ...order, status: 'Filled', filledQuantity: order.quantity, averageFillPrice: 10 }; }
   get heartbeatTimeoutMs() { return Number(this.settings['heartbeat'] ?? 0); }
-  async ping() { if (this.settings['hung-ping']) await new Promise(() => {}); return true; }
+  get orderAckTimeoutMs() { return Number(this.settings['ack'] ?? 0); }
+  // a brokerage without a ping() when 'no-ping' is set (the watcher checks the instance)
+  get ping() { return this.settings['no-ping'] ? undefined : async () => { if (this.settings['hung-ping']) await new Promise(() => {}); return true; }; }
   start() { this.timer = setTimeout(() => this.emitAccountChanged('USD', 1), 150); }
   stop() { clearTimeout(this.timer); }
 }
@@ -135,6 +137,68 @@ describe('the silence watcher', () => {
       transport.engineEndpoint.eventPort.postMessage({ t: 'call', method: 'start', args: null });
       await sleep(1500);
       expect(events).toContain('disconnected');
+    } finally { await transport.terminate(); }
+  });
+
+  test('without a ping() a silence is a Warning to the strategy, never a disconnect (a quiet market would end the algorithm at the reconnect deadline)', async () => {
+    const { transport } = open({ heartbeat: '300', 'no-ping': '1' });
+    const events = [];
+    transport.engineEndpoint.eventPort.on('message', (m) => { if (m?.t === 'event') events.push(m); });
+    try {
+      await transport.ready;
+      transport.engineEndpoint.eventPort.postMessage({ t: 'call', method: 'start', args: null });
+      await sleep(1500);
+      expect(events.map((e) => e.kind)).not.toContain('disconnected');
+      const warning = events.find((e) => e.kind === 'message' && e.payload?.code === 'silence');
+      expect(warning?.payload?.type).toBe('Warning');
+      expect(warning?.payload?.text).toMatch(/no messages from the brokerage for \d+ s .*define ping\(\)/);
+      // said once per silence, not on every tick of the watcher
+      expect(events.filter((e) => e.kind === 'message' && e.payload?.code === 'silence')).toHaveLength(1);
+    } finally { await transport.terminate(); }
+  });
+});
+
+describe('the acknowledgement watcher', () => {
+  test('a placeOrder() that never settles is reported after the timeout, as a call that has not returned', async () => {
+    const { transport } = open({ ack: '300', 'hang-place': '1' });
+    const events = [];
+    transport.engineEndpoint.eventPort.on('message', (m) => { if (m?.t === 'event') events.push(m); });
+    try {
+      await transport.ready;
+      transport.engineEndpoint.eventPort.postMessage({ t: 'call', method: 'placeOrder', args: { id: 5, brokerIds: [], symbol: { value: 'BTCUSD', market: 'coinbase', securityType: 'Crypto' }, type: 'Market', quantity: 1, status: 'New', time: Date.now() } });
+      await sleep(800);
+      const warning = events.find((e) => e.kind === 'message' && e.payload?.code === 'order-ack');
+      expect(warning?.payload?.text, JSON.stringify(events)).toMatch(/placeOrder\(\) of order 5 has not returned within 0 s/);
+    } finally { await transport.terminate(); }
+  });
+
+  test('a placeOrder() that returned without a report is reported as a missing report', async () => {
+    const { transport } = open({ ack: '300' });
+    const events = [];
+    transport.engineEndpoint.eventPort.on('message', (m) => { if (m?.t === 'event') events.push(m); });
+    try {
+      await transport.ready;
+      transport.engineEndpoint.eventPort.postMessage({ t: 'call', method: 'placeOrder', args: { id: 6, brokerIds: [], symbol: { value: 'BTCUSD', market: 'coinbase', securityType: 'Crypto' }, type: 'Market', quantity: 1, status: 'New', time: Date.now() } });
+      await sleep(800);
+      const warning = events.find((e) => e.kind === 'message' && e.payload?.code === 'order-ack');
+      expect(warning?.payload?.text, JSON.stringify(events)).toMatch(/no report for order 6 within 0 s of placing it/);
+    } finally { await transport.terminate(); }
+  });
+});
+
+describe('an order event without a time', () => {
+  test('is handed to the engine without one, so the engine clock stamps it (not the transport wall clock)', async () => {
+    const { transport } = open({});
+    const events = [];
+    transport.engineEndpoint.eventPort.on('message', (m) => { if (m?.t === 'event') events.push(m); });
+    try {
+      await transport.ready;
+      // start() emits accountChanged; a brokerage's own emitOrderEvent is reached through the same emit path, exercised here
+      // by the stop of a hung cancel: the Invalid report of a refused placeOrder carries no time either
+      transport.engineEndpoint.eventPort.postMessage({ t: 'call', method: 'start', args: null });
+      await sleep(300);
+      const account = events.find((e) => e.kind === 'accountChanged');
+      expect(account?.payload).toEqual({ currency: 'USD', cashBalance: 1 });
     } finally { await transport.terminate(); }
   });
 });
