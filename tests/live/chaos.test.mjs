@@ -289,3 +289,25 @@ describe('chaos exchange: the process host (--debug inspector)', () => {
     expect(seconds, `took ${seconds}s`).toBeLessThan(40);
   }, 90_000);
 });
+
+describe('chaos exchange: the account calls that no longer block the loop', () => {
+  test('the daily cash sync is requested and applied through events, the loop keeps stepping', async () => {
+    // the sync is due at once: from midnight New York, and not yet done today
+    const r = await runChaos({ chaos: 'plain', overrides: { 'live-brokerage-cash-sync-time': '00:00', 'live-brokerage-cash-synced-at-start': false } });
+    expect(r.error, r.text.slice(-3000)).toBeNull();
+    expect(r.result.hasRuntimeError, r.text.slice(-3000)).toBe(false);
+    expect(r.text).toMatch(/PerformCashSync\(\): cash balance requested/);
+    expect(r.text).toMatch(/PerformCashSync\(\): cash balance applied/);
+    expect(r.text).not.toMatch(/maximum number of attempts for brokerage cash sync/);
+    expect(r.endField('first')).toBe('Filled');
+    expect(r.endField('second')).toBe('Filled');
+  }, 120_000);
+
+  test('the reconciliation after a reconnect is requested and answered by an event', async () => {
+    const r = await runChaos({ chaos: 'dark-fill', scenario: 'disconnect:1500:700', durationMs: 6000 });
+    expect(r.error, r.text.slice(-3000)).toBeNull();
+    expect(r.text).toMatch(/Reconcile\(\): requested for 1 open order\(s\) of LEAN/);
+    expect(r.events(1).find((l) => / Filled /.test(l)), r.events(1).join('\n')).toContain('Fill caught up by the reconciliation');
+    expect(r.endField('first')).toBe('Filled');
+  }, 120_000);
+});
