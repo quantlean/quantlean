@@ -206,7 +206,11 @@ export interface OrderSnapshot {
 
 /** One fill of an order as the brokerage reports it in a snapshot */
 export interface FillSnapshot {
-  /** the exchange's id of the fill; a later report with the same tradeId is dropped */
+  /**
+   * the exchange's id of the fill: the same identifier the brokerage passes as `tradeId` in emitOrderEvent, from the same id
+   * space, so that a later report with it is dropped and one with another id is a new fill. If the exchange gives different
+   * ids in its execution history and in its stream, leave this out: an unknown id in a report counts as a new fill
+   */
   tradeId?: string;
   /** signed */
   quantity: number;
