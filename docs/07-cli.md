@@ -88,7 +88,7 @@ The one path the engine hands back to JavaScript, `resultsFolder` of the backtes
 
 ## Debugging (`--debug inspector`)
 
-The inspector of a worker thread (`worker_threads` + `execArgv: ['--inspect-brk']`) is not reachable from outside the process — Node does not publish a port for a worker. So in debug mode the engine runs not in a worker but in a child process (`child_process.fork(lib/engine/process-host.mjs, …, { execArgv: ['--inspect-brk=9229'] })`), with the same message protocol (`lib/engine/job.mjs`). The process waits for a debugger to attach before the first line; VS Code (`.vscode/launch.json`, attach 9229) sets breakpoints in `main.ts` via the source map. The CLI kills the child process on SIGINT/SIGTERM and on exit, so that a host stuck on `--inspect-brk` does not hold the port.
+The inspector of a worker thread (`worker_threads` + `execArgv: ['--inspect-brk']`) is not reachable from outside the process — Node does not publish a port for a worker. So in debug mode the engine runs not in a worker but in a child process (`child_process.fork(lib/engine/process-host.mjs, …, { execArgv: ['--inspect-brk=9229'] })`), with the same message protocol (`lib/engine/job.mjs`). A JavaScript brokerage then runs inside that child process (its shared memory cannot cross processes), so when the child dies the parent runs the kill switch from a fresh instance of the brokerage (round 99, `docs/09-live.md`). The process waits for a debugger to attach before the first line; VS Code (`.vscode/launch.json`, attach 9229) sets breakpoints in `main.ts` via the source map. The CLI kills the child process on SIGINT/SIGTERM and on exit, so that a host stuck on `--inspect-brk` does not hold the port.
 
 ## Types in a project without `npm install`
 

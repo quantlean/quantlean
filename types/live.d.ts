@@ -318,6 +318,12 @@ export class LeanBrokerage extends LeanDataProvider {
   static heartbeatTimeoutMs: number;
   /** an order placed without a single report within this many ms gets a Warning to the strategy (30000; 0 disables it) */
   static orderAckTimeoutMs: number;
+  /**
+   * the engine's synchronous getCashBalance / getAccountHoldings / getOpenOrders are answered from a snapshot at most this
+   * many ms old, refreshed in the background, so the engine thread is not parked for a round trip; a fill, an account change
+   * or a reconnect throws the affected snapshots away. 0 (default) disables it
+   */
+  static snapshotMaxAgeMs: number;
   /** engine thread lost: 'cancel-orders' (default) | 'liquidate' | 'none' */
   static killSwitch: 'cancel-orders' | 'liquidate' | 'none';
   /**

@@ -20,7 +20,7 @@ const runsRoot = path.join(repoRoot, 'tests', '.runs', 'live');
 
 const STEP_MS = 100;
 
-async function runChaos({ chaos = 'plain', scenario = '', durationMs = 5000, overrides = {}, settings = {}, timeoutMs = 3 * 60 * 1000 }) {
+async function runChaos({ chaos = 'plain', scenario = '', durationMs = 5000, overrides = {}, settings = {}, timeoutMs = 3 * 60 * 1000, host = 'worker', onStarted }) {
   const outputDir = path.join(runsRoot, `chaos-${chaos}-${scenario.replace(/[^a-z0-9]+/gi, '_') || 'none'}${Object.keys(settings).length ? '-' + Object.values(settings).join('_') : ''}`);
   fs.rmSync(outputDir, { recursive: true, force: true });
   fs.mkdirSync(outputDir, { recursive: true });
@@ -45,7 +45,7 @@ async function runChaos({ chaos = 'plain', scenario = '', durationMs = 5000, ove
   let error = null;
   try {
     result = await runEngineJob({
-      config, job: 'live', timeoutMs,
+      config, job: 'live', timeoutMs, host, onStarted,
       algorithm: { entry: path.join(fixture, 'main.ts'), className: 'ChaosLive', projectDir: fixture },
       live: { brokerage: { file: brokerageFile, settings: { 'chaos-latency-ms': '30', ...settings } } },
       onLog: (level, message) => logs.push(`${level}: ${message}`),
@@ -275,4 +275,17 @@ describe('chaos exchange: round 98, what the engine takes off the adapter', () =
     expect(r.text).toMatch(/BrokerageMessage Warning order-ack .*no report for order 1 within 0 s/);
     expect(r.endField('second')).toBe('Filled');
   }, 120_000);
+});
+
+describe('chaos exchange: the process host (--debug inspector)', () => {
+  test('the engine process is aborted: a fresh brokerage instance in the parent runs the kill switch', async () => {
+    const started = Date.now();
+    const r = await runChaos({ chaos: 'plain', durationMs: 20000, timeoutMs: 60_000, host: 'process', onStarted: (control) => setTimeout(() => control.abort('simulated crash of the engine process'), 2500) });
+    const seconds = (Date.now() - started) / 1000;
+    expect(r.error?.message, r.text.slice(-2000)).toMatch(/aborted: simulated crash of the engine process/);
+    expect(r.text).toMatch(/the engine process is gone and its transport with it; a fresh brokerage instance runs the kill switch/);
+    expect(r.text).toMatch(/running the kill switch \(cancel-orders\)/);
+    expect(r.text).not.toMatch(/cold kill switch failed/);
+    expect(seconds, `took ${seconds}s`).toBeLessThan(40);
+  }, 90_000);
 });
