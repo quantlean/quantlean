@@ -45,6 +45,7 @@ namespace QuantConnect.Node.Live
         private DateTime _cashSyncDate;
         private DateTime? _cashSyncRequestedUtc;
         private bool _cashSyncFailed;
+        private DateTime? _cashSyncAppliedUtc;
         private Func<TimeSpan> _timeSinceLastFill;
         private DateTime? _reconcileRequestedUtc;
         // what the reconciliation credited without a report from the brokerage, per order: the brokerage's own report of
@@ -90,6 +91,8 @@ namespace QuantConnect.Node.Live
             // connect() returned without throwing: connected, unless the brokerage's own isConnected() says otherwise, in which
             // case the setup handler reports "Unable to connect to brokerage" instead of trading on a link the class denies
             if (info is not JObject answer || answer["connected"] == null || answer["connected"].Type == JTokenType.Null) _connected = true;
+            // what the brokerage declared, once in the log (round 105): which of its members the engine will call
+            Log.Trace($"JsBrokerage.Connect(): connected {_connected}, providesHistory {_providesHistory}, lookupSymbols {CanLookupSymbols}, reconcileOnReconnect {_reconcileOnReconnect}, lookupOrder {_lookupOrder}, accountInstantlyUpdated {_accountInstantlyUpdated}");
         }
 
         public override void Disconnect()
@@ -116,6 +119,18 @@ namespace QuantConnect.Node.Live
         {
             var newYork = currentTimeUtc.ConvertFromUtc(TimeZones.NewYork);
             if (_cashSyncedToday && newYork.Date != _cashSyncDate) _cashSyncedToday = false;
+            // upstream looks back ten seconds after a sync: a fill within twenty seconds of it makes the balance it read
+            // doubtful, and the sync is done again (Brokerage.PerformCashSync's delayed continuation); here the check runs on
+            // the step, which is where everything runs (round 105)
+            if (_cashSyncAppliedUtc.HasValue && currentTimeUtc - _cashSyncAppliedUtc.Value >= TimeSpan.FromSeconds(10))
+            {
+                _cashSyncAppliedUtc = null;
+                if (_timeSinceLastFill != null && _timeSinceLastFill() <= TimeSpan.FromSeconds(20))
+                {
+                    Log.Trace("JsBrokerage.ShouldPerformCashSync(): a fill came within twenty seconds of the cash sync, it is done again");
+                    _cashSyncedToday = false;
+                }
+            }
             if (_cashSyncedToday || newYork.TimeOfDay < _cashSyncTime || !IsConnected) return false;
             return !(_cashSyncRequestedUtc.HasValue && currentTimeUtc - _cashSyncRequestedUtc.Value < _answerTimeout);
         }
@@ -161,7 +176,15 @@ namespace QuantConnect.Node.Live
                 Log.Trace("JsBrokerage.PerformCashSync(): a fill came while the balance was asked, it is asked again later");
                 return;
             }
-            var balances = (e["balances"] as JArray ?? new JArray()).OfType<JObject>().Select(LiveSnapshots.ParseCashAmount).ToList();
+            if (e["balances"] is not JArray balanceList)
+            {
+                // upstream treats a null from GetCashBalance as "no cash balances available, cash sync not performed", a
+                // failed attempt; an answer without a list used to read as an empty account and zero every currency (round 105)
+                Log.Error("JsBrokerage.PerformCashSync(): the cash balance request answered without a list, cash sync not performed");
+                _cashSyncFailed = true;
+                return;
+            }
+            var balances = balanceList.OfType<JObject>().Select(LiveSnapshots.ParseCashAmount).ToList();
             var portfolio = _algorithm.Portfolio;
             foreach (var balance in balances)
             {
@@ -196,23 +219,33 @@ namespace QuantConnect.Node.Live
             }
             _cashSyncedToday = true;
             _cashSyncDate = LiveClock.UtcNow.ConvertFromUtc(TimeZones.NewYork).Date;
+            _cashSyncAppliedUtc = LiveClock.UtcNow;
             Log.Trace("JsBrokerage.PerformCashSync(): cash balance applied");
         }
 
         public override List<Order> GetOpenOrders()
         {
             var now = LiveClock.UtcNow;
-            return (Invoke("getOpenOrders") as JArray ?? new JArray()).OfType<JObject>().Select(o => LiveSnapshots.ParseOrder(o, now)).ToList();
+            return ExpectList(Invoke("getOpenOrders"), "getOpenOrders").OfType<JObject>().Select(o => LiveSnapshots.ParseOrder(o, now)).ToList();
         }
 
         public override List<Holding> GetAccountHoldings()
         {
-            return (Invoke("getAccountHoldings") as JArray ?? new JArray()).OfType<JObject>().Select(LiveSnapshots.ParseHolding).ToList();
+            return ExpectList(Invoke("getAccountHoldings"), "getAccountHoldings").OfType<JObject>().Select(LiveSnapshots.ParseHolding).ToList();
         }
 
         public override List<CashAmount> GetCashBalance()
         {
-            return (Invoke("getCashBalance") as JArray ?? new JArray()).OfType<JObject>().Select(LiveSnapshots.ParseCashAmount).ToList();
+            return ExpectList(Invoke("getCashBalance"), "getCashBalance").OfType<JObject>().Select(LiveSnapshots.ParseCashAmount).ToList();
+        }
+
+        /// <summary>
+        /// The account calls answer lists; a brokerage that answers nothing (a missing return) is a failed call, which the
+        /// setup handler reports as such, never an empty account (round 105; upstream's brokerages return null for the same)
+        /// </summary>
+        private static JArray ExpectList(JToken answer, string method)
+        {
+            return answer as JArray ?? throw new InvalidOperationException($"the brokerage's {method}() returned {(answer == null ? "no value" : answer.Type.ToString())} instead of a list");
         }
 
         /// <summary>
@@ -221,8 +254,20 @@ namespace QuantConnect.Node.Live
         /// </summary>
         public override IEnumerable<BaseData> GetHistory(QuantConnect.Data.HistoryRequest request)
         {
+            // said in the log (round 105): LEAN's HistoryProviderManager swallows a provider's exception without a line, so a
+            // history call that fails on the way to the brokerage would otherwise fall through to the data folder unseen
+            Log.Trace($"JsBrokerage.GetHistory(): {request.Symbol.Value} {request.Resolution} {request.TickType} {request.StartTimeUtc:O}..{request.EndTimeUtc:O}{(_providesHistory ? string.Empty : " (the brokerage does not provide history, left to the next provider)")}");
             if (!_providesHistory) return null;
-            var answer = Invoke("getHistory", LiveSnapshots.HistoryRequest(request)) as JObject;
+            JObject answer;
+            try
+            {
+                answer = Invoke("getHistory", LiveSnapshots.HistoryRequest(request)) as JObject;
+            }
+            catch (Exception err)
+            {
+                Log.Error(err, $"JsBrokerage.GetHistory(): the request for {request.Symbol.Value} failed");
+                throw;
+            }
             if (answer == null) return null;
             var values = (answer["values"] as JArray)?.Select(v => v.Value<double>()).ToArray() ?? Array.Empty<double>();
             var kind = answer["kind"]?.Value<string>() ?? (request.TickType == TickType.Quote ? "quoteBars" : request.Resolution == Resolution.Tick ? "ticks" : "tradeBars");

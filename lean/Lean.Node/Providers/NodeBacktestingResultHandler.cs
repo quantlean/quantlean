@@ -2,9 +2,32 @@ using System;
 using QuantConnect.Configuration;
 using QuantConnect.Lean.Engine.Results;
 using QuantConnect.Logging;
+using QuantConnect.Node.Bridge;
 
 namespace QuantConnect.Node.Providers
 {
+    /// <summary>
+    /// The engine's sign of life for the host's watchdog from inside a step (round 105): the result handlers call
+    /// <see cref="Beat"/> on every time slice, and at most once a second a <c>HostHeartbeat</c> packet goes to the host, which
+    /// counts it like the heartbeat its event loop timer posts between steps. The watchdog thus measures what LEAN's
+    /// <c>algorithm-manager-time-loop-maximum</c> means, the time one iteration takes: a step of many fast slices is not a
+    /// hang, a slice that never ends (an endless loop in OnData, whatever it logs on the way) is.
+    /// </summary>
+    public static class HostHeartbeat
+    {
+        private static readonly TimeSpan Interval = TimeSpan.FromSeconds(1);
+        private static DateTime _next = DateTime.MinValue;
+
+        public static void Beat()
+        {
+            var now = DateTime.UtcNow;
+            if (now < _next) return;
+            _next = now + Interval;
+            try { Host.OnPacket("HostHeartbeat", "{}"); }
+            catch (Exception err) { Log.Debug($"HostHeartbeat.Beat(): {err.Message}"); }
+        }
+    }
+
     /// <summary>
     /// <see cref="BacktestingResultHandler"/> with a step log: when the config has <c>step-log: true</c>
     /// (<c>quantlean backtest --verbose</c>) a trace line with the algorithm time, the progress, the equity and the order
@@ -23,6 +46,7 @@ namespace QuantConnect.Node.Providers
         public override void ProcessSynchronousEvents(bool forceProcess = false)
         {
             base.ProcessSynchronousEvents(forceProcess);
+            HostHeartbeat.Beat();
             if (!_stepLog || Algorithm == null) return;
             _calls++;
             var now = DateTime.UtcNow;

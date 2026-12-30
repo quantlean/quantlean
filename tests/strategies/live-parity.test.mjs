@@ -15,7 +15,9 @@ import { dataFolder, runsRoot } from '../regression/helpers.mjs';
 
 const fixtures = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures');
 const repoRoot = path.resolve(fixtures, '..', '..', '..');
-const NOISE = /^(Launching analysis|Algorithm Id:|Your log was|Algorithm starting warm up|Algorithm finished warming up|New Order Event:|Paper Brokerage account)/;
+// "Processing algorithm warm-up request N%..." is a wall-clock progress line of AlgorithmManager.Stream: a slow runtime (the
+// interpreter build, a loaded machine) prints it in the run whose warm-up takes longer, which says nothing about parity
+const NOISE = /^(Launching analysis|Algorithm Id:|Your log was|Algorithm starting warm up|Algorithm finished warming up|Processing algorithm warm-up request|New Order Event:|Paper Brokerage account)/;
 const strip = (m) => String(m ?? '').replace(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} /, '');
 /** decimal numbers become #: prices and values differ between adjusted and raw data, counts and times do not */
 export const mask = (line) => line.replace(/-?\d+\.\d+/g, '#');

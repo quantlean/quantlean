@@ -424,4 +424,27 @@ describe('chaos exchange: round 104', () => {
     expect(logs.join('\n')).not.toMatch(/running the kill switch/);
     expect(logs.join('\n')).toMatch(/the kill switch is not run/);
   }, 120_000);
+
+  test('round 105: a data provider whose initialize() throws ends the deployment with its error; the engine never connected, so the kill switch is not run', async () => {
+    const outputDir = path.join(runsRoot, 'chaos-broken-provider');
+    fs.rmSync(outputDir, { recursive: true, force: true });
+    fs.mkdirSync(outputDir, { recursive: true });
+    const config = buildEngineConfig({
+      dataFolder, outputDir, cacheDir: path.join(repoRoot, 'cache'), algorithmTypeName: 'ChaosLive', parameters: { chaos: 'plain' },
+      overrides: { ...LIVE_ENGINE_DEFAULTS, 'live-mode-brokerage': 'JsBrokerage', 'js-brokerage': brokerageFile, 'js-brokerage-name': 'Chaos Exchange', 'transaction-handler': 'QuantConnect.Node.Live.NodeBrokerageTransactionHandler' },
+    });
+    const logs = [];
+    let error = null;
+    try {
+      await runEngineJob({
+        config, job: 'live', timeoutMs: 120_000,
+        algorithm: { entry: path.join(fixture, 'main.ts'), className: 'ChaosLive', projectDir: fixture },
+        live: { brokerage: { file: brokerageFile, settings: { 'chaos-latency-ms': '30' } }, dataProvider: 'broken' },
+        onLog: (level, message) => logs.push(`${level}: ${message}`),
+      });
+    } catch (e) { error = e; }
+    expect(error?.message, logs.join('\n')).toMatch(/the data folder of the broken provider is gone/);
+    expect(logs.join('\n')).not.toMatch(/running the kill switch/);
+    expect(logs.join('\n')).toMatch(/the job ended before the engine connected to the brokerage, the kill switch is not run/);
+  }, 120_000);
 });

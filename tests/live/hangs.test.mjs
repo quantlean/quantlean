@@ -12,6 +12,8 @@ import { BrokerAdapter } from '../../lib/live/broker-adapter.mjs';
 import { createBrokerTransport } from '../../lib/live/transport.mjs';
 import { LiveDriver } from '../../lib/live/driver.mjs';
 import { runBacktestLoop } from '../../lib/engine/job.mjs';
+import { sendCommand } from '../../lib/cli/commands/live.mjs';
+import { spawn } from 'node:child_process';
 
 const settle = (promise) => {
   const s = { state: 'pending' };
@@ -361,5 +363,90 @@ describe('round 104: the backtest loop and a continuation that never runs', () =
     const state = await runBacktestLoop({ exports, bridge: null, sweepLog: null, state: { finished: false, slices: 0 }, deferredTimeoutMs: 300 });
     expect(state.finished).toBe(true);
     expect(n).toBe(6);
+  });
+});
+
+describe('round 105: the driver', () => {
+  const fakeEngine = () => {
+    const calls = [];
+    const commands = [];
+    let stopped = false;
+    let steps = 0;
+    const state = { finished: false, hasRuntimeError: false, error: null, deferred: false };
+    const exports = {
+      LiveStart: () => { calls.push('start'); return JSON.stringify({ finished: false, steps: 0, status: 'Running' }); },
+      LiveStep: () => { calls.push('step'); steps++; return JSON.stringify({ ...state, finished: state.finished || stopped, steps, status: 'Running' }); },
+      LiveStop: () => { calls.push('stop'); stopped = true; return JSON.stringify({ ...state, finished: true, steps, status: 'Stopped' }); },
+      LiveSetTime: () => {}, LiveUseRealTime: () => {}, LiveCommand: (json) => { commands.push(json); },
+    };
+    return { exports, calls, commands, state };
+  };
+  const makeDriver = (engine, provider, config = {}) => {
+    const outputDir = fs.mkdtempSync(path.join(os.tmpdir(), 'quantlean-driver-'));
+    const driver = new LiveDriver({ exports: engine.exports, bridge: null, config: { 'live-step-interval': 30, ...config }, outputDir, log: () => {}, onPacket: () => {} });
+    driver.provider = { clock: 'real', subscriptions: new Map(), initialize() {}, subscribe() {}, unsubscribe() {}, start() {}, stop() {}, ...provider };
+    return driver;
+  };
+
+  test('a provider whose initialize() never settles ends the deployment with a message after live-data-provider-ready-timeout, the engine never started', async () => {
+    const engine = fakeEngine();
+    const driver = makeDriver(engine, { initialize: () => new Promise(() => {}) }, { 'live-data-provider-ready-timeout': 1000 });
+    const started = Date.now();
+    await expect(driver.start()).rejects.toThrow(/did not finish initialize\(\) within 1 s \(live-data-provider-ready-timeout\)/);
+    expect(Date.now() - started).toBeLessThan(5000);
+    expect(engine.calls).toEqual([]);
+  });
+
+  test('a command file without an id gets the id of its file; a file that is not JSON is answered without the engine', async () => {
+    const engine = fakeEngine();
+    const driver = makeDriver(engine, {});
+    driver.start();
+    await sleep(10);
+    fs.writeFileSync(path.join(driver.outputDir, 'command-abc.json'), JSON.stringify({ $type: 'QuantConnect.Commands.QuitCommand, QuantConnect.Common' }));
+    fs.writeFileSync(path.join(driver.outputDir, 'command-def.json'), 'not json at all');
+    fs.writeFileSync(path.join(driver.outputDir, 'command-ghi.json'), JSON.stringify({ Id: 'own-id', action: 'status' }));
+    driver.pollCommands();
+    expect(engine.commands.map((c) => JSON.parse(c).Id)).toEqual(['abc', 'own-id']);
+    const result = JSON.parse(fs.readFileSync(path.join(driver.outputDir, 'result-def.json'), 'utf8'));
+    expect(result.Success).toBe(false);
+    expect(result.Error).toMatch(/the command file is not JSON/);
+    expect(fs.existsSync(path.join(driver.outputDir, 'command-def.json'))).toBe(false);
+    driver.requestStop('done');
+  });
+});
+
+describe('round 105: the kill switch policy counts from the connection', () => {
+  test('the adapter reports the connect() the engine made, and only that', async () => {
+    const channel = createBrokerChannel();
+    const worker = new Worker(`
+      import { workerData } from 'node:worker_threads';
+      import { serveSyncRequests } from ${JSON.stringify(new URL('../../lib/live/sync-bridge.mjs', import.meta.url).href)};
+      serveSyncRequests(workerData, async (method) => method === 'connect' ? { connected: true } : method === 'info' ? { brokerageName: 'x' } : []);
+    `, { eval: true, workerData: channel.transport, transferList: [channel.transport.eventPort, channel.transport.syncPort] });
+    try {
+      const adapter = new BrokerAdapter({ endpoint: channel.engine });
+      let connected = 0;
+      adapter.onConnected = () => connected++;
+      adapter.invoke('info', null);
+      adapter.invoke('getCashBalance', null);
+      expect(connected).toBe(0);
+      adapter.invoke('connect', null);
+      expect(connected).toBe(1);
+    } finally { await worker.terminate(); }
+  });
+});
+
+describe('round 105: a live command against a deployment that ends', () => {
+  test('sendCommand says that the deployment ended instead of waiting out its minute', async () => {
+    const projectDir = fs.mkdtempSync(path.join(os.tmpdir(), 'quantlean-cmd-'));
+    const runDir = path.join(projectDir, 'live', '2026-01-01_00-00-00');
+    fs.mkdirSync(runDir, { recursive: true });
+    // a "deployment" that lives 400 ms and never reads its command files
+    const child = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 400)'], { stdio: 'ignore' });
+    fs.writeFileSync(path.join(runDir, 'pid'), String(child.pid));
+    const started = Date.now();
+    await expect(sendCommand({ dir: projectDir, name: 'cmd' }, { $type: 'QuantConnect.Commands.QuitCommand, QuantConnect.Common' }, { timeoutMs: 20_000 }))
+      .rejects.toThrow(/ended before answering command/);
+    expect(Date.now() - started).toBeLessThan(10_000);
   });
 });

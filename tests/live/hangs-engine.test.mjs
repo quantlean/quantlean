@@ -17,7 +17,7 @@ const fixture = path.join(testsRoot, 'fixtures', 'hang-project');
 const dataFolder = process.env.QC_DATA_FOLDER ?? path.join(repoRoot, 'lean', 'upstream', 'Data');
 const runsRoot = path.join(repoRoot, 'tests', '.runs', 'live');
 
-async function run({ name, job = 'backtest', parameters = {}, overrides = {}, live, timeoutMs = 0 }) {
+async function run({ name, job = 'backtest', parameters = {}, overrides = {}, live, timeoutMs = 0, onStarted }) {
   const outputDir = path.join(runsRoot, `hang-${name}`);
   fs.rmSync(outputDir, { recursive: true, force: true });
   fs.mkdirSync(outputDir, { recursive: true });
@@ -32,7 +32,7 @@ async function run({ name, job = 'backtest', parameters = {}, overrides = {}, li
     const result = await runEngineJob({
       config, job, timeoutMs,
       algorithm: { entry: path.join(fixture, 'main.ts'), className: 'HangLive', projectDir: fixture },
-      live,
+      live, onStarted,
       onLog: (level, message) => logs.push(`${level}: ${message}`),
       onPacket: (type, p) => { if (type === 'Debug' && p?.Message) debug.push(p.Message.replace(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} /, '')); },
     });
@@ -82,10 +82,21 @@ describe('a brokerage that holds the deployment', () => {
     expect(r.seconds).toBeLessThan(60);
   }, 120_000);
 
-  test('a connect() that never answers: the watchdog names the blocking call', async () => {
+  test('a connect() that never answers: the watchdog names the blocking call, the control handle shows it, the kill switch is not run (the engine never connected)', async () => {
     const file = brokerage('stuck', '  async initialize(): Promise<void> {}\n  async connect(): Promise<void> { await new Promise(() => {}); }\n  isConnected(): boolean { return false; }');
-    const r = await run({ name: 'stuck-connect', job: 'live', overrides: { ...liveOverrides, 'js-brokerage': file, 'algorithm-manager-time-loop-maximum': 0.05, 'live-brokerage-sync-timeout': 120_000 }, live: { brokerage: { file, settings: {} } } });
+    // round 105: the host's control handle reports the call the engine is parked in, which `live deploy` consults before an abort
+    const blockedIn = new Set();
+    let watch = null;
+    const r = await run({
+      name: 'stuck-connect', job: 'live', overrides: { ...liveOverrides, 'js-brokerage': file, 'algorithm-manager-time-loop-maximum': 0.05, 'live-brokerage-sync-timeout': 120_000 }, live: { brokerage: { file, settings: {} } },
+      onStarted: (control) => { watch = setInterval(() => { const b = control.blocked?.(); if (b) blockedIn.add(b.what); }, 100); },
+    });
+    if (watch) clearInterval(watch);
     expect(r.error?.message, r.logs.join('\n')).toMatch(/did not return to its event loop .*blocked in brokerage\.connect since/);
+    expect([...blockedIn].some((w) => /brokerage\.connect/.test(w)), [...blockedIn].join(' | ')).toBe(true);
+    // a brokerage the engine never managed to connect to has nothing of this deployment at the venue: no kill switch
+    expect(r.logs.join('\n')).not.toMatch(/running the kill switch/);
+    expect(r.logs.join('\n')).toMatch(/the job ended before the engine connected to the brokerage, the kill switch is not run/);
     expect(r.seconds).toBeLessThan(60);
   }, 120_000);
 });

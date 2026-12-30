@@ -1,4 +1,5 @@
 using QuantConnect.Lean.Engine.Results;
+using QuantConnect.Node.Providers;
 
 namespace QuantConnect.Node.Live
 {
@@ -11,6 +12,8 @@ namespace QuantConnect.Node.Live
         public override void ProcessSynchronousEvents(bool forceProcess = false)
         {
             base.ProcessSynchronousEvents(forceProcess);
+            // a time slice completed: the host's watchdog hears it (round 105, see HostHeartbeat)
+            HostHeartbeat.Beat();
             Pump();
         }
 

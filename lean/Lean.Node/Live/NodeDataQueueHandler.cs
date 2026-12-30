@@ -160,6 +160,10 @@ namespace QuantConnect.Node.Live
                 ["exchangeTimeZone"] = config.ExchangeTimeZone.Id,
                 ["dataTimeZone"] = config.DataTimeZone.Id,
                 ["extendedMarketHours"] = config.ExtendedMarketHours,
+                // what tells two streams of one symbol and shape apart (round 105): LEAN subscribes an internal feed next to a
+                // user's for the underlying of an option, and a provider removing "the minute trade stream of SPY" must remove one
+                ["isInternalFeed"] = config.IsInternalFeed,
+                ["fillForward"] = config.FillDataForward,
                 // where LEAN would keep this stream in a data folder: the relative zip path and the entry name, with the
                 // calendar day as "{date}" (yyyyMMdd); and the factor the csv prices are scaled by (10000 for equities and
                 // equity options, 1 otherwise). A replay provider reads the data folder with them, whatever the asset class.

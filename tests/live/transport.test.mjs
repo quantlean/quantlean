@@ -202,3 +202,126 @@ describe('an order event without a time', () => {
     } finally { await transport.terminate(); }
   });
 });
+
+// round 105: a brokerage whose exchange answers slowly and fills an order while an account request is in flight, whose
+// account calls can answer no list, whose subscribe() refuses a symbol, and whose kill switch can hang
+const racy = write('racy.brokerage.mjs', `
+import { LeanBrokerage } from 'quantlean/live';
+export class Racy extends LeanBrokerage {
+  static brokerageName = 'Racy';
+  static snapshotMaxAgeMs = 30000;
+  balance = 100;
+  calls = 0;
+  connected = false;
+  async connect() { this.connected = true; }
+  isConnected() { return this.connected; }
+  // a REST reply carries the balance as the exchange held it when it served the request; the reply lands 300 ms later.
+  // The first call arms a fill 100 ms in: the balance changes and the brokerage reports the fill while the reply is in flight
+  async getCashBalance() {
+    const seen = this.balance;
+    if (++this.calls === 1) setTimeout(() => { this.balance = 50; this.emitOrderEvent({ orderId: 1, status: 'Filled', fillQuantity: 1, fillPrice: 50 }); }, 100);
+    await new Promise((r) => setTimeout(r, 300));
+    return this.settings['no-list'] ? undefined : [{ currency: 'USD', amount: seen }];
+  }
+  async getAccountHoldings() { return []; }
+  async getOpenOrders() { return this.settings['no-list'] ? undefined : []; }
+  async placeOrder() { return true; }
+  subscribe(config) { if (config.value === 'BAD') throw new Error('venue does not list BAD'); this.log('subscribed ' + config.value); }
+  async killSwitch() { if (this.settings['hang-kill']) await new Promise(() => {}); }
+  start() {}
+  stop() {}
+}
+`);
+const openRacy = (settings) => {
+  const logs = [];
+  const transport = createBrokerTransport({ file: racy, settings, projectDir: dir, workspaceDir: dir, config: {}, onLog: (l, m) => logs.push(`${l}: ${m}`), onLost: (m) => logs.push(`LOST: ${m}`) });
+  const client = new SyncClient(transport.engineEndpoint);
+  const events = [];
+  transport.engineEndpoint.eventPort.on('message', (m) => {
+    if (m?.t === 'event' || m?.t === 'fatal') events.push(m);
+    else if (m?.t === 'log') logs.push(`${m.level}: ${m.message}`);
+  });
+  return { transport, client, logs, events };
+};
+
+describe('round 105: the snapshot cache against an event that lands while a refresh is in flight', () => {
+  test('the stale reply is handed to its caller but not kept: the cash sync that follows gets a real answer', async () => {
+    const { transport, client, events, logs } = openRacy({});
+    try {
+      await transport.ready;
+      client.call('connect', null, 5000);
+      // the first call is real; the fill lands 100 ms into it and the reply, the pre-fill balance, 300 ms in
+      expect(client.call('getCashBalance', null, 5000)[0].amount).toBe(100);
+      await sleep(50);
+      expect(events.some((e) => e.kind === 'orderEvent')).toBe(true);
+      // the engine's daily cash sync is answered by the transport, which must ask the exchange again instead of serving the
+      // reply that landed after the fill as a fresh snapshot
+      transport.engineEndpoint.eventPort.postMessage({ t: 'call', method: 'requestCashBalance', args: null });
+      await sleep(600);
+      const cash = events.find((e) => e.kind === 'cashBalances');
+      expect(cash?.payload?.balances?.[0]?.amount, JSON.stringify(cash)).toBe(50);
+      expect(logs.join('\n')).toMatch(/getCashBalance answered after the account changed, the answer is not kept as a snapshot/);
+    } finally { await transport.terminate(); }
+  });
+
+  test('an account call that answers no list is a failed cash sync attempt and a failed reconciliation, never an empty account', async () => {
+    const { transport, client, events } = openRacy({ 'no-list': '1' });
+    try {
+      await transport.ready;
+      client.call('connect', null, 5000);
+      transport.engineEndpoint.eventPort.postMessage({ t: 'call', method: 'requestCashBalance', args: null });
+      await sleep(600);
+      const cash = events.find((e) => e.kind === 'cashBalances');
+      expect(cash?.payload?.error, JSON.stringify(cash)).toMatch(/getCashBalance\(\) returned undefined instead of a list/);
+      expect(cash?.payload?.balances).toBeUndefined();
+      transport.engineEndpoint.eventPort.postMessage({ t: 'call', method: 'reconcile', args: { orders: [] } });
+      await sleep(300);
+      const reconcile = events.find((e) => e.kind === 'reconcile');
+      expect(reconcile?.payload?.error, JSON.stringify(reconcile)).toMatch(/getOpenOrders\(\) returned undefined instead of a list/);
+    } finally { await transport.terminate(); }
+  });
+});
+
+describe('round 105: the transport survives the failure of one call', () => {
+  test('a subscribe() that throws for one symbol is a Warning to the strategy; the thread lives on and the next stream subscribes', async () => {
+    const { transport, logs, events } = openRacy({});
+    try {
+      await transport.ready;
+      let exited = false;
+      transport.worker.on('exit', () => { exited = true; });
+      transport.engineEndpoint.eventPort.postMessage({ t: 'call', method: 'subscribe', args: { id: 'BAD 2T', value: 'BAD' } });
+      transport.engineEndpoint.eventPort.postMessage({ t: 'call', method: 'subscribe', args: { id: 'SPY R735QTJ8XC9X', value: 'SPY' } });
+      await sleep(400);
+      expect(exited).toBe(false);
+      expect(events.find((e) => e.t === 'fatal')).toBeUndefined();
+      const warning = events.find((e) => e.kind === 'message' && e.payload?.code === 'subscribe');
+      expect(warning?.payload?.type, JSON.stringify(events)).toBe('Warning');
+      expect(warning?.payload?.text).toMatch(/subscribe of BAD failed: venue does not list BAD/);
+      expect(logs.join('\n')).toMatch(/Racy: subscribed SPY/);
+    } finally { await transport.terminate(); }
+  });
+});
+
+describe('round 105: the kill switch wait', () => {
+  test("a kill switch that does not confirm within its wait is said, and the wait is the caller's to set", async () => {
+    const { transport, logs } = openRacy({ 'hang-kill': '1' });
+    try {
+      await transport.ready;
+      const started = Date.now();
+      await transport.killSwitch({ timeoutMs: 300 });
+      expect(Date.now() - started).toBeLessThan(2000);
+      expect(logs.join('\n')).toMatch(/the kill switch did not confirm within 0 s; the thread is terminated/);
+    } finally { await transport.terminate(); }
+  });
+
+  test('a thread that is already gone cannot run it, and says so at once', async () => {
+    const { transport, logs } = openRacy({});
+    await transport.ready;
+    await transport.terminate();
+    await sleep(50);
+    const started = Date.now();
+    await transport.killSwitch();
+    expect(Date.now() - started).toBeLessThan(500);
+    expect(logs.join('\n')).toMatch(/the brokerage thread is already gone, the kill switch cannot run/);
+  });
+});

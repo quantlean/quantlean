@@ -21,6 +21,13 @@ export interface LiveSubscription {
   dataTimeZone: string;
   extendedMarketHours: boolean;
   /**
+   * true for a stream LEAN subscribes for itself (the underlying of an option, the benchmark) next to the user's own; two
+   * subscriptions of one symbol and shape can differ in this alone, and an unsubscribe names which of the two goes
+   */
+  isInternalFeed?: boolean;
+  /** whether LEAN fills this stream forward (a property of the subscription, not of the data the provider pushes) */
+  fillForward?: boolean;
+  /**
    * Where LEAN keeps this stream in a data folder: the zip path relative to the folder and the csv entry name, with the
    * calendar day (yyyyMMdd) as "{date}" where the layout has one, e.g. "option/usa/minute/goog/{date}_quote_american.zip" and
    * "{date}_goog_minute_quote_american_call_7525000_20151224.csv"; a replay provider reads any asset class with them
