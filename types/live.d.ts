@@ -132,7 +132,11 @@ export class LeanDataProvider {
   unsubscribe(config: LiveSubscription): void;
   onSubscribe?(config: LiveSubscription): void;
   onUnsubscribe?(config: LiveSubscription): void;
-  /** the engine started and the initial subscriptions were announced: start streaming (may be async) */
+  /**
+   * the engine started and the initial subscriptions were announced: start streaming. It may be async and may stay pending
+   * for as long as the provider streams: the engine does not wait for it to settle (a rejection ends the deployment with the
+   * error), and ends the deployment when the algorithm stops whether or not start() has returned.
+   */
   start(): void | Promise<void>;
   /** the engine stopped */
   stop(): void;

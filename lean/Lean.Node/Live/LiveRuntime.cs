@@ -49,6 +49,7 @@ namespace QuantConnect.Node.Live
 
             _finished = false;
             _fatal = null;
+            ObserveTaskExceptions();
             _steps = 0;
             _gate = null;
             NodeMessagingHandler.HasRuntimeError = false;
@@ -139,14 +140,47 @@ namespace QuantConnect.Node.Live
             }
             catch (Exception err)
             {
+                // terminal: an error the step could not deliver to the algorithm (a failed cash sync past its attempts, a result
+                // handler that throws) ends the deployment as a runtime error instead of leaving it stepping in an error state
                 _fatal = err;
                 Log.Error(err, "LiveRuntime.Step()");
+                EndAfterFatal();
             }
             finally
             {
                 _stepping = false;
             }
             return State();
+        }
+
+        /// <summary>Marks the algorithm as failed and lets the engine loop exit on the released gate; finishes if it does</summary>
+        private static void EndAfterFatal()
+        {
+            if (_finished || _engineTask == null) return;
+            try
+            {
+                _algorithmManager?.SetStatus(AlgorithmStatus.RuntimeError);
+                ReleaseGate();
+            }
+            catch (Exception err)
+            {
+                Log.Error(err, "LiveRuntime.EndAfterFatal()");
+            }
+            if (_engineTask.IsCompleted) Finish();
+        }
+
+        private static bool _observing;
+
+        /// <summary>upstream's Task.Run / Task.Delay continuations run outside the step: their exceptions are logged, not lost</summary>
+        internal static void ObserveTaskExceptions()
+        {
+            if (_observing) return;
+            _observing = true;
+            TaskScheduler.UnobservedTaskException += (sender, e) =>
+            {
+                Log.Error(e.Exception, "LiveRuntime: an unobserved task exception (a continuation outside the step)");
+                e.SetObserved();
+            };
         }
 
         /// <summary>Requests the algorithm to stop: the loop exits on the next release, running OnEndOfAlgorithm and the final result</summary>
@@ -185,6 +219,9 @@ namespace QuantConnect.Node.Live
                 ["steps"] = _steps,
                 ["hasRuntimeError"] = NodeMessagingHandler.HasRuntimeError || _fatal != null,
                 ["error"] = _fatal?.Message,
+                // the engine loop neither parked on the gate nor completed: its continuation was deferred to the thread pool
+                // (the JavaScript event loop); the host runs another step at once so that nothing runs between steps unseen
+                ["deferred"] = _gate == null && _engineTask != null && !_engineTask.IsCompleted && !_finished,
                 ["utcTime"] = LiveClock.UtcNow.ToString("O"),
                 ["manualClock"] = LiveClock.IsManual,
                 ["algorithmId"] = _job?.AlgorithmId,
@@ -229,8 +266,13 @@ namespace QuantConnect.Node.Live
             var gate = _gate;
             if (gate == null) return;
             _gate = null;
-            // single threaded: the continuation (the engine loop) runs inline and returns when it parks again or completes
+            // single threaded: the continuation (the engine loop) runs inline and returns when it parks again or completes;
+            // .NET defers it to the thread pool only when the stack is too deep, which State() reports as `deferred`
             gate.SetResult(true);
+            if (_gate == null && _engineTask != null && !_engineTask.IsCompleted && !_finished)
+            {
+                Log.Trace("LiveRuntime.ReleaseGate(): the engine continuation was deferred, the host steps again");
+            }
         }
 
         private static void Finish()

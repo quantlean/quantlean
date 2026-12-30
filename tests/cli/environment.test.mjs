@@ -186,6 +186,26 @@ describe('Windows paths for the wasm runtime', async () => {
     expect(config['data-folder']).toMatch(/^D:\\/); // the original is untouched
   });
 
+  test('prepareRuntimeConfig hands Init the translated config as a string and writes no second file (QC_FS_EMULATE_WINDOWS)', async () => {
+    const { prepareRuntimeConfig } = await import('../../lib/engine/host-paths.mjs');
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'quantlean-runtime-config-'));
+    const configPath = path.join(dir, 'config');
+    fs.writeFileSync(configPath, JSON.stringify({ 'data-folder': 'D:\\data\\', 'algorithm-type-name': 'X' }));
+    const fakeFs = { readFileSync: fs.readFileSync, writeFileSync: fs.writeFileSync };
+    expect(prepareRuntimeConfig(fakeFs, {}, configPath)).toEqual([configPath, '']); // not Windows: nothing to translate
+    const saved = process.env.QC_FS_EMULATE_WINDOWS;
+    process.env.QC_FS_EMULATE_WINDOWS = '1';
+    try {
+      const [runtimePath, overrides] = prepareRuntimeConfig(fakeFs, {}, configPath);
+      expect(runtimePath).toBe(configPath); // a POSIX path is its own runtime spelling
+      expect(JSON.parse(overrides)).toEqual({ 'data-folder': '/D:/data/', 'algorithm-type-name': 'X' });
+      expect(fs.readdirSync(dir)).toEqual(['config']);
+    } finally {
+      if (saved === undefined) delete process.env.QC_FS_EMULATE_WINDOWS; else process.env.QC_FS_EMULATE_WINDOWS = saved;
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   test('installRuntimeFs hands Windows paths to fs for runtime paths only, reports cwd the runtime way, and uninstalls', () => {
     const calls = [];
     const fake = {

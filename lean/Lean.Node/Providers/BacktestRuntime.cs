@@ -41,6 +41,7 @@ namespace QuantConnect.Node.Providers
             if (Globals.LiveMode) throw new InvalidOperationException("BacktestRuntime.Start(): the configuration is in live mode, use LiveStart");
 
             _finished = false;
+            LiveRuntime.ObserveTaskExceptions();
             _fatal = null;
             _steps = 0;
             _gate = null;
@@ -77,8 +78,20 @@ namespace QuantConnect.Node.Providers
             }
             catch (Exception err)
             {
+                // terminal: the loop in the host stops on `finished`; an error outside the algorithm's own handling must not
+                // leave it spinning on a gate that nothing re-arms
                 _fatal = err;
                 Log.Error(err, "BacktestRuntime.Step()");
+                try
+                {
+                    _algorithmManager?.SetStatus(AlgorithmStatus.RuntimeError);
+                    ReleaseGate();
+                }
+                catch (Exception inner)
+                {
+                    Log.Error(inner, "BacktestRuntime.Step(): ending after the error");
+                }
+                Finish();
             }
             finally
             {
@@ -107,6 +120,8 @@ namespace QuantConnect.Node.Providers
                 ["dataPoints"] = _algorithmManager?.DataPoints ?? 0,
                 ["algorithmHistoryDataPoints"] = _algorithmManager?.AlgorithmHistoryDataPoints ?? 0,
                 ["hasRuntimeError"] = NodeMessagingHandler.HasRuntimeError || _fatal != null,
+                // see LiveRuntime.State(): a continuation deferred to the thread pool; the host's loop steps again anyway
+                ["deferred"] = _gate == null && _engineTask != null && !_engineTask.IsCompleted && !_finished,
                 ["resultsFolder"] = Globals.ResultsDestinationFolder,
             };
             var error = _fatal?.Message ?? (_finished ? _engineTask?.Exception?.InnerException?.Message ?? _engineTask?.Exception?.Message : null);
