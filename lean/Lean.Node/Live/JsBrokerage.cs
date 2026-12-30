@@ -39,6 +39,9 @@ namespace QuantConnect.Node.Live
         private bool _cashSyncFailed;
         private Func<TimeSpan> _timeSinceLastFill;
         private DateTime? _reconcileRequestedUtc;
+        // what the reconciliation credited without a report from the brokerage, per order: the brokerage's own report of
+        // those fills may still come (the snapshot was ahead of the events) and must not be counted again
+        private readonly Dictionary<int, decimal> _caughtUp = new();
         private bool _lookupOrder;
         private bool _connected;
         private bool _providesHistory;
@@ -343,8 +346,29 @@ namespace QuantConnect.Node.Live
                     return false;
                 }
             }
+            if (isFill && !Has(e, "cumulativeFillQuantity") && orderEvent.FillQuantity != 0m
+                && _caughtUp.TryGetValue(orderEvent.OrderId, out var remaining) && remaining != 0m && Math.Sign(remaining) == Math.Sign(orderEvent.FillQuantity))
+            {
+                // an incremental report of a fill the reconciliation already credited (a cumulative one needs nothing: its
+                // increment is taken from the ticket, which holds the credit)
+                var absorbed = Math.Min(Math.Abs(remaining), Math.Abs(orderEvent.FillQuantity)) * Math.Sign(remaining);
+                remaining -= absorbed;
+                if (remaining == 0m) _caughtUp.Remove(orderEvent.OrderId); else _caughtUp[orderEvent.OrderId] = remaining;
+                orderEvent.FillQuantity -= absorbed;
+                Log.Trace($"JsBrokerage.AcceptReport(): {absorbed} of the fill report for order {orderEvent.OrderId} absorbed, the reconciliation had credited it");
+                if (orderEvent.FillQuantity == 0m)
+                {
+                    var order = _orderProvider?.GetOrderById(orderEvent.OrderId);
+                    // nothing new in it, unless it closes an order the reconciliation left partially filled
+                    if (orderEvent.Status != OrderStatus.Filled || order == null || order.Status.IsClosed()) return false;
+                }
+            }
             if (!Accept(orderEvent)) return false;
-            if (orderEvent.Status.IsClosed()) _seenTrades.RemoveWhere(k => k.StartsWith($"{orderEvent.OrderId}:", StringComparison.Ordinal));
+            if (orderEvent.Status.IsClosed())
+            {
+                _seenTrades.RemoveWhere(k => k.StartsWith($"{orderEvent.OrderId}:", StringComparison.Ordinal));
+                _caughtUp.Remove(orderEvent.OrderId);
+            }
             return true;
         }
 
@@ -423,7 +447,7 @@ namespace QuantConnect.Node.Live
             var skipped = e["skipped"]?.Value<int>() ?? 0;
             if (skipped > 0)
             {
-                OnMessage(new BrokerageMessageEvent(BrokerageMessageType.Warning, "reconcile", $"{skipped} open order(s) of LEAN beyond the first {asked.Count - skipped} looked up are not open at the brokerage and are cancelled unverified"));
+                OnMessage(new BrokerageMessageEvent(BrokerageMessageType.Warning, "reconcile", $"{skipped} open order(s) of LEAN not open at the brokerage were not looked up (only {lookedUp.Count} were) and are cancelled unverified"));
             }
             var leanOpen = _orderProvider?.GetOpenOrders() ?? new List<Order>();
             foreach (var order in leanOpen)
@@ -473,6 +497,13 @@ namespace QuantConnect.Node.Live
                 OnOrderIdChangedEvent(new BrokerageOrderIdChangedEvent { OrderId = order.Id, BrokerId = brokerIds });
             }
             var delta = filled - filledSoFar;
+            if (delta != 0m && Math.Sign(delta) != Math.Sign(order.Quantity))
+            {
+                // the brokerage reported fills since the snapshot was taken and LEAN applied them: the snapshot is behind, and
+                // applying its difference would take the position back
+                Log.Trace($"JsBrokerage.Reconcile(): order {order.Id}: LEAN is ahead of the snapshot ({filledSoFar} filled against {filled} in it), nothing to catch up");
+                return;
+            }
             if (delta != 0m)
             {
                 var average = Has(snapshot, "averageFillPrice") ? snapshot["averageFillPrice"].Value<decimal>() : 0m;
@@ -482,6 +513,7 @@ namespace QuantConnect.Node.Live
                 var text = $"order {order.Id} filled {delta} @ {price} while the link was down ({context}); the fee is not known";
                 Log.Trace($"JsBrokerage.Reconcile(): {text}");
                 OnMessage(new BrokerageMessageEvent(BrokerageMessageType.Warning, "reconcile", text));
+                _caughtUp[order.Id] = (_caughtUp.TryGetValue(order.Id, out var credited) ? credited : 0m) + delta;
                 OnOrderEvent(new OrderEvent(order, utcNow, OrderFee.Zero, $"Fill caught up by the reconciliation ({context})") { Status = fillStatus, FillQuantity = delta, FillPrice = price });
                 if (fillStatus == OrderStatus.Filled) return;
             }

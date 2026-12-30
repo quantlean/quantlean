@@ -311,3 +311,23 @@ describe('chaos exchange: the account calls that no longer block the loop', () =
     expect(r.endField('first')).toBe('Filled');
   }, 120_000);
 });
+
+describe('chaos exchange: the reconciliation snapshot against the fill reports (round 101)', () => {
+  test('a fill the reconciliation credited is reported later by the exchange: the report is absorbed, the position is not doubled', async () => {
+    const r = await runChaos({ chaos: 'late-report', scenario: 'disconnect:1500:700', durationMs: 6000 });
+    expect(r.error, r.text.slice(-3000)).toBeNull();
+    expect(r.events(1).find((l) => / Filled /.test(l)), r.events(1).join('\n')).toContain('Fill caught up by the reconciliation');
+    expect(r.text).toMatch(/1 of the fill report for order 1 absorbed, the reconciliation had credited it/);
+    expect(r.endField('first')).toBe('Filled');
+    expect(r.endField('qty')).toBe('1.5');
+  }, 120_000);
+
+  test('a fill reported after the reconciliation read the order open: LEAN is ahead of the snapshot, nothing is taken back', async () => {
+    const r = await runChaos({ chaos: 'fill-after-snapshot', scenario: 'disconnect:1500:700', durationMs: 6000 });
+    expect(r.error, r.text.slice(-3000)).toBeNull();
+    expect(r.text).toMatch(/order 1: LEAN is ahead of the snapshot \(0\.4 filled against 0 in it\), nothing to catch up/);
+    expect(r.events(1).some((l) => /fill=-/.test(l)), r.events(1).join('\n')).toBe(false);
+    expect(r.endField('first')).toBe('Filled');
+    expect(r.endField('qty')).toBe('1.5');
+  }, 120_000);
+});
