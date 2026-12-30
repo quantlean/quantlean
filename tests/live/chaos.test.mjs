@@ -313,13 +313,40 @@ describe('chaos exchange: the account calls that no longer block the loop', () =
 });
 
 describe('chaos exchange: the reconciliation snapshot against the fill reports (round 101)', () => {
-  test('a fill the reconciliation credited is reported later by the exchange: the report is absorbed, the position is not doubled', async () => {
+  test('a fill the reconciliation credited from the fills list is reported later by the exchange: dropped by its trade id', async () => {
     const r = await runChaos({ chaos: 'late-report', scenario: 'disconnect:1500:700', durationMs: 6000 });
     expect(r.error, r.text.slice(-3000)).toBeNull();
     expect(r.events(1).find((l) => / Filled /.test(l)), r.events(1).join('\n')).toContain('Fill caught up by the reconciliation');
-    expect(r.text).toMatch(/1 of the fill report for order 1 absorbed, the reconciliation had credited it/);
+    expect(r.text).toMatch(/fill 'trade-1-0' of order 1 reported again, ignored/);
     expect(r.endField('first')).toBe('Filled');
     expect(r.endField('qty')).toBe('1.5');
+  }, 120_000);
+
+  test('without a fills list and without a trade id the late report is absorbed by quantity, the position is not doubled', async () => {
+    const r = await runChaos({ chaos: 'late-report-anonymous', scenario: 'disconnect:1500:700', durationMs: 6000 });
+    expect(r.error, r.text.slice(-3000)).toBeNull();
+    expect(r.events(1).find((l) => / Filled /.test(l)), r.events(1).join('\n')).toContain('Fill caught up by the reconciliation');
+    expect(r.text).toMatch(/matches one the reconciliation credited, ignored|1 of the fill report for order 1 absorbed/);
+    expect(r.endField('first')).toBe('Filled');
+    expect(r.endField('qty')).toBe('1.5');
+  }, 120_000);
+
+  test('a new fill reported before the late report of the credited one keeps its own price; the late report is dropped', async () => {
+    const r = await runChaos({ chaos: 'race-order', scenario: 'disconnect:1500:700', durationMs: 6000 });
+    expect(r.error, r.text.slice(-3000)).toBeNull();
+    const fills = r.events(1).map((l) => /(PartiallyFilled|Filled) fill=(\S+) @ (\S+)/.exec(l)).filter(Boolean).map((m) => ({ quantity: Number(m[2]), price: Number(m[3]) }));
+    // the credited 0.6 at the limit price, then the new 0.4 at a price 10 % higher; the late report of the 0.6 never counts
+    expect(fills.map((f) => f.quantity)).toEqual([0.6, 0.4]);
+    expect(fills[1].price / fills[0].price).toBeCloseTo(1.1, 3);
+    // the late report comes once the order is Filled: dropped by its trade id, or as a fill for an order already filled
+    expect(r.text).toMatch(/fill 'trade-1-0' of order 1 reported again, ignored|duplicate fill report for order 1, already filled, ignored/);
+    expect(r.endField('first')).toBe('Filled');
+    expect(r.endField('qty')).toBe('1.5');
+    // the holding's average price is the weighted price of the three fills as they were reported
+    const second = r.events(2).map((l) => / Filled fill=(\S+) @ (\S+)/.exec(l)).filter(Boolean).map((m) => ({ quantity: Number(m[1]), price: Number(m[2]) }));
+    const all = [...fills, ...second];
+    const expected = all.reduce((sum, f) => sum + f.quantity * f.price, 0) / all.reduce((sum, f) => sum + f.quantity, 0);
+    expect(Number(r.endField('avg'))).toBeCloseTo(expected, 2);
   }, 120_000);
 
   test('a fill reported after the reconciliation read the order open: LEAN is ahead of the snapshot, nothing is taken back', async () => {

@@ -195,6 +195,26 @@ export interface OrderSnapshot {
   filledQuantity?: number;
   /** getOpenOrders / getOrder results: the average price of what has filled so far */
   averageFillPrice?: number;
+  /**
+   * getOpenOrders / getOrder results: the fills of the order so far, in their order. With it the reconciliation credits each
+   * fill LEAN lacks with its own price and time and tells the brokerage's later report of it (by tradeId, else by quantity
+   * and price) from a new fill; without it a single fill at the average price is credited and later reports are absorbed by
+   * quantity, which can swap the price and time of two fills
+   */
+  fills?: FillSnapshot[];
+}
+
+/** One fill of an order as the brokerage reports it in a snapshot */
+export interface FillSnapshot {
+  /** the exchange's id of the fill; a later report with the same tradeId is dropped */
+  tradeId?: string;
+  /** signed */
+  quantity: number;
+  price: number;
+  /** UTC ms */
+  time?: number;
+  fee?: number;
+  feeCurrency?: string;
 }
 
 /** What a brokerage reports about an order (emitOrderEvent) */
