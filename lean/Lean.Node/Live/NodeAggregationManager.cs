@@ -35,7 +35,8 @@ namespace QuantConnect.Node.Live
                 {
                     return new MixedInputBarConsolidator(
                         new MarketHourAwareConsolidator(_dailyStrictEndTimeEnabled, config.Resolution, typeof(Tick), config.TickType, extendedMarketHours: false),
-                        new MarketHourAwareConsolidator(_dailyStrictEndTimeEnabled, config.Resolution, config.Type, config.TickType, extendedMarketHours: false));
+                        new MarketHourAwareConsolidator(_dailyStrictEndTimeEnabled, config.Resolution, config.Type, config.TickType, extendedMarketHours: false),
+                        period, _dailyStrictEndTimeEnabled);
                 }
                 return config.Type == typeof(QuoteBar)
                     ? new MixedInputBarConsolidator(new TickQuoteBarConsolidator(period), new QuoteBarConsolidator(period), period)

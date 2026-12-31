@@ -143,6 +143,36 @@ describe('user strategies in a live paper deployment against the backtest', () =
     expect(cashL).toMatch(/^USD:1000000\.0000,BTC:0\.5093,USDT:1999\d\.\d{4},ADA:0\.0000,BUSD:0\.0000$/);
   }, 40 * 60 * 1000);
 
+  test('daily bars workbench: a daily bar built live from the pushed minute bars spans the session and is handed out at the close, as in the backtest', async () => {
+    let { backtest, live } = await runBoth('LiveDailyBarsWorkbench', { start: '2013-10-07T00:00:00Z', end: '2013-10-08T00:00:00Z' });
+    completed(backtest, 'daily bars backtest'); completed(live, 'daily bars live');
+    expect(backtest.find(/^settings /)).toBe('settings dailyPreciseEndTime=true');
+    expect(backtest.all(/^daily /)).toEqual([
+      expect.stringMatching(/^daily time=2013-10-07T09:30 end=2013-10-07T16:00 at=2013-10-07T16:00 o=\S+ h=\S+ l=\S+ c=\S+ v=\d+$/),
+      expect.stringMatching(/^daily time=2013-10-08T09:30 end=2013-10-08T16:00 at=2013-10-08T16:00 o=\S+ h=\S+ l=\S+ c=\S+ v=\d+$/),
+    ]);
+    // the live aggregator must know the algorithm's DailyPreciseEndTime: without it the live daily bar would run midnight to
+    // midnight and come out a day late; the prices are the minute bars' (the daily file's row differs in the last cents)
+    expect(live.all(/^daily /).map(mask), live.debug.join('\n')).toEqual(backtest.all(/^daily /).map(mask));
+    expect(live.all(/^ff /)).toEqual([]);
+    expect(live.find(/^end /)).toBe('end bars=2');
+    // days the data folder has no minute file for (2013-10-14 to 16): the provider pushes the daily file's bar whole, a day
+    // long; the daily subscription hands it on with the session's start and end and the file's volume, the internal minute
+    // stream of the same symbol drops it (a coarser bar than the stream). Until round 110 the day-long bar went into the
+    // session calendar consolidator, which opened a 00:00 to 06:30 bar out of it; the market hours filter dropped that, and
+    // the algorithm got the fill forward enumerator's copy ten minutes after the close, flagged fill forward, volume zero
+    ({ backtest, live } = await runBoth('LiveDailyBarsWorkbench', { start: '2013-10-14T00:00:00Z', end: '2013-10-16T00:00:00Z', parameters: { start: '2013-10-14', end: '2013-10-16' } }));
+    completed(backtest, 'daily bars coarse backtest'); completed(live, 'daily bars coarse live');
+    expect(backtest.all(/^daily /)).toEqual([
+      'daily time=2013-10-14T09:30 end=2013-10-14T16:00 at=2013-10-14T16:00 o=169.24 h=171.07 l=169.08 c=171.04 v=94276399',
+      'daily time=2013-10-15T09:30 end=2013-10-15T16:00 at=2013-10-15T16:00 o=170.52 h=171.15 l=169.47 c=169.72 v=135988023',
+      'daily time=2013-10-16T09:30 end=2013-10-16T16:00 at=2013-10-16T16:00 o=170.72 h=172.16 l=170.64 c=172.05 v=130275941',
+    ]);
+    // the same rows read live from the same file: identical bars, at the same time, no fill forward copy
+    expect(live.debug, live.debug.join('\n')).toEqual(backtest.debug);
+    expect(live.find(/^end /)).toBe('end bars=3');
+  }, 10 * 60 * 1000);
+
   test('events workbench: identical output', async () => {
     const { backtest, live } = await runBoth('EventsWorkbench', { start: '2013-10-07T00:00:00Z', end: '2013-10-07T00:00:00Z' });
     completed(backtest, 'backtest'); completed(live, 'live');
@@ -324,16 +354,14 @@ describe('user strategies in a live paper deployment against the backtest', () =
     expect(l.suspicious).toBe('0');
   }, 30 * 60 * 1000);
 
-  test('holidays workbench: daily bars arrive live ten minutes after each close, the early close included; every scheduled event and market-hours answer agrees', async () => {
+  test('holidays workbench: daily bars arrive live at each close, the early close included; every scheduled event and market-hours answer agrees', async () => {
     const { backtest, live } = await runBoth('HolidaysWorkbench', { start: '2013-11-25T00:00:00Z', end: '2013-12-03T00:00:00Z' });
     completed(backtest, 'backtest'); completed(live, 'live');
-    const others = (r) => r.debug.filter((l) => !/^bars /.test(l));
-    expect(others(live)).toEqual(others(backtest));
-    const bars = (r) => r.debug.find((l) => /^bars /.test(l));
-    expect(bars(backtest)).toBe('bars 11-25T16:00 11-26T16:00 11-27T16:00 11-29T13:00 12-02T16:00 12-03T16:00');
-    // LiveFillForwardEnumerator.GetMaximumDataTimeout gives a daily bar ten minutes to arrive; the replay provider delivers the day's bar at its close
-    expect(bars(live)).toBe('bars 11-25T16:10 11-26T16:10 11-27T16:10 11-29T13:10 12-02T16:10 12-03T16:10');
-    expect(live.debug.find((l) => /^end /.test(l))).toBe('end bars=6 fired=27');
+    expect(live.debug).toEqual(backtest.debug);
+    // until round 110 the live bars arrived at 16:10 and 13:10: the daily bars the provider pushed whole were mangled by the
+    // consolidator, dropped by the market hours filter and replaced by the fill forward enumerator's copies ten minutes later
+    expect(backtest.find(/^bars /)).toBe('bars 11-25T16:00 11-26T16:00 11-27T16:00 11-29T13:00 12-02T16:00 12-03T16:00');
+    expect(live.find(/^end /)).toBe('end bars=6 fired=27');
   }, 15 * 60 * 1000);
 
   test('settlement workbench: identical output live (settled and unsettled cash through a week of trades)', async () => {
