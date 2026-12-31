@@ -170,3 +170,21 @@ describe('LeanOptimizer orchestration', () => {
     expect(loaded.constraints[0].isMet(result({ Drawdown: '10%' }))).toBe(true);
   });
 });
+
+describe('audit of 2026-12-31', () => {
+  test('euler search narrows by floor(segments / 2) steps on each side of the best point, as LEAN does (an odd segment count)', () => {
+    const s = new EulerSearchOptimizationStrategy();
+    const sets = [];
+    s.onNewParameterSet((p) => sets.push(p));
+    s.initialize(new Target('Sharpe Ratio', 'max'), [], [new OptimizationStepParameter('x', 0, 100, 10, 1)], { defaultSegmentAmount: 3 });
+    s.pushNewResults(OptimizationResult.Initial);
+    const first = sets.slice();
+    for (const p of first) s.pushNewResults(new OptimizationResult(result({ 'Sharpe Ratio': p.value.x === '50' ? '1' : '0' }), p, `b${p.id}`));
+    const second = sets.slice(first.length).map((p) => Number(p.value.x));
+    // LEAN: newStep = 10 / 3 = 3.33, fractal = newStep * Math.Floor(3 / 2) = one step on each side of 50; the port multiplied
+    // by 1.5 and searched 45.01..54.99 instead, a grid LEAN's optimizer never visits
+    expect(second.length, second.join(', ')).toBe(3);
+    expect(Math.min(...second)).toBeCloseTo(46.67, 5);
+    expect(Math.max(...second)).toBeCloseTo(53.33, 5);
+  });
+});

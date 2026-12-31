@@ -88,3 +88,45 @@ Commands:
     expect(ctx.args).toEqual({ KEY: 'k' });
   });
 });
+
+describe('click semantics the parser skipped (audit of 2026-12-31)', () => {
+  const tool = () => annotatePaths({
+    name: 'tool',
+    commands: [{
+      name: 'run', summary: 'Run.', args: [{ name: 'P' }],
+      options: [
+        { flags: ['-d', '--detach'], type: 'boolean', help: 'Detach' },
+        { flags: ['--testnet'], type: 'boolean', envvar: 'TOOL_TESTNET', help: 'Testnet' },
+        { flags: ['--retries'], type: 'int', default: 3, envvar: 'TOOL_RETRIES', help: 'Retries' },
+        { flags: ['--price'], type: 'float', help: 'Price' },
+      ],
+      action: (ctx) => ctx,
+    }],
+  });
+
+  test('a value on a boolean flag is an error, not silently true (--detach=false used to detach)', () => {
+    expect(() => parse(tool(), ['run', 'p', '--detach=false'], { env: {} })).toThrow(/Option '--detach' does not take a value/);
+    expect(parse(tool(), ['run', 'p', '--detach'], { env: {} }).options.detach).toBe(true);
+  });
+
+  test('INTEGER is a decimal integer: the empty string, hex, exponents, fractions and words are refused (they used to pass through Number())', () => {
+    for (const raw of ['', '0x10', '1e3', '2.5', 'abc', 'Infinity']) expect(() => parse(tool(), ['run', 'p', '--retries', raw], { env: {} }), raw).toThrow(/not a valid integer/);
+    expect(parse(tool(), ['run', 'p', '--retries', ' 7 '], { env: {} }).options.retries).toBe(7);
+    expect(parse(tool(), ['run', 'p', '--retries', '-1'], { env: {} }).options.retries).toBe(-1);
+    expect(() => parse(tool(), ['run', 'p'], { env: { TOOL_RETRIES: '' } })).toThrow(/not a valid integer/);
+  });
+
+  test('FLOAT refuses the empty string and words; a negative fraction without a leading digit is a value, not a flag', () => {
+    for (const raw of ['', 'NaN', 'abc']) expect(() => parse(tool(), ['run', 'p', '--price', raw], { env: {} }), raw).toThrow(/not a valid float/);
+    expect(parse(tool(), ['run', 'p', '--price', '-.5'], { env: {} }).options.price).toBe(-0.5);
+    expect(parse(tool(), ['run', 'p', '--price', '-0.5'], { env: {} }).options.price).toBe(-0.5);
+  });
+
+  test('a boolean option read from the environment is a boolean: TOOL_TESTNET=false is false, not the truthy string "false"', () => {
+    expect(parse(tool(), ['run', 'p'], { env: { TOOL_TESTNET: 'false' } }).options.testnet).toBe(false);
+    expect(parse(tool(), ['run', 'p'], { env: { TOOL_TESTNET: '0' } }).options.testnet).toBe(false);
+    expect(parse(tool(), ['run', 'p'], { env: { TOOL_TESTNET: 'true' } }).options.testnet).toBe(true);
+    expect(parse(tool(), ['run', 'p'], { env: { TOOL_TESTNET: 'yes' } }).options.testnet).toBe(true);
+    expect(() => parse(tool(), ['run', 'p'], { env: { TOOL_TESTNET: 'maybe' } })).toThrow(/not a valid boolean/);
+  });
+});

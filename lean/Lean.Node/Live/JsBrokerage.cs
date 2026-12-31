@@ -456,6 +456,12 @@ namespace QuantConnect.Node.Live
                 var absorbed = Math.Min(Math.Abs(remaining), Math.Abs(orderEvent.FillQuantity)) * Math.Sign(remaining);
                 remaining -= absorbed;
                 if (remaining == 0m) _caughtUp.Remove(orderEvent.OrderId); else _caughtUp[orderEvent.OrderId] = remaining;
+                // the credit is spent: the signatures of what the reconciliation credited shrink with it (round 110). They used
+                // to stand whole while the quantity was absorbed in parts, so that a later new fill of the same quantity and
+                // price as the credit (the rest of a limit order filling at its price, after the exchange replayed the credited
+                // fill as two executions) matched the stale signature and was applied with no quantity: the order closed
+                // Filled with half of it on the ticket while the exchange held all of it
+                SpendCredit(orderEvent.OrderId, absorbed);
                 orderEvent.FillQuantity -= absorbed;
                 Log.Trace($"JsBrokerage.AcceptReport(): {absorbed} of the fill report for order {orderEvent.OrderId} absorbed, the reconciliation had credited it");
                 if (orderEvent.FillQuantity == 0m)
@@ -468,6 +474,26 @@ namespace QuantConnect.Node.Live
             if (!Accept(orderEvent)) return false;
             if (orderEvent.Status.IsClosed()) RememberClosed(orderEvent.OrderId);
             return true;
+        }
+
+        /// <summary>
+        /// Takes `absorbed` off the signatures of the fills the reconciliation credited to an order, oldest first, keeping the
+        /// invariant that the signatures add up to what the order still carries as a credit (_caughtUp)
+        /// </summary>
+        private void SpendCredit(int orderId, decimal absorbed)
+        {
+            if (!_creditedFills.TryGetValue(orderId, out var signatures)) return;
+            var left = absorbed;
+            for (var i = 0; i < signatures.Count && left != 0m;)
+            {
+                var (quantity, price, tradeId) = signatures[i];
+                if (Math.Sign(quantity) != Math.Sign(left)) { i++; continue; }
+                var take = Math.Min(Math.Abs(quantity), Math.Abs(left)) * Math.Sign(left);
+                left -= take;
+                if (take == quantity) signatures.RemoveAt(i);
+                else { signatures[i] = (quantity - take, price, tradeId); i++; }
+            }
+            if (signatures.Count == 0) _creditedFills.Remove(orderId);
         }
 
         /// <summary>Records a trade id of an order; false when the order had already seen it (a replayed report)</summary>

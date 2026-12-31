@@ -372,6 +372,34 @@ describe('chaos exchange: the reconciliation snapshot against the fill reports (
   }, 120_000);
 });
 
+describe('chaos exchange: round 110, the credit of the reconciliation is spent, not kept', () => {
+  // The reconciliation credits a fill it finds in a snapshot without a fills list as one anonymous credit (quantity, price),
+  // kept so that the brokerage's own later report of that fill is told from a new one. Reports are absorbed against the
+  // credited quantity when they match no signature; the signature itself was never reduced by what they absorbed. So an
+  // exchange that replays the execution stream of the credited fill in two parts left the whole signature standing, and
+  // the rest of a limit order filling at its price, the same quantity and price as the credit, matched it: the report was
+  // taken for the replay, applied with no quantity, and the order closed Filled with half its quantity on the ticket while
+  // the exchange held all of it.
+  test('a credited fill replayed in two parts, then the other half filling at the same price: the new fill is applied in full', async () => {
+    const r = await runChaos({ chaos: 'split-report', scenario: 'disconnect:1500:700', durationMs: 6000 });
+    expect(r.error, r.text.slice(-3000)).toBeNull();
+    expect(r.result.hasRuntimeError, r.text.slice(-3000)).toBe(false);
+    const first = r.events(1);
+    expect(first.find((l) => / PartiallyFilled /.test(l)), first.join('\n')).toContain('Fill caught up by the reconciliation');
+    // the two replayed reports are absorbed by the credit: the first by quantity (it matches no signature), the second by
+    // the signature the first left behind (0.2 at the price), or by quantity again
+    expect(r.text).toMatch(/0\.3 of the fill report for order 1 absorbed/);
+    expect(r.text).toMatch(/0\.2 of the fill report for order 1 absorbed|the report of a fill of 0\.2 @ \S+ for order 1 matches one the reconciliation credited, ignored/);
+    // the other half is a new fill: applied with its quantity, the ticket holds the whole order
+    const filled = first.find((l) => / Filled /.test(l));
+    expect(filled, first.join('\n')).toMatch(/fill=0\.5 /);
+    expect(filled).toMatch(/ticketFilled=1\b/);
+    expect(r.endField('first')).toBe('Filled');
+    expect(Number(r.endField('qty'))).toBeCloseTo(1.5, 9);
+    expect(r.text).not.toMatch(/positions differ/);
+  }, 120_000);
+});
+
 describe('chaos exchange: round 104', () => {
   test('an order resting at the exchange before the deployment: its fill is reported under the exchange id only and reaches the order LEAN numbered at start', async () => {
     const r = await runChaos({ chaos: 'plain', scenario: 'preexisting:1500', durationMs: 6000 });

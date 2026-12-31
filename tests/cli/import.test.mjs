@@ -12,7 +12,7 @@ import { describe, test, expect, beforeAll, afterAll } from 'vitest';
 import zlib from 'node:zlib';
 import { parquetWriteFile } from 'hyparquet-writer';
 import { readLeanCsv, readZipEntries } from '../../lib/live/zip.mjs';
-import { parseTime, parseWithFormat, readCsv, readJson, readTable, readBatches, resolveRoles, inferKind, convertRows, parseColumnMap, parseColumnList, dedupeByTime, listImportFiles, detectFormat, detectCompression } from '../../lib/data/import.mjs';
+import { parseTime, parseWithFormat, readCsv, readJson, readTable, readBatches, resolveRoles, inferKind, inferTickType, convertRows, parseColumnMap, parseColumnList, dedupeByTime, listImportFiles, detectFormat, detectCompression } from '../../lib/data/import.mjs';
 import { readXlsxRows, isDateFormat, columnIndex, WallClock } from '../../lib/data/xlsx.mjs';
 import { writeXlsx } from './helpers/xlsx-writer.mjs';
 
@@ -48,6 +48,17 @@ describe('data import: time parsing', () => {
     expect(parseTime(t * 1000, utc)).toBe(t);
     expect(parseTime(BigInt(t) * 1_000_000n, utc)).toBe(t);
     expect(parseTime(new Date(t), utc)).toBe(t);
+  });
+  test('an impossible calendar value is an error, not a roll-over into another day (a corrupt row must not land as a bar of another day)', () => {
+    // Date.UTC(2013, 12, 45) is 2014-02-14 and 25:61 is the next morning: the parsers used to hand such rows to the writer in silence
+    for (const bad of ['2013-13-08', '2013-02-30', '2013-10-08 25:00', '2013-10-08 09:60', '2013-10-08T09:31:61Z', '20131308', '20131008 24:00', '32.10.2013', '13/32/2013', '2013-00-08', '2013-10-00']) {
+      expect(() => parseTime(bad, utc), bad).toThrow(/not a valid date|out of range/);
+    }
+    expect(() => parseWithFormat('30.02.2013', 'dd.MM.yyyy')).toThrow(/not a valid date|out of range/);
+    // the edges stay valid
+    expect(parseTime('2012-02-29', utc)).toBe(Date.UTC(2012, 1, 29));
+    expect(parseTime('2013-10-08 23:59:59', utc)).toBe(Date.UTC(2013, 9, 8, 23, 59, 59));
+    expect(parseTime('2013-12-31T00:00:00Z', utc)).toBe(Date.UTC(2013, 11, 31));
   });
   test('custom --time-format', () => {
     expect(parseWithFormat('08.10.2013 09:31', 'dd.MM.yyyy HH:mm')).toBe(Date.UTC(2013, 9, 8, 9, 31));
@@ -91,7 +102,20 @@ describe('data import: tables', () => {
     const quotes = resolveRoles(['ts', 'bid.open', 'bid.high', 'bid.low', 'bid.close', 'ask.open', 'ask.high', 'ask.low', 'ask.close']);
     expect(inferKind(quotes, { resolution: 'Minute' })).toBe('quoteBars');
     expect(inferKind(resolveRoles(['timestamp', 'price', 'size']), { resolution: 'Tick' })).toBe('ticks');
-    expect(inferKind(resolveRoles(['timestamp', 'bid', 'ask']), { resolution: 'Minute' })).toBe('ticks');
+    // a price (or bid/ask) column without bars at a bar resolution is a bar of one price, never a tick: LEAN's writer has no
+    // tick layout for Second..Daily files, and the engine failed with "LeanData.GenerateLine has not yet been implemented for
+    // security type: Equity at resolution: Minute" on such a file
+    expect(inferKind(resolveRoles(['timestamp', 'bid', 'ask']), { resolution: 'Minute' })).toBe('quoteBars');
+    expect(inferKind(resolveRoles(['timestamp', 'price', 'size']), { resolution: 'Minute' })).toBe('tradeBars');
+    expect(inferKind(resolveRoles(['timestamp', 'price', 'size']), { resolution: 'Daily' })).toBe('tradeBars');
+    expect(inferKind(resolveRoles(['timestamp', 'bid', 'ask']), { resolution: 'Tick' })).toBe('ticks');
+    expect(inferKind(resolveRoles(['timestamp', 'oi']), { resolution: 'Minute' })).toBe('ticks'); // open interest lines exist at every resolution
+    // the tick type of the file follows the columns when --data-type is not given: quote ticks used to land in a _trade.zip
+    expect(inferTickType(resolveRoles(['timestamp', 'bid', 'ask']), 'ticks')).toBe('Quote');
+    expect(inferTickType(resolveRoles(['timestamp', 'price', 'size']), 'ticks')).toBe('Trade');
+    expect(inferTickType(resolveRoles(['timestamp', 'oi']), 'ticks')).toBe('OpenInterest');
+    expect(inferTickType(resolveRoles(['timestamp', 'bid', 'ask']), 'ticks', 'Trade')).toBe('Trade');
+    expect(inferTickType(resolveRoles(['timestamp', 'bid', 'ask']), 'quoteBars')).toBe('Quote');
     expect(() => inferKind(resolveRoles(['timestamp', 'foo']), { resolution: 'Minute' })).toThrow(/Cannot find price columns/);
     expect(() => inferKind(resolveRoles(['timestamp', 'close']), { resolution: 'Minute', dataType: 'Quote' })).toThrow(/bid\/ask/);
   });
@@ -440,6 +464,25 @@ export class Imported extends QCAlgorithm {
     expect(readLeanCsv(target).length).toBe(1);
     // restore the full file for later tests
     expect(qc(['data', 'import', '--file', path.join(datasets, 'spy_minute.csv'), '--ticker', 'SPY', '--resolution', 'Minute', '--overwrite']).code).toBe(0);
+  });
+
+  test('a file of trades (time, price, size) at a bar resolution imports as bars of one price; quote ticks land in the quote file', () => {
+    fs.writeFileSync(path.join(datasets, 'trades_minute.csv'), 'time,price,volume\n2013-10-08 09:31:00,167.5,100\n2013-10-08 09:32:00,167.6,200\n2013-10-08 09:33:00,167.4,50\n');
+    const r = qc(['data', 'import', '--file', path.join(datasets, 'trades_minute.csv'), '--ticker', 'PXO', '--resolution', 'Minute']);
+    expect(r.code, r.out).toBe(0);
+    expect(r.stdout).toMatch(/Successfully imported 3 data points of PXO/);
+    expect(readLeanCsv(dataFile('equity', 'usa', 'minute', 'pxo', '20131008_trade.zip'))).toEqual(['34260000,1675000,1675000,1675000,1675000,100', '34320000,1676000,1676000,1676000,1676000,200', '34380000,1674000,1674000,1674000,1674000,50']);
+    fs.writeFileSync(path.join(datasets, 'quotes_tick.csv'), 'time,bid,ask,bidsize,asksize\n2013-10-08 09:31:00.100,167.4,167.6,100,200\n2013-10-08 09:31:00.200,167.5,167.7,100,200\n');
+    const q = qc(['data', 'import', '--file', path.join(datasets, 'quotes_tick.csv'), '--ticker', 'PXO', '--resolution', 'Tick']);
+    expect(q.code, q.out).toBe(0);
+    expect(q.stdout).toMatch(/Successfully imported 2 data points of PXO/);
+    expect(fs.existsSync(dataFile('equity', 'usa', 'tick', 'pxo', '20131008_quote.zip')), q.out).toBe(true);
+    expect(fs.existsSync(dataFile('equity', 'usa', 'tick', 'pxo', '20131008_trade.zip'))).toBe(false);
+    // a corrupt time ends the import with the row named, instead of a bar on another day
+    fs.writeFileSync(path.join(datasets, 'corrupt.csv'), 'time,open,high,low,close,volume\n2013-10-08 09:31:00,1,2,0.5,1.5,10\n2013-13-08 09:32:00,1,2,0.5,1.5,10\n');
+    const c = qc(['data', 'import', '--file', path.join(datasets, 'corrupt.csv'), '--ticker', 'PXO', '--resolution', 'Minute']);
+    expect(c.code, c.out).not.toBe(0);
+    expect(c.stderr).toMatch(/row 2: .*not a valid date/);
   });
 
   test('errors: missing file, unknown format, bad --map, time zone, price scale, resolution, batch rows, sheet', () => {

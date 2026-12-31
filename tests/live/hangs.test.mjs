@@ -533,6 +533,28 @@ describe('round 106: live stop against a pid file the deployment stopped refresh
   });
 });
 
+describe('round 110: live stop looks where live deploy wrote (default-output-folder)', () => {
+  test('a deployment under <default-output-folder>/<project>/live is found; nothing is looked for under the project then', () => {
+    const projectDir = fs.mkdtempSync(path.join(os.tmpdir(), 'quantlean-dof-project-'));
+    const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'quantlean-dof-out-'));
+    const p = { dir: projectDir, name: 'Moved' };
+    const runDir = path.join(folder, 'Moved', 'live', '2026-01-01_00-00-00');
+    fs.mkdirSync(runDir, { recursive: true });
+    fs.writeFileSync(path.join(runDir, 'pid'), String(process.pid));
+    // `quantlean config set default-output-folder` moves every run of every project there; the finder used to read PROJECT/live
+    // only, so `live stop`, `liquidate`, `submit-order` and the other commands answered "has no live deployment running"
+    expect(findRunningDeployment(p, { userConfig: { 'default-output-folder': folder } })).toEqual({ dir: runDir, pid: process.pid });
+    expect(() => findRunningDeployment(p, { userConfig: {} })).toThrow(/has no live deployment running/);
+    // a stale run under the project is not what the option points at
+    const old = path.join(projectDir, 'live', '2025-01-01_00-00-00');
+    fs.mkdirSync(old, { recursive: true });
+    fs.writeFileSync(path.join(old, 'pid'), String(process.pid));
+    expect(findRunningDeployment(p, { userConfig: { 'default-output-folder': folder } }).dir).toBe(runDir);
+    fs.rmSync(projectDir, { recursive: true, force: true });
+    fs.rmSync(folder, { recursive: true, force: true });
+  });
+});
+
 describe('round 106: the last resort after an aborted stop outlasts the kill switch', () => {
   test('the exit delay is the kill switch wait plus the 30 s grace, with the default wait when the config has none', () => {
     expect(abortExitDelayMs({})).toBe(90_000);
