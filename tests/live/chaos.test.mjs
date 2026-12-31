@@ -441,6 +441,22 @@ describe('chaos exchange: round 110, JsBrokerage and LiveSnapshots re-read', () 
   }, 120_000);
 });
 
+describe('chaos exchange: round 110, the transaction handler on the algorithm thread', () => {
+  test('an order placed from inside the fill event of another: the request is processed at once, re-entering the handler, both fill', async () => {
+    const r = await runChaos({ chaos: 'chain' });
+    expect(r.error, r.text.slice(-3000)).toBeNull();
+    expect(r.result.hasRuntimeError, r.text.slice(-3000)).toBe(false);
+    expect(r.debug.find((l) => /^Placed second 2 from the fill event of the first/.test(l)), r.debug.join('\n')).toBeTruthy();
+    // the second order's events come after the first one's fill, in order
+    const order = r.debug.filter((l) => /^OrderEvent /.test(l)).map((l) => l.split(' ').slice(1, 3).join(' '));
+    expect(order.indexOf('1 Filled')).toBeLessThan(order.indexOf('2 Submitted'));
+    expect(order.indexOf('2 Submitted')).toBeLessThan(order.indexOf('2 Filled'));
+    expect(r.endField('first')).toBe('Filled');
+    expect(r.endField('second')).toBe('Filled');
+    expect(Number(r.endField('qty'))).toBeCloseTo(1.5, 9);
+  }, 120_000);
+});
+
 describe('chaos exchange: round 110, the credit of the reconciliation is spent, not kept', () => {
   // The reconciliation credits a fill it finds in a snapshot without a fills list as one anonymous credit (quantity, price),
   // kept so that the brokerage's own later report of that fill is told from a new one. Reports are absorbed against the

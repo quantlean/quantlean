@@ -45,7 +45,7 @@ export class ChaosLive extends QCAlgorithm {
       const before = ticket.get(OrderField.LimitPrice);
       const response = ticket.update(Object.assign(new UpdateOrderFields(), { limitPrice: Math.round(price * 0.6 * 100) / 100 }));
       this.debug(`Update ${response.isSuccess ? 'ok' : `failed ${OrderResponseErrorCode[response.errorCode] ?? response.errorCode}`} limit ${before} -> ${ticket.get(OrderField.LimitPrice)}`);
-    } else if (this.stage < 3 && this.ticks >= 25 && this.chaos !== 'resting') {
+    } else if (this.stage < 3 && this.ticks >= 25 && this.chaos !== 'resting' && this.chaos !== 'chain') {
       // `resting` is the scenario of the kill switch tests: one order resting at the venue and nothing else, so that the count
       // the kill switch reports does not depend on whether the engine was ended before or after this second order
       this.stage = 3;
@@ -55,6 +55,12 @@ export class ChaosLive extends QCAlgorithm {
   }
 
   onOrderEvent(orderEvent: OrderEvent): void {
+    // `chain`: the second order is placed from inside the fill event of the first (the transaction handler processes the request
+    // on the algorithm thread, re-entering itself while it hands out the event)
+    if (this.chaos === 'chain' && orderEvent.orderId === this.firstId && orderEvent.status === OrderStatus.Filled && !this.secondId) {
+      this.secondId = this.marketOrder(this.btc, 0.5, false, 'plain').orderId;
+      this.debug(`Placed second ${this.secondId} from the fill event of the first`);
+    }
     const ticket = this.transactions.getOrderTicket(orderEvent.orderId);
     this.debug(`OrderEvent ${orderEvent.orderId} ${OrderStatus[orderEvent.status] ?? orderEvent.status} fill=${orderEvent.fillQuantity} @ ${orderEvent.fillPrice} fee=${orderEvent.orderFee.value.amount} ticketFilled=${ticket?.quantityFilled ?? 'none'} msg=${orderEvent.message}`);
   }
