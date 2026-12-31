@@ -23,7 +23,7 @@ JS → C#: `Interop.Call(handle, name, values[], kinds[])`. `values` is marshall
 | 5 undefined | — | `Missing` → default parameter value |
 | 6 function | id in the callback registry | `JsFunctionRef` → delegate of any signature with up to 6 parameters (`JsFunction`) |
 | 7 entries | JSON of `[key, value]` pairs (`Map` or plain object; scalars as is, handle `{$h}`, type `{$t}`, date `{$d}`, nested `{$entries}`) | `JsEntries` → `Dictionary<K,V>` for a `Dictionary`/`IDictionary`/`IReadOnlyDictionary`/`IEnumerable<KeyValuePair>`/`object` parameter: `setParameters({...})`, `defaultMarkets = new Map(...)` |
-| 8 duck | `JSObject` of an instance of an ordinary JS class (not a subclass of a managed type) | `JsDuck` → `JsSubclass.Implement(target, js)`: an implementation of the interface (or of an abstract class with a parameterless constructor) is emitted, with each member forwarding to the JS object — pythonnet-like duck typing `setSettlementModel(new CustomSettlementModel())` |
+| 8 duck | `JSObject` of an instance of an ordinary JS class (not a subclass of a managed type) | `JsDuck` → `JsSubclass.Implement(target, js)`: an implementation of the interface (or of an abstract class with a parameterless constructor) is emitted, with each member forwarding to the JS object — pythonnet-like duck typing `setSettlementModel(new CustomSettlementModel())` Where `object`, a generic `T`, a dictionary or a string is asked for instead, the instance is data: its own enumerable properties as entries (`Host.DuckEntries`, round 110), so `objectStore.saveJson(key, new State())` stores the fields and `debug(new State())` prints them as JSON; before, `T` was inferred as the wrapper `Marshal.JsDuck` and Newtonsoft failed on its `JSObject`. |
 
 Functions cannot be passed as `JSObject` in an `Any` array (the runtime throws "JSObject proxy is not supported for function"), so they live in a JS registry and are passed by id; C# calls `[JSImport] invokeCallback(id, args)`.
 
@@ -199,7 +199,7 @@ A managed delegate arriving in JS (`TimeInForce.GoodTilDate` — a static proper
 
 ## JSON
 
-`JSON.stringify(managed)` calls the proxy's `toJSON` → `Interop.ToJson` (`JsonConvert.SerializeObject` with LEAN converters: `Symbol` → `{"value","id","permtick"}`); on a serialization error — the string representation. This gives the port `json.JsonConvert.serialize_object(...)` → `JSON.stringify(...)` with no format divergence from pythonnet.
+`JSON.stringify(managed)` calls the proxy's `toJSON` → `Interop.ToJson` (`JsonConvert.SerializeObject` with LEAN converters: `Symbol` → `{"value","id","permtick"}`); on a serialization error — the string representation. This gives the port `json.JsonConvert.serialize_object(...)` → `JSON.stringify(...)` with no format divergence from pythonnet. The other way, `objectStore.saveJson(key, value)` takes a plain object, a `Map`, an array, a scalar, a `Date`, a managed object and (round 110) an instance of a plain JS class, whose own fields are stored (`ObjectStoreShapesAlgorithm` pins each shape). An integral JS number is a `double` on the managed side, so Newtonsoft writes `3.0` where `JSON.stringify` writes `3`; the value reads back as the same number, and the text stays as it is (the managed dictionaries also go to LEAN members that would not take a `long`). `JSON.stringify(security)` is `{}`: Newtonsoft serializes a `DynamicObject` by its dynamic members and `Security` declares none.
 
 ## Static properties with a setter
 

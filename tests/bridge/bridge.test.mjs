@@ -107,6 +107,35 @@ describe('bridge', () => {
     expect(summary.liveHandles, `live handles ${summary.liveHandles}`).toBeLessThan(500);
   }, 120_000);
 
+  test('round 110: an instance of a plain JS class is data where object or a generic T is asked for: saveJson stores its fields, debug prints them', async () => {
+    const out = path.join(runsRoot, 'bridge', 'ObjectStoreShapesAlgorithm-lines.txt');
+    fs.rmSync(out, { force: true });
+    process.env.QC_STORE_SHAPES_OUT = out;
+    let summary, packets;
+    try {
+      ({ summary, packets } = await run('ObjectStoreShapesAlgorithm'));
+    } finally {
+      delete process.env.QC_STORE_SHAPES_OUT;
+    }
+    expect(packets.find((p) => p.type === 'RuntimeError')?.packet?.Message ?? '').toBe('');
+    expect(summary.status).toBe('Completed');
+    const lines = fs.readFileSync(out, 'utf8');
+    // the shapes that worked before, pinned (an integral JS number is a double on the managed side and Newtonsoft writes 3.0)
+    expect(lines).toContain('plain object: {"count":3.0,"label":"x","nested":{"ok":true}}');
+    expect(lines).toContain('Map: {"count":3.0,"label":"x"}');
+    expect(lines).toContain('array of numbers: [1.0,2.0,3.0]');
+    expect(lines).toContain('array of strings: ["a","b"]');
+    expect(lines).toContain('Date: "2013-10-07T09:31:00"');
+    expect(lines).toContain('managed Symbol: {"value":"SPY","id":"SPY R735QTJ8XC9X","permtick":"SPY"}');
+    // a class instance: its own fields (a private TS field is a field, a method is not), nested instances included; it used to be
+    // SaveJson<Marshal.JsDuck> and fail inside Newtonsoft on the wrapper's JSObject
+    expect(lines).toContain('class instance: {"count":3.0,"label":"x","nested":{"ok":true},"inner":{"depth":2.0},"secret":1.0}');
+    expect(lines).toContain('class instance in a plain object: {"state":{"count":3.0,"label":"x","nested":{"ok":true},"inner":{"depth":2.0},"secret":1.0}}');
+    expect(lines).toContain('debug(class instance): ok');
+    const algorithmLog = fs.readFileSync(path.join(runsRoot, 'bridge', 'ObjectStoreShapesAlgorithm', 'ObjectStoreShapesAlgorithm-log.txt'), 'utf8');
+    expect(algorithmLog).toContain('{"count":3,"label":"x","nested":{"ok":true},"inner":{"depth":2},"secret":1}');
+  }, 120_000);
+
   test('round 110: NaN, Infinity and numbers beyond a decimal bind to the overload that takes them instead of failing on the decimal cast', async () => {
     const out = path.join(runsRoot, 'bridge', 'NumberEdgesAlgorithm-lines.txt');
     fs.rmSync(out, { force: true });

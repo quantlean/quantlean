@@ -76,6 +76,13 @@ namespace QuantConnect.Node.Bridge
         public static partial string DuckClass(JSObject target);
 
         /// <summary>
+        /// The own enumerable properties of a JS object as the JSON pairs a Map or plain object travels as (see Marshal.JsEntries):
+        /// an instance of a plain JS class bound to <c>object</c> or a generic T is data (objectStore.saveJson(key, new State()))
+        /// </summary>
+        [JSImport("duckEntries", "lean-host")]
+        public static partial string DuckEntries(JSObject target);
+
+        /// <summary>
         /// Live mode: the engine subscribed to a data stream, the host's data provider must feed it (JSON: id, value, market,
         /// securityType, resolution, tickType, dataType, exchangeTimeZone, dataTimeZone, extendedMarketHours)
         /// </summary>

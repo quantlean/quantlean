@@ -182,6 +182,9 @@ namespace QuantConnect.Node.Bridge
             public JsDuck(JSObject js) { Js = js; }
         }
 
+        /// <summary>The fields of a duck typed object as entries (its own enumerable properties, read once per conversion)</summary>
+        private static JsEntries Entries(JsDuck duck) => JsEntries.Parse(Host.DuckEntries(duck.Js));
+
         /// <summary>Key/value pairs of a JS Map or plain object; converted to Dictionary&lt;K,V&gt; by <see cref="TryConvert"/></summary>
         public sealed class JsEntries
         {
@@ -387,6 +390,9 @@ namespace QuantConnect.Node.Bridge
             {
                 // a JS object/Map bound to `object` (a nested value of a dictionary, a generic T): a dictionary, not the bridge's wrapper
                 if (value is JsEntries nested) return TryConvertEntries(nested, target, out result, out score);
+                // an instance of a plain JS class is data here too (objectStore.saveJson(key, new State()) stores its fields, as
+                // JSON.stringify would); it is an implementation only where an interface asks for one (below)
+                if (value is JsDuck asData) return TryConvertEntries(Entries(asData), target, out result, out score);
                 result = value is HandleArray ha ? ha.Items : value;
                 score = 2;
                 return true;
@@ -459,7 +465,9 @@ namespace QuantConnect.Node.Bridge
                         score = 4;
                         return true;
                     }
-                    return false;
+                    // a dictionary or a string parameter takes the instance's fields, like a plain object
+                    if (TryConvertEntries(Entries(duck), target, out result, out score)) return true;
+                    return TryStringify(duck, target, out result, out score);
                 case HandleArray handles:
                     if (TryConvertSequence(handles.Items, target, out result, out score)) return true;
                     return TryStringify(value, target, out result, out score);
@@ -530,6 +538,7 @@ namespace QuantConnect.Node.Bridge
                     return TryConvertEntries(entries, typeof(object), out var dictionary, out _)
                         ? Newtonsoft.Json.JsonConvert.SerializeObject(IntegralNumbers(dictionary))
                         : "{...}";
+                case JsDuck duck: return Stringify(Entries(duck)); // debug(new State()): its fields as JSON, not the wrapper's type name
                 case HandleArray handles: return "[" + string.Join(", ", handles.Items.Select(Stringify)) + "]";
                 case double[] doubles: return "[" + string.Join(", ", doubles.Select(x => Stringify(x))) + "]";
                 case string[] strings: return "[" + string.Join(", ", strings) + "]";
