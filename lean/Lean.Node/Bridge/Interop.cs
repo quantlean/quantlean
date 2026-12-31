@@ -335,7 +335,7 @@ namespace QuantConnect.Node.Bridge
             return Marshal.EncodeRefArray(items);
         }
 
-        /// <summary>Starts a lazy enumeration: a handle to the IEnumerator (released by the JS iterator when it finishes or is abandoned)</summary>
+        /// <summary>Starts a lazy enumeration: a handle to the IEnumerator, released by the JS iterator when it finishes or is closed, and by the sweep when an iterator taken by hand is dropped (round 110)</summary>
         [JSExport]
         public static int GetEnumerator(int handle)
         {
@@ -347,8 +347,9 @@ namespace QuantConnect.Node.Bridge
 
         /// <summary>
         /// Pulls up to <paramref name="count"/> items from an enumerator started by <see cref="GetEnumerator"/>; null once it is exhausted.
-        /// Items are pulled one at a time so a consumer that stops early (break) reads exactly as much of a lazy pipeline as C# would
-        /// (history requests count the data points they served).
+        /// The JS iterator asks for one item at a time for its first 64 items and for growing chunks after that, so a consumer that
+        /// stops early (break) has read at most the current chunk ahead of a C# foreach over the same lazy pipeline (history
+        /// requests count the data points they served: a break after 100 of 1000 minute bars leaves some 250 served, not 100).
         /// </summary>
         [JSExport]
         [return: JSMarshalAs<JSType.Any>]
@@ -472,6 +473,8 @@ namespace QuantConnect.Node.Bridge
         private static IEnumerable<string> DynamicNames(string name)
         {
             yield return name;
+            // `security[""]`: no other spelling of an empty name (and name[0] below has nothing to read)
+            if (string.IsNullOrEmpty(name)) yield break;
             var snake = System.Text.RegularExpressions.Regex.Replace(name, "(?<!^)([A-Z])", "_$1").ToLowerInvariant();
             if (snake != name) yield return snake;
             var camel = System.Text.RegularExpressions.Regex.Replace(name, "_+([a-z0-9])", m => m.Groups[1].Value.ToUpperInvariant());

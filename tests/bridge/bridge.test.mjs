@@ -78,6 +78,35 @@ describe('bridge', () => {
     expect(summary.liveHandles).toBeGreaterThanOrEqual(slices);
   }, 120_000);
 
+  test('round 110: Interop at its edges: an empty dynamic name, an iterator taken by hand and dropped, a lazy history broken off', async () => {
+    const out = path.join(runsRoot, 'bridge', 'InteropEdgesAlgorithm-lines.txt');
+    fs.rmSync(out, { force: true });
+    process.env.QC_INTEROP_EDGES_OUT = out;
+    let summary, packets;
+    try {
+      ({ summary, packets } = await run('InteropEdgesAlgorithm', { 'backtest-step-slices': 250 }));
+    } finally {
+      delete process.env.QC_INTEROP_EDGES_OUT;
+    }
+    expect(packets.find((p) => p.type === 'RuntimeError')?.packet?.Message ?? '').toBe('');
+    expect(summary.status).toBe('Completed');
+    const lines = fs.readFileSync(out, 'utf8');
+    // `security[""]` is no member: nothing, not an exception out of the spelling of the name
+    expect(lines).toMatch(/security\[""\]: (null|undefined)/);
+    expect(lines).toContain('symbol.equals("SPY"): true');
+    expect(lines).toContain('symbol.equals("spy"): true');
+    // the lazy pipeline is read ahead by chunks, not materialized: a break after 100 bars serves fewer than the 780 of the window
+    const served = lines.match(/history break@100 served=(\d+) full served=(\d+)/);
+    expect(served, lines).not.toBeNull();
+    expect(Number(served[1])).toBeGreaterThanOrEqual(100);
+    expect(Number(served[1])).toBeLessThan(Number(served[2]));
+    expect(Number(served[2])).toBe(780);
+    // 1000 iterators taken by hand and dropped: their enumerators are disposed by the sweeps, the handles do not stay for the run
+    // (141 live handles with or without them after the change; 1141 before it)
+    expect(lines).toContain('abandoned iterators 1000');
+    expect(summary.liveHandles, `live handles ${summary.liveHandles}`).toBeLessThan(500);
+  }, 120_000);
+
   test('round 110: NaN, Infinity and numbers beyond a decimal bind to the overload that takes them instead of failing on the decimal cast', async () => {
     const out = path.join(runsRoot, 'bridge', 'NumberEdgesAlgorithm-lines.txt');
     fs.rmSync(out, { force: true });
