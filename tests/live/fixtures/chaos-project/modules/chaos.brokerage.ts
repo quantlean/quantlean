@@ -185,6 +185,8 @@ export default class ChaosBrokerage extends LeanBrokerage {
     const tag = o.snapshot.tag ?? '';
     // an exchange that does not list the fills of an order: the engine credits one fill at the average price
     if (tag === 'late-report-anonymous' || tag === 'split-report') return snapshot;
+    // an exchange that reports the status and the filled quantity of an order, and no price at all
+    if (tag === 'dark-fill-market') { delete snapshot.averageFillPrice; return snapshot; }
     // an exchange whose executions carry no ids and eight decimals, while its reports carry two
     if (tag === 'late-report-rounded') { snapshot.fills = o.fills.map((f) => ({ quantity: f.quantity, price: f.price + 0.00001234, time: f.time })); return snapshot; }
     snapshot.fills = o.fills.map((f) => ({ ...f }));
@@ -219,6 +221,9 @@ export default class ChaosBrokerage extends LeanBrokerage {
     }
     this.emitOrderEvent(submitted);
     if (tag === 'duplicate') this.emitOrderEvent(submitted);
+    // the exchange works the market order slowly; it matches while the link is down (the disconnect window fills it silently)
+    // and its snapshot then carries the status and the filled quantity, no average price and no fills list
+    if (tag === 'dark-fill-market') return true;
     if (tag === 'reject-async') {
       this.timers.push(setTimeout(() => {
         const o = this.orders.get(order.id);
@@ -249,6 +254,8 @@ export default class ChaosBrokerage extends LeanBrokerage {
       if (tag === 'unknown') this.emitOrderEvent({ orderId: 9999, status: 'Filled', fillPrice: this.price, fillQuantity: 1, message: 'fill for an order LEAN never placed' });
       this.fill(order.id, this.price, order.quantity);
       if (tag === 'duplicate') this.fill(order.id, this.price, order.quantity, { repeat: true });
+      // the exchange acknowledges a cancel it received after the match: a Canceled report follows the Filled one
+      if (tag === 'cancel-after-fill') this.timers.push(setTimeout(() => this.emitOrderEvent({ orderId: order.id, status: 'Canceled', message: 'cancel acknowledged after the fill' }), this.latency * 2));
     }, this.latency));
     return true;
   }
@@ -268,6 +275,12 @@ export default class ChaosBrokerage extends LeanBrokerage {
     // by LEAN's id, else by the exchange's: a fresh instance running the kill switch knows the orders by their broker ids only
     const existing = this.orders.get(order.id) ?? [...this.orders.values()].find((o) => order.brokerIds?.includes(o.brokerId));
     if (!existing?.open) return false;
+    if ((existing.snapshot.tag ?? '') === 'phantom-cancel') {
+      // the exchange acknowledges the cancel and loses it: the order stays open at the venue while LEAN has it Canceled
+      this.log(`cancel of ${existing.brokerId} acknowledged and lost at the exchange`);
+      this.emitOrderEvent({ orderId: order.id, status: 'Canceled', message: 'canceled' });
+      return true;
+    }
     existing.open = false;
     existing.canceled = true;
     this.persistOpenOrders();
@@ -305,6 +318,7 @@ export default class ChaosBrokerage extends LeanBrokerage {
             if (o.open && o.snapshot.tag === 'vanish') { o.open = false; o.vanished = true; }
             // matched while the link was down: the exchange knows, nobody was told
             if (o.open && o.snapshot.tag === 'dark-fill') this.fill(o.snapshot.id, o.snapshot.limitPrice ?? this.price, o.snapshot.quantity, { silent: true });
+            if (o.open && o.snapshot.tag === 'dark-fill-market') this.fill(o.snapshot.id, this.price, o.snapshot.quantity, { silent: true });
             if (o.open && (o.snapshot.tag === 'late-report' || o.snapshot.tag === 'late-report-anonymous' || o.snapshot.tag === 'late-report-rounded')) {
               // matched while the link was down, and the report of it comes long after the reconciliation has read the state
               const price = o.snapshot.limitPrice ?? this.price;
