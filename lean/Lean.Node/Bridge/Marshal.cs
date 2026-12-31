@@ -539,11 +539,21 @@ namespace QuantConnect.Node.Bridge
             }
         }
 
+        /// <summary>The largest magnitude a double converts to decimal without OverflowException (just under decimal.MaxValue, 7.92e28)</summary>
+        private const double DecimalLimit = 7.9228162514e28;
+
+        /// <summary>
+        /// A JS number for a numeric (or TimeSpan, or implicitly convertible) parameter. Never throws: NaN, an infinity or a magnitude
+        /// beyond the target's range makes the conversion fail, so that the binder goes on to an overload that takes the value
+        /// (`debug(NaN)` binds Debug(double), `log(1e30)` the string overload as "1E+30"); the casts would have thrown OverflowException
+        /// out of the binding, and the exception stopped the algorithm instead of the call reaching another overload.
+        /// </summary>
         private static bool TryConvertNumber(double d, Type target, out object result, out int score)
         {
             result = null;
             score = 0;
-            var integral = Math.Abs(d % 1) < double.Epsilon && Math.Abs(d) < 9.2e18;
+            var finite = double.IsFinite(d);
+            var integral = finite && Math.Abs(d % 1) < double.Epsilon && Math.Abs(d) < 9.2e18;
             if (target.IsEnum)
             {
                 if (!integral) return false;
@@ -557,23 +567,29 @@ namespace QuantConnect.Node.Bridge
             {
                 case TypeCode.Double: result = d; score = 9; return true;
                 case TypeCode.Decimal:
-                    if (double.IsNaN(d) || double.IsInfinity(d)) return false;
+                    if (!finite || Math.Abs(d) > DecimalLimit) return false;
                     result = (decimal)d; score = 8; return true;
-                case TypeCode.Single: result = (float)d; score = 6; return true;
+                case TypeCode.Single:
+                    if (finite && Math.Abs(d) > float.MaxValue) return false;
+                    result = (float)d; score = 6; return true;
                 case TypeCode.Int32: if (!integral || d > int.MaxValue || d < int.MinValue) return false; result = (int)d; score = 7; return true;
                 case TypeCode.Int64: if (!integral) return false; result = (long)d; score = 6; return true;
-                case TypeCode.Int16: if (!integral) return false; result = (short)d; score = 5; return true;
-                case TypeCode.Byte: if (!integral) return false; result = (byte)d; score = 5; return true;
-                case TypeCode.UInt32: if (!integral) return false; result = (uint)d; score = 5; return true;
-                case TypeCode.UInt64: if (!integral) return false; result = (ulong)d; score = 5; return true;
-                case TypeCode.UInt16: if (!integral) return false; result = (ushort)d; score = 5; return true;
-                case TypeCode.SByte: if (!integral) return false; result = (sbyte)d; score = 5; return true;
+                case TypeCode.Int16: if (!integral || d > short.MaxValue || d < short.MinValue) return false; result = (short)d; score = 5; return true;
+                case TypeCode.Byte: if (!integral || d > byte.MaxValue || d < byte.MinValue) return false; result = (byte)d; score = 5; return true;
+                case TypeCode.UInt32: if (!integral || d > uint.MaxValue || d < uint.MinValue) return false; result = (uint)d; score = 5; return true;
+                case TypeCode.UInt64: if (!integral || d < ulong.MinValue) return false; result = (ulong)d; score = 5; return true;
+                case TypeCode.UInt16: if (!integral || d > ushort.MaxValue || d < ushort.MinValue) return false; result = (ushort)d; score = 5; return true;
+                case TypeCode.SByte: if (!integral || d > sbyte.MaxValue || d < sbyte.MinValue) return false; result = (sbyte)d; score = 5; return true;
                 case TypeCode.Boolean: return false;
                 default:
-                    if (target == typeof(TimeSpan)) { result = TimeSpan.FromMilliseconds(d); score = 2; return true; }
+                    if (target == typeof(TimeSpan))
+                    {
+                        if (!finite || Math.Abs(d) > TimeSpan.MaxValue.TotalMilliseconds) return false;
+                        result = TimeSpan.FromMilliseconds(d); score = 2; return true;
+                    }
                     return TryImplicit(d, typeof(double), target, out result, out score)
-                        || TryImplicit((decimal)d, typeof(decimal), target, out result, out score)
-                        || (integral && TryImplicit((int)d, typeof(int), target, out result, out score));
+                        || (finite && Math.Abs(d) <= DecimalLimit && TryImplicit((decimal)d, typeof(decimal), target, out result, out score))
+                        || (integral && d <= int.MaxValue && d >= int.MinValue && TryImplicit((int)d, typeof(int), target, out result, out score));
             }
         }
 

@@ -62,6 +62,47 @@ describe('bridge', () => {
     expect(lines).toMatch(/risk checks [1-9]\d*/);
   }, 120_000);
 
+  test('round 110: handles of plain proxies the strategy drops are released; one pair per dropped JS subclass instance stays (the cross-heap cycle, a known limitation)', async () => {
+    // 2 days of SPY minute bars ≈ 780 slices, a plain Delay and a TinyDelay (JS subclass) created and dropped in each
+    const { summary, log, packets } = await run('SubclassLifetimeAlgorithm', { 'backtest-step-slices': 250 });
+    expect(packets.find((p) => p.type === 'RuntimeError')?.packet?.Message ?? '').toBe('');
+    expect(summary.status).toBe('Completed');
+    const slices = Number([...log, ...packets.map((p) => JSON.stringify(p.packet))].join('\n').match(/slices=(\d+)/)?.[1]);
+    expect(slices).toBeGreaterThan(700);
+    expect(summary.createdProxies).toBeGreaterThan(2 * slices);
+    // the plain indicators and the slices were released: fewer than two handles per slice remain
+    expect(summary.liveHandles, `slices ${slices}, proxies ${summary.createdProxies}, live handles ${summary.liveHandles}`).toBeLessThan(1.5 * slices);
+    // the subclass instances were not: the managed object pins its JS twin (JsSubclass.Binding.Js) and the twin's handle pins the
+    // managed object (ObjectRegistry), a cycle across two garbage collectors that neither can see (docs/06-bridge.md, Object
+    // lifetime). Measured here so that a change in either direction shows: lower this bound when the cycle is broken
+    expect(summary.liveHandles).toBeGreaterThanOrEqual(slices);
+  }, 120_000);
+
+  test('round 110: NaN, Infinity and numbers beyond a decimal bind to the overload that takes them instead of failing on the decimal cast', async () => {
+    const out = path.join(runsRoot, 'bridge', 'NumberEdgesAlgorithm-lines.txt');
+    fs.rmSync(out, { force: true });
+    process.env.QC_NUMBER_EDGES_OUT = out;
+    let summary, packets;
+    try {
+      ({ summary, packets } = await run('NumberEdgesAlgorithm'));
+    } finally {
+      delete process.env.QC_NUMBER_EDGES_OUT;
+    }
+    expect(packets.find((p) => p.type === 'RuntimeError')?.packet?.Message ?? '').toBe('');
+    expect(summary.status).toBe('Completed');
+    const lines = fs.readFileSync(out, 'utf8');
+    expect(lines).toContain('debug(NaN): ok');
+    expect(lines).toContain('debug(Infinity): ok');
+    expect(lines).toContain('debug(1e30): ok');
+    expect(lines).toContain('log(NaN): ok');
+    expect(lines).toContain('log(1e30): ok');
+    // Plot(string, string, double) is bound (LEAN's own SafeDecimalCast then refuses the NaN, as it does for a C# algorithm)
+    expect(lines).toMatch(/plot\(NaN\): It is not possible to cast a non-finite floating-point value \(NaN\) as decimal/);
+    const algorithmLog = fs.readFileSync(path.join(runsRoot, 'bridge', 'NumberEdgesAlgorithm', 'NumberEdgesAlgorithm-log.txt'), 'utf8');
+    expect(algorithmLog).toContain('NaN');
+    expect(algorithmLog).toContain('1E+30');
+  }, 120_000);
+
   test('a JS exception in onData ends the backtest with a runtime error carrying the JS message', async () => {
     const { summary, packets } = await run('ThrowingAlgorithm');
     expect(summary.status).toBe('RuntimeError');
