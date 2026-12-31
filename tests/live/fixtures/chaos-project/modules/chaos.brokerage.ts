@@ -16,6 +16,8 @@
 //               late-report-rounded (the fills of the snapshot without ids and with eight decimals, the report with two)
 //               round 104: cancel-replay (a limit order partially filled, cancelled by the strategy, and the partial fill
 //               replayed by the exchange after the cancel with the same trade id), hang-place (placeOrder never settles);
+//               round 110: split-report (half filled while the link was down and credited from a snapshot without a fills list,
+//               then replayed by the exchange as two anonymous reports, then the other half filling at the same price)
 //               round 107: freeze-place (placeOrder spins in a synchronous loop: the brokerage thread never returns to its
 //               event loop, so nothing of the transport runs any more and nothing the engine posts is read)
 //   QC_CHAOS_SCENARIO: disconnect:<at ms>:<for ms> (with a foreign open order appearing meanwhile), flap:<at ms>:<count>,
@@ -141,7 +143,7 @@ export default class ChaosBrokerage extends LeanBrokerage {
     const snapshot: OrderSnapshot = { ...o.snapshot, brokerIds: [o.brokerId], status: status as OrderSnapshot['status'], filledQuantity: o.filled, averageFillPrice: o.averagePrice };
     const tag = o.snapshot.tag ?? '';
     // an exchange that does not list the fills of an order: the engine credits one fill at the average price
-    if (tag === 'late-report-anonymous') return snapshot;
+    if (tag === 'late-report-anonymous' || tag === 'split-report') return snapshot;
     // an exchange whose executions carry no ids and eight decimals, while its reports carry two
     if (tag === 'late-report-rounded') { snapshot.fills = o.fills.map((f) => ({ quantity: f.quantity, price: f.price + 0.00001234, time: f.time })); return snapshot; }
     snapshot.fills = o.fills.map((f) => ({ ...f }));
@@ -271,6 +273,19 @@ export default class ChaosBrokerage extends LeanBrokerage {
               const recorded = o.fills[o.fills.length - 1];
               after(400, () => this.fill(o.snapshot.id, price * 1.1, 0.4 * o.snapshot.quantity));
               after(700, () => this.emitOrderEvent({ orderId: o.snapshot.id, status: 'PartiallyFilled', fillPrice: recorded.price, fillQuantity: recorded.quantity, tradeId: recorded.tradeId, message: 'late report of the fill' }));
+            }
+            if (o.open && o.snapshot.tag === 'split-report') {
+              // half matched while the link was down, credited by the reconciliation from a snapshot without a fills list (one
+              // anonymous credit of 0.5 at the limit price); the exchange then replays the execution stream of that half as two
+              // anonymous reports (0.3 and 0.2), and the other half fills afterwards at the same limit price: a new fill of the
+              // same quantity and price as the credit, which the engine must apply (round 110)
+              const price = o.snapshot.limitPrice ?? this.price;
+              const id = o.snapshot.id;
+              const quantity = o.snapshot.quantity;
+              this.fill(id, price, 0.5 * quantity, { silent: true });
+              after(600, () => this.emitOrderEvent({ orderId: id, status: 'PartiallyFilled', fillPrice: price, fillQuantity: 0.3 * quantity, message: 'replayed execution 1 of the fill while the link was down' }));
+              after(700, () => this.emitOrderEvent({ orderId: id, status: 'PartiallyFilled', fillPrice: price, fillQuantity: 0.2 * quantity, message: 'replayed execution 2 of the fill while the link was down' }));
+              after(1300, () => this.fill(id, price, 0.5 * quantity));
             }
             // fill-after-snapshot: armed here, fired by the next getOpenOrders (the reconciliation's read), so that the fill is
             // reported after the snapshot and before the answer whatever the latencies

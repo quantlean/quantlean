@@ -177,6 +177,38 @@ describe('quantlean CLI', () => {
     expect(qc(['logs', '--live']).stderr).toMatch(/Could not find a recent live/);
   });
 
+  test('default-output-folder: logs and report read the runs where backtest wrote them, and the report knows the project', () => {
+    // `quantlean config set default-output-folder DIR` moves the runs to DIR/<project>/backtests; the readers used to look under
+    // the project only, so `logs` found no log, `report` no backtest ("No output backtests directories were found") and the
+    // live commands no deployment to stop
+    const out = fs.mkdtempSync(path.join(os.tmpdir(), 'quantlean-out-'));
+    expect(qc(['config', 'set', 'default-output-folder', out]).code).toBe(0);
+    try {
+      const r = qc(['backtest', 'My Project']);
+      expect(r.code, r.out).toBe(0);
+      const runs = fs.readdirSync(path.join(out, 'My Project', 'backtests'));
+      expect(runs.length).toBe(1);
+      expect(fs.existsSync(path.join(out, 'My Project', 'backtests', runs[0], 'MyProject.json'))).toBe(true);
+      const perProject = qc(['logs', '--backtest', '--project', 'My Project', '--verbose']);
+      expect(perProject.code, perProject.out).toBe(0);
+      expect(perProject.stdout).toMatch(new RegExp(`latest run .*${runs[0].replace(/[-_]/g, '[-_]')}`));
+      expect(perProject.stdout).toMatch(/Launching analysis for MyProject/);
+      const all = qc(['logs', '--verbose']);
+      expect(all.code, all.out).toBe(0);
+      expect(all.stdout).toMatch(new RegExp(`newest by timestamp: .*${runs[0].replace(/[-_]/g, '[-_]')}`));
+      const html = path.join(out, 'report.html');
+      const report = qc(['report', '--report-destination', html]);
+      expect(report.code, report.out).toBe(0);
+      expect(report.stdout).toMatch(new RegExp(`Generating a report from '.*${runs[0].replace(/[-_]/g, '[-_]')}`));
+      // the run lies outside the project folder, yet the report carries the project's name and description
+      expect(fs.readFileSync(html, 'utf8')).toMatch(/Strategy Report: My Project/);
+      expect(qc(['logs', '--live']).stderr).toMatch(/Could not find a recent live/);
+    } finally {
+      expect(qc(['config', 'unset', 'default-output-folder']).code).toBe(0);
+      fs.rmSync(out, { recursive: true, force: true });
+    }
+  });
+
   test('config get/set/unset/list use ~/.quantlean/config (QUANTLEAN_HOME)', () => {
     expect(qc(['config', 'get', 'default-language']).stdout).toBe('typescript\n');
     expect(qc(['config', 'set', 'default-output-folder', '/tmp/x']).code).toBe(0);
