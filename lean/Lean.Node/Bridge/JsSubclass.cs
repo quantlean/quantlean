@@ -47,6 +47,23 @@ namespace QuantConnect.Node.Bridge
 
         public static int ClassIdOf(Type type) => ClassIdByType.TryGetValue(type, out var id) ? id : -1;
         public static bool IsEmitted(Type type) => ClassIdByType.ContainsKey(type);
+
+        private static readonly Dictionary<ConstructorInfo, ParameterInfo[]> BaseParameters = new(ReferenceEqualityComparer.Instance);
+
+        /// <summary>
+        /// The parameters of the base constructor an emitted constructor forwards to; null for anything but a constructor of an
+        /// emitted type. The emitted constructor copies the base's parameters, but a default TypeBuilder cannot store as a
+        /// constant (a decimal: ArnaudLegouxMovingAverage.offset = 0.85m, MaximumDrawdownPercentPerSecurity's 0.05m; a
+        /// Nullable&lt;T&gt; with a value) is dropped and leaves a bare [Optional]: the binder reads the default from here.
+        /// </summary>
+        public static ParameterInfo[] BaseConstructorParameters(MethodBase method)
+        {
+            if (method is not ConstructorInfo ctor || ctor.DeclaringType == null || !IsEmitted(ctor.DeclaringType)) return null;
+            if (BaseParameters.TryGetValue(ctor, out var cached)) return cached;
+            var types = ctor.GetParameters().Select(p => p.ParameterType).ToArray();
+            var baseCtor = ctor.DeclaringType.BaseType?.GetConstructor(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic, null, types, null);
+            return BaseParameters[ctor] = baseCtor?.GetParameters();
+        }
         public static Binding BindingOf(object instance) => instance != null && Bindings.TryGetValue(instance, out var b) ? b : null;
 
         /// <summary>Returns the emitted type for a JS class, creating it on first use</summary>
@@ -378,6 +395,8 @@ namespace QuantConnect.Node.Bridge
                     var p = defined.DefineParameter(i + 1, parameters[i].Attributes & ~ParameterAttributes.HasDefault, parameters[i].Name);
                     if (parameters[i].HasDefaultValue && parameters[i].DefaultValue != null && !(parameters[i].DefaultValue is DBNull))
                     {
+                        // a decimal or a Nullable<T> with a value is no CLI constant: the parameter stays [Optional] without a default,
+                        // and the binder takes the default from the base constructor (BaseConstructorParameters)
                         try { p.SetConstant(parameters[i].DefaultValue); } catch (ArgumentException) { }
                     }
                 }

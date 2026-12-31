@@ -400,7 +400,11 @@ export class LeanBrokerage extends LeanDataProvider {
    * to update order" and an Error line); as in LEAN itself the new fields are already applied to LEAN's copy of the order
    */
   updateOrder(order: OrderSnapshot): Promise<boolean>;
-  /** awaited: false (or a rejection) fails LEAN's cancel request and the order keeps its status; bounded by live-brokerage-order-timeout (10 s) */
+  /**
+   * awaited: false (or a rejection) fails LEAN's cancel request and the order keeps its status; bounded by live-brokerage-order-timeout (10 s).
+   * Also called by the kill switch of a fresh instance that placed none of the orders (the engine died with its transport):
+   * find the order by its `brokerIds` (as `getOpenOrders` reported them), not in a memory of this instance's placements
+   */
   cancelOrder(order: OrderSnapshot): Promise<boolean>;
   /**
    * optional: one order's state at the brokerage, found by brokerIds or, when they are empty, by the LEAN id sent as the
@@ -419,7 +423,10 @@ export class LeanBrokerage extends LeanDataProvider {
   getOpenOrders(): Promise<OrderSnapshot[]>;
   getHistory(request: HistoryRequestSnapshot): Promise<HistoryAnswer>;
   lookupSymbols(request: LookupRequest): Promise<SymbolSnapshot[]>;
-  /** engine thread lost: default cancels open orders (or liquidates) per `static killSwitch` */
+  /**
+   * engine thread lost: default cancels open orders (or liquidates) per `static killSwitch`, possibly in a fresh instance; a
+   * cancellation or a liquidation the exchange refuses is an Error line in the deployment's log, and the count of what was done a line too
+   */
   killSwitch(): Promise<void>;
 
   emitOrderEvent(e: OrderEventInput): void;

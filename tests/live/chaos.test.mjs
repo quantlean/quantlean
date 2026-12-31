@@ -69,6 +69,24 @@ async function runChaos({ chaos = 'plain', scenario = '', durationMs = 5000, ove
   return { result, error, debug, logs, text, events, end, endField };
 }
 
+/**
+ * The chaos venue outlives the brokerage instance for one run (QC_CHAOS_STATE_FILE): the fresh instance of a cold kill switch
+ * then finds the orders the dead instance placed. `venue()` reads the open orders left at the venue after the run.
+ */
+async function withVenue(name, run) {
+  const file = path.join(runsRoot, `chaos-venue-${name}.json`);
+  fs.rmSync(file, { force: true });
+  const saved = process.env.QC_CHAOS_STATE_FILE;
+  process.env.QC_CHAOS_STATE_FILE = file;
+  try {
+    const r = await run();
+    r.venue = () => (fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : { open: [] });
+    return r;
+  } finally {
+    if (saved === undefined) delete process.env.QC_CHAOS_STATE_FILE; else process.env.QC_CHAOS_STATE_FILE = saved;
+  }
+}
+
 describe('chaos exchange: order reports', () => {
   test('partial fills: the order fills in three parts, the ticket and the holding add up', async () => {
     const r = await runChaos({ chaos: 'partial' });
@@ -282,14 +300,20 @@ describe('chaos exchange: round 98, what the engine takes off the adapter', () =
 });
 
 describe('chaos exchange: the process host (--debug inspector)', () => {
-  test('the engine process is aborted: a fresh brokerage instance in the parent runs the kill switch', async () => {
+  test('the engine process is aborted: a fresh brokerage instance in the parent runs the kill switch, and the order resting at the venue is cancelled', async () => {
     const started = Date.now();
-    const r = await runChaos({ chaos: 'plain', durationMs: 20000, timeoutMs: 60_000, host: 'process', onStarted: (control) => setTimeout(() => control.abort('simulated crash of the engine process'), 2500) });
+    // the venue outlives the instance (round 110): the fresh instance must find the resting order and cancel it, which a kill
+    // switch that only knew its own placements did not (every cancel came back false, in silence)
+    const r = await withVenue('process-abort', () => runChaos({ chaos: 'resting', durationMs: 20000, timeoutMs: 60_000, host: 'process', onStarted: (control) => setTimeout(() => control.abort('simulated crash of the engine process'), 2500) }));
     const seconds = (Date.now() - started) / 1000;
     expect(r.error?.message, r.text.slice(-2000)).toMatch(/aborted: simulated crash of the engine process/);
     expect(r.text).toMatch(/the engine process is gone and its transport with it; a fresh brokerage instance runs the kill switch/);
     expect(r.text).toMatch(/running the kill switch \(cancel-orders\)/);
     expect(r.text).not.toMatch(/cold kill switch failed/);
+    expect(r.text).toMatch(/1 open order\(s\) of a previous instance found at the venue: chaos-1/);
+    expect(r.text).toMatch(/cancelled chaos-1/);
+    expect(r.text).toMatch(/kill switch: 1 of 1 open order\(s\) cancelled/);
+    expect(r.venue().open).toEqual([]);
     expect(seconds, `took ${seconds}s`).toBeLessThan(40);
   }, 90_000);
 });
@@ -397,6 +421,67 @@ describe('chaos exchange: round 110, the credit of the reconciliation is spent, 
     expect(r.endField('first')).toBe('Filled');
     expect(Number(r.endField('qty'))).toBeCloseTo(1.5, 9);
     expect(r.text).not.toMatch(/positions differ/);
+  }, 120_000);
+});
+
+describe('chaos exchange: round 110, an order in flight during the reconciliation', () => {
+  // The reconciliation after a reconnect cancels, in LEAN, every open order of LEAN that the brokerage lists nowhere and
+  // knows nothing about. An order whose placeOrder() has not returned yet is exactly that: on its way to the exchange, not
+  // yet in its open orders, not yet findable by any id. The network blip that dropped the link is also what delays the
+  // placement, so the two coincide. LEAN then held the order Canceled while the exchange accepted it a moment later and
+  // worked it: the strategy saw no open order and could place another, and the fill came in on a Canceled order.
+  test('a placeOrder() still pending when the reconciliation runs: the order is left alone, not cancelled as missing', async () => {
+    const r = await runChaos({ chaos: 'slow-place', scenario: 'disconnect:1200:600', durationMs: 7000 });
+    expect(r.error, r.text.slice(-3000)).toBeNull();
+    expect(r.result.hasRuntimeError, r.text.slice(-3000)).toBe(false);
+    expect(r.endField('reconnects')).toBe('1');
+    const first = r.events(1);
+    expect(first.some((l) => / Canceled /.test(l)), first.join('\n')).toBe(false);
+    expect(r.text).not.toMatch(/Order not found at the brokerage after reconnect/);
+    expect(r.text).toMatch(/order 1 .*in flight/);
+    expect(first.some((l) => / Filled /.test(l)), first.join('\n')).toBe(true);
+    expect(r.endField('first')).toBe('Filled');
+    expect(Number(r.endField('qty'))).toBeCloseTo(1.5, 9);
+  }, 120_000);
+});
+
+describe('chaos exchange: round 110, a thread taken for frozen is ended before a fresh instance acts', () => {
+  // The kill switch asked of a thread that neither confirms nor beats for the grace is given to a fresh instance (round 107,
+  // the grace at least two heartbeat periods since round 109). The verdict rests on a silence, and a thread alive in a long
+  // synchronous stretch (a blocking HTTP helper, a synchronous retry loop inside the brokerage's own kill switch) is silent
+  // too: declared frozen, it resumes a moment later and runs its kill switch next to the fresh instance's. For
+  // `cancel-orders` that is two rounds of cancellations; for `liquidate` two market orders per position, and the second
+  // flips the position instead of closing it. The thread that cannot run the kill switch must be gone before the fresh
+  // instance connects.
+  test('a kill switch blocked synchronously past the grace: the original thread is terminated before the fresh instance connects, and never resumes', async () => {
+    const marker = path.join(runsRoot, 'chaos-kill-switch-resumed.marker');
+    fs.rmSync(marker, { force: true });
+    fs.rmSync(`${marker}.armed`, { force: true });
+    const saved = { QC_CHAOS_KILL_SWITCH_BLOCK_MS: process.env.QC_CHAOS_KILL_SWITCH_BLOCK_MS, QC_CHAOS_KILL_SWITCH_MARKER: process.env.QC_CHAOS_KILL_SWITCH_MARKER };
+    // the block outlasts the grace (3 s) by less than the fresh instance needs to boot and cancel: left alive, the thread resumed
+    // while the fresh instance was at work (the marker file was written before the change)
+    process.env.QC_CHAOS_KILL_SWITCH_BLOCK_MS = '4000';
+    process.env.QC_CHAOS_KILL_SWITCH_MARKER = marker;
+    let r;
+    try {
+      r = await withVenue('slow-kill-switch', () => runChaos({ chaos: 'resting', durationMs: 20000, timeoutMs: 60_000, overrides: { 'live-brokerage-kill-switch-timeout': 30_000 }, onStarted: (control) => setTimeout(() => control.abort('simulated death of the engine while the brokerage would run a slow kill switch'), 3000) }));
+    } finally {
+      for (const [k, v] of Object.entries(saved)) { if (v === undefined) delete process.env[k]; else process.env[k] = v; }
+    }
+    expect(r.error?.message, r.text.slice(-2000)).toMatch(/aborted: simulated death of the engine while the brokerage would run a slow kill switch/);
+    expect(r.text).toMatch(/the brokerage thread has neither confirmed the kill switch nor turned its event loop for \d+ s since it was asked: the thread is frozen and cannot run it/);
+    expect(r.text).toMatch(/a fresh brokerage instance runs the kill switch/);
+    // the thread is ended before the fresh instance is started, and so never resumes what it was doing
+    const ended = r.logs.findIndex((l) => /the brokerage thread is terminated before a fresh instance runs the kill switch/.test(l));
+    const fresh = r.logs.findIndex((l) => /a fresh brokerage instance runs the kill switch/.test(l));
+    expect(ended, r.text.slice(-3000)).toBeGreaterThanOrEqual(0);
+    expect(ended).toBeLessThan(fresh);
+    expect(r.text).not.toMatch(/kill switch resumed after the synchronous block/);
+    expect(fs.existsSync(marker), 'the thread taken for frozen resumed its kill switch next to the fresh instance').toBe(false);
+    // and the fresh instance did the work: the order resting at the venue is cancelled once, by it
+    expect(r.text).toMatch(/cancelled chaos-1/);
+    expect(r.text).toMatch(/kill switch: 1 of 1 open order\(s\) cancelled/);
+    expect(r.venue().open).toEqual([]);
   }, 120_000);
 });
 
@@ -509,11 +594,11 @@ describe('chaos exchange: round 107, a brokerage thread that stops turning', () 
     expect(seconds, `took ${seconds}s`).toBeLessThan(30);
   }, 90_000);
 
-  test('the engine dies while the thread is frozen: the kill switch it cannot run is given to a fresh instance, instead of a minute waited for a confirmation that cannot come', async () => {
+  test('the engine dies while the thread is frozen: the kill switch it cannot run is given to a fresh instance, which cancels the resting order, instead of a minute waited for a confirmation that cannot come', async () => {
     const started = Date.now();
     // the engine is aborted before the adapter would notice the freeze (the transport timeout keeps its 60 s default here):
     // the parent's kill switch meets a thread that neither confirms nor beats
-    const r = await runChaos({ chaos: 'plain', scenario: 'freeze:1500', durationMs: 20000, timeoutMs: 60_000, overrides: { 'live-brokerage-kill-switch-timeout': 20_000 }, onStarted: (control) => setTimeout(() => control.abort('simulated death of the engine while the brokerage thread is frozen'), 3000) });
+    const r = await withVenue('frozen', () => runChaos({ chaos: 'resting', scenario: 'freeze:1500', durationMs: 20000, timeoutMs: 60_000, overrides: { 'live-brokerage-kill-switch-timeout': 20_000 }, onStarted: (control) => setTimeout(() => control.abort('simulated death of the engine while the brokerage thread is frozen'), 3000) }));
     const seconds = (Date.now() - started) / 1000;
     expect(r.error?.message, r.text.slice(-2000)).toMatch(/aborted: simulated death of the engine while the brokerage thread is frozen/);
     expect(r.text).toMatch(/the brokerage thread has neither confirmed the kill switch nor turned its event loop for \d+ s since it was asked: the thread is frozen and cannot run it/);
@@ -521,6 +606,10 @@ describe('chaos exchange: round 107, a brokerage thread that stops turning', () 
     expect(r.text).toMatch(/running the kill switch \(cancel-orders\)/);
     expect(r.text).not.toMatch(/cold kill switch failed/);
     expect(r.text).not.toMatch(/the kill switch did not confirm within/); // the 20 s wait was not sat out
+    // the fresh instance finds the resting order at the venue and cancels it (round 110)
+    expect(r.text).toMatch(/cancelled chaos-1/);
+    expect(r.text).toMatch(/kill switch: 1 of 1 open order\(s\) cancelled/);
+    expect(r.venue().open).toEqual([]);
     expect(seconds, `took ${seconds}s`).toBeLessThan(30);
   }, 90_000);
 });

@@ -40,6 +40,28 @@ describe('bridge', () => {
     expect(end, `steps ${summary.steps}, proxies ${summary.createdProxies}, live handles ${summary.liveHandles}`).toMatch(/slices=1\d{3} first=2013-10-07T09:31:00.000Z close=\d+/);
   });
 
+  test('round 110: a subclass constructor keeps the declared defaults of the base constructor (decimal defaults TypeBuilder cannot store)', async () => {
+    const out = path.join(runsRoot, 'bridge', 'SubclassDefaultsAlgorithm-lines.txt');
+    fs.rmSync(out, { force: true });
+    process.env.QC_SUBCLASS_DEFAULTS_OUT = out;
+    let summary, packets;
+    try {
+      ({ summary, packets } = await run('SubclassDefaultsAlgorithm'));
+    } finally {
+      delete process.env.QC_SUBCLASS_DEFAULTS_OUT;
+    }
+    expect(packets.find((p) => p.type === 'RuntimeError')?.packet?.Message ?? '').toBe('');
+    expect(summary.status).toBe('Completed');
+    const lines = fs.readFileSync(out, 'utf8');
+    // ArnaudLegouxMovingAverage(name, period) delegates to (name, period, 6, 0.85m): the subclass must get the same weights
+    const alma = lines.match(/alma plain=(\S+) sub=(\S+)/);
+    expect(alma, lines).not.toBeNull();
+    expect(alma[2]).toBe(alma[1]);
+    // MaximumDrawdownPercentPerSecurity() means 5%: with the type's zero every loss, however small, is liquidated
+    expect(lines).not.toMatch(/subclass liquidates/);
+    expect(lines).toMatch(/risk checks [1-9]\d*/);
+  }, 120_000);
+
   test('a JS exception in onData ends the backtest with a runtime error carrying the JS message', async () => {
     const { summary, packets } = await run('ThrowingAlgorithm');
     expect(summary.status).toBe('RuntimeError');

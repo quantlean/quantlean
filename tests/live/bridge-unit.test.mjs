@@ -58,6 +58,29 @@ describe('LeanBrokerage', () => {
     expect(b.placed[0]).toMatchObject({ type: 'Market', quantity: -3, direction: 'Sell', tag: 'kill switch' });
   });
 
+  test('round 110: a cancellation the exchange refuses is an error line naming the order, and the count says what the kill switch did', async () => {
+    class Refusing extends Fake {
+      static killSwitch = 'liquidate';
+      async cancelOrder(order) { this.cancelled.push(order.id); return false; } // an instance that did not place the order and looks for it in its own memory
+      async placeOrder(order) { this.placed.push(order); return false; }
+    }
+    const lines = [];
+    const b = new Refusing({});
+    b.transport = { emit() {}, log: (level, message) => lines.push(`${level}: ${message}`) };
+    await b.killSwitch();
+    expect(b.cancelled).toEqual([7]);
+    expect(lines).toContainEqual(expect.stringMatching(/^Error: Fake: kill switch: the cancellation of order 7 \(x, SPY\) was refused \(cancelOrder returned false\); an instance that did not place the order must find it by its brokerIds$/));
+    expect(lines).toContainEqual('Error: Fake: kill switch: 0 of 1 open order(s) cancelled');
+    expect(lines).toContainEqual(expect.stringMatching(/^Error: Fake: kill switch: the liquidation of 3 SPY was refused/));
+    expect(lines).toContainEqual('Error: Fake: kill switch: 0 of 1 position(s) liquidated');
+    // the happy path is a trace, not an error
+    const ok = new Fake({});
+    const quiet = [];
+    ok.transport = { emit() {}, log: (level, message) => quiet.push(`${level}: ${message}`) };
+    await ok.killSwitch();
+    expect(quiet).toEqual(['Trace: Fake: kill switch: 1 of 1 open order(s) cancelled', 'Trace: Fake: kill switch: 1 of 1 position(s) liquidated']);
+  });
+
   test('emit before the transport is attached is an error', () => {
     expect(() => new Fake({}).emitOrderEvent({ orderId: 1, status: 'Filled' })).toThrow(/not attached/);
   });

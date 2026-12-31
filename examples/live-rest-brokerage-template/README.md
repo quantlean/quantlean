@@ -4,7 +4,7 @@ A template of a **real exchange adapter**: `modules/rest.brokerage.ts` extends `
 (HMAC-SHA256 signed requests, Binance-style; no websocket): `connect`, `getCashBalance`, `getOpenOrders`, `placeOrder`,
 `updateOrder` (cancel and replace), `cancelOrder`, fills found by polling the placed orders, `static testnet` with separate
 endpoints, `static options` for the API key and secret (flags, environment variables or `lean.json`), `reconcileOnReconnect`
-and a `killSwitch`. The endpoint paths and the four `api*` helpers are the parts to adapt to another exchange.
+and a `killSwitch` (which may run in a fresh instance after the engine died: `cancelOrder` finds an order by the snapshot's `brokerIds` when this instance did not place it). The endpoint paths and the four `api*` helpers are the parts to adapt to another exchange.
 
 The template declares `static providesData = false`: market data comes from a separate data provider module given with
 `--data-provider-live`. `modules/binance.data.ts` (the HTTP polling adapter of `../paper-binance-vision`) is included for that.
