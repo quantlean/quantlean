@@ -100,3 +100,47 @@ describe('a brokerage that holds the deployment', () => {
     expect(r.seconds).toBeLessThan(60);
   }, 120_000);
 });
+
+describe('round 106: the watchdog before the first step, and the order of the engine kill and the kill switch', () => {
+  test('a strategy module whose top level never returns ends the job after the step limit, before any step: the loading window of the watchdog', async () => {
+    // the module reads the variable at load time; the engine worker inherits the environment of this process
+    process.env.QUANTLEAN_TEST_HANG_AT_LOAD = '1';
+    let r;
+    try {
+      r = await run({ name: 'load-loop', overrides: { 'algorithm-manager-time-loop-maximum': 0.05 } });
+    } finally {
+      delete process.env.QUANTLEAN_TEST_HANG_AT_LOAD;
+    }
+    expect(r.error?.message, r.logs.join('\n')).toMatch(/the engine did not reach the algorithm's first step for \d+ minutes: loading the runtime and the modules of the strategy/);
+    expect(r.error.message).toMatch(/algorithm-manager-time-loop-maximum \(0\.05 minutes\)/);
+    expect(r.debug).toEqual([]); // initialize() never ran
+    expect(r.seconds).toBeLessThan(60);
+  }, 120_000);
+
+  test('a first step that never returns after the brokerage connected: the engine host is terminated first, the kill switch runs after it', async () => {
+    const modules = fs.mkdtempSync(path.join(os.tmpdir(), 'quantlean-hang-order-'));
+    const file = path.join(modules, 'orderly.brokerage.ts');
+    fs.writeFileSync(file, [
+      "import { LeanBrokerage } from 'quantlean/live';",
+      'export class Orderly extends LeanBrokerage {',
+      "  static brokerageName = 'orderly';",
+      '  private connected = false;',
+      '  async connect(): Promise<void> { this.connected = true; }',
+      '  isConnected(): boolean { return this.connected; }',
+      "  async killSwitch(): Promise<void> { this.transport?.log('Trace', 'orderly: kill switch ran'); }",
+      '}',
+      '',
+    ].join('\n'));
+    const liveOverrides = { 'live-mode-brokerage': 'JsBrokerage', 'js-brokerage-name': 'orderly', 'js-brokerage': file, 'transaction-handler': 'QuantConnect.Node.Live.NodeBrokerageTransactionHandler', 'live-step-interval': 100, 'algorithm-manager-time-loop-maximum': 0.05 };
+    const r = await run({ name: 'kill-order', job: 'live', parameters: { mode: 'loop-initialize' }, overrides: liveOverrides, live: { brokerage: { file, settings: {} } } });
+    const text = r.logs.join('\n');
+    expect(r.error?.message, text).toMatch(/the engine did not return to its event loop .*blocked in the first step of the algorithm \(LiveStart/);
+    const terminated = r.logs.findIndex((l) => /the engine host is terminated before the kill switch runs/.test(l));
+    const killSwitch = r.logs.findIndex((l) => /running the kill switch/.test(l));
+    const ran = r.logs.findIndex((l) => /orderly: kill switch ran/.test(l));
+    expect(terminated, text).toBeGreaterThanOrEqual(0);
+    expect(killSwitch, text).toBeGreaterThan(terminated);
+    expect(ran, text).toBeGreaterThan(killSwitch);
+    expect(r.seconds).toBeLessThan(90);
+  }, 180_000);
+});

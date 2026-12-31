@@ -12,7 +12,7 @@ import { BrokerAdapter } from '../../lib/live/broker-adapter.mjs';
 import { createBrokerTransport } from '../../lib/live/transport.mjs';
 import { LiveDriver } from '../../lib/live/driver.mjs';
 import { runBacktestLoop } from '../../lib/engine/job.mjs';
-import { sendCommand } from '../../lib/cli/commands/live.mjs';
+import { sendCommand, findRunningDeployment, abortExitDelayMs, PID_REFRESH_MS, PID_STALE_MS } from '../../lib/cli/commands/live.mjs';
 import { spawn } from 'node:child_process';
 
 const settle = (promise) => {
@@ -448,5 +448,95 @@ describe('round 105: a live command against a deployment that ends', () => {
     await expect(sendCommand({ dir: projectDir, name: 'cmd' }, { $type: 'QuantConnect.Commands.QuitCommand, QuantConnect.Common' }, { timeoutMs: 20_000 }))
       .rejects.toThrow(/ended before answering command/);
     expect(Date.now() - started).toBeLessThan(10_000);
+  });
+});
+
+describe('round 106: the live driver on an engine continuation that never runs', () => {
+  const deferredEngine = ({ dataPointsPerStep = 0 } = {}) => {
+    let steps = 0, stops = 0, dataPoints = 0;
+    let status = 'Running';
+    const exports = {
+      LiveStart: () => JSON.stringify({ finished: false, steps: 0, status }),
+      // the real runtime reports `deferred` while the loop's continuation sits in the thread pool: nothing parks, nothing completes
+      LiveStep: () => { steps++; dataPoints += dataPointsPerStep; return JSON.stringify({ finished: false, deferred: true, steps, dataPoints, status }); },
+      // a stop while deferred: the gate is empty, LiveRuntime.Stop() can release nothing and the state stays unfinished
+      LiveStop: () => { stops++; status = 'Stopped'; return JSON.stringify({ finished: false, deferred: true, steps, dataPoints, status }); },
+      LiveSetTime: () => {}, LiveUseRealTime: () => {}, LiveCommand: () => {},
+    };
+    return { exports, get steps() { return steps; }, get stops() { return stops; } };
+  };
+  const makeDriver = (engine, config = {}) => {
+    const logs = [];
+    const outputDir = fs.mkdtempSync(path.join(os.tmpdir(), 'quantlean-deferred-'));
+    const driver = new LiveDriver({ exports: engine.exports, bridge: null, config: { 'live-step-interval': 30, ...config }, outputDir, log: (level, message) => logs.push(`${level}: ${message}`), onPacket: () => {} });
+    driver.provider = { clock: 'real', subscriptions: new Map(), initialize() {}, subscribe() {}, unsubscribe() {}, start() {}, stop() {} };
+    return { driver, logs };
+  };
+
+  test('a loop deferred without a data point ends the deployment after live-deferred-timeout-ms, naming the stop it could not deliver, instead of spinning', async () => {
+    const engine = deferredEngine();
+    const { driver, logs } = makeDriver(engine, { 'live-deferred-timeout-ms': 300 });
+    const started = Date.now();
+    const done = driver.start();
+    await sleep(100);
+    driver.requestStop('live stop');
+    expect(engine.stops).toBe(1);
+    expect(driver.finished).toBe(false); // the stop alone cannot end it: the continuation would have to run
+    const result = await Promise.race([done, sleep(5000).then(() => null)]);
+    expect(result, logs.join('\n')).not.toBeNull();
+    expect(Date.now() - started).toBeLessThan(5000);
+    expect(result.hasRuntimeError).toBe(true);
+    expect(result.error).toMatch(/the engine loop has been deferred for \d+ s without a data point: its continuation never ran \(LiveRuntime\.ReleaseGate\), and the stop asked meanwhile \(live stop\) could not reach it; the deployment cannot go on \(live-deferred-timeout-ms\)/);
+    expect(logs.join('\n')).toMatch(/live: the engine loop has been deferred/);
+    // a deferred step is followed on a timer turn, not the setImmediate queue: before, the loop spun at full speed (over half
+    // a million steps in two seconds in the repro) while the heartbeat kept the watchdog quiet
+    expect(engine.steps).toBeLessThan(2000);
+  });
+
+  test('a deferred loop whose data points keep moving is progress, not a hang', async () => {
+    const engine = deferredEngine({ dataPointsPerStep: 1 });
+    const { driver } = makeDriver(engine, { 'live-deferred-timeout-ms': 200 });
+    const done = settle(driver.start());
+    await sleep(700);
+    expect(done.state).toBe('pending');
+    expect(driver.finished).toBe(false);
+    // the fake never leaves `deferred`, so the stop cannot complete either: the deployment is ended from outside the engine
+    driver.state = { ...driver.state, finished: true };
+    driver.finish();
+  });
+});
+
+describe('round 106: live stop against a pid file the deployment stopped refreshing', () => {
+  const project = () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'quantlean-stale-'));
+    const runDir = path.join(dir, 'live', '2026-01-01_00-00-00');
+    fs.mkdirSync(runDir, { recursive: true });
+    return { project: { dir, name: 'stale' }, runDir, pidFile: path.join(runDir, 'pid') };
+  };
+
+  test('a fresh pid file of a live process is a running deployment', () => {
+    const { project: p, runDir, pidFile } = project();
+    fs.writeFileSync(pidFile, String(process.pid)); // this process stands for the deployment: alive, and the file is new
+    expect(findRunningDeployment(p)).toEqual({ dir: runDir, pid: process.pid });
+  });
+
+  test('a pid file not refreshed for longer than PID_STALE_MS names a reused pid: no deployment is running, and the file is pointed at', () => {
+    const { project: p, pidFile } = project();
+    fs.writeFileSync(pidFile, String(process.pid));
+    const old = new Date(Date.now() - PID_STALE_MS - 60_000);
+    fs.utimesSync(pidFile, old, old);
+    expect(() => findRunningDeployment(p)).toThrow(/has no live deployment running .*names process \d+, alive, but the deployment has not refreshed the file for \d+ s: the pid probably belongs to another process since a crash of the deployment \(remove the file\)/);
+    expect(findRunningDeployment(p, { requireRunning: false })).toBeNull();
+    // the same file read while it is still young enough (the clock of the caller) is a deployment
+    expect(findRunningDeployment(p, { now: old.getTime() + 1000 })).not.toBeNull();
+    expect(PID_REFRESH_MS * 4).toBeLessThan(PID_STALE_MS); // several refreshes fit in the window: one missed beat is not a crash
+  });
+});
+
+describe('round 106: the last resort after an aborted stop outlasts the kill switch', () => {
+  test('the exit delay is the kill switch wait plus the 30 s grace, with the default wait when the config has none', () => {
+    expect(abortExitDelayMs({})).toBe(90_000);
+    expect(abortExitDelayMs({ 'live-brokerage-kill-switch-timeout': 10_000 })).toBe(40_000);
+    expect(abortExitDelayMs({ 'live-brokerage-kill-switch-timeout': 'nonsense' })).toBe(90_000);
   });
 });
