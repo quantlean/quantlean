@@ -540,3 +540,113 @@ describe('round 106: the last resort after an aborted stop outlasts the kill swi
     expect(abortExitDelayMs({ 'live-brokerage-kill-switch-timeout': 'nonsense' })).toBe(90_000);
   });
 });
+
+describe('round 107: a brokerage thread that is alive but never returns to its event loop', () => {
+  const fakeDriver = () => {
+    const calls = [];
+    const scheduled = [];
+    const driver = {
+      finished: false,
+      exports: { BrokerEvent: (kind, json) => calls.push([kind, JSON.parse(json)]) },
+      log: () => {}, scheduleStep: (reason) => scheduled.push(reason),
+    };
+    return { driver, calls, scheduled };
+  };
+
+  test('a transport silent after `ready` for longer than the transport timeout is declared frozen: the engine gets an Error naming it, later calls fail at once', async () => {
+    const { driver, calls, scheduled } = fakeDriver();
+    const adapter = new BrokerAdapter({ endpoint: createBrokerChannel().engine, transportTimeoutMs: 1000 });
+    adapter.attach(driver);
+    // nothing is counted before the thread is ready: a brokerage still in its initialize() is the readiness timeout's business
+    await sleep(1400);
+    expect(adapter.stopped).toBe(false);
+    adapter.onMessage({ t: 'ready', info: { brokerageName: 'quiet' } });
+    await sleep(600);
+    adapter.onMessage({ t: 'heartbeat' }); // a sign of life restarts the count
+    await sleep(600);
+    expect(adapter.stopped).toBe(false);
+    await sleep(1200);
+    expect(adapter.stopped).toBe(true);
+    expect(scheduled).toEqual(['brokerage-lost']);
+    expect(adapter.flushEvents()).toBe(1);
+    expect(calls[0][0]).toBe('message');
+    expect(calls[0][1].type).toBe('Error');
+    expect(calls[0][1].text).toMatch(/^the brokerage thread is frozen, no order or data can reach the engine any more: the brokerage thread has not turned its event loop for \d+ s: a synchronous loop or a blocking call inside the brokerage holds it/);
+    expect(() => adapter.invoke('getCashBalance', null)).toThrow(/the brokerage transport is gone: 'getCashBalance'/);
+    await expect(adapter.stop({ timeoutMs: 5_000 })).resolves.toBeUndefined(); // no 5 s wait for a confirmation that cannot come
+  });
+
+  test('the engine thread being away itself is not the transport\'s silence: a late check restarts the count instead of blaming the thread', () => {
+    const { driver } = fakeDriver();
+    const adapter = new BrokerAdapter({ endpoint: createBrokerChannel().engine, transportTimeoutMs: 1000 });
+    adapter.attach(driver);
+    adapter.onMessage({ t: 'ready', info: {} });
+    // the last check and the last sign of life are both old: the engine thread was parked (a long step, a synchronous call),
+    // and the transport's heartbeats of that time sit in the port behind this timer, unseen
+    adapter.lastLivenessCheck = Date.now() - 5000;
+    adapter.lastTransportSign = Date.now() - 5000;
+    adapter.checkTransportAlive();
+    expect(adapter.stopped).toBe(false);
+    expect(Date.now() - adapter.lastTransportSign).toBeLessThan(100);
+    // the checks ran on time and the thread stayed silent: frozen
+    adapter.lastLivenessCheck = Date.now() - 250;
+    adapter.lastTransportSign = Date.now() - 1500;
+    adapter.checkTransportAlive();
+    expect(adapter.stopped).toBe(true);
+  });
+
+  test('a synchronous answer is a sign of life too, and stop() ends the check', async () => {
+    const channel = createBrokerChannel();
+    const worker = new Worker(`
+      import { workerData } from 'node:worker_threads';
+      import { serveSyncRequests } from ${JSON.stringify(new URL('../../lib/live/sync-bridge.mjs', import.meta.url).href)};
+      serveSyncRequests(workerData, async () => []);
+    `, { eval: true, workerData: channel.transport, transferList: [channel.transport.eventPort, channel.transport.syncPort] });
+    try {
+      const { driver } = fakeDriver();
+      const adapter = new BrokerAdapter({ endpoint: channel.engine, transportTimeoutMs: 1000 });
+      adapter.attach(driver);
+      adapter.onMessage({ t: 'ready', info: {} });
+      adapter.lastTransportSign = Date.now() - 900;
+      expect(adapter.invoke('getCashBalance', null)).toBe('[]');
+      expect(Date.now() - adapter.lastTransportSign).toBeLessThan(100);
+      await adapter.stop({ timeoutMs: 10 });
+      adapter.lastTransportSign = Date.now() - 5000;
+      adapter.lastLivenessCheck = Date.now() - 250;
+      adapter.checkTransportAlive(); // stopped: nothing to declare, nothing scheduled
+      expect(driver.finished).toBe(false);
+      expect(adapter.pendingEvents).toEqual([]);
+    } finally {
+      await worker.terminate();
+    }
+  });
+
+  test('the real thing: a brokerage whose start() spins forever is detected through the transport, with its thread alive', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'quantlean-frozen-'));
+    const file = path.join(dir, 'frozen.brokerage.mjs');
+    fs.writeFileSync(file, `import { LeanBrokerage } from 'quantlean/live';\nexport class Frozen extends LeanBrokerage { static brokerageName = 'frozen'; async connect() {} isConnected() { return true; } start() { for (;;) {} } async placeOrder() { return true; } }\n`);
+    const logs = [];
+    let lostByOwner = null;
+    const transport = createBrokerTransport({ file, settings: {}, projectDir: dir, workspaceDir: dir, config: {}, onLog: (l, m) => logs.push(`${l}: ${m}`), onLost: (m) => { lostByOwner = m; } });
+    const adapter = new BrokerAdapter({ endpoint: transport.engineEndpoint, transportTimeoutMs: 1000 });
+    const { driver, scheduled } = fakeDriver();
+    adapter.attach(driver);
+    try {
+      await adapter.ready;
+      // the heartbeat flows while the thread turns
+      await sleep(1500);
+      expect(adapter.stopped).toBe(false);
+      adapter.dataProvider.start(); // posts `start`: the thread enters the loop and never comes back
+      const started = Date.now();
+      while (!adapter.stopped && Date.now() - started < 10_000) await sleep(50);
+      expect(adapter.stopped, logs.join('\n')).toBe(true);
+      expect(Date.now() - started).toBeLessThan(5000);
+      expect(scheduled).toEqual(['brokerage-lost']);
+      expect(adapter.pendingEvents[0].payload.text).toMatch(/the brokerage thread is frozen, .*has not turned its event loop for \d+ s/);
+      // the thread is alive: its owner heard nothing (no exit, no error); only the adapter could tell
+      expect(lostByOwner).toBeNull();
+    } finally {
+      await transport.terminate(); // terminate() interrupts the synchronous loop
+    }
+  }, 30_000);
+});

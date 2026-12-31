@@ -325,3 +325,78 @@ describe('round 105: the kill switch wait', () => {
     expect(logs.join('\n')).toMatch(/the brokerage thread is already gone, the kill switch cannot run/);
   });
 });
+
+describe('round 107: the kill switch against a frozen thread', () => {
+  const frozen = write('frozen.brokerage.mjs', `
+import { LeanBrokerage } from 'quantlean/live';
+export class Frozen extends LeanBrokerage {
+  static brokerageName = 'Frozen';
+  async connect() {}
+  isConnected() { return true; }
+  async placeOrder() { return true; }
+  async killSwitch() { this.log('kill switch ran'); }
+  start() { for (;;) {} } // the thread never returns to its event loop
+}
+`);
+
+  test('a thread that neither confirms nor beats within the grace is frozen: the kill switch resolves false at once, for a fresh instance to run it', async () => {
+    const logs = [];
+    const transport = createBrokerTransport({ file: frozen, settings: {}, projectDir: dir, workspaceDir: dir, config: {}, onLog: (l, m) => logs.push(`${l}: ${m}`), onLost: () => {} });
+    try {
+      await transport.ready;
+      await sleep(1200);
+      expect(transport.silentFor()).toBeLessThan(1200); // the heartbeat flows while the thread turns
+      transport.engineEndpoint.eventPort.postMessage({ t: 'call', method: 'start', args: null });
+      await sleep(1500);
+      expect(transport.silentFor()).toBeGreaterThan(1200);
+      const started = Date.now();
+      const ran = await transport.killSwitch({ timeoutMs: 20_000, frozenGraceMs: 1000 });
+      expect(ran).toBe(false);
+      expect(Date.now() - started).toBeLessThan(3000);
+      expect(logs.join('\n')).toMatch(/the brokerage thread has neither confirmed the kill switch nor turned its event loop for \d+ s since it was asked: the thread is frozen and cannot run it/);
+      expect(logs.join('\n')).not.toMatch(/kill switch ran/);
+    } finally { await transport.terminate(); }
+  }, 15_000);
+
+  test('a thread that is alive and beating but slow to confirm is given its whole wait, and a thread that ran it answers true', async () => {
+    const slow = openRacy({ 'hang-kill': '1' });
+    try {
+      await slow.transport.ready;
+      const started = Date.now();
+      expect(await slow.transport.killSwitch({ timeoutMs: 2500, frozenGraceMs: 1000 })).toBe(true);
+      expect(Date.now() - started).toBeGreaterThan(2000);
+      expect(slow.logs.join('\n')).not.toMatch(/frozen/);
+    } finally { await slow.transport.terminate(); }
+    const quick = open({});
+    try {
+      await quick.transport.ready;
+      expect(await quick.transport.killSwitch({ timeoutMs: 5000 })).toBe(true);
+      expect(quick.logs.join('\n')).toMatch(/Counting: cancel x-7/);
+    } finally { await quick.transport.terminate(); }
+    const gone = open({});
+    await gone.transport.ready;
+    await gone.transport.terminate();
+    await sleep(50);
+    expect(await gone.transport.killSwitch()).toBe(false);
+  }, 20_000);
+});
+
+describe('round 107: the heartbeat of the transport thread', () => {
+  test('once ready the thread posts a heartbeat every second on the event port, and nothing before', async () => {
+    const { transport } = open({});
+    const seen = [];
+    transport.engineEndpoint.eventPort.on('message', (m) => seen.push(m?.t));
+    try {
+      await transport.ready;
+      const readyAt = seen.indexOf('ready');
+      expect(readyAt).toBeGreaterThanOrEqual(0);
+      expect(seen.slice(0, readyAt)).not.toContain('heartbeat');
+      await sleep(2600);
+      const beats = seen.filter((t) => t === 'heartbeat').length;
+      expect(beats).toBeGreaterThanOrEqual(2);
+      expect(beats).toBeLessThanOrEqual(3);
+    } finally {
+      await transport.terminate();
+    }
+  }, 15_000);
+});
