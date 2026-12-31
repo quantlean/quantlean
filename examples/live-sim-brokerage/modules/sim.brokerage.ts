@@ -94,7 +94,8 @@ export default class SimBrokerage extends LeanBrokerage {
 
   async cancelOrder(order: OrderSnapshot): Promise<boolean> {
     await delay(this.latency);
-    const existing = this.orders.get(order.id);
+    // by LEAN's id, else by the exchange's: an instance that did not place the order (the kill switch of a fresh one) knows only the latter
+    const existing = this.orders.get(order.id) ?? [...this.orders.values()].find((o) => order.brokerIds?.includes(o.brokerId));
     if (!existing?.open) return false;
     existing.open = false;
     this.emitOrderEvent({ orderId: order.id, status: 'Canceled', message: 'canceled' });

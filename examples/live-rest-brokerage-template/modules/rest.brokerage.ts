@@ -87,20 +87,32 @@ export default class RestBrokerage extends LeanBrokerage {
     return true;
   }
 
+  /**
+   * The exchange's view of an order: what this instance placed, else what the snapshot carries (`brokerIds`, `symbol`), so that
+   * a fresh instance running the kill switch (the engine died with its transport) can cancel orders it never placed
+   */
+  private exchangeOrder(order: OrderSnapshot): { exchangeId: string; symbol: string; filled: number } | undefined {
+    const watched = this.open.get(order.id);
+    if (watched) return watched;
+    const exchangeId = order.brokerIds?.[0];
+    return exchangeId ? { exchangeId, symbol: order.symbol.value, filled: Number(order.filledQuantity ?? 0) } : undefined;
+  }
+
   async updateOrder(order: OrderSnapshot): Promise<boolean> {
     // most REST venues have no amend: cancel and replace (keep LEAN's order id, publish the new exchange id)
-    const watched = this.open.get(order.id);
+    const watched = this.exchangeOrder(order);
     if (!watched) return false;
     await this.apiDelete('/api/v3/order', { symbol: watched.symbol, orderId: watched.exchangeId });
     const replaced = (await this.apiPost('/api/v3/order', { symbol: watched.symbol, side: order.quantity > 0 ? 'BUY' : 'SELL', type: 'LIMIT', timeInForce: 'GTC', quantity: String(Math.abs(order.quantity)), price: String(order.limitPrice) })) as ExchangeOrder;
     watched.exchangeId = replaced.orderId;
+    this.open.set(order.id, watched);
     this.emitOrderIdChanged(order.id, [replaced.orderId]);
     this.emitOrderEvent({ orderId: order.id, status: 'UpdateSubmitted' });
     return true;
   }
 
   async cancelOrder(order: OrderSnapshot): Promise<boolean> {
-    const watched = this.open.get(order.id);
+    const watched = this.exchangeOrder(order);
     if (!watched) return false;
     await this.apiDelete('/api/v3/order', { symbol: watched.symbol, orderId: watched.exchangeId });
     this.open.delete(order.id);

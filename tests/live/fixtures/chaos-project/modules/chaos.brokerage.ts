@@ -17,7 +17,8 @@
 //               round 104: cancel-replay (a limit order partially filled, cancelled by the strategy, and the partial fill
 //               replayed by the exchange after the cancel with the same trade id), hang-place (placeOrder never settles);
 //               round 110: split-report (half filled while the link was down and credited from a snapshot without a fills list,
-//               then replayed by the exchange as two anonymous reports, then the other half filling at the same price)
+//               then replayed by the exchange as two anonymous reports, then the other half filling at the same price),
+//               slow-place (placeOrder answers after three seconds: a reconnect's reconciliation runs while the order is in flight)
 //               round 107: freeze-place (placeOrder spins in a synchronous loop: the brokerage thread never returns to its
 //               event loop, so nothing of the transport runs any more and nothing the engine posts is read)
 //   QC_CHAOS_SCENARIO: disconnect:<at ms>:<for ms> (with a foreign open order appearing meanwhile), flap:<at ms>:<count>,
@@ -29,6 +30,7 @@
 //               synchronous loop that never ends, as a busy wait for a socket or a synchronous HTTP helper would hold it)
 //   QC_CHAOS_DURATION_MS stops the deployment. Settings chaos-heartbeat-ms and chaos-ack-ms set the silence and the
 //   acknowledgement watchers of the transport (off and 30 s by default).
+import fs from 'node:fs';
 import { LeanBrokerage } from 'quantlean/live';
 import type { LiveSubscription, OrderSnapshot, HoldingSnapshot, CashAmountInput, SymbolSnapshot } from 'quantlean/types/live';
 
@@ -80,9 +82,48 @@ export default class ChaosBrokerage extends LeanBrokerage {
 
   private get latency(): number { return Number(this.settings['chaos-latency-ms'] ?? 30); }
 
+  /**
+   * The kill switch with a synchronous stretch in front of it (round 110): QC_CHAOS_KILL_SWITCH_BLOCK_MS milliseconds during
+   * which the thread beats nothing (a blocking HTTP helper, a synchronous retry loop), after which it goes on cancelling.
+   * QC_CHAOS_KILL_SWITCH_MARKER names a file written the moment the thread resumes: proof that it acted after the host
+   * declared it frozen.
+   */
+  async killSwitch(): Promise<void> {
+    const block = Number(process.env.QC_CHAOS_KILL_SWITCH_BLOCK_MS ?? 0);
+    const marker = process.env.QC_CHAOS_KILL_SWITCH_MARKER;
+    // the first instance asked blocks (and says so in a second file); the fresh instance the host starts afterwards runs normally
+    const armed = marker ? `${marker}.armed` : null;
+    if (block > 0 && (!armed || !fs.existsSync(armed))) {
+      if (armed) fs.writeFileSync(armed, '1');
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, block);
+      if (marker) fs.writeFileSync(marker, String(Date.now()));
+      this.log('kill switch resumed after the synchronous block');
+    }
+    await super.killSwitch();
+  }
+
+  /**
+   * The venue's open orders outlive the instance when QC_CHAOS_STATE_FILE is set (round 110): written on every change, read
+   * back by connect(), so that a fresh instance running the kill switch (the cold kill switch of the host) finds and cancels
+   * the orders the dead instance placed, as a real exchange's would; without the file the venue dies with the thread
+   */
+  private persistOpenOrders(): void {
+    const file = process.env.QC_CHAOS_STATE_FILE;
+    if (!file) return;
+    const open = [...this.orders.values()].filter((o) => o.open).map((o) => ({ id: o.snapshot.id, brokerId: o.brokerId, snapshot: o.snapshot }));
+    fs.writeFileSync(file, JSON.stringify({ open, nextBrokerId: this.nextBrokerId }));
+  }
+
   async connect(): Promise<void> {
     await delay(this.latency);
     this.connected = true;
+    const file = process.env.QC_CHAOS_STATE_FILE;
+    if (file && fs.existsSync(file) && this.orders.size === 0) {
+      const state = JSON.parse(fs.readFileSync(file, 'utf8')) as { open: Array<{ id: number; brokerId: string; snapshot: OrderSnapshot }>; nextBrokerId: number };
+      for (const o of state.open) this.orders.set(o.id, { snapshot: o.snapshot, brokerId: o.brokerId, open: true, filled: 0, averagePrice: 0, fills: [] });
+      this.nextBrokerId = state.nextBrokerId;
+      if (state.open.length) this.log(`${state.open.length} open order(s) of a previous instance found at the venue: ${state.open.map((o) => o.brokerId).join(', ')}`);
+    }
     if ((process.env.QC_CHAOS_SCENARIO ?? '').startsWith('preexisting')) {
       this.preexisting = { id: 0, brokerIds: ['pre-1'], symbol: { value: 'BTCUSD', market: 'coinbase', securityType: 'Crypto' }, type: 'Limit', quantity: 0.25, absoluteQuantity: 0.25, limitPrice: 1, status: 'Submitted', time: Date.now(), tag: 'resting before the deployment' };
     }
@@ -157,9 +198,13 @@ export default class ChaosBrokerage extends LeanBrokerage {
     if (tag === 'throw') throw new Error('simulated exchange error 503');
     if (tag === 'no-ack') return true; // taken, never reported
     if (tag === 'hang-place') return new Promise<boolean>(() => {}); // the call never settles (a socket that never answers)
+    // the exchange takes three seconds to answer the placement (round 110): a reconnect and its reconciliation fall inside
+    // that window, while the order is on its way and listed nowhere yet
+    if (tag === 'slow-place') await delay(3000);
     if (tag === 'freeze-place') freeze(); // the thread itself never comes back: a synchronous loop inside the brokerage
     const brokerId = `chaos-${this.nextBrokerId++}`;
     this.orders.set(order.id, { snapshot: order, brokerId, open: true, filled: 0, averagePrice: 0, fills: [] });
+    this.persistOpenOrders();
     const submitted = { orderId: order.id, status: 'Submitted' as const, brokerIds: [brokerId] };
     if (tag === 'timeout-place') {
       // the exchange took the order (it fills a little later) but the answer never came back
@@ -220,10 +265,13 @@ export default class ChaosBrokerage extends LeanBrokerage {
 
   async cancelOrder(order: OrderSnapshot): Promise<boolean> {
     await delay(this.latency);
-    const existing = this.orders.get(order.id);
+    // by LEAN's id, else by the exchange's: a fresh instance running the kill switch knows the orders by their broker ids only
+    const existing = this.orders.get(order.id) ?? [...this.orders.values()].find((o) => order.brokerIds?.includes(o.brokerId));
     if (!existing?.open) return false;
     existing.open = false;
     existing.canceled = true;
+    this.persistOpenOrders();
+    this.log(`cancelled ${existing.brokerId} (order ${existing.snapshot.id})`);
     this.emitOrderEvent({ orderId: order.id, status: 'Canceled', message: 'canceled' });
     // LEAN rewrites the order's tag with the cancel request's tag: the scenario is in the tag the order was placed with
     if ((existing.snapshot.tag ?? '') === 'late-fill') {
@@ -372,7 +420,7 @@ export default class ChaosBrokerage extends LeanBrokerage {
       pos.averagePrice = pos.quantity + quantity !== 0 ? (pos.averagePrice * pos.quantity + price * quantity) / (pos.quantity + quantity) : 0;
       pos.quantity += quantity;
       this.positions.set(key, pos);
-      if (Math.abs(o.filled - o.snapshot.quantity) < 1e-9) o.open = false;
+      if (Math.abs(o.filled - o.snapshot.quantity) < 1e-9) { o.open = false; this.persistOpenOrders(); }
     }
     if (silent) return;
     const fee = Math.round(Math.abs(quantity * price) * 0.001 * 100) / 100;
