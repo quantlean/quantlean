@@ -3,6 +3,19 @@
 // taken by hand and dropped (their managed enumerators must go with the sweep, not stay for the run).
 import * as fs from 'node:fs';
 
+/** a custom type whose supportedResolutions() comes back as a typed array of enum values (an Int32Array, as a user might build it) */
+class TypedPulse extends JsData {
+  getSource(config: SubscriptionDataConfig, date: Date, isLiveMode: boolean): SubscriptionDataSource {
+    return new SubscriptionDataSource('typed-pulse-does-not-exist.csv', SubscriptionTransportMedium.LocalFile, FileFormat.Csv);
+  }
+  reader(config: SubscriptionDataConfig, line: string, date: Date, isLiveMode: boolean): BaseData {
+    return null!;
+  }
+  supportedResolutions(): ManagedList<Resolution> {
+    return new Int32Array([Resolution.Minute, Resolution.Hour]) as unknown as ManagedList<Resolution>;
+  }
+}
+
 export class InteropEdgesAlgorithm extends QCAlgorithm {
   private spy!: QCSymbol;
   private readonly lines: string[] = [];
@@ -26,6 +39,8 @@ export class InteropEdgesAlgorithm extends QCAlgorithm {
     attempt('symbol.equals("spy")', () => this.spy.equals('spy'));
     attempt('Lean.type(System.Linq.Enumerable)', () => (Lean as any).type('System.Linq.Enumerable')?.fullName ?? 'null');
     attempt('Lean.type(List`1)', () => (Lean as any).type('System.Collections.Generic.List`1')?.fullName ?? 'null');
+    // a hook result that is an Int32Array must reach the engine as the numbers it holds, not be read as a tagged handle array
+    attempt('addData with Int32Array supportedResolutions', () => this.addData(TypedPulse, 'TPULSE', Resolution.Minute).symbol.value);
     // lazy enumeration broken off: how many data points did the provider serve?
     const count = () => this.historyProvider.dataPointCount;
     const before = count();

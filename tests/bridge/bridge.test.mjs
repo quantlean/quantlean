@@ -95,6 +95,9 @@ describe('bridge', () => {
     expect(lines).toMatch(/security\[""\]: (null|undefined)/);
     expect(lines).toContain('symbol.equals("SPY"): true');
     expect(lines).toContain('symbol.equals("spy"): true');
+    // a hook result that is an Int32Array reaches the engine as its numbers; read as a tagged array it was an empty list of
+    // resolutions and AddData refused Minute ("supported resolutions ()")
+    expect(lines).toContain('addData with Int32Array supportedResolutions: TPULSE');
     // the lazy pipeline is read ahead by chunks, not materialized: a break after 100 bars serves fewer than the 780 of the window
     const served = lines.match(/history break@100 served=(\d+) full served=(\d+)/);
     expect(served, lines).not.toBeNull();
