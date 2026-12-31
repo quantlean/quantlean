@@ -139,6 +139,29 @@ describe('bridge', () => {
     expect(algorithmLog).toContain('{"count":3,"label":"x","nested":{"ok":true},"inner":{"depth":2},"secret":1}');
   }, 120_000);
 
+  test('round 110: the disconnect deadlines of the live message handler: initial delay while the exchange is open, the threshold before the next open while it is closed, cleared by a reconnect, fatal when reached', async () => {
+    const out = path.join(runsRoot, 'bridge', 'DisconnectDeadlineAlgorithm-lines.txt');
+    fs.rmSync(out, { force: true });
+    process.env.QC_DEADLINE_OUT = out;
+    let summary, packets;
+    try {
+      ({ summary, packets } = await run('DisconnectDeadlineAlgorithm'));
+    } finally {
+      delete process.env.QC_DEADLINE_OUT;
+    }
+    const lines = fs.readFileSync(out, 'utf8');
+    // 21:00 New York on Monday the 7th: the next open is 09:30 on the 8th (13:30 UTC), the deadline five minutes before it
+    expect(lines).toContain('closed deadline=2013-10-08T13:25:00.000Z');
+    // 11:00 New York, open: fifteen minutes
+    expect(lines).toContain('open deadline=2013-10-07T15:15:00.000Z');
+    expect(lines).toContain('open before the deadline: runtimeError=false');
+    expect(lines).toContain('open after reconnect deadline=none');
+    expect(lines).toContain('open after reconnect past the old deadline: runtimeError=false');
+    // the handler that never heard a reconnect ends the algorithm at its deadline with the disconnect's own message
+    expect(summary.hasRuntimeError).toBe(true);
+    expect(packets.find((p) => p.type === 'RuntimeError')?.packet?.Message ?? '').toContain('link lost');
+  }, 120_000);
+
   test('round 110: NaN, Infinity and numbers beyond a decimal bind to the overload that takes them instead of failing on the decimal cast', async () => {
     const out = path.join(runsRoot, 'bridge', 'NumberEdgesAlgorithm-lines.txt');
     fs.rmSync(out, { force: true });
