@@ -7,6 +7,7 @@ export class SimLive extends QCAlgorithm {
   private limitId = 0;
   private limitStage = 0;
   private commandsSeen = 0;
+  private scheduled = 0;
   private bars: string[] = [];
   private quoteBars = 0;
 
@@ -15,6 +16,10 @@ export class SimLive extends QCAlgorithm {
     // the resolution parameter (Tick by default) puts LEAN's live aggregation on the real clock between the ticks and the strategy
     const resolution = this.getParameter('resolution', 'Tick') === 'Second' ? Resolution.Second : Resolution.Tick;
     this.btc = this.addCrypto('BTCUSD', resolution, Market.Coinbase).symbol;
+    // `schedule=1`: an event every second of the real clock, fired by the host's step between the slices (NodeLiveRealTimeHandler.Tick)
+    if (this.getParameter('schedule', '0') === '1') {
+      this.schedule.on(this.dateRules.everyDay(), this.timeRules.every(TimeSpan.fromSeconds(1)), () => { this.scheduled++; });
+    }
     this.debug(`Init ${this.btc.id} ${this.brokerageModel.constructor.name}`);
   }
 
@@ -83,6 +88,6 @@ export class SimLive extends QCAlgorithm {
     const max = sorted.length ? sorted[sorted.length - 1] : -1;
     this.debug(`Latency count=${sorted.length} median=${median} max=${max}`);
     if (this.bars.length) this.debug(`Bars count=${this.bars.length} quoteBars=${this.quoteBars} ${this.bars.join(' ')}`);
-    this.debug(`End qty=${this.portfolio.get(this.btc).quantity} cash=${this.portfolio.cashBook.get('USD').amount} fees=${this.portfolio.totalFees} limitStage=${this.limitStage} commands=${this.commandsSeen}`);
+    this.debug(`End qty=${this.portfolio.get(this.btc).quantity} cash=${this.portfolio.cashBook.get('USD').amount} fees=${this.portfolio.totalFees} limitStage=${this.limitStage} commands=${this.commandsSeen} scheduled=${this.scheduled}`);
   }
 }
