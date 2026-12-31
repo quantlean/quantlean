@@ -441,6 +441,24 @@ describe('chaos exchange: round 110, JsBrokerage and LiveSnapshots re-read', () 
   }, 120_000);
 });
 
+describe('chaos exchange: round 110, the setup handler with an account that already holds a position', () => {
+  test('a holding of a symbol the strategy never added is put on the books and subscribed at the start; the strategy trades as usual', async () => {
+    const eth = { symbol: { value: 'ETHUSD', market: 'coinbase', securityType: 'Crypto' }, quantity: 2, averagePrice: 150, marketPrice: 155 };
+    const r = await runChaos({ chaos: 'plain', settings: { 'chaos-holdings': JSON.stringify([eth]) } });
+    expect(r.error, r.text.slice(-3000)).toBeNull();
+    expect(r.result.hasRuntimeError, r.text.slice(-3000)).toBe(false);
+    // LEAN's setup handler reads the holding from the brokerage and adds the security the strategy did not ask for...
+    expect(r.text).toMatch(/BrokerageSetupHandler\.Setup\(\): Has existing holding: ETHUSD/);
+    // ...which the live feed subscribes through the node data queue handler like any other
+    expect(r.text).toMatch(/DataManager\.AddSubscription\(\): Added ETHUSD/);
+    expect(r.endField('first')).toBe('Filled');
+    expect(r.endField('second')).toBe('Filled');
+    expect(Number(r.endField('qty'))).toBeCloseTo(1.5, 9);
+    // the position is on the books with the brokerage's average price, next to what the strategy bought
+    expect(r.endField('held')).toMatch(/^BTCUSD:1\.5@\S+,ETHUSD:2@150$/);
+  }, 120_000);
+});
+
 describe('chaos exchange: round 110, the transaction handler on the algorithm thread', () => {
   test('an order placed from inside the fill event of another: the request is processed at once, re-entering the handler, both fill', async () => {
     const r = await runChaos({ chaos: 'chain' });

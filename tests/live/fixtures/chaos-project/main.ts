@@ -82,6 +82,6 @@ export class ChaosLive extends QCAlgorithm {
   onEndOfAlgorithm(): void {
     const status = (id: number) => (id ? OrderStatus[this.transactions.getOrderById(id).status] : 'none');
     const holding = this.portfolio.get(this.btc);
-    this.debug(`End qty=${holding.quantity} avg=${holding.averagePrice} cash=${this.portfolio.cashBook.get('USD').amount} fees=${this.portfolio.totalFees} first=${status(this.firstId)} second=${status(this.secondId)} open=${this.transactions.getOpenOrders().length} disconnects=${this.disconnects} reconnects=${this.reconnects} ticks=${this.ticks}`);
+    this.debug(`End qty=${holding.quantity} avg=${holding.averagePrice} cash=${this.portfolio.cashBook.get('USD').amount} fees=${this.portfolio.totalFees} first=${status(this.firstId)} second=${status(this.secondId)} open=${this.transactions.getOpenOrders().length} disconnects=${this.disconnects} reconnects=${this.reconnects} ticks=${this.ticks} held=${this.portfolio.values.toArray().filter((h) => h.invested).map((h) => `${h.symbol.value}:${h.quantity}@${h.averagePrice}`).sort().join(',')}`);
   }
 }

@@ -67,7 +67,7 @@ export default class ChaosBrokerage extends LeanBrokerage {
   private connected = false;
   private price = 50_000;
   private cash = 100_000;
-  private positions = new Map<string, { symbol: SymbolSnapshot; quantity: number; averagePrice: number }>();
+  private positions = new Map<string, { symbol: SymbolSnapshot; quantity: number; averagePrice: number; marketPrice?: number }>();
   private orders = new Map<number, ChaosOrder>();
   private foreign: OrderSnapshot | null = null;
   private nextBrokerId = 1;
@@ -117,6 +117,14 @@ export default class ChaosBrokerage extends LeanBrokerage {
   async connect(): Promise<void> {
     await delay(this.latency);
     this.connected = true;
+    // positions the account holds before the deployment (setting `chaos-holdings`, a JSON array of {symbol, quantity,
+    // averagePrice, marketPrice}): the setup handler must put them on the books and subscribe the ones the strategy did not add
+    const holdings = this.settings['chaos-holdings'];
+    if (holdings && this.positions.size === 0) {
+      for (const p of JSON.parse(String(holdings)) as Array<{ symbol: SymbolSnapshot; quantity: number; averagePrice: number; marketPrice?: number }>) {
+        this.positions.set(p.symbol.id ?? p.symbol.value, { symbol: p.symbol, quantity: p.quantity, averagePrice: p.averagePrice, marketPrice: p.marketPrice });
+      }
+    }
     const file = process.env.QC_CHAOS_STATE_FILE;
     if (file && fs.existsSync(file) && this.orders.size === 0) {
       const state = JSON.parse(fs.readFileSync(file, 'utf8')) as { open: Array<{ id: number; brokerId: string; snapshot: OrderSnapshot }>; nextBrokerId: number };
@@ -149,7 +157,7 @@ export default class ChaosBrokerage extends LeanBrokerage {
 
   async getAccountHoldings(): Promise<HoldingSnapshot[]> {
     await delay(this.latency);
-    return [...this.positions.values()].filter((p) => p.quantity !== 0).map((p) => ({ symbol: p.symbol, quantity: p.quantity, averagePrice: p.averagePrice, marketPrice: this.price, currency: 'USD' }));
+    return [...this.positions.values()].filter((p) => p.quantity !== 0).map((p) => ({ symbol: p.symbol, quantity: p.quantity, averagePrice: p.averagePrice, marketPrice: p.marketPrice ?? this.price, currency: 'USD' }));
   }
 
   async getOpenOrders(): Promise<OrderSnapshot[]> {
