@@ -106,8 +106,16 @@ namespace QuantConnect.Node.Live
                 }
 
                 var frontierUtc = FrontierTimeProvider.GetUtcNow();
-                // emit on data or if we've elapsed a full second since last emit or there are security changes
-                if (timeSlice.SecurityChanges != SecurityChanges.None
+                // emit on data or if we've elapsed a full second since last emit or there are security changes.
+                // The slice that follows a time pulse is always emitted (round 108): a pulse is yielded by the subscription
+                // synchronizer right before a universe selection, and the loop above skips the park after one so that the
+                // selection's slice comes out with the same time. Upstream relies on "frontierUtc >= nextEmit" for that slice,
+                // which holds on a real clock after at most a second; but when the selection changes nothing and the frontier
+                // has not moved a full second since the last emission (a second step at one manual time, right after the host
+                // pumped the universe's tick), the slice was dropped, previousWasTimePulse stayed true, and this loop spun
+                // inside the step without ever yielding null: for up to a second on a real clock, for ever on a manual one.
+                if (previousWasTimePulse
+                    || timeSlice.SecurityChanges != SecurityChanges.None
                     || timeSlice.IsTimePulse
                     || timeSlice.Data.Count != 0
                     || frontierUtc >= nextEmit)
