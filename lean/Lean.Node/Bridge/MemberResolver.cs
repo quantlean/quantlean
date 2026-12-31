@@ -713,28 +713,14 @@ namespace QuantConnect.Node.Bridge
                             ok = false;
                         }
                     }
-                    else if (parameters[i].HasDefaultValue)
+                    else if (TryDefault(method, parameters, i, out var fallback))
                     {
-                        converted[i] = parameters[i].DefaultValue;
-                        var parameterType = parameters[i].ParameterType;
-                        var underlying = Nullable.GetUnderlyingType(parameterType);
-                        if (converted[i] == null && parameterType.IsValueType && underlying == null)
-                        {
-                            converted[i] = Activator.CreateInstance(parameterType);
-                        }
-                        // reflection reports the default of an enum parameter (`Resolution? resolution = Resolution.Daily`) as the raw
-                        // integer constant, which Invoke refuses to pass into the enum (or nullable enum) slot
-                        var enumType = (underlying ?? parameterType).IsEnum ? underlying ?? parameterType : null;
-                        if (enumType != null && converted[i] != null && !(converted[i].GetType().IsEnum))
-                        {
-                            converted[i] = Enum.ToObject(enumType, converted[i]);
-                        }
+                        converted[i] = fallback;
                         score += 1;
                     }
                     else if (parameters[i].IsOptional)
                     {
-                        // emitted JS subclass constructors keep [Optional] but not the default (TypeBuilder cannot store null for a Nullable<T>):
-                        // MethodBase.Invoke does not substitute Type.Missing, so pass the type's default
+                        // [Optional] without a default: MethodBase.Invoke does not substitute Type.Missing, so pass the type's default
                         var pt = parameters[i].ParameterType;
                         converted[i] = pt.IsValueType && Nullable.GetUnderlyingType(pt) == null ? Activator.CreateInstance(pt) : null;
                         score += 1;
@@ -774,7 +760,11 @@ namespace QuantConnect.Node.Bridge
                     }
                 }
 
-                // fewer defaulted parameters and exact arity win ties
+                // exact arity wins among overloads that tie on the conversions. Note that a defaulted parameter scored +1 above,
+                // so after the scaling an overload that fills two trailing defaults stands 6 above one of exact arity:
+                // `new ArnaudLegouxMovingAverage('x', 9)` binds (string, int, int = 6, decimal = 0.85m), not (string, int), the
+                // reverse of C# and pythonnet; harmless while LEAN's shorter overloads forward the same defaults, which the
+                // overload matrix pins (tests/bridge/overload-bindings.json)
                 score = score * 4 - (parameters.Length - callCount);
                 if (score > bestScore || (score == bestScore && tieBreak > bestTieBreak))
                 {
@@ -797,6 +787,38 @@ namespace QuantConnect.Node.Bridge
             }
             if (best != null && Trace) Host.Log("debug", $"MemberResolver: bound {best.DeclaringType?.Name}.{Signature(best)} (score {bestScore})");
             return best != null;
+        }
+
+        /// <summary>
+        /// The value of a parameter the call left out: its declared default. For a constructor of an emitted JS subclass the
+        /// default is read from the base constructor it forwards to: the emitted parameter keeps [Optional] but not a default
+        /// TypeBuilder cannot store (a decimal constant, a Nullable&lt;T&gt; with a value), and the type's zero in its place
+        /// turned ArnaudLegouxMovingAverage's offset 0.85 into 0 and a risk model's 5% drawdown into 0% for every JS subclass
+        /// that left the argument out.
+        /// </summary>
+        private static bool TryDefault(MethodBase method, ParameterInfo[] parameters, int i, out object value)
+        {
+            value = null;
+            var parameter = parameters[i];
+            var basics = JsSubclass.BaseConstructorParameters(method);
+            var source = basics != null && i < basics.Length ? basics[i] : parameter;
+            if (!source.HasDefaultValue) return false;
+            value = source.DefaultValue;
+            if (value is Missing || value is DBNull) return false;
+            var parameterType = parameter.ParameterType;
+            var underlying = Nullable.GetUnderlyingType(parameterType);
+            if (value == null && parameterType.IsValueType && underlying == null)
+            {
+                value = Activator.CreateInstance(parameterType);
+            }
+            // reflection reports the default of an enum parameter (`Resolution? resolution = Resolution.Daily`) as the raw
+            // integer constant, which Invoke refuses to pass into the enum (or nullable enum) slot
+            var enumType = (underlying ?? parameterType).IsEnum ? underlying ?? parameterType : null;
+            if (enumType != null && value != null && !value.GetType().IsEnum)
+            {
+                value = Enum.ToObject(enumType, value);
+            }
+            return true;
         }
 
         /// <summary>
