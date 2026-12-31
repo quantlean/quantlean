@@ -448,3 +448,51 @@ describe('chaos exchange: round 104', () => {
     expect(logs.join('\n')).toMatch(/the job ended before the engine connected to the brokerage, the kill switch is not run/);
   }, 120_000);
 });
+
+describe('chaos exchange: round 107, a brokerage thread that stops turning', () => {
+  // The brokerage thread is alive but its event loop never turns again (a synchronous loop inside the brokerage: a busy wait
+  // for a socket, a synchronous HTTP helper). Nothing reaches the engine from it (no ticks, no reports, none of its own
+  // watchers fire: they are timers of that thread) and nothing the engine posts to it is read (orders, the stop). Before
+  // round 107 the engine had no sign of life of the thread itself: the heartbeat of the engine thread kept the watchdog
+  // quiet, the deployment stepped on a dead link until its maximum runtime, and the strategy's orders went nowhere unseen.
+  test('placeOrder() spins forever: the deployment ends with a runtime error naming the frozen thread within the transport timeout, instead of stepping on a dead link until the maximum runtime', async () => {
+    const started = Date.now();
+    const r = await runChaos({ chaos: 'freeze-place', durationMs: 4000, timeoutMs: 60_000, overrides: { 'live-brokerage-transport-timeout': 3000 } });
+    const seconds = (Date.now() - started) / 1000;
+    expect(r.error, `the run did not end on its own: ${r.error?.message}\n${r.text.slice(-2000)}`).toBeNull();
+    expect(r.result.hasRuntimeError || r.result.status === 'RuntimeError', r.text.slice(-3000)).toBe(true);
+    expect(r.text).toMatch(/the brokerage thread has not turned its event loop for \d+ s/);
+    // the order LEAN handed to the brokerage ("accepted for sending") never got a report, not even Submitted: the deployment
+    // ends saying why instead of waiting for one forever (LEAN skips onEndOfAlgorithm after a runtime error, so no End line)
+    expect(r.debug).toContain('Placed first 1');
+    expect(r.events(1)).toEqual([]);
+    expect(seconds, `took ${seconds}s`).toBeLessThan(30);
+  }, 90_000);
+
+  test('a thread frozen between the calls (a timer that never returns): detected the same way, and the stop of the deployment does not wait for a brokerage that cannot answer', async () => {
+    const started = Date.now();
+    const r = await runChaos({ chaos: 'plain', scenario: 'freeze:1500', durationMs: 20000, timeoutMs: 60_000, overrides: { 'live-brokerage-transport-timeout': 3000 } });
+    const seconds = (Date.now() - started) / 1000;
+    expect(r.error, `the run did not end on its own: ${r.error?.message}\n${r.text.slice(-2000)}`).toBeNull();
+    expect(r.result.hasRuntimeError || r.result.status === 'RuntimeError', r.text.slice(-3000)).toBe(true);
+    expect(r.text).toMatch(/the brokerage thread has not turned its event loop for \d+ s/);
+    // the first order filled before the freeze; the deployment did not sit out the 5 s stop confirmation of a thread that cannot answer
+    expect(r.events(1).some((l) => / Filled /.test(l)), r.events(1).join('\n')).toBe(true);
+    expect(seconds, `took ${seconds}s`).toBeLessThan(30);
+  }, 90_000);
+
+  test('the engine dies while the thread is frozen: the kill switch it cannot run is given to a fresh instance, instead of a minute waited for a confirmation that cannot come', async () => {
+    const started = Date.now();
+    // the engine is aborted before the adapter would notice the freeze (the transport timeout keeps its 60 s default here):
+    // the parent's kill switch meets a thread that neither confirms nor beats
+    const r = await runChaos({ chaos: 'plain', scenario: 'freeze:1500', durationMs: 20000, timeoutMs: 60_000, overrides: { 'live-brokerage-kill-switch-timeout': 20_000 }, onStarted: (control) => setTimeout(() => control.abort('simulated death of the engine while the brokerage thread is frozen'), 3000) });
+    const seconds = (Date.now() - started) / 1000;
+    expect(r.error?.message, r.text.slice(-2000)).toMatch(/aborted: simulated death of the engine while the brokerage thread is frozen/);
+    expect(r.text).toMatch(/the brokerage thread has neither confirmed the kill switch nor turned its event loop for \d+ s since it was asked: the thread is frozen and cannot run it/);
+    expect(r.text).toMatch(/the brokerage thread could not run the kill switch; a fresh brokerage instance runs the kill switch/);
+    expect(r.text).toMatch(/running the kill switch \(cancel-orders\)/);
+    expect(r.text).not.toMatch(/cold kill switch failed/);
+    expect(r.text).not.toMatch(/the kill switch did not confirm within/); // the 20 s wait was not sat out
+    expect(seconds, `took ${seconds}s`).toBeLessThan(30);
+  }, 90_000);
+});

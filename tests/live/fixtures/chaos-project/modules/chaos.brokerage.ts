@@ -15,19 +15,32 @@
 //               the snapshot, no id in the report), race-order (a new fill reported before the late report of the credited one),
 //               late-report-rounded (the fills of the snapshot without ids and with eight decimals, the report with two)
 //               round 104: cancel-replay (a limit order partially filled, cancelled by the strategy, and the partial fill
-//               replayed by the exchange after the cancel with the same trade id), hang-place (placeOrder never settles)
+//               replayed by the exchange after the cancel with the same trade id), hang-place (placeOrder never settles);
+//               round 107: freeze-place (placeOrder spins in a synchronous loop: the brokerage thread never returns to its
+//               event loop, so nothing of the transport runs any more and nothing the engine posts is read)
 //   QC_CHAOS_SCENARIO: disconnect:<at ms>:<for ms> (with a foreign open order appearing meanwhile), flap:<at ms>:<count>,
 //               reconcile-throws:<at ms>:<for ms> (getOpenOrders fails on reconnect), crash:<at ms> (an uncaught exception in
 //               the brokerage thread), silent:<at ms>[:<for ms>] (the exchange stops sending ticks without a disconnect, for
 //               good or for a while; ping() answers false while silent, so the watcher sees a lost link), preexisting:<at ms>
 //               (a limit order resting at the exchange before the deployment, which fills at <at>: the report carries no LEAN id,
-//               only the exchange's)
+//               only the exchange's), freeze:<at ms> (round 107: the brokerage thread's event loop stops turning at <at>, a
+//               synchronous loop that never ends, as a busy wait for a socket or a synchronous HTTP helper would hold it)
 //   QC_CHAOS_DURATION_MS stops the deployment. Settings chaos-heartbeat-ms and chaos-ack-ms set the silence and the
 //   acknowledgement watchers of the transport (off and 30 s by default).
 import { LeanBrokerage } from 'quantlean/live';
 import type { LiveSubscription, OrderSnapshot, HoldingSnapshot, CashAmountInput, SymbolSnapshot } from 'quantlean/types/live';
 
 const delay = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/**
+ * The brokerage thread stops turning its event loop (round 107): a synchronous loop that never ends, as a `while (!connected)`
+ * busy wait for a socket or a synchronous HTTP helper that never answers would. The thread is alive, so no `exit` or `error`
+ * reaches the engine; its timers (the ticks, the silence and acknowledgement watchers, the duration of the test) never fire,
+ * and the calls the engine posts to it (orders, subscriptions, the stop) are never read.
+ */
+function freeze(): never {
+  for (;;) { /* the thread never returns to its event loop */ }
+}
 
 interface ChaosFill { tradeId: string; quantity: number; price: number; time: number }
 interface ChaosOrder { snapshot: OrderSnapshot; brokerId: string; open: boolean; filled: number; averagePrice: number; fills: ChaosFill[]; vanished?: boolean; canceled?: boolean }
@@ -142,6 +155,7 @@ export default class ChaosBrokerage extends LeanBrokerage {
     if (tag === 'throw') throw new Error('simulated exchange error 503');
     if (tag === 'no-ack') return true; // taken, never reported
     if (tag === 'hang-place') return new Promise<boolean>(() => {}); // the call never settles (a socket that never answers)
+    if (tag === 'freeze-place') freeze(); // the thread itself never comes back: a synchronous loop inside the brokerage
     const brokerId = `chaos-${this.nextBrokerId++}`;
     this.orders.set(order.id, { snapshot: order, brokerId, open: true, filled: 0, averagePrice: 0, fills: [] });
     const submitted = { orderId: order.id, status: 'Submitted' as const, brokerIds: [brokerId] };
@@ -280,6 +294,8 @@ export default class ChaosBrokerage extends LeanBrokerage {
       }
     } else if (kind === 'crash') {
       after(at, () => { throw new Error('simulated crash of the brokerage thread'); });
+    } else if (kind === 'freeze') {
+      after(at, freeze);
     } else if (kind === 'silent') {
       after(at, () => { this.silent = true; });
       if (b) after(at + Number(b), () => { this.silent = false; });
