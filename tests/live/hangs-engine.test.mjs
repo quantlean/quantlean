@@ -102,17 +102,19 @@ describe('a brokerage that holds the deployment', () => {
 });
 
 describe('round 106: the watchdog before the first step, and the order of the engine kill and the kill switch', () => {
-  test('a strategy module whose top level never returns ends the job after the step limit, before any step: the loading window of the watchdog', async () => {
+  test('a strategy module whose top level never returns ends the job after algorithm-creation-timeout, before any step: the loading window of the watchdog', async () => {
     // the module reads the variable at load time; the engine worker inherits the environment of this process
     process.env.QUANTLEAN_TEST_HANG_AT_LOAD = '1';
     let r;
     try {
-      r = await run({ name: 'load-loop', overrides: { 'algorithm-manager-time-loop-maximum': 0.05 } });
+      // the loading window is LEAN's limit for the creation of the algorithm (seconds), not the step limit (round 109): a
+      // generous step limit here shows which of the two ended the job
+      r = await run({ name: 'load-loop', overrides: { 'algorithm-creation-timeout': 3, 'algorithm-manager-time-loop-maximum': 20 } });
     } finally {
       delete process.env.QUANTLEAN_TEST_HANG_AT_LOAD;
     }
-    expect(r.error?.message, r.logs.join('\n')).toMatch(/the engine did not reach the algorithm's first step for \d+ minutes: loading the runtime and the modules of the strategy/);
-    expect(r.error.message).toMatch(/algorithm-manager-time-loop-maximum \(0\.05 minutes\)/);
+    expect(r.error?.message, r.logs.join('\n')).toMatch(/the engine did not reach the algorithm's first step for \d+ seconds: loading the runtime and the modules of the strategy/);
+    expect(r.error.message).toMatch(/algorithm-creation-timeout \(3 seconds\)/);
     expect(r.debug).toEqual([]); // initialize() never ran
     expect(r.seconds).toBeLessThan(60);
   }, 120_000);

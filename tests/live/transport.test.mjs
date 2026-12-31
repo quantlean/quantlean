@@ -388,6 +388,9 @@ describe('round 107: the heartbeat of the transport thread', () => {
     transport.engineEndpoint.eventPort.on('message', (m) => seen.push(m?.t));
     try {
       await transport.ready;
+      // `ready` settles on the message of the parent's channel; the event port is a channel of its own, and its copy of
+      // `ready` can still be in flight when the promise's continuation runs (two ports are not ordered against each other)
+      for (const until = Date.now() + 2000; !seen.includes('ready') && Date.now() < until;) await sleep(5);
       const readyAt = seen.indexOf('ready');
       expect(readyAt).toBeGreaterThanOrEqual(0);
       expect(seen.slice(0, readyAt)).not.toContain('heartbeat');
