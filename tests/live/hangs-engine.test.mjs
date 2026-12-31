@@ -144,3 +144,109 @@ describe('round 106: the watchdog before the first step, and the order of the en
     expect(r.seconds).toBeLessThan(90);
   }, 180_000);
 });
+
+describe('round 108: the live synchronizer after a time pulse', () => {
+  // LEAN's subscription synchronizer yields a time pulse right before a universe selection, and the live synchronizer does
+  // not park after one, so that the selection's slice comes out with the same time; that slice was only emitted when it
+  // carried data or changes, or when the frontier had moved a full second since the last emission. A ScheduledUniverse (and
+  // every universe LEAN delivers through its custom data exchange: coarse, ETF constituents, option chains) is pumped by the
+  // host after the loop has run, so its tick is consumed by the next step; when that step comes at the same manual time (the
+  // driver's own timer during a replay, a command, a provider stepping after every push) and the selection changes nothing,
+  // the slice was dropped, the synchronizer never yielded null and LiveStep() spun until the watchdog ended the deployment
+  // as "an endless loop inside a step of the algorithm", twenty minutes later by default.
+  const pulseFixture = path.join(testsRoot, 'fixtures', 'pulse-project');
+  const runPulse = async (name, overrides = {}) => {
+    const outputDir = path.join(runsRoot, `pulse-${name}`);
+    fs.rmSync(outputDir, { recursive: true, force: true });
+    fs.mkdirSync(outputDir, { recursive: true });
+    const config = buildEngineConfig({
+      dataFolder, outputDir, cacheDir: path.join(repoRoot, 'cache'), algorithmTypeName: 'PulseLive', parameters: {},
+      // the watchdog ends a step that never returns in seconds, not minutes, so a regression fails fast; no timer steps
+      overrides: { ...LIVE_ENGINE_DEFAULTS, 'algorithm-manager-time-loop-maximum': 0.1, 'live-step-interval': 10_000, ...overrides },
+    });
+    const logs = [];
+    const debug = [];
+    const started = Date.now();
+    try {
+      const result = await runEngineJob({
+        config, job: 'live', timeoutMs: 120_000,
+        algorithm: { entry: path.join(pulseFixture, 'main.ts'), className: 'PulseLive', projectDir: pulseFixture },
+        live: { dataProvider: 'twice' },
+        onLog: (level, message) => logs.push(`${level}: ${message}`),
+        onPacket: (type, p) => { if (type === 'Debug' && p?.Message) debug.push(p.Message.replace(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} /, '')); },
+      });
+      return { result, error: null, logs, debug, seconds: (Date.now() - started) / 1000 };
+    } catch (error) {
+      return { result: null, error, logs, debug, seconds: (Date.now() - started) / 1000 };
+    }
+  };
+
+  test('a second step at one manual time, right after a scheduled universe tick was pumped, returns like any other step', async () => {
+    const r = await runPulse('twice');
+    const text = [...r.debug, ...r.logs].join('\n');
+    expect(r.error, text.slice(-3000)).toBeNull();
+    expect(r.result.hasRuntimeError, text.slice(-3000)).toBe(false);
+    expect(r.logs.join('\n')).toMatch(/twice: stepping again at 2013-10-08T14:00:00\.000Z/);
+    expect(r.logs.join('\n')).toMatch(/twice: the second step returned/);
+    // the first day's selection runs on the step after the tick was pumped (10:01), the second day's on the repeated 10:00 step
+    expect(r.debug.filter((l) => /^Selection /.test(l)), text).toEqual(['Selection 1 2013-10-07T14:01:00.000Z', 'Selection 2 2013-10-08T14:00:00.000Z']);
+    // 35 bars a day, and the fill forward bar LEAN's live enumerator carries into the second day's open
+    expect(r.debug.find((l) => /^End /.test(l))).toBe('End bars=71 selections=2');
+    expect(r.seconds).toBeLessThan(60);
+  }, 180_000);
+});
+
+describe('round 108: a JavaScript brokerage on a manual clock', () => {
+  // The cash sync and the reconciliation are requests answered by events of the transport thread (round 100), and the age of
+  // an unanswered request was measured by the engine clock. On a manual clock (a replay, a provider stepping the engine from
+  // its own loop) the engine clock moves a minute per step while the event loop does not turn, so the answer, a few wall
+  // clock milliseconds old, could not be read yet and every step past the first minute counted as an unanswered attempt:
+  // five steps, and the transaction handler ended the deployment with "The maximum number of attempts for brokerage cash
+  // sync has been reached". The request's age is the transport's latency and is measured by the wall clock now.
+  const pulseFixture = path.join(testsRoot, 'fixtures', 'pulse-project');
+  const chaosBrokerage = path.join(testsRoot, 'fixtures', 'chaos-project', 'modules', 'chaos.brokerage.ts');
+
+  test('the cash sync requested at the first step is answered when the provider yields, not counted as five failed attempts meanwhile', async () => {
+    const outputDir = path.join(runsRoot, 'pulse-cash-sync');
+    fs.rmSync(outputDir, { recursive: true, force: true });
+    fs.mkdirSync(outputDir, { recursive: true });
+    const config = buildEngineConfig({
+      dataFolder, outputDir, cacheDir: path.join(repoRoot, 'cache'), algorithmTypeName: 'PulseLive', parameters: {},
+      overrides: {
+        ...LIVE_ENGINE_DEFAULTS, 'live-mode-brokerage': 'JsBrokerage', 'js-brokerage': chaosBrokerage, 'js-brokerage-name': 'Chaos Exchange',
+        'transaction-handler': 'QuantConnect.Node.Live.NodeBrokerageTransactionHandler',
+        // the sync is due at once: from midnight New York, and not yet done today
+        'live-brokerage-cash-sync-time': '00:00', 'live-brokerage-cash-synced-at-start': false,
+        'algorithm-manager-time-loop-maximum': 0.5, 'live-step-interval': 10_000,
+      },
+    });
+    const saved = { QC_CHAOS_SCENARIO: process.env.QC_CHAOS_SCENARIO, QC_CHAOS_DURATION_MS: process.env.QC_CHAOS_DURATION_MS };
+    delete process.env.QC_CHAOS_SCENARIO;
+    process.env.QC_CHAOS_DURATION_MS = '0'; // the manual-clock provider ends the deployment, not the exchange's timer
+    const logs = [];
+    const debug = [];
+    let result = null;
+    let error = null;
+    try {
+      result = await runEngineJob({
+        config, job: 'live', timeoutMs: 120_000,
+        algorithm: { entry: path.join(pulseFixture, 'main.ts'), className: 'PulseLive', projectDir: pulseFixture },
+        live: { dataProvider: 'twice', brokerage: { file: chaosBrokerage, settings: { 'chaos-latency-ms': '5' } } },
+        onLog: (level, message) => logs.push(`${level}: ${message}`),
+        onPacket: (type, p) => { if (type === 'Debug' && p?.Message) debug.push(p.Message.replace(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} /, '')); },
+      });
+    } catch (e) {
+      error = e;
+    } finally {
+      for (const [k, v] of Object.entries(saved)) { if (v === undefined) delete process.env[k]; else process.env[k] = v; }
+    }
+    const text = [...debug, ...logs].join('\n');
+    expect(error, text.slice(-3000)).toBeNull();
+    expect(result.hasRuntimeError, text.slice(-3000)).toBe(false);
+    expect(text).not.toMatch(/maximum number of attempts for brokerage cash sync/);
+    expect(text).not.toMatch(/no answer to the cash balance request/);
+    expect(text).toMatch(/PerformCashSync\(\): cash balance requested/);
+    expect(text).toMatch(/PerformCashSync\(\): cash balance applied/);
+    expect(debug.find((l) => /^End /.test(l))).toBe('End bars=71 selections=2');
+  }, 180_000);
+});

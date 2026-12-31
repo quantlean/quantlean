@@ -44,10 +44,16 @@ namespace QuantConnect.Node.Live
         private bool _cashSyncedToday;
         private DateTime _cashSyncDate;
         private DateTime? _cashSyncRequestedUtc;
+        // when the request left, by the wall clock (round 108): the answer is the transport's, which lives in real time, and
+        // the engine clock it used to be measured by is the manual clock of a replay, which a data provider moves a minute per
+        // step without turning the event loop; five steps then made five "unanswered" attempts of a request a few
+        // milliseconds old, and the transaction handler ended the deployment for a cash sync that was never given a chance
+        private DateTime? _cashSyncRequestedAt;
         private bool _cashSyncFailed;
         private DateTime? _cashSyncAppliedUtc;
         private Func<TimeSpan> _timeSinceLastFill;
         private DateTime? _reconcileRequestedUtc;
+        private DateTime? _reconcileRequestedAt;
         // what the reconciliation credited without a report from the brokerage, per order: the brokerage's own report of
         // those fills may still come (the snapshot was ahead of the events) and must not be counted again
         private readonly Dictionary<int, decimal> _caughtUp = new();
@@ -132,7 +138,8 @@ namespace QuantConnect.Node.Live
                 }
             }
             if (_cashSyncedToday || newYork.TimeOfDay < _cashSyncTime || !IsConnected) return false;
-            return !(_cashSyncRequestedUtc.HasValue && currentTimeUtc - _cashSyncRequestedUtc.Value < _answerTimeout);
+            // the age of the request is wall clock time: the transport answers in real time, whatever the engine clock does
+            return !(_cashSyncRequestedAt.HasValue && DateTime.UtcNow - _cashSyncRequestedAt.Value < _answerTimeout);
         }
 
         /// <summary>
@@ -148,12 +155,14 @@ namespace QuantConnect.Node.Live
             if (_cashSyncRequestedUtc.HasValue) Log.Error($"JsBrokerage.PerformCashSync(): no answer to the cash balance request of {_cashSyncRequestedUtc:O}, asking again");
             _cashSyncFailed = false;
             _cashSyncRequestedUtc = currentTimeUtc;
+            _cashSyncRequestedAt = DateTime.UtcNow;
             Log.Trace("JsBrokerage.PerformCashSync(): cash balance requested (answered by the cashBalances event, the loop is not blocked)");
             try { Invoke("requestCashBalance"); }
             catch (Exception err)
             {
                 Log.Error(err, "JsBrokerage.PerformCashSync()");
                 _cashSyncRequestedUtc = null;
+                _cashSyncRequestedAt = null;
                 return false;
             }
             return !failed;
@@ -163,6 +172,7 @@ namespace QuantConnect.Node.Live
         private void ApplyCashBalances(JObject e)
         {
             _cashSyncRequestedUtc = null;
+            _cashSyncRequestedAt = null;
             var error = e["error"]?.Value<string>();
             if (!string.IsNullOrEmpty(error) || _algorithm == null)
             {
@@ -524,12 +534,14 @@ namespace QuantConnect.Node.Live
         /// </summary>
         private void RequestReconcile(DateTime utcNow)
         {
-            if (_reconcileRequestedUtc.HasValue && utcNow - _reconcileRequestedUtc.Value < _answerTimeout)
+            // measured by the wall clock, as the cash sync's request is (round 108): the transport gathers the answer in real time
+            if (_reconcileRequestedAt.HasValue && DateTime.UtcNow - _reconcileRequestedAt.Value < _answerTimeout)
             {
                 Log.Trace("JsBrokerage.Reconcile(): a reconciliation is already in progress");
                 return;
             }
             _reconcileRequestedUtc = utcNow;
+            _reconcileRequestedAt = DateTime.UtcNow;
             var leanOpen = _orderProvider?.GetOpenOrders() ?? new List<Order>();
             Log.Trace($"JsBrokerage.Reconcile(): requested for {leanOpen.Count} open order(s) of LEAN (answered by the reconcile event, the loop is not blocked)");
             try { Invoke("reconcile", new JObject { ["orders"] = new JArray(leanOpen.Select(LiveSnapshots.Order)) }); }
@@ -537,6 +549,7 @@ namespace QuantConnect.Node.Live
             {
                 Log.Error(err, "JsBrokerage.Reconcile(): the request failed");
                 _reconcileRequestedUtc = null;
+                _reconcileRequestedAt = null;
             }
         }
 
@@ -550,6 +563,7 @@ namespace QuantConnect.Node.Live
         private void ApplyReconcile(JObject e, DateTime utcNow)
         {
             _reconcileRequestedUtc = null;
+            _reconcileRequestedAt = null;
             var error = e["error"]?.Value<string>();
             if (!string.IsNullOrEmpty(error))
             {
