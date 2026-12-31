@@ -27,14 +27,14 @@ export class ChaosLive extends QCAlgorithm {
     if (price <= 0) return;
     if (this.stage === 0 && this.ticks >= 3) {
       this.stage = 1;
-      if (['late-fill', 'cancel-replay', 'vanish', 'dark-fill', 'update-refused', 'late-report', 'late-report-anonymous', 'late-report-rounded', 'fill-after-snapshot', 'race-order', 'split-report', 'resting'].includes(this.chaos)) {
+      if (['late-fill', 'cancel-replay', 'vanish', 'dark-fill', 'update-refused', 'late-report', 'late-report-anonymous', 'late-report-rounded', 'fill-after-snapshot', 'race-order', 'split-report', 'resting', 'phantom-cancel'].includes(this.chaos)) {
         // a resting limit order far from the market
         this.firstId = this.limitOrder(this.btc, 1, Math.round(price * 0.5 * 100) / 100, false, this.chaos).orderId;
       } else {
         this.firstId = this.marketOrder(this.btc, 1, false, this.chaos).orderId;
       }
       this.debug(`Placed first ${this.firstId}`);
-    } else if (this.stage === 1 && this.ticks >= 8 && (this.chaos === 'late-fill' || this.chaos === 'cancel-replay')) {
+    } else if (this.stage === 1 && this.ticks >= 8 && (this.chaos === 'late-fill' || this.chaos === 'cancel-replay' || this.chaos === 'phantom-cancel')) {
       this.stage = 2;
       const response = this.transactions.getOrderTicket(this.firstId).cancel('cancel the resting order');
       this.debug(`Cancel requested ${response.isSuccess ? 'ok' : response.errorMessage}`);
@@ -45,7 +45,9 @@ export class ChaosLive extends QCAlgorithm {
       const before = ticket.get(OrderField.LimitPrice);
       const response = ticket.update(Object.assign(new UpdateOrderFields(), { limitPrice: Math.round(price * 0.6 * 100) / 100 }));
       this.debug(`Update ${response.isSuccess ? 'ok' : `failed ${OrderResponseErrorCode[response.errorCode] ?? response.errorCode}`} limit ${before} -> ${ticket.get(OrderField.LimitPrice)}`);
-    } else if (this.stage < 3 && this.ticks >= 25) {
+    } else if (this.stage < 3 && this.ticks >= 25 && this.chaos !== 'resting') {
+      // `resting` is the scenario of the kill switch tests: one order resting at the venue and nothing else, so that the count
+      // the kill switch reports does not depend on whether the engine was ended before or after this second order
       this.stage = 3;
       this.secondId = this.marketOrder(this.btc, 0.5, false, 'plain').orderId;
       this.debug(`Placed second ${this.secondId}`);

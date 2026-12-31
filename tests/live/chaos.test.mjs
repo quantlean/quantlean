@@ -396,6 +396,51 @@ describe('chaos exchange: the reconciliation snapshot against the fill reports (
   }, 120_000);
 });
 
+describe('chaos exchange: round 110, JsBrokerage and LiveSnapshots re-read', () => {
+  test('a Canceled report after the fill (a cancel the exchange acknowledged late): the order stays Filled, the report is stale', async () => {
+    const r = await runChaos({ chaos: 'cancel-after-fill' });
+    expect(r.error, r.text.slice(-3000)).toBeNull();
+    expect(r.result.hasRuntimeError, r.text.slice(-3000)).toBe(false);
+    expect(r.events(1).find((l) => / Filled /.test(l)), r.events(1).join('\n')).toBeTruthy();
+    // LEAN's own handler would set the status of a filled order to Canceled (it guards Invalid only): the brokerage drops it
+    expect(r.text).toMatch(/stale Canceled report for order 1, already Filled, ignored/);
+    expect(r.events(1).find((l) => / Canceled /.test(l)), r.events(1).join('\n')).toBeUndefined();
+    expect(r.endField('first')).toBe('Filled');
+    expect(r.endField('second')).toBe('Filled');
+    expect(Number(r.endField('qty'))).toBeCloseTo(1.5, 9);
+  }, 120_000);
+
+  test('a market order filled while the link was down, reported with no price: the catch-up takes the market price, not zero', async () => {
+    const r = await runChaos({ chaos: 'dark-fill-market', scenario: 'disconnect:1500:700', durationMs: 6000 });
+    expect(r.error, r.text.slice(-3000)).toBeNull();
+    expect(r.result.hasRuntimeError, r.text.slice(-3000)).toBe(false);
+    expect(r.endField('reconnects')).toBe('1');
+    const caughtUp = r.events(1).find((l) => / Filled /.test(l));
+    expect(caughtUp, r.events(1).join('\n')).toContain('Fill caught up by the reconciliation');
+    const price = Number(/@ (\S+) fee=/.exec(caughtUp)[1]);
+    const marketPrice = Number(/@ (\S+) fee=/.exec(r.events(2).find((l) => / Filled /.test(l)))[1]);
+    expect(marketPrice).toBeGreaterThan(0);
+    // a market order carries no price of its own and the snapshot gave none: the fill used to be credited at 0
+    expect(price, caughtUp).toBeGreaterThan(0.9 * marketPrice);
+    expect(price).toBeLessThan(1.1 * marketPrice);
+    expect(r.text).toMatch(/BrokerageMessage Warning reconcile .*filled 1 @ .* while the link was down.*the market price stands in/);
+    expect(r.endField('first')).toBe('Filled');
+    expect(Number(r.endField('avg'))).toBeGreaterThan(0.9 * marketPrice);
+    expect(Number(r.endField('cash'))).toBeLessThan(100000 - 1.4 * marketPrice);
+  }, 120_000);
+
+  test('a cancel the exchange acknowledged and lost: the reconciliation after the reconnect warns that the order LEAN holds Canceled is open at the brokerage', async () => {
+    const r = await runChaos({ chaos: 'phantom-cancel', scenario: 'disconnect:1500:700', durationMs: 6000 });
+    expect(r.error, r.text.slice(-3000)).toBeNull();
+    expect(r.result.hasRuntimeError, r.text.slice(-3000)).toBe(false);
+    expect(r.endField('reconnects')).toBe('1');
+    expect(r.endField('first')).toBe('Canceled');
+    // used to be skipped without a word: an order LEAN had closed, still working at the venue
+    expect(r.text).toMatch(/BrokerageMessage Warning reconcile order 1 is Canceled in LEAN but open at the brokerage \(chaos-1\)/);
+    expect(r.endField('second')).toBe('Filled');
+  }, 120_000);
+});
+
 describe('chaos exchange: round 110, the credit of the reconciliation is spent, not kept', () => {
   // The reconciliation credits a fill it finds in a snapshot without a fills list as one anonymous credit (quantity, price),
   // kept so that the brokerage's own later report of that fill is told from a new one. Reports are absorbed against the

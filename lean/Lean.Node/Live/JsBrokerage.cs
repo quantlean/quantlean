@@ -548,6 +548,18 @@ namespace QuantConnect.Node.Live
                     }
                     Log.Error($"JsBrokerage.Accept(): fill reported for order {orderEvent.OrderId} already {order.Status}, applied: the exchange matched it before the cancel: {orderEvent}");
                     return true;
+                case OrderStatus.Canceled:
+                case OrderStatus.Invalid:
+                    // a cancel the exchange acknowledged after it had matched the order, or a replayed one (round 110): LEAN's handler
+                    // sets the status a report carries on a filled order (it guards Invalid alone), and a strategy that re-enters when
+                    // its order shows Canceled would double a position that stands on the ticket
+                    if (order.Status == orderEvent.Status)
+                    {
+                        Log.Trace($"JsBrokerage.Accept(): {orderEvent.Status} reported again for order {orderEvent.OrderId}, ignored");
+                        return false;
+                    }
+                    Log.Error($"JsBrokerage.Accept(): stale {orderEvent.Status} report for order {orderEvent.OrderId}, already {order.Status}, ignored: {orderEvent}");
+                    return false;
                 default:
                     return true;
             }
@@ -631,7 +643,14 @@ namespace QuantConnect.Node.Live
             foreach (var (order, _) in brokerageOrders)
             {
                 if ((order.Id > 0 && leanIds.Contains(order.Id)) || order.BrokerId.Any(leanBrokerIds.Contains)) continue;
-                if (order.Id > 0 && _orderProvider?.GetOrderById(order.Id) != null) continue;
+                if (order.Id > 0 && _orderProvider?.GetOrderById(order.Id) is { } known)
+                {
+                    // LEAN closed it (a cancel acknowledged, a fill applied) and the brokerage still works it, a cancel lost at the
+                    // exchange: said to the strategy (round 110; it used to be skipped without a word). A fill of it is applied as a
+                    // late fill (Accept), and the kill switch cancels what the venue lists
+                    OnMessage(new BrokerageMessageEvent(BrokerageMessageType.Warning, "reconcile", $"order {order.Id} is {known.Status} in LEAN but open at the brokerage ({string.Join(",", order.BrokerId)}); a fill of it is applied as a late fill, the cancel is not repeated here"));
+                    continue;
+                }
                 OnNewBrokerageOrderNotification(new NewBrokerageOrderNotificationEventArgs(order));
             }
             var holdingsError = e["holdingsError"]?.Value<string>();
@@ -675,8 +694,16 @@ namespace QuantConnect.Node.Live
                 var average = Has(snapshot, "averageFillPrice") ? snapshot["averageFillPrice"].Value<decimal>() : 0m;
                 var previousAverage = ticket?.AverageFillPrice ?? 0m;
                 var price = average != 0m ? (average * filled - previousAverage * filledSoFar) / delta : order.Price;
+                var priceNote = string.Empty;
+                if (price == 0m)
+                {
+                    // a market order carries no price of its own and the snapshot gave no average (round 110): the market price
+                    // stands in for the fill; at 0 the position went on the books for nothing and the cash stayed where it was
+                    price = MarketPrice(order.Symbol);
+                    priceNote = "; the fill price is not known, the market price stands in";
+                }
                 var fillStatus = status == OrderStatus.Filled || Math.Abs(filled) >= Math.Abs(order.Quantity) ? OrderStatus.Filled : OrderStatus.PartiallyFilled;
-                var text = $"order {order.Id} filled {delta} @ {price} while the link was down ({context}); the fee is not known";
+                var text = $"order {order.Id} filled {delta} @ {price} while the link was down ({context}); the fee is not known{priceNote}";
                 Log.Trace($"JsBrokerage.Reconcile(): {text}");
                 OnMessage(new BrokerageMessageEvent(BrokerageMessageType.Warning, "reconcile", text));
                 _caughtUp[order.Id] = (_caughtUp.TryGetValue(order.Id, out var credited) ? credited : 0m) + delta;
@@ -733,6 +760,12 @@ namespace QuantConnect.Node.Live
                 if (fillStatus == OrderStatus.Filled) return true;
             }
             return creditedTotal != 0m && Math.Abs(filledSoFar + creditedTotal) >= Math.Abs(order.Quantity) && status == OrderStatus.Filled;
+        }
+
+        /// <summary>The security's current price, 0 when the algorithm does not hold the security</summary>
+        private decimal MarketPrice(Symbol symbol)
+        {
+            return symbol != null && _algorithm != null && _algorithm.Securities.TryGetValue(symbol, out var security) ? security.Price : 0m;
         }
 
         /// <summary>One tick of the security (its minimum price variation), or a millionth of the price when the security is not known</summary>
