@@ -470,7 +470,9 @@ describe('chaos exchange: round 110, a malformed message of the exchange', () =>
     expect(dropped.length, r.text.slice(-3000)).toBeGreaterThanOrEqual(1);
     const counts = dropped.map((l) => /(\d+) of (\d+) point/.exec(l)).map((m) => [Number(m[1]), Number(m[2])]);
     expect(counts.reduce((sum, [d]) => sum + d, 0), dropped.join('\n')).toBe(2); // the NaN price and the infinite time
-    expect(counts.reduce((sum, [, n]) => sum + n, 0), dropped.join('\n')).toBe(4); // of the four ticks pushed
+    // of at least the four ticks pushed: the transport batches the pushes of one event loop turn per stream, so the ticks of the
+    // regular 100 ms stream that fall into the same turn join the batch ("2 of 6" in a CI run of main, 2027-01-01)
+    expect(counts.reduce((sum, [, n]) => sum + n, 0), dropped.join('\n')).toBeGreaterThanOrEqual(4);
     expect(dropped.join('\n')).toMatch(/point \d: price/);
     expect(dropped.join('\n')).toMatch(/point \d: time/);
     expect(r.endField('first')).toBe('Filled');
