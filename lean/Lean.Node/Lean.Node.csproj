@@ -23,6 +23,10 @@
     <AnalysisMode>None</AnalysisMode>
     <EnableNETAnalyzers>false</EnableNETAnalyzers>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <!-- the wasm SDK defaults this to true, which turns every framework exception message into its resource key
+         ("Arg_InvalidCastException" for "Specified cast is not valid."): the messages reach the strategy's catch blocks,
+         the order error log and the console, so the interpreter build keeps the strings like the AOT one -->
+    <UseSystemResourceKeys>false</UseSystemResourceKeys>
     <LeanRoot>$(MSBuildThisFileDirectory)../upstream/</LeanRoot>
   </PropertyGroup>
   <!-- AOT (the aot flag of quantlean build, i.e. -p:RunAOTCompilation=true). The wasm SDK refuses AOT without PublishTrimmed, but the bridge
@@ -32,7 +36,6 @@
     <PublishTrimmed>true</PublishTrimmed>
     <TrimMode>partial</TrimMode>
     <TrimmerRemoveSymbols>false</TrimmerRemoveSymbols>
-    <UseSystemResourceKeys>false</UseSystemResourceKeys>
     <StackTraceSupport>true</StackTraceSupport>
     <ILLinkTreatWarningsAsErrors>false</ILLinkTreatWarningsAsErrors>
     <SuppressTrimAnalysisWarnings>true</SuppressTrimAnalysisWarnings>
