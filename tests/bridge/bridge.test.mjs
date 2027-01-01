@@ -54,11 +54,15 @@ describe('bridge', () => {
     expect(summary.status).toBe('Completed');
     const lines = fs.readFileSync(out, 'utf8');
     // ArnaudLegouxMovingAverage(name, period) delegates to (name, period, 6, 0.85m): the subclass must get the same weights
-    const alma = lines.match(/alma plain=(\S+) sub=(\S+)/);
+    const alma = lines.match(/alma plain=(\S+) sub=(\S+) sub2=(\S+)/);
     expect(alma, lines).not.toBeNull();
     expect(alma[2]).toBe(alma[1]);
+    // a JS class above the JS class (review of round 110, pinned without a change): the emitted type of the second level
+    // descends from the LEAN type too, and the binder reaches the same declared defaults
+    expect(alma[3], 'two levels of subclass').toBe(alma[1]);
     // MaximumDrawdownPercentPerSecurity() means 5%: with the type's zero every loss, however small, is liquidated
     expect(lines).not.toMatch(/subclass liquidates/);
+    expect(lines).not.toMatch(/subclass2 liquidates/);
     expect(lines).toMatch(/risk checks [1-9]\d*/);
   }, 120_000);
 

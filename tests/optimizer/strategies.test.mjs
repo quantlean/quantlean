@@ -171,20 +171,37 @@ describe('LeanOptimizer orchestration', () => {
   });
 });
 
-describe('audit of 2026-12-31', () => {
-  test('euler search narrows by floor(segments / 2) steps on each side of the best point, as LEAN does (an odd segment count)', () => {
+describe('audit of 2026-12-31, reviewed 2027-01-01', () => {
+  test('euler search narrows by segments / 2 steps on each side of the best point, as LEAN does (an odd segment count gives half steps)', () => {
     const s = new EulerSearchOptimizationStrategy();
     const sets = [];
     s.onNewParameterSet((p) => sets.push(p));
     s.initialize(new Target('Sharpe Ratio', 'max'), [], [new OptimizationStepParameter('x', 0, 100, 10, 1)], { defaultSegmentAmount: 3 });
     s.pushNewResults(OptimizationResult.Initial);
     const first = sets.slice();
+    expect(first.map((p) => Number(p.value.x))).toEqual([0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100]);
     for (const p of first) s.pushNewResults(new OptimizationResult(result({ 'Sharpe Ratio': p.value.x === '50' ? '1' : '0' }), p, `b${p.id}`));
     const second = sets.slice(first.length).map((p) => Number(p.value.x));
-    // LEAN: newStep = 10 / 3 = 3.33, fractal = newStep * Math.Floor(3 / 2) = one step on each side of 50; the port multiplied
-    // by 1.5 and searched 45.01..54.99 instead, a grid LEAN's optimizer never visits
-    expect(second.length, second.join(', ')).toBe(3);
-    expect(Math.min(...second)).toBeCloseTo(46.67, 5);
-    expect(Math.max(...second)).toBeCloseTo(53.33, 5);
+    // LEAN (EulerSearchOptimizationStrategy.PushNewResults, the pinned commit and master alike):
+    //   newStep = Math.Max(minStep, step / segments) = 10 / 3 = 3.333..., fractal = newStep * ((decimal)segments / 2) = 5,
+    //   boundaries [max(min, 50 - 5), min(max, 50 + 5)] = [45, 55] in steps of 3.333...: 45, 48.333..., 51.666..., 54.999...
+    // The port works in short decimals (two more than the parameter's), so the same grid reads 45, 48.33, 51.66, 54.99.
+    // The audit of 2026-12-31 had floored segments / 2 to 1 (citing a Math.Floor LEAN does not have) and pinned 46.67..53.33,
+    // three points of a grid of the port's own that skips the edges LEAN visits; before it the bounds came from the rounded
+    // step (45.01..54.99), half a rounding off LEAN's.
+    expect(second, second.join(', ')).toEqual([45, 48.33, 51.66, 54.99]);
+  });
+
+  test('euler search with an even segment count: whole steps on each side (the default of 4)', () => {
+    const s = new EulerSearchOptimizationStrategy();
+    const sets = [];
+    s.onNewParameterSet((p) => sets.push(p));
+    s.initialize(new Target('Sharpe Ratio', 'max'), [], [new OptimizationStepParameter('x', 0, 100, 10, 1)], {});
+    s.pushNewResults(OptimizationResult.Initial);
+    const first = sets.slice();
+    for (const p of first) s.pushNewResults(new OptimizationResult(result({ 'Sharpe Ratio': p.value.x === '50' ? '1' : '0' }), p, `b${p.id}`));
+    const second = sets.slice(first.length).map((p) => Number(p.value.x));
+    // newStep = 10 / 4 = 2.5, fractal = 2.5 * 2 = 5: 45, 47.5, 50, 52.5, 55
+    expect(second, second.join(', ')).toEqual([45, 47.5, 50, 52.5, 55]);
   });
 });

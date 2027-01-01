@@ -22,7 +22,9 @@
 //               round 107: freeze-place (placeOrder spins in a synchronous loop: the brokerage thread never returns to its
 //               event loop, so nothing of the transport runs any more and nothing the engine posts is read)
 //   QC_CHAOS_SCENARIO: disconnect:<at ms>:<for ms> (with a foreign open order appearing meanwhile), flap:<at ms>:<count>,
-//               reconcile-throws:<at ms>:<for ms> (getOpenOrders fails on reconnect), crash:<at ms> (an uncaught exception in
+//               reconcile-throws:<at ms>:<for ms> (getOpenOrders fails on reconnect), lookup-throws:<at ms>:<for ms> (the
+//               reconnect's reconciliation reads the open orders but getOrder/getOrders fail: an order gone from the open list
+//               cannot be verified), crash:<at ms> (an uncaught exception in
 //               the brokerage thread), silent:<at ms>[:<for ms>] (the exchange stops sending ticks without a disconnect, for
 //               good or for a while; ping() answers false while silent, so the watcher sees a lost link), bad-tick:<at ms> (a
 //               trade without a price and a quote without a time among good ticks), preexisting:<at ms>
@@ -77,6 +79,7 @@ export default class ChaosBrokerage extends LeanBrokerage {
   private paused = false;
   private silent = false;
   private openOrdersThrow = false;
+  private lookupThrow = false;
   private fillAfterSnapshot = 0;
   /** an order resting at the exchange before the deployment (scenario preexisting): known to the exchange by its own id only */
   private preexisting: OrderSnapshot | null = null;
@@ -182,6 +185,7 @@ export default class ChaosBrokerage extends LeanBrokerage {
   /** by brokerIds, or by the LEAN id used as the client order id; null for an order the exchange has forgotten */
   async getOrder(order: OrderSnapshot): Promise<OrderSnapshot | null> {
     await delay(this.latency);
+    if (this.lookupThrow) throw new Error('simulated order lookup outage');
     const found = [...this.orders.values()].find((o) => order.brokerIds?.includes(o.brokerId)) ?? this.orders.get(order.id);
     if (!found || found.vanished) return null;
     return this.describe(found);
@@ -317,7 +321,7 @@ export default class ChaosBrokerage extends LeanBrokerage {
     const [kind, a, b] = scenario.split(':');
     const at = Number(a ?? 0);
     const after = (ms: number, fn: () => void) => this.timers.push(setTimeout(fn, ms));
-    if (kind === 'disconnect' || kind === 'reconcile-throws') {
+    if (kind === 'disconnect' || kind === 'reconcile-throws' || kind === 'lookup-throws') {
       after(at, () => {
         this.paused = true;
         this.emitDisconnected('simulated link loss');
@@ -368,8 +372,9 @@ export default class ChaosBrokerage extends LeanBrokerage {
             if (first) this.foreign = { ...first, id: 0, brokerIds: ['foreign-1'], tag: 'placed elsewhere', status: 'Submitted', type: 'Limit', limitPrice: 1, quantity: 0.25, absoluteQuantity: 0.25 };
           }
           this.openOrdersThrow = kind === 'reconcile-throws';
+          this.lookupThrow = kind === 'lookup-throws';
           this.emitReconnected('simulated link restored');
-          after(500, () => { this.openOrdersThrow = false; });
+          after(500, () => { this.openOrdersThrow = false; this.lookupThrow = false; });
         });
       });
     } else if (kind === 'flap') {
