@@ -1143,6 +1143,23 @@ describe('strategies written by a user', () => {
     expect(r.lines.some((l) => l === 'this.log from initialize')).toBe(true); // the log file, without the time stamp
     expect(r.errors.some((l) => /this\.error from initialize/.test(l))).toBe(true);
   }, 180_000);
+  test('round 113: the loader reports a class field that hides a QCAlgorithm member in the job log when the field is a hole (undefined, a value), not when it is a function (an arrow-function hook is the hook)', async () => {
+    // three function fields named like hooks (onData, onWarmupFinished, OnSecuritiesChanged): they are the hooks, and the
+    // warning used to say, on stdout, that calling them "will fail with ... is not a function", which is false for a function
+    const hooks = await runStrategy('HookStylesWorkbench');
+    ok(hooks);
+    expect(hooks.log.filter((l) => /hides the QCAlgorithm/.test(l))).toEqual([]);
+    const r = await runStrategy('ShadowedFieldWorkbench');
+    ok(r);
+    // the fields that are holes are reported in the job's log (the deployment's log.txt), one line each
+    expect(r.log.filter((l) => /hides the QCAlgorithm/.test(l)).sort()).toEqual([
+      expect.stringMatching(/^Error: quantlean: the field 'sma' of ShadowedFieldWorkbench \(ShadowedFieldWorkbench\.ts\) hides the QCAlgorithm method sma\(\): calling this\.sma\(\.\.\.\) will fail/),
+      expect.stringMatching(/^Error: quantlean: the field 'time' of ShadowedFieldWorkbench \(ShadowedFieldWorkbench\.ts\) hides the QCAlgorithm property time: this\.time will read the field/),
+    ]);
+    expect(r.find(/^time is /)).toBe('time is the field (undefined); utcTime 2013-10-07');
+    expect(r.find(/^eod from/)).toBe('eod from the arrow-function field SPY');
+    expect(r.find(/^end /)).toBe('end ready=true');
+  }, 180_000);
   test('second resolution workbench: a day of SPY seconds next to minute IBM, a 15-second consolidator, a 30-second schedule, a fill at second resolution', async () => {
     const r = await runStrategy('SecondResolutionWorkbench');
     ok(r);
