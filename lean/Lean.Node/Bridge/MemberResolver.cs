@@ -892,8 +892,37 @@ namespace QuantConnect.Node.Bridge
             var available = string.Join("\n  ", overloads.Select(m => $"{m.Name}({string.Join(", ", m.GetParameters().Select(p => p.ParameterType.Name + " " + p.Name))})").Distinct());
             // NaN or Infinity never converts to a decimal or an integer: say which argument it is, the signature alone reads as a plain Double
             var nonFinite = args.Select((a, i) => a is double d && !double.IsFinite(d) ? $"argument {i + 1} is {(double.IsNaN(d) ? "NaN" : d > 0 ? "Infinity" : "-Infinity")}" : null).Where(x => x != null).ToList();
-            var hint = nonFinite.Count > 0 ? $" ({string.Join(", ", nonFinite)}: not a decimal or an integer)" : "";
+            var hints = new List<string>();
+            if (nonFinite.Count > 0) hints.Add($"{string.Join(", ", nonFinite)}: not a decimal or an integer");
+            hints.AddRange(NumberHints(args, overloads));
+            var hint = hints.Count > 0 ? $" ({string.Join("; ", hints)})" : "";
             return $"No overload of {type.Name}.{name} accepts ({signature}){hint}. Available:\n  {available}";
+        }
+
+        /// <summary>
+        /// Why a number did not bind where an overload wanted something else: a bare number for a <see cref="TimeSpan"/> (a duration is
+        /// TimeSpan.fromMinutes(...), never a count of milliseconds) or a number that names no member of the enumeration an overload
+        /// takes at that position (`consolidate(symbol, 15, handler)`: 15 is no Resolution). One line per argument, so that the
+        /// failure says what was meant instead of listing the signatures alone.
+        /// </summary>
+        private static IEnumerable<string> NumberHints(object[] args, IEnumerable<MethodBase> overloads)
+        {
+            var parameterLists = overloads.Select(m => m.GetParameters()).ToList();
+            for (var i = 0; i < args.Length; i++)
+            {
+                if (args[i] is not double d || !double.IsFinite(d)) continue;
+                var types = parameterLists.Where(p => i < p.Length).Select(p => Nullable.GetUnderlyingType(p[i].ParameterType) ?? p[i].ParameterType).Distinct().ToList();
+                if (types.Contains(typeof(TimeSpan)))
+                {
+                    yield return $"argument {i + 1} ({d.ToString("R", System.Globalization.CultureInfo.InvariantCulture)}) is a bare number where a TimeSpan is expected: pass a duration, TimeSpan.fromMinutes(...), TimeSpan.fromHours(...), TimeSpan.fromDays(...) (a number is not a count of milliseconds)";
+                }
+                var integral = Math.Abs(d % 1) < double.Epsilon && Math.Abs(d) < 9.2e18;
+                foreach (var enumType in types.Where(t => t.IsEnum && !t.IsDefined(typeof(FlagsAttribute), false)))
+                {
+                    if (integral && Enum.IsDefined(enumType, Enum.ToObject(enumType, (long)d))) continue;
+                    yield return $"argument {i + 1} ({d.ToString("R", System.Globalization.CultureInfo.InvariantCulture)}) is not a member of {enumType.Name} ({string.Join(", ", Enum.GetNames(enumType).Take(8))}{(Enum.GetNames(enumType).Length > 8 ? ", ..." : "")})";
+                }
+            }
         }
 
         private sealed class MethodSignatureComparer : IEqualityComparer<MethodInfo>

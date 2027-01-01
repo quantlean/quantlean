@@ -44,6 +44,11 @@ export class InteropEdgesAlgorithm extends QCAlgorithm {
     attempt('Map keyed by a symbol finds an equal one', () => new Map([[this.spy, 'hit']]).get(QCSymbol.create('SPY', SecurityType.Equity, Market.USA)) ?? 'miss');
     attempt('Set of symbols has an equal one', () => new Set([this.spy]).has(QCSymbol.create('SPY', SecurityType.Equity, Market.USA)));
     attempt('another security is another proxy', () => QCSymbol.create('IBM', SecurityType.Equity, Market.USA) === this.spy);
+    // round 115: constructing an equal symbol (`new QCSymbol(sid, ticker)`, a parse round trip) used to register a second proxy under
+    // the interned handle and every later wrap() (bar.symbol, orderEvent.symbol) handed that one out: `=== this.spy` went false from then on
+    attempt('constructed symbol === subscribed symbol', () => new QCSymbol(this.spy.id, 'SPY') === this.spy);
+    attempt('created symbol === subscribed symbol after a construction', () => QCSymbol.create('SPY', SecurityType.Equity, Market.USA) === this.spy);
+    attempt('the security\'s symbol === subscribed symbol after a construction', () => this.securities.get(this.spy).symbol === this.spy);
     attempt('Lean.type(System.Linq.Enumerable)', () => (Lean as any).type('System.Linq.Enumerable')?.fullName ?? 'null');
     attempt('Lean.type(List`1)', () => (Lean as any).type('System.Collections.Generic.List`1')?.fullName ?? 'null');
     // a bare LINQ iterator (MapFile.ToCsvLines is `_data.Select(...)`) iterated twice: .NET's iterators return themselves from the
