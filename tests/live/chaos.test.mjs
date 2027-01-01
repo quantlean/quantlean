@@ -189,6 +189,23 @@ describe('chaos exchange: connection', () => {
     expect(r.endField('second')).toBe('Filled');
   }, 120_000);
 
+  test('review of round 110: a reconciliation whose order lookup fails leaves the unverified orders alone, it does not cancel them', async () => {
+    // the order filled at the exchange while the link was down (dark-fill: no report), so it is gone from the venue's open
+    // orders; getOrders, which would say Filled, fails during the reconciliation. Nothing is known about the order, which is
+    // not the same as the exchange having lost it: marking it Canceled in LEAN while the exchange filled it leaves a position
+    // on the account that LEAN does not hold. The order stays as it was, the strategy is warned, the positions differ for now
+    const r = await runChaos({ chaos: 'dark-fill', scenario: 'lookup-throws:1500:700', durationMs: 6000 });
+    expect(r.error, r.text.slice(-3000)).toBeNull();
+    expect(r.result.hasRuntimeError, r.text.slice(-3000)).toBe(false);
+    expect(r.endField('reconnects')).toBe('1');
+    expect(r.text).toMatch(/simulated order lookup outage/);
+    expect(r.text, r.events(1).join('\n')).not.toMatch(/Order not found at the brokerage after reconnect/);
+    expect(r.endField('first'), r.events(1).join('\n')).not.toBe('Canceled');
+    expect(r.text).toMatch(/BrokerageMessage Warning reconcile .*order 1 .*could not be looked up/);
+    expect(r.text).toMatch(/positions differ after the reconnect/);
+    expect(r.endField('second')).toBe('Filled');
+  }, 120_000);
+
   test('a flapping link: every disconnect and reconnect reaches the strategy, orders still fill', async () => {
     const r = await runChaos({ chaos: 'plain', scenario: 'flap:1200:4', durationMs: 6000 });
     expect(r.error, r.text.slice(-3000)).toBeNull();

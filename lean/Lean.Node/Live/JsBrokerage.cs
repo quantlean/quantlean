@@ -621,6 +621,12 @@ namespace QuantConnect.Node.Live
             {
                 OnMessage(new BrokerageMessageEvent(BrokerageMessageType.Warning, "reconcile", $"{skipped} open order(s) of LEAN not open at the brokerage were not looked up (only {lookedUp.Count} were) and are cancelled unverified"));
             }
+            // the transport's lookup of the orders gone from the open list failed (review of round 110): nothing is known about
+            // them, which is not the same as the exchange having lost them. Marked Canceled in LEAN while the exchange had filled
+            // them (a dark fill) or still worked them, the position stood on the account and not on the books; they stay as they
+            // are until the brokerage reports them or the next reconciliation reads them
+            var lookupFailed = e["lookupFailed"]?.Value<string>();
+            var unverified = new List<int>();
             var leanOpen = _orderProvider?.GetOpenOrders() ?? new List<Order>();
             foreach (var order in leanOpen)
             {
@@ -636,8 +642,19 @@ namespace QuantConnect.Node.Live
                     CatchUp(order, found, utcNow, "looked up at the brokerage after the reconnect");
                     continue;
                 }
+                if (!string.IsNullOrEmpty(lookupFailed))
+                {
+                    Log.Trace($"JsBrokerage.Reconcile(): order {order.Id} is not open at the brokerage any more and the lookup failed, left as it is");
+                    unverified.Add(order.Id);
+                    continue;
+                }
                 Log.Trace($"JsBrokerage.Reconcile(): order {order.Id} is not open at the brokerage any more, cancelling");
                 OnOrderEvent(new OrderEvent(order, utcNow, OrderFee.Zero, "Order not found at the brokerage after reconnect") { Status = OrderStatus.Canceled });
+            }
+            if (unverified.Count > 0)
+            {
+                var plural = unverified.Count > 1;
+                OnMessage(new BrokerageMessageEvent(BrokerageMessageType.Warning, "reconcile", $"order{(plural ? "s" : string.Empty)} {string.Join(", ", unverified)} {(plural ? "are" : "is")} not open at the brokerage and could not be looked up ({lookupFailed}); nothing is cancelled: the brokerage's own report or the next reconciliation settles {(plural ? "them" : "it")}"));
             }
             var leanIds = new HashSet<int>(leanOpen.Select(o => o.Id));
             var leanBrokerIds = new HashSet<string>(leanOpen.SelectMany(o => o.BrokerId));

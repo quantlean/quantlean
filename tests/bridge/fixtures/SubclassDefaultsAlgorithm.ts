@@ -15,8 +15,22 @@ class SubclassRisk extends MaximumDrawdownPercentPerSecurity {
   }
 }
 
+// two levels of JS classes above the LEAN type (review of round 110): the defaults must survive the second level too
+class Alma2 extends Alma {
+  constructor(name: string, period: number) {
+    super(name, period);
+  }
+}
+
+class SubclassRisk2 extends SubclassRisk {
+  constructor() {
+    super();
+  }
+}
+
 export class SubclassDefaultsAlgorithm extends QCAlgorithm {
   private risk!: SubclassRisk;
+  private risk2!: SubclassRisk2;
   private reference!: MaximumDrawdownPercentPerSecurity;
   private readonly lines: string[] = [];
   private checks = 0;
@@ -34,14 +48,17 @@ export class SubclassDefaultsAlgorithm extends QCAlgorithm {
     // the same nine values through the plain indicator and the subclass: the same weights give the same value
     const plain = new ArnaudLegouxMovingAverage('plain', 9);
     const sub = new Alma('sub', 9);
+    const sub2 = new Alma2('sub2', 9);
     for (let i = 0; i < 9; i++) {
       const time = new Date(Date.UTC(2013, 9, 7, 9, 31 + i));
       plain.update(time, 100 + i);
       sub.update(time, 100 + i);
+      sub2.update(time, 100 + i);
     }
-    this.lines.push(`alma plain=${plain.current.value} sub=${sub.current.value}`);
+    this.lines.push(`alma plain=${plain.current.value} sub=${sub.current.value} sub2=${sub2.current.value}`);
 
     this.risk = new SubclassRisk();
+    this.risk2 = new SubclassRisk2();
     this.reference = new MaximumDrawdownPercentPerSecurity();
   }
 
@@ -52,10 +69,14 @@ export class SubclassDefaultsAlgorithm extends QCAlgorithm {
     }
     // both models look at the same holdings: a drawdown under the default 5% liquidates nothing in either
     const fromSub = Array.from(this.risk.manageRisk(this, [])).length;
+    const fromSub2 = Array.from(this.risk2.manageRisk(this, [])).length;
     const fromReference = Array.from(this.reference.manageRisk(this, [])).length;
     this.checks++;
     if (fromSub !== fromReference) {
       this.lines.push(`risk at ${this.time.toISOString()}: subclass liquidates ${fromSub}, reference ${fromReference}, pnl ${this.portfolio.get('SPY').unrealizedProfitPercent}`);
+    }
+    if (fromSub2 !== fromReference) {
+      this.lines.push(`risk at ${this.time.toISOString()}: subclass2 liquidates ${fromSub2}, reference ${fromReference}, pnl ${this.portfolio.get('SPY').unrealizedProfitPercent}`);
     }
   }
 

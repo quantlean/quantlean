@@ -275,6 +275,7 @@ export default class Flaky extends Replay {
     const n = (fs.existsSync(file) ? Number(fs.readFileSync(file, 'utf8')) : 0) + 1;
     fs.writeFileSync(file, String(n));
     if (process.env.QC_FLAKY_FAIL === 'always' || (process.env.QC_FLAKY_FAIL === 'first' && n === 1)) throw new Error('HTTP 429 Too Many Requests');
+    if (process.env.QC_FLAKY_FAIL === 'null') return null;
     return super.getHistory(request);
   }
 }
@@ -302,6 +303,21 @@ export default class Flaky extends Replay {
     expect(fs.existsSync(counter)).toBe(false);
     // --overwrite asks again
     r = qc([...args, '--overwrite'], { env });
+    expect(r.code, r.out).toBe(0);
+    expect(r.stdout).toMatch(/in 2 request\(s\) into/);
+    expect(fs.readFileSync(counter, 'utf8')).toBe('2');
+    // a provider answering null (the data is not available from it, which is not "no data in the range"): the chunk is not
+    // recorded as done, so the next run asks for it again (review of round 110: it used to be remembered as 0 data points
+    // and skipped by every later run)
+    fs.rmSync(counter, { force: true });
+    fs.rmSync(manifest, { force: true });
+    r = qc(args, { env: { ...env, QC_FLAKY_FAIL: 'null' } });
+    expect(r.code, r.out).toBe(1); // no data at all is the CLI's warning and exit code 1, as before
+    expect(r.stdout).toMatch(/Successfully downloaded 0 data points of IBM in 2 request\(s\) into/);
+    expect(r.out).toMatch(/the provider returned no data for the request/);
+    expect(fs.existsSync(manifest)).toBe(false);
+    fs.rmSync(counter, { force: true });
+    r = qc(args, { env });
     expect(r.code, r.out).toBe(0);
     expect(r.stdout).toMatch(/in 2 request\(s\) into/);
     expect(fs.readFileSync(counter, 'utf8')).toBe('2');

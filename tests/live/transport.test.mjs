@@ -38,7 +38,10 @@ export class Counting extends LeanBrokerage {
     return true;
   }
   async placeOrder() { if (this.settings['hang-place']) await new Promise(() => {}); return true; }
-  async getOrder(order) { return order.id === 2 ? null : { ...order, status: 'Filled', filledQuantity: order.quantity, averageFillPrice: 10 }; }
+  async getOrder(order) {
+    if (this.settings['lookup-throws']) throw new Error('simulated lookup outage');
+    return order.id === 2 ? null : { ...order, status: 'Filled', filledQuantity: order.quantity, averageFillPrice: 10 };
+  }
   get heartbeatTimeoutMs() { return Number(this.settings['heartbeat'] ?? 0); }
   get orderAckTimeoutMs() { return Number(this.settings['ack'] ?? 0); }
   // a brokerage without a ping() when 'no-ping' is set (the watcher checks the instance)
@@ -278,6 +281,47 @@ describe('round 105: the snapshot cache against an event that lands while a refr
       await sleep(300);
       const reconcile = events.find((e) => e.kind === 'reconcile');
       expect(reconcile?.payload?.error, JSON.stringify(reconcile)).toMatch(/getOpenOrders\(\) returned undefined instead of a list/);
+    } finally { await transport.terminate(); }
+  });
+});
+
+describe('round 111: the reconciliation answer tells a failed lookup from an empty one', () => {
+  test('getOrders throwing is reported as lookupFailed with no lookedUp entries, so the engine cancels nothing', async () => {
+    const { transport, client } = open({ 'lookup-throws': '1' });
+    const events = [];
+    transport.engineEndpoint.eventPort.on('message', (m) => { if (m?.t === 'event') events.push(m); });
+    try {
+      await transport.ready;
+      client.call('connect', null, 5000);
+      // order 7 is open at the venue, order 5 is not: 5 is looked up, and the lookup fails
+      const orders = [5, 7].map((id) => ({ id, brokerIds: [`x-${id}`], symbol: { value: 'BTCUSD', market: 'coinbase', securityType: 'Crypto' }, type: 'Limit', quantity: 1, limitPrice: 1, status: 'Submitted', time: Date.now() }));
+      transport.engineEndpoint.eventPort.postMessage({ t: 'call', method: 'reconcile', args: { orders } });
+      await sleep(400);
+      const reconcile = events.find((e) => e.kind === 'reconcile');
+      expect(reconcile, JSON.stringify(events)).toBeDefined();
+      expect(reconcile.payload.error).toBeUndefined();
+      expect(reconcile.payload.asked).toEqual([5, 7]);
+      expect(reconcile.payload.openOrders.map((o) => o.id)).toEqual([7]);
+      expect(reconcile.payload.lookedUp).toEqual([]);
+      expect(reconcile.payload.lookupFailed).toMatch(/simulated lookup outage/);
+    } finally { await transport.terminate(); }
+  });
+
+  test('a lookup that answers carries no lookupFailed', async () => {
+    const { transport, client } = open({});
+    const events = [];
+    transport.engineEndpoint.eventPort.on('message', (m) => { if (m?.t === 'event') events.push(m); });
+    try {
+      await transport.ready;
+      client.call('connect', null, 5000);
+      const orders = [2, 5].map((id) => ({ id, brokerIds: [`x-${id}`], symbol: { value: 'BTCUSD', market: 'coinbase', securityType: 'Crypto' }, type: 'Limit', quantity: 1, limitPrice: 1, status: 'Submitted', time: Date.now() }));
+      transport.engineEndpoint.eventPort.postMessage({ t: 'call', method: 'reconcile', args: { orders } });
+      await sleep(400);
+      const reconcile = events.find((e) => e.kind === 'reconcile');
+      expect(reconcile, JSON.stringify(events)).toBeDefined();
+      expect(reconcile.payload.lookupFailed).toBeUndefined();
+      // 2 is unknown to the venue (null), 5 is found filled
+      expect(reconcile.payload.lookedUp.map((e) => [e.id, e.order?.status ?? null])).toEqual([[2, null], [5, 'Filled']]);
     } finally { await transport.terminate(); }
   });
 });
