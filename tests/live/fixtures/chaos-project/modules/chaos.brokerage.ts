@@ -81,6 +81,7 @@ export default class ChaosBrokerage extends LeanBrokerage {
   private openOrdersThrow = false;
   private lookupThrow = false;
   private fillAfterSnapshot = 0;
+  private reconnected = false;
   /** an order resting at the exchange before the deployment (scenario preexisting): known to the exchange by its own id only */
   private preexisting: OrderSnapshot | null = null;
 
@@ -161,13 +162,20 @@ export default class ChaosBrokerage extends LeanBrokerage {
 
   async getAccountHoldings(): Promise<HoldingSnapshot[]> {
     await delay(this.latency);
-    return [...this.positions.values()].filter((p) => p.quantity !== 0).map((p) => ({ symbol: p.symbol, quantity: p.quantity, averagePrice: p.averagePrice, marketPrice: p.marketPrice ?? this.price, currency: 'USD' }));
+    const holdings: HoldingSnapshot[] = [...this.positions.values()].filter((p) => p.quantity !== 0).map((p) => ({ symbol: p.symbol, quantity: p.quantity, averagePrice: p.averagePrice, marketPrice: p.marketPrice ?? this.price, currency: 'USD' }));
+    // round 113: after a reconnect the account lists a position whose quantity is not a number (a malformed message of the
+    // exchange); the reconciliation must drop that snapshot by name and compare the others
+    if (this.reconnected && this.settings['chaos-bad-holding-after-reconnect']) holdings.push({ symbol: { value: 'ETHUSD', market: 'coinbase', securityType: 'Crypto' }, quantity: Number.NaN, averagePrice: 150, marketPrice: 155, currency: 'USD' });
+    return holdings;
   }
 
   async getOpenOrders(): Promise<OrderSnapshot[]> {
     await delay(this.latency);
     if (this.openOrdersThrow) throw new Error('simulated getOpenOrders outage');
     const open = [...this.orders.values()].filter((o) => o.open).map((o) => this.describe(o));
+    // round 113: after a reconnect the open list carries an order whose quantity is not a number: the reconciliation cannot
+    // tell what is open and must stop by name, cancelling nothing
+    if (this.reconnected && this.settings['chaos-bad-order-after-reconnect']) open.push({ id: 0, brokerIds: ['garbled-1'], symbol: { value: 'BTCUSD', market: 'coinbase', securityType: 'Crypto' }, type: 'Limit', quantity: Number.NaN, absoluteQuantity: Number.NaN, limitPrice: 1, status: 'Submitted', time: Date.now(), tag: 'garbled at the exchange' });
     if (this.foreign) open.push(this.foreign);
     if (this.preexisting) open.push(this.preexisting);
     if (this.fillAfterSnapshot) {
@@ -404,6 +412,7 @@ export default class ChaosBrokerage extends LeanBrokerage {
           }
           this.openOrdersThrow = kind === 'reconcile-throws';
           this.lookupThrow = kind === 'lookup-throws';
+          this.reconnected = true;
           this.emitReconnected('simulated link restored');
           after(500, () => { this.openOrdersThrow = false; this.lookupThrow = false; });
         });

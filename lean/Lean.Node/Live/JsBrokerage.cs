@@ -390,8 +390,13 @@ namespace QuantConnect.Node.Live
                     OnDelistingNotification(new DelistingNotificationEventArgs(LiveSnapshots.ParseSymbol(e["symbol"])));
                     break;
                 case "newBrokerageOrder":
-                    OnNewBrokerageOrderNotification(new NewBrokerageOrderNotificationEventArgs(LiveSnapshots.ParseOrder(e["order"] as JObject ?? e, now)));
+                {
+                    Order order;
+                    try { order = LiveSnapshots.ParseOrder(e["order"] as JObject ?? e, now); }
+                    catch (FormatException err) { Dropped("newBrokerageOrder report", err.Message, e); break; }
+                    OnNewBrokerageOrderNotification(new NewBrokerageOrderNotificationEventArgs(order));
                     break;
+                }
                 default:
                     Log.Trace($"JsBrokerage.HandleEvent(): unknown event '{kind}'");
                     break;
@@ -406,28 +411,8 @@ namespace QuantConnect.Node.Live
         /// </summary>
         private static bool Has(JObject e, string key) => e[key] != null && e[key].Type != JTokenType.Null;
 
-        /// <summary>
-        /// A number of a report. A key that is absent means <paramref name="fallback"/>; one that is JSON null (NaN, Infinity and
-        /// undefined of the JavaScript brokerage travel as null), a non-numeric string or a value beyond a decimal is refused by
-        /// name, so that the log says which field of which report could not be read instead of the JSON reader's bare
-        /// "Null object cannot be converted to a value type" (round 113).
-        /// </summary>
-        private static decimal Number(JObject e, string key, decimal fallback)
-        {
-            var token = e[key];
-            if (token == null) return fallback;
-            if (token.Type == JTokenType.Null) throw new FormatException($"'{key}' is null (NaN, Infinity or undefined in JavaScript)");
-            try
-            {
-                if (token.Type == JTokenType.Integer || token.Type == JTokenType.Float) return token.Value<decimal>();
-                if (token.Type == JTokenType.String && decimal.TryParse(token.Value<string>(), NumberStyles.Any, CultureInfo.InvariantCulture, out var parsed)) return parsed;
-            }
-            catch (OverflowException)
-            {
-                throw new FormatException($"'{key}' is beyond a decimal: {token.ToString(Newtonsoft.Json.Formatting.None)}");
-            }
-            throw new FormatException($"'{key}' is not a number: {token.ToString(Newtonsoft.Json.Formatting.None)}");
-        }
+        /// <summary>See <see cref="LiveSnapshots.Number"/>: a number of a report, refused by name when it is null or not a number</summary>
+        private static decimal Number(JObject e, string key, decimal fallback) => LiveSnapshots.Number(e, key, fallback);
 
         /// <summary>
         /// A report that cannot be read is dropped and said so, once in the engine log and once to the strategy (a Warning of
@@ -666,7 +651,17 @@ namespace QuantConnect.Node.Live
                 Log.Error($"JsBrokerage.Reconcile(): getOpenOrders failed: {error}");
                 return;
             }
-            var brokerageOrders = (e["openOrders"] as JArray ?? new JArray()).OfType<JObject>().Select(o => (order: LiveSnapshots.ParseOrder(o, utcNow), json: o)).ToList();
+            List<(Order order, JObject json)> brokerageOrders;
+            try { brokerageOrders = (e["openOrders"] as JArray ?? new JArray()).OfType<JObject>().Select(o => (order: LiveSnapshots.ParseOrder(o, utcNow), json: o)).ToList(); }
+            catch (FormatException err)
+            {
+                // an open list with a snapshot that cannot be read says nothing certain about what is open (round 113): an order
+                // missing from what was read would be cancelled in LEAN while it rests at the venue, so nothing is reconciled
+                var text = $"JsBrokerage.Reconcile(): the open orders of the brokerage cannot be read, nothing is reconciled: {err.Message}";
+                Log.Error(text);
+                OnMessage(new BrokerageMessageEvent(BrokerageMessageType.Warning, "reconcile", text));
+                return;
+            }
             var asked = new HashSet<int>((e["asked"] as JArray ?? new JArray()).Select(t => t.Value<int>()));
             var lookedUp = new Dictionary<int, JObject>();
             foreach (var item in (e["lookedUp"] as JArray ?? new JArray()).OfType<JObject>())
@@ -730,7 +725,22 @@ namespace QuantConnect.Node.Live
             }
             var holdingsError = e["holdingsError"]?.Value<string>();
             if (!string.IsNullOrEmpty(holdingsError)) Log.Error($"JsBrokerage.Reconcile(): getAccountHoldings failed: {holdingsError}");
-            else if (e["holdings"] is JArray holdings) CompareHoldings(holdings.OfType<JObject>().Select(LiveSnapshots.ParseHolding).ToList());
+            else if (e["holdings"] is JArray holdings)
+            {
+                // a holding that cannot be read is left out of the comparison by name (round 113); the others are compared
+                var parsed = new List<Holding>();
+                foreach (var holding in holdings.OfType<JObject>())
+                {
+                    try { parsed.Add(LiveSnapshots.ParseHolding(holding)); }
+                    catch (FormatException err)
+                    {
+                        var text = $"JsBrokerage.Reconcile(): {err.Message}; the position is left out of the comparison";
+                        Log.Error(text);
+                        OnMessage(new BrokerageMessageEvent(BrokerageMessageType.Warning, "reconcile", text));
+                    }
+                }
+                CompareHoldings(parsed);
+            }
         }
 
         /// <summary>

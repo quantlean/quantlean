@@ -501,6 +501,45 @@ describe('chaos exchange: round 113, a malformed order report of the exchange', 
   }, 120_000);
 });
 
+describe('chaos exchange: round 113, a malformed snapshot of the account', () => {
+  test('a holding whose quantity is not a number at the start: the deployment does not start, and the error names the field and the snapshot', async () => {
+    const eth = { symbol: { value: 'ETHUSD', market: 'coinbase', securityType: 'Crypto' }, quantity: Number.NaN, averagePrice: 150, marketPrice: 155 };
+    const r = await runChaos({ chaos: 'plain', settings: { 'chaos-holdings': JSON.stringify([eth]) } });
+    // the setup handler reports the brokerage's exception as the deployment's error (upstream AddInitializationError)
+    expect(r.text).toMatch(/holding snapshot cannot be read: 'quantity' is null \(NaN, Infinity or undefined in JavaScript\): \{"symbol":\{"value":"ETHUSD"/);
+    expect(r.text).not.toMatch(/Null object cannot be converted/);
+    expect(r.end).toBe('');
+  }, 120_000);
+
+  test('a holding whose quantity is not a number after the reconnect is dropped by name, the other positions are compared, the deployment goes on', async () => {
+    const r = await runChaos({ chaos: 'plain', scenario: 'disconnect:1500:400', durationMs: 6000, settings: { 'chaos-bad-holding-after-reconnect': '1' } });
+    expect(r.error, r.text.slice(-3000)).toBeNull();
+    expect(r.result.hasRuntimeError, r.text.slice(-3000)).toBe(false);
+    expect(r.endField('reconnects')).toBe('1');
+    expect(r.text).toMatch(/JsBrokerage\.Reconcile\(\): holding snapshot cannot be read: 'quantity' is null \(NaN, Infinity or undefined in JavaScript\): \{"symbol":\{"value":"ETHUSD".*; the position is left out of the comparison/);
+    expect(r.text).toMatch(/BrokerageMessage Warning reconcile .*holding snapshot cannot be read/);
+    expect(r.text).not.toMatch(/brokerage event reconcile failed|Null object cannot be converted/);
+    // the real position was compared and agrees: no difference is reported for it
+    expect(r.text).not.toMatch(/positions differ after the reconnect: .*BTCUSD/);
+    expect(r.endField('first')).toBe('Filled');
+    expect(r.endField('second')).toBe('Filled');
+  }, 120_000);
+
+  test('an open order whose quantity is not a number after the reconnect: the reconciliation stops by name and cancels nothing, the deployment goes on', async () => {
+    // a resting limit order, open at the venue and in LEAN: a reconciliation that cannot read the open list must not cancel it
+    const r = await runChaos({ chaos: 'resting', scenario: 'disconnect:1500:400', durationMs: 6000, settings: { 'chaos-bad-order-after-reconnect': '1' } });
+    expect(r.error, r.text.slice(-3000)).toBeNull();
+    expect(r.result.hasRuntimeError, r.text.slice(-3000)).toBe(false);
+    expect(r.endField('reconnects')).toBe('1');
+    expect(r.text).toMatch(/JsBrokerage\.Reconcile\(\): the open orders of the brokerage cannot be read, nothing is reconciled: order snapshot cannot be read: 'quantity' is null \(NaN, Infinity or undefined in JavaScript\): \{"id":0,"brokerIds":\["garbled-1"\]/);
+    expect(r.text).toMatch(/BrokerageMessage Warning reconcile .*the open orders of the brokerage cannot be read/);
+    expect(r.text).not.toMatch(/brokerage event reconcile failed|Null object cannot be converted/);
+    expect(r.events(1).find((l) => / Canceled /.test(l)), r.events(1).join('\n')).toBeUndefined();
+    expect(r.endField('first')).toBe('Submitted');
+    expect(r.endField('open')).toBe('1');
+  }, 120_000);
+});
+
 describe('chaos exchange: round 110, the setup handler with an account that already holds a position', () => {
   test('a holding of a symbol the strategy never added is put on the books and subscribed at the start; the strategy trades as usual', async () => {
     const eth = { symbol: { value: 'ETHUSD', market: 'coinbase', securityType: 'Crypto' }, quantity: 2, averagePrice: 150, marketPrice: 155 };

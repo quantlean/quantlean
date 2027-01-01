@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using System.Collections.Generic;
 using System.Linq;
 using Newtonsoft.Json.Linq;
@@ -135,29 +136,62 @@ namespace QuantConnect.Node.Live
 
         /// <summary>An order described by the brokerage (open orders, orders placed outside LEAN): translated to the JSON shape
         /// LEAN's <see cref="OrderJsonConverter"/> reads (enum ints, ISO times, Symbol {Value, ID})</summary>
+        /// <summary>
+        /// A number of a snapshot or a report. A key that is absent means <paramref name="fallback"/>; one that is JSON null (NaN,
+        /// Infinity and undefined of the JavaScript brokerage travel as null), a non-numeric string or a value beyond a decimal is
+        /// refused by name, so that the log says which field of which snapshot could not be read instead of the JSON reader's bare
+        /// "Null object cannot be converted to a value type" (round 113).
+        /// </summary>
+        public static decimal Number(JObject e, string key, decimal fallback)
+        {
+            var token = e[key];
+            if (token == null) return fallback;
+            if (token.Type == JTokenType.Null) throw new FormatException($"'{key}' is null (NaN, Infinity or undefined in JavaScript)");
+            try
+            {
+                if (token.Type == JTokenType.Integer || token.Type == JTokenType.Float) return token.Value<decimal>();
+                if (token.Type == JTokenType.String && decimal.TryParse(token.Value<string>(), NumberStyles.Any, CultureInfo.InvariantCulture, out var parsed)) return parsed;
+            }
+            catch (OverflowException)
+            {
+                throw new FormatException($"'{key}' is beyond a decimal: {token.ToString(Newtonsoft.Json.Formatting.None)}");
+            }
+            throw new FormatException($"'{key}' is not a number: {token.ToString(Newtonsoft.Json.Formatting.None)}");
+        }
+
+        /// <summary>A snapshot that cannot be read: the reason, then the snapshot itself, for the log and the strategy</summary>
+        private static FormatException Unreadable(string what, FormatException err, JObject json)
+            => new FormatException($"{what} snapshot cannot be read: {err.Message}: {json.ToString(Newtonsoft.Json.Formatting.None)}");
+
         public static Order ParseOrder(JObject json, DateTime utcNow)
+        {
+            try { return ParseOrderFields(json, utcNow); }
+            catch (FormatException err) { throw Unreadable("order", err, json); }
+        }
+
+        private static Order ParseOrderFields(JObject json, DateTime utcNow)
         {
             var symbol = ParseSymbol(json["symbol"]) ?? throw new ArgumentException("order snapshot without symbol");
             var type = Enum.Parse<OrderType>(json["type"]?.Value<string>() ?? "Market", true);
             var status = json["status"]?.Value<string>();
             var lean = new JObject
             {
-                ["Id"] = json["id"]?.Value<int>() ?? 0,
+                ["Id"] = (int)Number(json, "id", 0m),
                 ["Type"] = (int)type,
                 ["Symbol"] = new JObject { ["Value"] = symbol.Value, ["ID"] = symbol.ID.ToString(), ["Permtick"] = symbol.Value },
-                ["Quantity"] = json["quantity"]?.Value<decimal>() ?? 0m,
+                ["Quantity"] = Number(json, "quantity", 0m),
                 ["Time"] = FromUnixMs(json["time"], utcNow).ToString("o"),
                 ["Status"] = (int)(string.IsNullOrEmpty(status) ? OrderStatus.Submitted : Enum.Parse<OrderStatus>(status, true)),
                 ["Tag"] = json["tag"]?.Value<string>() ?? string.Empty,
                 ["BrokerId"] = json["brokerIds"] is JArray ids ? ids : new JArray(),
-                ["LimitPrice"] = json["limitPrice"]?.Value<decimal>() ?? 0m,
-                ["StopPrice"] = json["stopPrice"]?.Value<decimal>() ?? 0m,
-                ["TriggerPrice"] = json["triggerPrice"]?.Value<decimal>() ?? 0m,
-                ["TrailingAmount"] = json["trailingAmount"]?.Value<decimal>() ?? 0m,
+                ["LimitPrice"] = Number(json, "limitPrice", 0m),
+                ["StopPrice"] = Number(json, "stopPrice", 0m),
+                ["TriggerPrice"] = Number(json, "triggerPrice", 0m),
+                ["TrailingAmount"] = Number(json, "trailingAmount", 0m),
                 ["TrailingAsPercentage"] = json["trailingAsPercentage"]?.Value<bool>() ?? false,
                 ["SecurityType"] = (int)symbol.SecurityType,
             };
-            if (json["price"] != null && json["price"].Type != JTokenType.Null) lean["Price"] = json["price"].Value<decimal>();
+            if (json["price"] != null && json["price"].Type != JTokenType.Null) lean["Price"] = Number(json, "price", 0m);
             if (json["priceCurrency"] != null && json["priceCurrency"].Type != JTokenType.Null) lean["PriceCurrency"] = json["priceCurrency"].Value<string>();
             var tif = json["timeInForce"];
             if (tif != null && tif.Type != JTokenType.Null)
@@ -196,19 +230,24 @@ namespace QuantConnect.Node.Live
         public static Holding ParseHolding(JObject json)
         {
             var symbol = ParseSymbol(json["symbol"]) ?? throw new ArgumentException("holding snapshot without symbol");
-            return new Holding
+            try
             {
-                Symbol = symbol,
-                Quantity = json["quantity"]?.Value<decimal>() ?? 0m,
-                AveragePrice = json["averagePrice"]?.Value<decimal>() ?? 0m,
-                MarketPrice = json["marketPrice"]?.Value<decimal>() ?? 0m,
-                CurrencySymbol = json["currency"]?.Value<string>() ?? json["currencySymbol"]?.Value<string>(),
-            };
+                return new Holding
+                {
+                    Symbol = symbol,
+                    Quantity = Number(json, "quantity", 0m),
+                    AveragePrice = Number(json, "averagePrice", 0m),
+                    MarketPrice = Number(json, "marketPrice", 0m),
+                    CurrencySymbol = json["currency"]?.Value<string>() ?? json["currencySymbol"]?.Value<string>(),
+                };
+            }
+            catch (FormatException err) { throw Unreadable("holding", err, json); }
         }
 
         public static CashAmount ParseCashAmount(JObject json)
         {
-            return new CashAmount(json["amount"]?.Value<decimal>() ?? 0m, json["currency"]?.Value<string>() ?? Currencies.USD);
+            try { return new CashAmount(Number(json, "amount", 0m), json["currency"]?.Value<string>() ?? Currencies.USD); }
+            catch (FormatException err) { throw Unreadable("cash balance", err, json); }
         }
 
         public static JObject HistoryRequest(HistoryRequest request)
