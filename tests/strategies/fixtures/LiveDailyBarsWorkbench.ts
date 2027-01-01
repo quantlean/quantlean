@@ -14,10 +14,21 @@ export class LiveDailyBarsWorkbench extends QCAlgorithm {
     this.setEndDate(ey, em, ed);
     this.setCash(100000);
     this.spy = this.addEquity('SPY', Resolution.Daily, Market.USA, true, 0, false, DataNormalizationMode.Raw).symbol;
+    // a warm-up of two daily bars: live, LEAN adds the internal minute stream of a daily symbol only once the warm-up is over
+    if (this.getParameter('warmup', '') === 'daily') this.setWarmUp(2, Resolution.Daily);
+    // the price the internal minute stream of a daily symbol gives the security, an hour into the session and after the close
+    const price = () => {
+      if (this.isWarmingUp) return;
+      const last = this.securities.get(this.spy).getLastData();
+      this.debug(`price at=${this.time.toISOString().slice(0, 16)} price=${this.securities.get(this.spy).price} last=${last ? last.endTime.toISOString().slice(0, 16) : 'none'}`);
+    };
+    this.schedule.on(this.dateRules.everyDay(this.spy), this.timeRules.at(10, 30), price);
+    this.schedule.on(this.dateRules.everyDay(this.spy), this.timeRules.at(16, 30), price);
     this.debug(`settings dailyPreciseEndTime=${this.settings.dailyPreciseEndTime}`);
   }
 
   onData(data: Slice): void {
+    if (this.isWarmingUp) return;
     if (!data.bars.containsKey(this.spy)) return;
     const bar = data.bars.get(this.spy);
     const at = (d: Date) => d.toISOString().slice(0, 16);
@@ -26,6 +37,8 @@ export class LiveDailyBarsWorkbench extends QCAlgorithm {
     this.bars++;
     this.debug(`daily ${line}`);
   }
+
+  onWarmupFinished(): void { this.debug(`warmup finished at ${this.time.toISOString().slice(0, 16)}`); }
 
   onEndOfAlgorithm(): void {
     this.debug(`end bars=${this.bars}`);

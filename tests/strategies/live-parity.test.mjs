@@ -32,18 +32,20 @@ export async function runBoth(name, { start, end, parameters = {} }) {
       overrides: mode === 'live' ? { ...LIVE_ENGINE_DEFAULTS, 'debug-mode': false } : { 'debug-mode': false },
     });
     const debug = [];
+    const log = [];
     let runtimeError = null;
     const result = await runEngineJob({
       config, job: mode, timeoutMs: 8 * 60 * 1000,
       algorithm: { entry: path.join(fixtures, `${name}.ts`), className: name, projectDir: fixtures },
       live: mode === 'live' ? { dataProvider: 'replay' } : undefined,
+      onLog: (level, message) => log.push(String(message ?? '')),
       onPacket: (type, p) => {
         if (type === 'Debug' && p?.Message && !NOISE.test(strip(p.Message))) debug.push(strip(p.Message));
         if (type === 'RuntimeError') runtimeError = p?.Message ?? 'runtime error';
       },
     });
     const field = (line, key) => (new RegExp(`(?:^|\\s)${key}=(\\S+)`).exec(line ?? '') ?? [])[1];
-    return { result, debug, runtimeError, find: (re) => debug.find((l) => re.test(l)), all: (re) => debug.filter((l) => re.test(l)), field };
+    return { result, debug, log, runtimeError, find: (re) => debug.find((l) => re.test(l)), all: (re) => debug.filter((l) => re.test(l)), field };
   };
   // the replay provider reads its window from the environment of the engine worker (copied at creation)
   const previous = { start: process.env.QC_REPLAY_START, end: process.env.QC_REPLAY_END };
@@ -168,10 +170,31 @@ describe('user strategies in a live paper deployment against the backtest', () =
       'daily time=2013-10-15T09:30 end=2013-10-15T16:00 at=2013-10-15T16:00 o=170.52 h=171.15 l=169.47 c=169.72 v=135988023',
       'daily time=2013-10-16T09:30 end=2013-10-16T16:00 at=2013-10-16T16:00 o=170.72 h=172.16 l=170.64 c=172.05 v=130275941',
     ]);
-    // the same rows read live from the same file: identical bars, at the same time, no fill forward copy
-    expect(live.debug, live.debug.join('\n')).toEqual(backtest.debug);
+    // the same rows read live from the same file: identical bars, at the same time, no fill forward copy (the price lines
+    // differ by construction: the backtest's security has the daily bars only, the live one its internal minute stream)
+    const sansPrice = (r) => r.debug.filter((l) => !/^price /.test(l));
+    expect(sansPrice(live), live.debug.join('\n')).toEqual(sansPrice(backtest));
     expect(live.find(/^end /)).toBe('end bars=3');
-  }, 10 * 60 * 1000);
+    // a warm-up of two daily bars: LEAN adds the internal minute stream of a daily symbol (the security's live price) with a
+    // start of "now" once the warm-up ends. Until round 110 that "now" was the wall clock (the start of a 2013 replay read
+    // 2027): the stream's time zone offsets were those of the wall clock's season, frozen, so in a summer replay run in
+    // summer its bars were held an hour. Now it is the live clock, and the stream prices the security from the first minute
+    ({ backtest, live } = await runBoth('LiveDailyBarsWorkbench', { start: '2013-10-07T00:00:00Z', end: '2013-10-08T00:00:00Z', parameters: { start: '2013-10-07', end: '2013-10-08', warmup: 'daily' } }));
+    completed(backtest, 'daily bars warm-up backtest'); completed(live, 'daily bars warm-up live');
+    const internal = live.log.filter((l) => /DataManager\.AddSubscription\(\): Added SPY,.*Minute,TradeBar,Trade,Raw,OpenInterest,Internal\. Start: /.test(l));
+    expect(internal, live.log.filter((l) => /AddSubscription/.test(l)).join('\n')).toHaveLength(1);
+    expect(internal[0]).toMatch(/Internal\. Start: 10\/07\/2013 /);
+    expect(live.find(/^warmup /)).toBe('warmup finished at 2013-10-07T00:00');
+    expect(live.all(/^daily /).map(mask)).toEqual(backtest.all(/^daily /).map(mask));
+    // the security's price at 10:30 is the minute bar ending then, live; the backtest has daily bars only
+    expect(live.all(/^price /)).toEqual([
+      expect.stringMatching(/^price at=2013-10-07T10:30 price=\S+ last=2013-10-07T10:30$/),
+      expect.stringMatching(/^price at=2013-10-07T16:30 price=\S+ last=2013-10-07T16:30$/),
+      expect.stringMatching(/^price at=2013-10-08T10:30 price=\S+ last=2013-10-08T10:30$/),
+      expect.stringMatching(/^price at=2013-10-08T16:30 price=\S+ last=2013-10-08T16:30$/),
+    ]);
+    expect(live.find(/^end /)).toBe('end bars=2');
+  }, 15 * 60 * 1000);
 
   test('events workbench: identical output', async () => {
     const { backtest, live } = await runBoth('EventsWorkbench', { start: '2013-10-07T00:00:00Z', end: '2013-10-07T00:00:00Z' });
