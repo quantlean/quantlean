@@ -213,9 +213,9 @@ export const catalog = [
   { type: 'T3MovingAverage', args: [5], file: 'spy_t3.txt', columns: [col('T3_5', { tolerance: 2e-2 })] },
   // TargetDownsideDeviationTests
   { type: 'TargetDownsideDeviation', args: [3], file: 'spy_tdd.csv', columns: [col('tdd', { tolerance: 1e-6 })] },
-  // TimeProfileTests, VolumeProfileTests
-  { type: 'TimeProfile', args: [3], file: 'tp_datatest.csv', columns: [col('POCPrice', { tolerance: 0.01 }), col('POCVolume', { select: 'POCVolume', tolerance: 0.01 }), col('PH', { select: 'profileHigh', tolerance: 0.01 }), col('PL', { select: 'profileLow', tolerance: 0.01 }), col('VA', { select: 'valueAreaVolume', tolerance: 0.01 }), col('VAH', { select: 'valueAreaHigh', tolerance: 0.01 }), col('VAL', { select: 'valueAreaLow', tolerance: 0.01 })] },
-  { type: 'VolumeProfile', args: [3], file: 'vp_datatest.csv', columns: [col('POCPrice', { tolerance: 0.01 }), col('POCVolume', { select: 'POCVolume', tolerance: 0.01 }), col('PH', { select: 'profileHigh', tolerance: 0.01 }), col('PL', { select: 'profileLow', tolerance: 0.01 }), col('VA', { select: 'valueAreaVolume', tolerance: 0.01 }), col('VAH', { select: 'valueAreaHigh', tolerance: 0.01 }), col('VAL', { select: 'valueAreaLow', tolerance: 0.01 })] },
+  // TimeProfileTests, VolumeProfileTests: POCPrice and VA within 0.01, POCVolume, PH, PL, VAH and VAL exact, as the C# tests compare them
+  { type: 'TimeProfile', args: [3], file: 'tp_datatest.csv', columns: [col('POCPrice', { tolerance: 0.01 }), col('POCVolume', { select: 'POCVolume', tolerance: 0 }), col('PH', { select: 'profileHigh', tolerance: 0 }), col('PL', { select: 'profileLow', tolerance: 0 }), col('VA', { select: 'valueAreaVolume', tolerance: 0.01 }), col('VAH', { select: 'valueAreaHigh', tolerance: 0 }), col('VAL', { select: 'valueAreaLow', tolerance: 0 })] },
+  { type: 'VolumeProfile', args: [3], file: 'vp_datatest.csv', columns: [col('POCPrice', { tolerance: 0.01 }), col('POCVolume', { select: 'POCVolume', tolerance: 0 }), col('PH', { select: 'profileHigh', tolerance: 0 }), col('PL', { select: 'profileLow', tolerance: 0 }), col('VA', { select: 'valueAreaVolume', tolerance: 0.01 }), col('VAH', { select: 'valueAreaHigh', tolerance: 0 }), col('VAL', { select: 'valueAreaLow', tolerance: 0 })] },
   // TimeSeriesForecastTests
   { type: 'TimeSeriesForecast', args: [5], file: 'spy_tsf.csv', columns: [col('tsf')] },
   // TomDemarkSequentialTests

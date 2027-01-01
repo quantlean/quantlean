@@ -2,7 +2,7 @@
 
 A template of a **real exchange adapter**: `modules/rest.brokerage.ts` extends `LeanBrokerage` and talks to a REST API
 (HMAC-SHA256 signed requests, Binance-style; no websocket): `connect`, `getCashBalance`, `getOpenOrders`, `placeOrder`,
-`updateOrder` (cancel and replace), `cancelOrder`, fills found by polling the placed orders, `static testnet` with separate
+`updateOrder` (cancel and replace), `cancelOrder`, fills found by polling the placed orders (reported as the venue gives them, the quantity filled so far and its average price; the engine prices each part), `static testnet` with separate
 endpoints, `static options` for the API key and secret (flags, environment variables or `lean.json`), `reconcileOnReconnect`
 and a `killSwitch` (which may run in a fresh instance after the engine died: `cancelOrder` finds an order by the snapshot's `brokerIds` when this instance did not place it). The endpoint paths and the four `api*` helpers are the parts to adapt to another exchange.
 

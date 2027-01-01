@@ -140,9 +140,13 @@ export default class RestBrokerage extends LeanBrokerage {
     const delta = executed - watched.filled;
     if (delta <= 0) return;
     watched.filled = executed;
-    const price = Number(o.avgPrice ?? (Number(o.cummulativeQuoteQty) / executed));
+    // the order endpoint gives what has filled so far and the average price of it, not the price of the latest part: report
+    // them as they are (cumulativeFillQuantity, averageFillPrice) and the engine applies the increment over what LEAN has
+    // credited, priced from the change of the average, so parts filled at different prices land at their own prices. Reporting
+    // the increment at the average price (what this template did until round 113) booked every part at the running average
+    const average = Number(o.avgPrice ?? (Number(o.cummulativeQuoteQty) / executed));
     const done = o.status === 'FILLED';
-    this.emitOrderEvent({ orderId: leanId, status: done ? 'Filled' : 'PartiallyFilled', fillQuantity: (o.side === 'BUY' ? 1 : -1) * delta, fillPrice: price, fee: Math.abs(delta * price) * 0.001, feeCurrency: 'USDT' });
+    this.emitOrderEvent({ orderId: leanId, status: done ? 'Filled' : 'PartiallyFilled', cumulativeFillQuantity: (o.side === 'BUY' ? 1 : -1) * executed, averageFillPrice: average, fee: Math.abs(delta * average) * 0.001, feeCurrency: 'USDT' });
     if (done) this.open.delete(leanId);
   }
 

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using Newtonsoft.Json.Linq;
 using QuantConnect.Brokerages;
@@ -322,28 +323,34 @@ namespace QuantConnect.Node.Live
             {
                 case "orderEvent":
                 {
-                    var orderEvent = ParseOrderEvent(e, now);
+                    if (!TryParseReport(kind, e, now, out var orderEvent)) break;
                     if (AcceptReport(e, orderEvent)) OnOrderEvent(orderEvent);
                     break;
                 }
                 case "orderEvents":
                 {
+                    // one malformed report of a batch is dropped on its own (round 113): the others are as real as ever
                     var accepted = new List<OrderEvent>();
                     foreach (var x in (e["events"] as JArray ?? new JArray()).OfType<JObject>())
                     {
-                        var orderEvent = ParseOrderEvent(x, now);
+                        if (!TryParseReport(kind, x, now, out var orderEvent)) continue;
                         if (AcceptReport(x, orderEvent)) accepted.Add(orderEvent);
                     }
                     OnOrderEvents(accepted);
                     break;
                 }
                 case "orderIdChanged":
+                {
+                    int orderId;
+                    try { orderId = e["orderId"] == null ? throw new FormatException("'orderId' is missing") : (int)Number(e, "orderId", 0m); }
+                    catch (FormatException err) { Dropped("orderIdChanged report", err.Message, e); break; }
                     OnOrderIdChangedEvent(new BrokerageOrderIdChangedEvent
                     {
-                        OrderId = e["orderId"].Value<int>(),
+                        OrderId = orderId,
                         BrokerId = (e["brokerIds"] as JArray)?.Select(t => t.Value<string>()).ToList() ?? new List<string>(),
                     });
                     break;
+                }
                 case "accountChanged":
                     if (!_accountInstantlyUpdated && !_accountChangedIgnoredLogged)
                     {
@@ -353,7 +360,10 @@ namespace QuantConnect.Node.Live
                         _accountChangedIgnoredLogged = true;
                         Log.Trace("JsBrokerage.HandleEvent(): accountChanged events do not change the cash book: LEAN applies them only when the brokerage declares accountInstantlyUpdated = true; until then the balances come from the daily cash sync");
                     }
-                    OnAccountChanged(new AccountEvent(e["currency"]?.Value<string>() ?? AccountBaseCurrency ?? Currencies.USD, e["cashBalance"].Value<decimal>()));
+                    decimal cashBalance;
+                    try { cashBalance = e["cashBalance"] == null ? throw new FormatException("'cashBalance' is missing") : Number(e, "cashBalance", 0m); }
+                    catch (FormatException err) { Dropped("accountChanged report", err.Message, e); break; }
+                    OnAccountChanged(new AccountEvent(e["currency"]?.Value<string>() ?? AccountBaseCurrency ?? Currencies.USD, cashBalance));
                     break;
                 case "message":
                 {
@@ -379,14 +389,19 @@ namespace QuantConnect.Node.Live
                     ApplyCashBalances(e);
                     break;
                 case "optionAssignment":
-                    OnOptionPositionAssigned(ParseOrderEvent(e, now));
+                    if (TryParseReport(kind, e, now, out var assignment)) OnOptionPositionAssigned(assignment);
                     break;
                 case "delisting":
                     OnDelistingNotification(new DelistingNotificationEventArgs(LiveSnapshots.ParseSymbol(e["symbol"])));
                     break;
                 case "newBrokerageOrder":
-                    OnNewBrokerageOrderNotification(new NewBrokerageOrderNotificationEventArgs(LiveSnapshots.ParseOrder(e["order"] as JObject ?? e, now)));
+                {
+                    Order order;
+                    try { order = LiveSnapshots.ParseOrder(e["order"] as JObject ?? e, now); }
+                    catch (FormatException err) { Dropped("newBrokerageOrder report", err.Message, e); break; }
+                    OnNewBrokerageOrderNotification(new NewBrokerageOrderNotificationEventArgs(order));
                     break;
+                }
                 default:
                     Log.Trace($"JsBrokerage.HandleEvent(): unknown event '{kind}'");
                     break;
@@ -400,6 +415,38 @@ namespace QuantConnect.Node.Live
         /// the cancel, and logged.
         /// </summary>
         private static bool Has(JObject e, string key) => e[key] != null && e[key].Type != JTokenType.Null;
+
+        /// <summary>See <see cref="LiveSnapshots.Number"/>: a number of a report, refused by name when it is null or not a number</summary>
+        private static decimal Number(JObject e, string key, decimal fallback) => LiveSnapshots.Number(e, key, fallback);
+
+        /// <summary>
+        /// A report that cannot be read is dropped and said so, once in the engine log and once to the strategy (a Warning of
+        /// the brokerage: the message handler writes it to the algorithm log and hands it to OnBrokerageMessage). A fill that
+        /// does not reach LEAN leaves the order open here while it is done at the venue, so the author of the brokerage must hear.
+        /// </summary>
+        private void Dropped(string what, string reason, JObject e)
+        {
+            var text = $"JsBrokerage.HandleEvent(): {what} dropped: {reason}: {e.ToString(Newtonsoft.Json.Formatting.None)}";
+            Log.Error(text);
+            OnMessage(new BrokerageMessageEvent(BrokerageMessageType.Warning, "MalformedReport", text));
+        }
+
+        /// <summary>ParseOrderEvent, with a malformed report dropped by name instead of thrown out of the whole event (round 113)</summary>
+        private bool TryParseReport(string kind, JObject e, DateTime utcNow, out OrderEvent orderEvent)
+        {
+            try
+            {
+                orderEvent = ParseOrderEvent(e, utcNow);
+                return true;
+            }
+            catch (Exception err)
+            {
+                orderEvent = null;
+                var reason = err is FormatException ? err.Message : $"{err.GetType().Name}: {err.Message}";
+                Dropped($"{kind} report of order {e["orderId"]?.ToString(Newtonsoft.Json.Formatting.None) ?? "?"}", reason, e);
+                return false;
+            }
+        }
 
         /// <summary>
         /// The checks that need the report itself (round 98): a fill with a `tradeId` the order has already been credited with is
@@ -609,7 +656,17 @@ namespace QuantConnect.Node.Live
                 Log.Error($"JsBrokerage.Reconcile(): getOpenOrders failed: {error}");
                 return;
             }
-            var brokerageOrders = (e["openOrders"] as JArray ?? new JArray()).OfType<JObject>().Select(o => (order: LiveSnapshots.ParseOrder(o, utcNow), json: o)).ToList();
+            List<(Order order, JObject json)> brokerageOrders;
+            try { brokerageOrders = (e["openOrders"] as JArray ?? new JArray()).OfType<JObject>().Select(o => (order: LiveSnapshots.ParseOrder(o, utcNow), json: o)).ToList(); }
+            catch (FormatException err)
+            {
+                // an open list with a snapshot that cannot be read says nothing certain about what is open (round 113): an order
+                // missing from what was read would be cancelled in LEAN while it rests at the venue, so nothing is reconciled
+                var text = $"JsBrokerage.Reconcile(): the open orders of the brokerage cannot be read, nothing is reconciled: {err.Message}";
+                Log.Error(text);
+                OnMessage(new BrokerageMessageEvent(BrokerageMessageType.Warning, "reconcile", text));
+                return;
+            }
             var asked = new HashSet<int>((e["asked"] as JArray ?? new JArray()).Select(t => t.Value<int>()));
             var lookedUp = new Dictionary<int, JObject>();
             foreach (var item in (e["lookedUp"] as JArray ?? new JArray()).OfType<JObject>())
@@ -673,7 +730,22 @@ namespace QuantConnect.Node.Live
             }
             var holdingsError = e["holdingsError"]?.Value<string>();
             if (!string.IsNullOrEmpty(holdingsError)) Log.Error($"JsBrokerage.Reconcile(): getAccountHoldings failed: {holdingsError}");
-            else if (e["holdings"] is JArray holdings) CompareHoldings(holdings.OfType<JObject>().Select(LiveSnapshots.ParseHolding).ToList());
+            else if (e["holdings"] is JArray holdings)
+            {
+                // a holding that cannot be read is left out of the comparison by name (round 113); the others are compared
+                var parsed = new List<Holding>();
+                foreach (var holding in holdings.OfType<JObject>())
+                {
+                    try { parsed.Add(LiveSnapshots.ParseHolding(holding)); }
+                    catch (FormatException err)
+                    {
+                        var text = $"JsBrokerage.Reconcile(): {err.Message}; the position is left out of the comparison";
+                        Log.Error(text);
+                        OnMessage(new BrokerageMessageEvent(BrokerageMessageType.Warning, "reconcile", text));
+                    }
+                }
+                CompareHoldings(parsed);
+            }
         }
 
         /// <summary>
@@ -686,7 +758,7 @@ namespace QuantConnect.Node.Live
             var ticket = _orderProvider?.GetOrderTicket(order.Id);
             var filledSoFar = ticket?.QuantityFilled ?? 0m;
             var status = Enum.TryParse<OrderStatus>(snapshot["status"]?.Value<string>() ?? string.Empty, true, out var parsed) ? parsed : OrderStatus.Submitted;
-            var filled = Has(snapshot, "filledQuantity") ? snapshot["filledQuantity"].Value<decimal>() : status == OrderStatus.Filled ? order.Quantity : filledSoFar;
+            var filled = Has(snapshot, "filledQuantity") ? Number(snapshot, "filledQuantity", 0m) : status == OrderStatus.Filled ? order.Quantity : filledSoFar;
             var brokerIds = (snapshot["brokerIds"] as JArray)?.Select(t => t.Value<string>()).Where(x => !string.IsNullOrEmpty(x)).ToList();
             if (brokerIds != null && brokerIds.Count > 0 && !order.BrokerId.SequenceEqual(brokerIds))
             {
@@ -709,7 +781,7 @@ namespace QuantConnect.Node.Live
             }
             if (delta != 0m)
             {
-                var average = Has(snapshot, "averageFillPrice") ? snapshot["averageFillPrice"].Value<decimal>() : 0m;
+                var average = Has(snapshot, "averageFillPrice") ? Number(snapshot, "averageFillPrice", 0m) : 0m;
                 var previousAverage = ticket?.AverageFillPrice ?? 0m;
                 var price = average != 0m ? (average * filled - previousAverage * filledSoFar) / delta : order.Price;
                 var priceNote = string.Empty;
@@ -749,7 +821,7 @@ namespace QuantConnect.Node.Live
             var creditedTotal = 0m;
             foreach (var fill in fills.OfType<JObject>())
             {
-                var quantity = fill["quantity"]?.Value<decimal>() ?? 0m;
+                var quantity = Has(fill, "quantity") ? Number(fill, "quantity", 0m) : 0m;
                 if (quantity == 0m) continue;
                 var tradeId = fill["tradeId"]?.Value<string>();
                 var before = running;
@@ -759,9 +831,9 @@ namespace QuantConnect.Node.Live
                 var alreadyHeld = Math.Max(0m, Math.Min(Math.Abs(running), Math.Abs(filledSoFar)) - Math.Abs(before));
                 var credit = (Math.Abs(quantity) - alreadyHeld) * Math.Sign(quantity);
                 if (credit == 0m) continue;
-                var price = fill["price"]?.Value<decimal>() ?? order.Price;
+                var price = Has(fill, "price") ? Number(fill, "price", 0m) : order.Price;
                 var time = LiveSnapshots.FromUnixMs(fill["time"], utcNow);
-                var fee = fill["fee"] != null && fill["fee"].Type != JTokenType.Null ? fill["fee"].Value<decimal>() : 0m;
+                var fee = Has(fill, "fee") ? Number(fill, "fee", 0m) : 0m;
                 var orderFee = fee == 0m ? OrderFee.Zero : new OrderFee(new CashAmount(fee, fill["feeCurrency"]?.Value<string>() ?? AccountBaseCurrency ?? Currencies.USD));
                 creditedTotal += credit;
                 var held = (_orderProvider?.GetOrderTicket(order.Id)?.QuantityFilled ?? filledSoFar) + credit;
@@ -816,26 +888,28 @@ namespace QuantConnect.Node.Live
 
         private OrderEvent ParseOrderEvent(JObject e, DateTime utcNow)
         {
-            var orderId = e["orderId"]?.Value<int>() ?? 0;
-            var status = Enum.Parse<OrderStatus>(e["status"]?.Value<string>() ?? "None", true);
+            var orderId = (int)Number(e, "orderId", 0m);
+            var status = Enum.TryParse<OrderStatus>(e["status"]?.Value<string>() ?? "None", true, out var parsedStatus) ? parsedStatus
+                : throw new FormatException($"'status' is not an order status: {e["status"]?.ToString(Newtonsoft.Json.Formatting.None)}");
             var time = LiveSnapshots.FromUnixMs(e["time"], utcNow);
-            var fee = e["fee"] != null && e["fee"].Type != JTokenType.Null ? e["fee"].Value<decimal>() : 0m;
+            // a null fee is no fee (a brokerage without fee information); a null price or quantity is a report that cannot be read
+            var fee = Has(e, "fee") ? Number(e, "fee", 0m) : 0m;
             var feeCurrency = e["feeCurrency"]?.Value<string>() ?? AccountBaseCurrency ?? Currencies.USD;
             var orderFee = fee == 0m ? OrderFee.Zero : new OrderFee(new CashAmount(fee, feeCurrency));
             var message = e["message"]?.Value<string>() ?? string.Empty;
-            var fillPrice = e["fillPrice"]?.Value<decimal>() ?? 0m;
-            var fillQuantity = e["fillQuantity"]?.Value<decimal>() ?? 0m;
+            var fillPrice = Number(e, "fillPrice", 0m);
+            var fillQuantity = Number(e, "fillQuantity", 0m);
             if (Has(e, "cumulativeFillQuantity") && !Has(e, "fillQuantity"))
             {
                 // the exchange reports what has filled so far (round 98): the increment over what LEAN has credited is the fill,
                 // and the price of that increment follows from the average fill prices when the report carries one
                 var ticket = orderId > 0 ? _orderProvider?.GetOrderTicket(orderId) : null;
-                var cumulative = e["cumulativeFillQuantity"].Value<decimal>();
+                var cumulative = Number(e, "cumulativeFillQuantity", 0m);
                 var filledSoFar = ticket?.QuantityFilled ?? 0m;
                 fillQuantity = cumulative - filledSoFar;
                 if (fillPrice == 0m && fillQuantity != 0m && Has(e, "averageFillPrice"))
                 {
-                    var average = e["averageFillPrice"].Value<decimal>();
+                    var average = Number(e, "averageFillPrice", 0m);
                     var previousAverage = ticket?.AverageFillPrice ?? 0m;
                     fillPrice = (average * cumulative - previousAverage * filledSoFar) / fillQuantity;
                 }
@@ -857,12 +931,12 @@ namespace QuantConnect.Node.Live
                     {
                         // the increment was computed against no ticket: again, against the order's
                         var ticket = _orderProvider.GetOrderTicket(order.Id);
-                        var cumulative = e["cumulativeFillQuantity"].Value<decimal>();
+                        var cumulative = Number(e, "cumulativeFillQuantity", 0m);
                         var filledSoFar = ticket?.QuantityFilled ?? 0m;
                         fillQuantity = cumulative - filledSoFar;
-                        if (e["fillPrice"]?.Value<decimal>() is null or 0m && fillQuantity != 0m && Has(e, "averageFillPrice"))
+                        if (fillPrice == 0m && fillQuantity != 0m && Has(e, "averageFillPrice"))
                         {
-                            var average = e["averageFillPrice"].Value<decimal>();
+                            var average = Number(e, "averageFillPrice", 0m);
                             var previousAverage = ticket?.AverageFillPrice ?? 0m;
                             fillPrice = (average * cumulative - previousAverage * filledSoFar) / fillQuantity;
                         }
