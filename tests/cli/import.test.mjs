@@ -12,7 +12,7 @@ import { describe, test, expect, beforeAll, afterAll } from 'vitest';
 import zlib from 'node:zlib';
 import { parquetWriteFile } from 'hyparquet-writer';
 import { readLeanCsv, readZipEntries } from '../../lib/live/zip.mjs';
-import { parseTime, parseWithFormat, readCsv, readJson, readTable, readBatches, resolveRoles, inferKind, inferTickType, convertRows, parseColumnMap, parseColumnList, dedupeByTime, listImportFiles, detectFormat, detectCompression } from '../../lib/data/import.mjs';
+import { parseTime, parseWithFormat, readCsv, readJson, readTable, readBatches, resolveRoles, inferKind, inferTickType, convertRows, parseColumnMap, parseColumnList, dedupeByTime, listImportFiles, detectFormat, detectCompression, localDayRuns, runImportJob } from '../../lib/data/import.mjs';
 import { readXlsxRows, isDateFormat, columnIndex, WallClock } from '../../lib/data/xlsx.mjs';
 import { writeXlsx } from './helpers/xlsx-writer.mjs';
 
@@ -48,6 +48,23 @@ describe('data import: time parsing', () => {
     expect(parseTime(t * 1000, utc)).toBe(t);
     expect(parseTime(BigInt(t) * 1_000_000n, utc)).toBe(t);
     expect(parseTime(new Date(t), utc)).toBe(t);
+  });
+  test('round 112: a date written as the integer yyyyMMdd (an int column of Parquet or JSON, a number cell of a workbook) reads like its string form, not as Unix seconds of 1970', () => {
+    const plusTwo = { toUtc: (ms) => ms - 2 * 3600_000 };
+    // the string form was a calendar date, the same digits as a number were 20131008 seconds after the epoch (1970-08-22)
+    expect(parseTime(20131008, utc)).toBe(parseTime('20131008', utc));
+    expect(parseTime(20131008, utc)).toBe(Date.UTC(2013, 9, 8));
+    expect(parseTime(20131008, plusTwo)).toBe(Date.UTC(2013, 9, 7, 22)); // a wall clock, through --timezone like the string
+    expect(parseTime(20131008093100, utc)).toBe(Date.UTC(2013, 9, 8, 9, 31));
+    expect(parseTime(20131008093100n, plusTwo)).toBe(Date.UTC(2013, 9, 8, 7, 31));
+    expect(parseTime(19980102, utc)).toBe(Date.UTC(1998, 0, 2));
+    // an impossible calendar value in the date range is the row's error, as for the string
+    expect(() => parseTime(20131308, utc)).toThrow(/not a valid date/);
+    // Unix times keep their meaning: seconds, milliseconds, microseconds (none of them has 8 or 14 digits in the date ranges)
+    expect(parseTime(1381238400, utc)).toBe(Date.UTC(2013, 9, 8, 13, 20));
+    expect(parseTime(1381238400000, utc)).toBe(Date.UTC(2013, 9, 8, 13, 20));
+    expect(parseTime(1381238400000000, utc)).toBe(Date.UTC(2013, 9, 8, 13, 20));
+    expect(parseTime(99999999, utc)).toBe(99999999_000); // eight digits outside 1900..2100: seconds of 1973
   });
   test('an impossible calendar value is an error, not a roll-over into another day (a corrupt row must not land as a bar of another day)', () => {
     // Date.UTC(2013, 12, 45) is 2014-02-14 and 25:61 is the next morning: the parsers used to hand such rows to the writer in silence
@@ -229,6 +246,87 @@ describe('data import: streaming readers', () => {
     expect(isDateFormat('General')).toBe(false);
     expect(columnIndex('A1')).toBe(0);
     expect(columnIndex('AB12')).toBe(27);
+  });
+});
+
+// ---- the write policy of --overwrite (the engine faked) ------------------------------------------------------------------
+
+describe('data import: the write policy of --overwrite (round 112)', () => {
+  let dir;
+  beforeAll(() => { dir = fs.mkdtempSync(path.join(os.tmpdir(), 'quantlean-import-policy-')); });
+  afterAll(() => fs.rmSync(dir, { recursive: true, force: true }));
+
+  /** the engine's two exports as the job sees them, recording every WriteData call: [policy, first time, last time, count] */
+  const fakeEngine = (dataTimeZone = 'America/New_York') => {
+    const writes = [];
+    const exports = {
+      SymbolInfo: (json) => { const { value, market, securityType } = JSON.parse(json); return JSON.stringify({ value, id: `${value} R735QTJ8XC9X`, market, securityType, dataTimeZone, exchangeTimeZone: dataTimeZone }); },
+      WriteData: (json, values) => {
+        const { writePolicy, symbol } = JSON.parse(json);
+        const count = values.length / 7;
+        writes.push({ symbol: symbol.value, policy: writePolicy, first: new Date(values[0]).toISOString(), last: new Date(values[(count - 1) * 7]).toISOString(), count });
+        return JSON.stringify({ count, first: '', last: '', path: `${symbol.value}.zip` });
+      },
+    };
+    return { exports, writes };
+  };
+  const job = (files, options, engine) => runImportJob({ exports: engine.exports, log: () => {}, import: { files, securityType: 'Equity', market: 'usa', ...options } });
+
+  test('localDayRuns: consecutive records of one calendar day of the data time zone, with one zone lookup per day', () => {
+    const ny = (y, m, d, h, mi) => Date.UTC(y, m - 1, d, h + 4, mi); // EDT wall clock → UTC
+    const records = [ny(2013, 10, 7, 9, 31), ny(2013, 10, 7, 16, 0), ny(2013, 10, 7, 23, 59), ny(2013, 10, 8, 0, 0), ny(2013, 10, 8, 9, 31), ny(2013, 10, 10, 9, 31)].map((time) => ({ time }));
+    const runs = [...localDayRuns(records, 'America/New_York')];
+    expect(runs.map(([day, s, e]) => [new Date(day * 86_400_000).toISOString().slice(0, 10), s, e])).toEqual([['2013-10-07', 0, 3], ['2013-10-08', 3, 5], ['2013-10-10', 5, 6]]);
+    // in UTC the same instants fall on the next day from 20:00 New York
+    expect([...localDayRuns(records, 'UTC')].map(([, s, e]) => [s, e])).toEqual([[0, 2], [2, 5], [5, 6]]);
+    expect([...localDayRuns([], 'UTC')]).toEqual([]);
+  });
+
+  test('daily: two files of one ticker replace the existing file once, then merge into what the job wrote (the second file used to wipe the first)', async () => {
+    const a = path.join(dir, 'zzz-2013.csv'); const b = path.join(dir, 'zzz-2014.csv');
+    fs.writeFileSync(a, 'date,open,high,low,close,volume\n2013-10-07,1,2,0.5,1.5,10\n2013-10-08,1,2,0.5,1.6,20\n');
+    fs.writeFileSync(b, 'date,open,high,low,close,volume\n2014-01-02,1,2,0.5,1.7,30\n');
+    const engine = fakeEngine();
+    const summary = await job([a, b], { ticker: 'ZZZ', resolution: 'Daily', overwrite: true }, engine);
+    expect(summary.points).toBe(3);
+    expect(engine.writes.map((w) => w.policy)).toEqual(['Overwrite', 'Merge']);
+    // without --overwrite every write merges
+    const merging = fakeEngine();
+    await job([a, b], { ticker: 'ZZZ', resolution: 'Daily' }, merging);
+    expect(merging.writes.map((w) => w.policy)).toEqual(['Merge', 'Merge']);
+    // two tickers: each replaces its own file once
+    const two = fakeEngine();
+    await job([a, b], { resolution: 'Daily', overwrite: true }, two); // the ticker comes from the file name
+    expect(two.writes.map((w) => `${w.symbol}:${w.policy}`)).toEqual(['ZZZ-2013:Overwrite', 'ZZZ-2014:Overwrite']);
+  });
+
+  test('minute: every calendar day of the data time zone is replaced the first time the job writes it, whatever the batch it comes in (a day of a later batch used to merge into the stale rows)', async () => {
+    const file = path.join(dir, 'spy_minute.csv');
+    const rows = [];
+    for (const day of ['2013-10-07', '2013-10-08', '2013-10-09']) for (let i = 0; i < 4; i++) rows.push(`${day} 09:${31 + i}:00,1,2,0.5,1.5,10`);
+    fs.writeFileSync(file, 'time,open,high,low,close,volume\n' + rows.join('\n') + '\n');
+    // batches of 4 rows: one day per batch
+    let engine = fakeEngine();
+    await job([file], { ticker: 'SPY', resolution: 'Minute', overwrite: true, batchRows: 4 }, engine);
+    expect(engine.writes.map((w) => `${w.first.slice(0, 10)}:${w.policy}`)).toEqual(['2013-10-07:Overwrite', '2013-10-08:Overwrite', '2013-10-09:Overwrite']);
+    // batches of 3 rows: a batch spanning two days splits where the policy changes, and a day seen before merges
+    engine = fakeEngine();
+    await job([file], { ticker: 'SPY', resolution: 'Minute', overwrite: true, batchRows: 3 }, engine);
+    expect(engine.writes.map((w) => `${w.first.slice(0, 10)}..${w.last.slice(0, 10)}:${w.policy}:${w.count}`)).toEqual([
+      '2013-10-07..2013-10-07:Overwrite:3', // rows 1-3 of the 7th
+      '2013-10-07..2013-10-07:Merge:1', '2013-10-08..2013-10-08:Overwrite:2', // row 4 of the 7th merges, the 8th starts
+      '2013-10-08..2013-10-08:Merge:2', '2013-10-09..2013-10-09:Overwrite:1',
+      '2013-10-09..2013-10-09:Merge:3',
+    ]);
+    // the bars of the late evening New York are the next UTC day: the day is the data time zone's, not UTC's
+    fs.writeFileSync(path.join(dir, 'evening.csv'), 'time,open,high,low,close,volume\n2013-10-07 19:59:00,1,2,0.5,1.5,10\n2013-10-07 20:00:00,1,2,0.5,1.5,10\n2013-10-08 04:00:00,1,2,0.5,1.5,10\n');
+    engine = fakeEngine();
+    await job([path.join(dir, 'evening.csv')], { ticker: 'SPY', resolution: 'Minute', overwrite: true, batchRows: 50_000 }, engine);
+    expect(engine.writes.map((w) => `${w.policy}:${w.count}`)).toEqual(['Overwrite:3']); // two days, both new, one call
+    // a UTC data time zone (crypto) counts the days in UTC
+    engine = fakeEngine('UTC');
+    await job([path.join(dir, 'evening.csv')], { ticker: 'BTCUSD', resolution: 'Minute', overwrite: true, batchRows: 1 }, engine);
+    expect(engine.writes.map((w) => `${w.first.slice(0, 10)}:${w.policy}`)).toEqual(['2013-10-07:Overwrite', '2013-10-07:Merge', '2013-10-08:Overwrite']);
   });
 });
 
@@ -483,6 +581,43 @@ export class Imported extends QCAlgorithm {
     const c = qc(['data', 'import', '--file', path.join(datasets, 'corrupt.csv'), '--ticker', 'PXO', '--resolution', 'Minute']);
     expect(c.code, c.out).not.toBe(0);
     expect(c.stderr).toMatch(/row 2: .*not a valid date/);
+  });
+
+  test('round 112: --overwrite replaces what the job imports and nothing more: two daily files of one ticker, minute days across batches, an integer yyyyMMdd column', () => {
+    // a directory of two yearly files of one ticker at daily resolution: the zip must hold both (the second file's first write
+    // used to replace the file the first one had written)
+    const yearly = path.join(datasets, 'yearly');
+    fs.mkdirSync(yearly, { recursive: true });
+    fs.writeFileSync(path.join(yearly, 'zzt-2012.csv'), 'Date,Open,High,Low,Close,Volume\n2012-12-28,10,11,9,10.5,100\n2012-12-31,10,11,9,10.6,200\n');
+    fs.writeFileSync(path.join(yearly, 'zzt-2013.csv'), 'Date,Open,High,Low,Close,Volume\n2013-01-02,10,11,9,10.7,300\n');
+    const r = qc(['data', 'import', '--file', yearly, '--ticker', 'ZZT', '--resolution', 'Daily', '--overwrite']);
+    expect(r.code, r.out).toBe(0);
+    expect(r.stdout).toMatch(/Successfully imported 3 data points of ZZT from 3 row\(s\) of 2 file\(s\)/);
+    expect(readLeanCsv(dataFile('equity', 'usa', 'daily', 'zzt.zip'))).toEqual(['20121228 00:00,100000,110000,90000,105000,100', '20121231 00:00,100000,110000,90000,106000,200', '20130102 00:00,100000,110000,90000,107000,300']);
+
+    // minute data of two days in one file, read in batches of 3 rows: both days' files hold the file's rows only. The
+    // sample data has the full sessions of the 7th and the 11th; only the first batch's day used to be replaced, the other
+    // merged into the 390 stale rows
+    const days = ['20131007', '20131011'];
+    const backup = Object.fromEntries(days.map((d) => [d, fs.readFileSync(dataFile('equity', 'usa', 'minute', 'spy', `${d}_trade.zip`))]));
+    try {
+      expect(readLeanCsv(dataFile('equity', 'usa', 'minute', 'spy', '20131011_trade.zip')).length).toBeGreaterThan(300);
+      const rows = [];
+      for (const day of ['2013-10-07', '2013-10-11']) for (let i = 0; i < 4; i++) rows.push(`${day} 09:${31 + i}:00,167.5,167.6,167.4,167.5,${100 + i}`);
+      fs.writeFileSync(path.join(datasets, 'two_days.csv'), 'time,open,high,low,close,volume\n' + rows.join('\n') + '\n');
+      const m = qc(['data', 'import', '--file', path.join(datasets, 'two_days.csv'), '--ticker', 'SPY', '--resolution', 'Minute', '--overwrite', '--batch-rows', '3']);
+      expect(m.code, m.out).toBe(0);
+      expect(m.stdout).toMatch(/Successfully imported 8 data points of SPY from 8 row\(s\)/);
+      for (const day of days) expect(readLeanCsv(dataFile('equity', 'usa', 'minute', 'spy', `${day}_trade.zip`)), day).toEqual([0, 1, 2, 3].map((i) => `${34260000 + i * 60000},1675000,1676000,1674000,1675000,${100 + i}`));
+    } finally {
+      for (const d of days) fs.writeFileSync(dataFile('equity', 'usa', 'minute', 'spy', `${d}_trade.zip`), backup[d]);
+    }
+
+    // a JSON record whose date is the integer 20131008: a row of that day, not of 1970-08-22 (20131008 seconds after the epoch)
+    fs.writeFileSync(path.join(datasets, 'intdate.json'), JSON.stringify([{ date: 20131008, open: 1, high: 2, low: 0.5, close: 1.5, volume: 10 }, { date: 20131009, open: 1, high: 2, low: 0.5, close: 1.6, volume: 20 }]));
+    const j = qc(['data', 'import', '--file', path.join(datasets, 'intdate.json'), '--ticker', 'ZZN', '--resolution', 'Daily']);
+    expect(j.code, j.out).toBe(0);
+    expect(readLeanCsv(dataFile('equity', 'usa', 'daily', 'zzn.zip'))).toEqual(['20131008 00:00,10000,20000,5000,15000,10', '20131009 00:00,10000,20000,5000,16000,20']);
   });
 
   test('errors: missing file, unknown format, bad --map, time zone, price scale, resolution, batch rows, sheet', () => {

@@ -2022,34 +2022,6 @@ index 5aef727..599ce84 100644
  
                  // Reset our composer; needed for re-creation of QuantBook
                  Composer.Instance.Reset();
-diff --git a/Tests/failed-data-requests-20261226163326921.txt b/Tests/failed-data-requests-20261226163326921.txt
-new file mode 100644
-index 0000000..e69de29
-diff --git a/Tests/failed-data-requests-20261226173250072.txt b/Tests/failed-data-requests-20261226173250072.txt
-new file mode 100644
-index 0000000..e69de29
-diff --git a/Tests/failed-data-requests-20261226173921274.txt b/Tests/failed-data-requests-20261226173921274.txt
-new file mode 100644
-index 0000000..e69de29
-diff --git a/Tests/failed-data-requests-20261226174657649.txt b/Tests/failed-data-requests-20261226174657649.txt
-new file mode 100644
-index 0000000..e69de29
-diff --git a/Tests/failed-data-requests-20261226180819616.txt b/Tests/failed-data-requests-20261226180819616.txt
-new file mode 100644
-index 0000000..4a32634
---- /dev/null
-+++ b/Tests/failed-data-requests-20261226180819616.txt
-@@ -0,0 +1,2 @@
-+equity/usa/universes/etf/spy.csv
-+equity/usa/minute/spy/20130101_trade.zip
-diff --git a/Tests/failed-data-requests-20261226182011869.txt b/Tests/failed-data-requests-20261226182011869.txt
-new file mode 100644
-index 0000000..4a32634
---- /dev/null
-+++ b/Tests/failed-data-requests-20261226182011869.txt
-@@ -0,0 +1,2 @@
-+equity/usa/universes/etf/spy.csv
-+equity/usa/minute/spy/20130101_trade.zip
 diff --git a/ToolBox/CoarseUniverseGenerator/CoarseUniverseGeneratorProgram.cs b/ToolBox/CoarseUniverseGenerator/CoarseUniverseGeneratorProgram.cs
 index d3de07d..9f0a647 100644
 --- a/ToolBox/CoarseUniverseGenerator/CoarseUniverseGeneratorProgram.cs
