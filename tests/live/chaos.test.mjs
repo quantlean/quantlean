@@ -446,6 +446,28 @@ describe('chaos exchange: round 110, JsBrokerage and LiveSnapshots re-read', () 
     expect(Number(r.endField('cash'))).toBeLessThan(100000 - 1.4 * marketPrice);
   }, 120_000);
 
+  test('round 114: a fill report without a price is applied at the market price with a warning, never booked at 0', async () => {
+    const r = await runChaos({ chaos: 'fill-no-price' });
+    expect(r.error, r.text.slice(-3000)).toBeNull();
+    expect(r.result.hasRuntimeError, r.text.slice(-3000)).toBe(false);
+    const fill = r.events(1).find((l) => / Filled /.test(l));
+    expect(fill, r.events(1).join('\n')).toBeTruthy();
+    const price = Number(/@ (\S+) fee=/.exec(fill)[1]);
+    const marketPrice = Number(/@ (\S+) fee=/.exec(r.events(2).find((l) => / Filled /.test(l)))[1]);
+    expect(marketPrice).toBeGreaterThan(0);
+    // the report said nothing about the price: the security's price at the time stands in (the fill used to be applied at 0,
+    // the position on the books for nothing and the cash untouched)
+    expect(price, fill).toBeGreaterThan(0.9 * marketPrice);
+    expect(price).toBeLessThan(1.1 * marketPrice);
+    expect(r.text).toMatch(/JsBrokerage\.ParseOrderEvent\(\): the Filled report of order 1 carries a fill of 1 without a price; the market price \S+ stands in/);
+    expect(r.text).toMatch(/BrokerageMessage Warning MissingFillPrice/);
+    expect(r.endField('first')).toBe('Filled');
+    expect(r.endField('second')).toBe('Filled');
+    expect(Number(r.endField('qty'))).toBeCloseTo(1.5, 9);
+    expect(Number(r.endField('avg'))).toBeGreaterThan(0.9 * marketPrice);
+    expect(Number(r.endField('cash'))).toBeLessThan(100000 - 1.4 * marketPrice);
+  }, 120_000);
+
   test('a cancel the exchange acknowledged and lost: the reconciliation after the reconnect warns that the order LEAN holds Canceled is open at the brokerage', async () => {
     const r = await runChaos({ chaos: 'phantom-cancel', scenario: 'disconnect:1500:700', durationMs: 6000 });
     expect(r.error, r.text.slice(-3000)).toBeNull();

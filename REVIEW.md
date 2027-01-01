@@ -144,3 +144,56 @@ this.debug(`${this.time.toString()} getHours=${this.time.getHours()} getUTCHours
 | docs | `docs/06-bridge.md`: абзац про holder энумератора | — |
 
 Не трогал (нужно решение владельца): реестр коллбэков (п. 5), число→`TimeSpan` в миллисекундах и порядок перегрузок (п. 6), `LeanDate` вместо голого `Date` (п. 1, вариант с переопределёнными геттерами), поведение `Symbol.Create` для строки без подписки. Рантайм `runtime/` для npm-пакета пересобирается в CI (`npm run build:runtime`); исправление моста требует этой пересборки.
+
+---
+
+# Ревью 2 (2027-01-01, round 114): полное прочтение, сборка wasm, два исправления
+
+Повторный заход по той же гипотезе («бред на бэктестах»), уже с правками предыдущего ревью в ветке. Что сделано в этом заходе:
+
+- Рантайм собран заново здесь (интерпретатор, .NET SDK 10.0.405 + `wasm-tools`, `lean/upstream` @ `b07eecfc` с патчем); эталон `BasicTemplateAlgorithm` из репозитория LEAN сходится со статистикой C# до знака.
+- Прочитано целиком: весь `lean-browser.patch` (2047 строк), `Bridge/*` (Marshal, Interop, MemberResolver, JsSubclass, GenericInference, ObjectRegistry, JsFunction, TypeRegistry, Runtime, Exports, Host), `Providers/*`, `Live/*` (LiveRuntime, NodeLiveSynchronizer, NodeDataQueueHandler, NodeAggregationManager, MixedInputBarConsolidator, JsBrokerage, LiveSnapshots/DataCodec, NodeBrokerageTransactionHandler, обработчики сообщений и команд), `AlgorithmJsWrapper`, `JsBases`; на JS: `lib/bridge`, `lib/engine`, `lib/loader`, `lib/live` (driver, broker-adapter, transport, transport-worker, sync-bridge, brokerage, data-provider, zip, history), `lib/cli` (все команды), `lib/data`, `lib/report`, `lib/optimizer`, шаблоны, типы `types/live.d.ts`, документация 06/09/10.
+- Зонд-стратегия на TypeScript под `TZ=Europe/Moscow` на данных `sample-data` (SPY minute 2013-10-07..11): цены баров, EMA, fills, scheduled events, индексаторы (`data.bars[symbol]`, `portfolio[symbol]`, `securities['SPY']`), деструктуризация словарей, история, параметры, время. Все числа совпадают с LEAN; «бреда» движок не производит.
+
+## Вердикт
+
+Подтверждён: расчёты верны, патч LEAN условен и минимален, синхронизатор шагов не трогает поток данных, маршалинг чисел/дат корректен, результаты совпадают с эталоном. Оставшиеся источники «не тех данных» находятся на стыке JS ↔ движок, и два из них исправлены в этом раунде; остальные задокументированы.
+
+## Исправлено
+
+| # | Находка | Где | Проверка |
+|---|---|---|---|
+| 1 | **Равные `Symbol` были разными прокси.** `QCSymbol.create('SPY', …) === this.spy` → `false`, `new Map([[this.spy, x]]).get(created)` → `undefined`, `Set.has` → `false`, без единой строки в логе. LEAN создаёт равные экземпляры `Symbol` во многих местах (строки вселенной, история, `Symbol.Create`, переподписка после переименования), и стратегия на TypeScript сравнивает их через `===` и кладёт в `Map`; пример `backtest-framework` обходил это ключами-строками. | `lean/Lean.Node/Bridge/ObjectRegistry.cs`: хендл интернируется по `(SecurityIdentifier, Value)`; экземпляр с другим тикером (переименование) остаётся отдельным прокси, так что `bar.symbol.value` по-прежнему читает новый тикер с дня события | зонд: `created===spy true … map.get(created) 1`; `tests/bridge/fixtures/InteropEdgesAlgorithm.ts` + `bridge.test.mjs` (4 новые строки); `strategies.test.mjs` (symbol change NWSA→FOXA, universe*, data access), `typescript.test.mjs` (CoarseFundamentalTop3, OptionRename, CoarseFine, AddRemoveSecurity, HistoryWithDifferentDataMappingMode) — зелёные |
+| 2 | **Fill-репорт брокера без цены ставился в портфель по 0.** `emitOrderEvent({status:'Filled', fillQuantity: q})` без `fillPrice` (или кумулятивный репорт без `averageFillPrice`) доходил до `SecurityPortfolioModel.ProcessFill` с `FillPrice = 0`: позиция на книгах «бесплатно», кэш не списан, equity и вся статистика дальше — неверны, деплой идёт дальше. Для реальных денег это худший вид ошибки: тихий и накапливающийся. | `lean/Lean.Node/Live/JsBrokerage.cs` `ParseOrderEvent`: fill с `fillQuantity ≠ 0` и `fillPrice ≤ 0` берёт текущую цену бумаги (как уже делал `CatchUp` для снимков без цены), пишет `Log.Error` и `Warning MissingFillPrice` стратегии; если цена неизвестна вовсе — репорт отбрасывается по имени поля, как искажённый | `tests/live/chaos.test.mjs` «round 114: a fill report without a price…» (тег `fill-no-price` в `chaos.brokerage.ts`); соседние сценарии `dark-fill-market`, `bad-report`, `timeout-place` — зелёные |
+| 3 | **Регрессия консольного фильтра прошлого раунда.** Исправление п. 2 первого ревью сравнивало уровень без учёта регистра и печатало без `--verbose` только ошибки; до него строки хоста с уровнем `Trace` (лог брокера `this.log('connected to …')`, транспорт, live-драйвер, kill switch) печатались всегда, а движковые `trace` (поток LEAN) — нет. После исправления `quantlean live deploy` без `--verbose` молчал о подключении к бирже и о kill switch; `tests/live/brokerage.test.mjs` (`--testnet … connected to https://testnet…`) падал. Два написания уровня — две разные вещи, и фильтр теперь различает их: `error`/`Error` → stderr всегда, `Trace`/`Debug` (хост) → stdout всегда, `trace`/`debug` (движок) → только с `--verbose`. В `data.mjs` движковый `error` не доходил до stderr (сравнение с `'ERROR'`/`'Error'`). То же исправление для `backtest.mjs`/`live.mjs` параллельно вошло в `main` (#57, #55); при слиянии оставлена версия `main`, от этой ветки остаётся `data.mjs`. | `lib/cli/commands/data.mjs` (фильтр `backtest.mjs`/`live.mjs` — из `main`) | `tests/live/brokerage.test.mjs` (8/8), `tests/cli/cli.test.mjs` (15/15) |
+| 4 | Документация: идентичность прокси и интернирование `Symbol`, `in`-оператор и `Object.keys` на словарях движка (всегда пусто/false — спрашивать `containsKey`/`get`), поля класса с именами членов `QCAlgorithm` | `README.md` (абзац после конвенций о датах), `docs/06-bridge.md`, `docs/10-brokerage.md` | — |
+
+## Что проверено дополнительно и вопросов не вызвало
+
+- **Патч LEAN.** Все хунки под `IsBrowser()` кроме трёх заявленных (тотальный порядок `SubscriptionCollection`, атомарная запись `FileHandler`/`RemoteFileSubscriptionStreamReader`, `_delivered` у REST-ридера); `SynchronousProducerEnumerator` повторяет фильтрацию и масштабирование цены воркера; `RunAsync` пропускает только null-слайсы; `LiveTradingRealTimeHandler.SetTime` в браузере стреляет события как бэктест.
+- **Жизненный цикл хендлов.** `wrap()` возвращает существующий прокси по хендлу; `track()` перезаписывает WeakRef только при смене типа (эмитированный подкласс — через `instanceof`), утечки/«чужого объекта» не нашёл; энумераторы за holder-объектом (исправление прошлого раунда) подтверждено кодом.
+- **Маршалинг.** `double→decimal` каст (15 значащих), `0.1+0.2` → `0.3m`; NaN/∞ не биндятся; `Date` ↔ `DateTime` по UTC-полям (зонд под Москвой: `this.time` 09:31 → `toISOString` 09:31Z); `Enum` → число; `Int32Array` из хука — числа, не хендлы.
+- **Резолвер перегрузок.** Скоринг и тай-брейки те же, что в `overload-bindings.json`; матрица зелёная.
+- **Live.** `LiveRuntime.Step` (гейт → команды → Tick → custom data → дедлайны → результаты), `NodeLiveSynchronizer` (пульс раз в секунду, null-слайс при простое, безусловная эмиссия после time pulse), `NodeBrokerageTransactionHandler` (синхронная обработка, часы `LiveClock`), `NodeLiveSetupHandler` (`MarketOrderFillTimeout = 0`), `MixedInputBarConsolidator` (бар ≥ периода на минутный поток отбрасывается; дневной бар через `SetStrictEndTimes`), `DataCodec` (невалидные точки отбрасываются по имени поля). `JsBrokerage`: дедуп по `tradeId`, кумулятивные количества, реконсиляция после реконнекта, кэш-синк без блокировки, kill switch (warm/cold, frozen-thread grace) — логика замкнута, сценарии chaos-сьюта покрывают её.
+- **Полные live-сьюты** (`chaos` 50, `brokerage` 8) прогнаны на пересобранном рантайме: одно падение — регрессия фильтра (п. 3, исправлено), второе — «движок умирает при замороженном потоке брокера» не воспроизвелось поодиночке (заморозка на 1.5 с против аборта на 3 с при двух параллельных сьютах на 4 ядрах: поток не успел замёрзнуть и сам исполнил kill switch); таймингово чувствительный тест, не дефект.
+- **CLI/loader/data.** Конфиг мержится верно (engine-owned ключи не переопределяются), `--brokerage` по умолчанию Paper, `--testnet` с баннером, настройки брокера в detached-процесс через env, а не argv; `data import` печатает, в каком поясе прочитаны времена; `data download` с манифестом и ретраями.
+
+## Оставлено (нужно решение владельца)
+
+- **Реестр JS-коллбэков не сжимается** (`lib/bridge/index.mjs` `callbacks`): функция, переданная делегатом/обработчиком, живёт до конца процесса. Дедуп по идентичности функции есть, так что методы и bound-обработчики не копятся; копятся только новые замыкания (`consolidate(symbol, …, bar => …)` на каждый новый символ вселенной, `schedule.on(…, () => …)` в цикле). На недельном live-деплое с ротацией вселенной — медленный рост памяти, не ошибка данных. Исправление требует финализатора на `JsFunction` или явного `dispose` у делегата.
+- **Число → `TimeSpan` как миллисекунды** (`Marshal.TryConvertNumber`, score 2): `timeRules.every(5)` в JavaScript — каждые 5 мс. TypeScript это не пропускает (`TimeSpan` в сигнатуре), корпус портов использует `TimeSpan.fromX`; менять конвенцию без нужды не стал.
+- **`symbol in data.bars`** нельзя сделать истинным: ловушка `has` у Proxy не получает receiver, а корневой прототип общий для всех прокси. Задокументировано: `containsKey`/`get`.
+- **Ключи `Map`/`Set` после переименования тикера**: старый и новый `Symbol` — разные прокси по замыслу (разный `value`); стратегия, хранящая символы в `Map`, после rename не найдёт запись по новому экземпляру. `equals()` по-прежнему `true`.
+- **Поле класса без инициализатора** (`private sma!: SimpleMovingAverage`) по семантике TS `useDefineForClassFields` затеняет одноимённый метод движка; загрузчик пишет об этом на stderr и в лог, бэктест падает громко (`this.sma is not a function`). Можно было бы срезать такие поля в `transpile.mjs`, но это расходится с tsc; оставил предупреждение.
+
+## Как воспроизвести
+
+```bash
+node scripts/apply-patches.mjs
+cd lean/Lean.Node && dotnet publish -c Release -p:RunAOTCompilation=false
+# зонд
+mkdir /tmp/ws && cd /tmp/ws && node <repo>/bin/quantlean.mjs init && node <repo>/bin/quantlean.mjs create-project Probe
+# … main.ts с проверками из раздела выше; TZ=Europe/Moscow node <repo>/bin/quantlean.mjs backtest Probe
+npx vitest run tests/bridge/bridge.test.mjs -t "Interop at its edges"
+npx vitest run tests/live/chaos.test.mjs -t "fill report without a price"
+```
