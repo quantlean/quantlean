@@ -76,15 +76,15 @@ describe('JavaScript brokerage (simulated exchange)', () => {
     expect(result.hasRuntimeError, text.slice(-3000)).toBe(false);
     expect(debug.find((l) => /^notify /.test(l))).toBe('notify email=true sms=true web=true telegram=true ftp=true');
     expect(errors, errors.join('\n')).toEqual([]);
-    // LEAN's own fields of each notification (its names: PascalCase, the ftp one's JsonProperty names) plus the kind, which the
-    // packet did not carry before round 110 (the host had to tell an email from a web hook by the fields present)
+    // the host's own shape (round 110): the kind in `type`, camelCase fields, every field of the kind present. Until then the
+    // packet was LEAN's serialization, PascalCase for four kinds and the ftp kind's cloud API names, with nothing naming the kind
     expect(notifications.map((n) => n.type)).toEqual(['email', 'sms', 'web', 'telegram', 'ftp']);
     const [email, sms, web, telegram, ftp] = notifications;
-    expect(email).toEqual({ type: 'email', Address: 'ops@example.com', Subject: 'sim started', Message: 'first order placed', Data: 'data-1', Headers: { 'X-Run': 'sim' } });
-    expect(sms).toEqual({ type: 'sms', PhoneNumber: '+15550100', Message: 'first order placed' });
-    expect(web).toEqual({ type: 'web', Address: 'https://hooks.example.com/sim', Data: { placed: true, qty: 0.5 }, Headers: { Authorization: 'Bearer t' } });
-    expect(telegram).toEqual({ type: 'telegram', Id: 'chat-1', Message: 'first order placed', Token: 'bot-token' });
-    expect(ftp).toEqual({ type: 'ftp', secure: false, host: 'ftp.example.com', port: 2121, username: 'user', password: 'secret', fileDestinationPath: 'runs/sim.txt', fileContent: Buffer.from('first order placed').toString('base64') });
+    expect(email).toEqual({ type: 'email', address: 'ops@example.com', subject: 'sim started', message: 'first order placed', data: 'data-1', headers: { 'X-Run': 'sim' } });
+    expect(sms).toEqual({ type: 'sms', phoneNumber: '+15550100', message: 'first order placed' });
+    expect(web).toEqual({ type: 'web', address: 'https://hooks.example.com/sim', data: { placed: true, qty: 0.5 }, headers: { Authorization: 'Bearer t' } });
+    expect(telegram).toEqual({ type: 'telegram', id: 'chat-1', message: 'first order placed', token: 'bot-token' });
+    expect(ftp).toEqual({ type: 'ftp', hostname: 'ftp.example.com', port: 2121, secure: false, username: 'user', password: 'secret', privateKey: null, passphrase: null, filePath: 'runs/sim.txt', fileContent: Buffer.from('first order placed').toString('base64') });
   }, 120_000);
 
   test('orders, fills, disconnect/reconnect and tick latency', async () => {
