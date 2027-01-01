@@ -196,6 +196,27 @@ describe('user strategies in a live paper deployment against the backtest', () =
     expect(live.find(/^end /)).toBe('end bars=2');
   }, 15 * 60 * 1000);
 
+  test('round 113: daily bars across the end of daylight saving time (2013-11-03): the same four bars at the close, live and backtest, before and after the change', async () => {
+    // the replay maps New York midnights and the engine its exchange hours with their own zone rules: a clock or an offset
+    // frozen at the start of the replay would hand out the bars after the change an hour off, or drop a day
+    const { backtest, live } = await runBoth('LiveDailyBarsWorkbench', { start: '2013-10-31T00:00:00Z', end: '2013-11-05T00:00:00Z', parameters: { start: '2013-10-31', end: '2013-11-05' } });
+    completed(backtest, 'dst backtest'); completed(live, 'dst live');
+    expect(backtest.all(/^daily /).map((l) => l.replace(/ o=.*$/, ''))).toEqual([
+      'daily time=2013-10-31T09:30 end=2013-10-31T16:00 at=2013-10-31T16:00',
+      'daily time=2013-11-01T09:30 end=2013-11-01T16:00 at=2013-11-01T16:00',
+      'daily time=2013-11-04T09:30 end=2013-11-04T16:00 at=2013-11-04T16:00',
+      'daily time=2013-11-05T09:30 end=2013-11-05T16:00 at=2013-11-05T16:00',
+    ]);
+    const sansPrice = (r) => r.debug.filter((l) => !/^price /.test(l));
+    expect(sansPrice(live), live.debug.join('\n')).toEqual(sansPrice(backtest));
+    // the scheduled events fire at 10:30 and 16:30 New York on both sides of the change, live as in the backtest (the last
+    // day's 16:30 is past the end of both runs: the backtest ends with its last bar, the replay ten minutes after it)
+    const at = (r) => r.all(/^price /).map((l) => l.slice(0, 'price at=2013-10-31T10:30'.length));
+    expect(at(live)).toEqual([...['2013-10-31', '2013-11-01', '2013-11-04'].flatMap((d) => [`price at=${d}T10:30`, `price at=${d}T16:30`]), 'price at=2013-11-05T10:30']);
+    expect(at(live)).toEqual(at(backtest));
+    expect(live.find(/^end /)).toBe('end bars=4');
+  }, 15 * 60 * 1000);
+
   test('events workbench: identical output', async () => {
     const { backtest, live } = await runBoth('EventsWorkbench', { start: '2013-10-07T00:00:00Z', end: '2013-10-07T00:00:00Z' });
     completed(backtest, 'backtest'); completed(live, 'live');
