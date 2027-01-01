@@ -100,7 +100,8 @@
     "test:dist": "vitest run tests/dist",
     "test:examples": "vitest run tests/examples",
     "test:nunit": "vitest run tests/nunit",
-    "test:strategies": "vitest run tests/strategies"
+    "test:strategies": "vitest run tests/strategies",
+    "test:indicators": "vitest run tests/indicators"
   },
   "sideEffects": false,
   "publishConfig": {
