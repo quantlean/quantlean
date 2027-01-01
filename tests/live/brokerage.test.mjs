@@ -44,6 +44,8 @@ async function runSim({ scenario, durationMs, overrides = {}, settings = {}, par
   const debug = [];
   const logs = [];
   const commandResults = [];
+  const notifications = [];
+  const errors = [];
   const saved = { QC_SIM_SCENARIO: process.env.QC_SIM_SCENARIO, QC_SIM_DURATION_MS: process.env.QC_SIM_DURATION_MS };
   if (scenario) process.env.QC_SIM_SCENARIO = scenario; else delete process.env.QC_SIM_SCENARIO;
   process.env.QC_SIM_DURATION_MS = String(durationMs);
@@ -57,15 +59,34 @@ async function runSim({ scenario, durationMs, overrides = {}, settings = {}, par
       onPacket: (type, p) => {
         if (type === 'Debug' && p?.Message) debug.push(p.Message.replace(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} /, ''));
         if (type === 'CommandResult') commandResults.push(p);
+        if (type === 'Notification') notifications.push(p);
+        if (type === 'HandledError' || type === 'RuntimeError') errors.push(p?.Message ?? '');
       },
     });
-    return { result, debug, logs, commandResults, outputDir };
+    return { result, debug, logs, commandResults, notifications, errors, outputDir };
   } finally {
     for (const [k, v] of Object.entries(saved)) { if (v === undefined) delete process.env[k]; else process.env[k] = v; }
   }
 }
 
 describe('JavaScript brokerage (simulated exchange)', () => {
+  test('round 110: every kind of notification a live strategy sends reaches the host as a Notification packet that names its kind', async () => {
+    const { result, debug, notifications, errors, logs } = await runSim({ durationMs: 4000, parameters: { notify: '1' } });
+    const text = [...debug, ...logs].join('\n');
+    expect(result.hasRuntimeError, text.slice(-3000)).toBe(false);
+    expect(debug.find((l) => /^notify /.test(l))).toBe('notify email=true sms=true web=true telegram=true ftp=true');
+    expect(errors, errors.join('\n')).toEqual([]);
+    // LEAN's own fields of each notification (its names: PascalCase, the ftp one's JsonProperty names) plus the kind, which the
+    // packet did not carry before round 110 (the host had to tell an email from a web hook by the fields present)
+    expect(notifications.map((n) => n.type)).toEqual(['email', 'sms', 'web', 'telegram', 'ftp']);
+    const [email, sms, web, telegram, ftp] = notifications;
+    expect(email).toEqual({ type: 'email', Address: 'ops@example.com', Subject: 'sim started', Message: 'first order placed', Data: 'data-1', Headers: { 'X-Run': 'sim' } });
+    expect(sms).toEqual({ type: 'sms', PhoneNumber: '+15550100', Message: 'first order placed' });
+    expect(web).toEqual({ type: 'web', Address: 'https://hooks.example.com/sim', Data: { placed: true, qty: 0.5 }, Headers: { Authorization: 'Bearer t' } });
+    expect(telegram).toEqual({ type: 'telegram', Id: 'chat-1', Message: 'first order placed', Token: 'bot-token' });
+    expect(ftp).toEqual({ type: 'ftp', secure: false, host: 'ftp.example.com', port: 2121, username: 'user', password: 'secret', fileDestinationPath: 'runs/sim.txt', fileContent: Buffer.from('first order placed').toString('base64') });
+  }, 120_000);
+
   test('orders, fills, disconnect/reconnect and tick latency', async () => {
     // disconnect 3.5 s in for 1 s; the brokerage's reconciliation runs on reconnect
     const { result, debug, logs } = await runSim({ scenario: 'disconnect:3500:1000', durationMs: 7000 });

@@ -39,6 +39,11 @@ export class SimLive extends QCAlgorithm {
     if (!this.placed && price > 0 && (this.latencies.length >= 3 || this.bars.length >= 3)) {
       this.placed = true;
       this.marketOrder(this.btc, 0.5, false, 'first');
+      // `notify=1`: one notification of every kind; live, LEAN's result handler hands them to the messaging handler, which
+      // the host receives as Notification packets
+      if (this.getParameter('notify', '0') === '1') {
+        this.debug(`notify email=${this.notify.email('ops@example.com', 'sim started', 'first order placed', 'data-1', { 'X-Run': 'sim' })} sms=${this.notify.sms('+15550100', 'first order placed')} web=${this.notify.web('https://hooks.example.com/sim', { placed: true, qty: 0.5 }, { Authorization: 'Bearer t' })} telegram=${this.notify.telegram('chat-1', 'first order placed', 'bot-token')} ftp=${this.notify.ftp('ftp.example.com', 'user', 'secret', 'runs/sim.txt', 'first order placed', 2121)}`);
+      }
     }
     if (this.placed && this.limitStage === 0 && this.portfolio.get(this.btc).quantity >= 0.5 && price > 0) {
       this.limitStage = 1;

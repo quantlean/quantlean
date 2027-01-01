@@ -74,9 +74,31 @@ namespace QuantConnect.Node.Providers
             }
         }
 
+        /// <summary>
+        /// A notification the live algorithm sent (<c>notify.email/sms/web/telegram/ftp</c>) goes to the host as a Notification
+        /// packet: LEAN's fields of the notification, plus <c>type</c> naming its kind (email, sms, web, telegram, ftp), since the
+        /// fields alone leave the host to tell an email from a web hook by which of them are present
+        /// </summary>
         public void SendNotification(Notification notification)
         {
-            Host.OnPacket("Notification", JsonConvert.SerializeObject(notification));
+            try
+            {
+                var json = JObject.FromObject(notification);
+                json["type"] = notification switch
+                {
+                    NotificationEmail => "email",
+                    NotificationSms => "sms",
+                    NotificationWeb => "web",
+                    NotificationTelegram => "telegram",
+                    NotificationFtp => "ftp",
+                    _ => notification.GetType().Name,
+                };
+                Host.OnPacket("Notification", json.ToString(Formatting.None));
+            }
+            catch (Exception err)
+            {
+                Logging.Log.Error(err, "NodeMessagingHandler.SendNotification()");
+            }
         }
 
         public void Dispose() { }
