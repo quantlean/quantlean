@@ -28,7 +28,7 @@ PLAN.md: "The HTML is built in JS from the LEAN result (`QuantConnect.Report` is
 | Report element | Source in `<id>.json` / formula |
 |---|---|
 | Runtime Days | days between the first and last point of `charts["Strategy Equity"].series.Equity` (candles → close) |
-| CAGR | `(last/first)^(1/years) − 1` over the equity curve (`CompoundingAnnualPerformance`) |
+| CAGR | `totalPerformance.portfolioStatistics.compoundingAnnualReturn` when the result carries it (the engine's own figure, the same number as "Compounding Annual Return" of the statistics); `(last/first)^(1/years) − 1` over the equity curve (`CompoundingAnnualPerformance`, years = days / 365) for a result without portfolio statistics |
 | Turnover, Drawdown, Drawdown Recovery, Sharpe, Sortino, PSR, Information Ratio | `totalPerformance.portfolioStatistics` (fallback — `statistics`) |
 | Trades per Day | number of orders / days between the first and last order (`TradesPerDayReportElement`) |
 | Capacity | `statistics["Estimated Strategy Capacity"]` → 2 significant digits, then K/M/B (`RoundToSignificantDigits(2).ToFinancialFigures()`) |

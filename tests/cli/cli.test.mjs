@@ -135,6 +135,29 @@ describe('quantlean CLI', () => {
     expect(r.stdout).toMatch(/Debug: engine runtime \S+ \((aot|interpreter), built \d{4}-\d{2}-\d{2}T|no build\.json/);
   });
 
+  test('round 113: the console filter of the log: an error line (the loader\'s shadowed-field warning) reaches stderr without --verbose, the host\'s own trace lines stdout, the engine\'s trace lines only with --verbose', () => {
+    expect(qc(['create-project', 'Shadow']).code).toBe(0);
+    fs.writeFileSync(path.join(workspace, 'Shadow', 'main.ts'), `export class Shadow extends QCAlgorithm {
+  // @ts-expect-error a field named like the sma() helper: the loader does not type-check, and says so in the log and on stderr
+  private sma!: SimpleMovingAverage;
+  initialize(): void { this.setStartDate(2013, 10, 7); this.setEndDate(2013, 10, 7); this.setCash(100000); this.addEquity('SPY', Resolution.Hour); }
+}
+`);
+    const plain = qc(['backtest', 'Shadow']);
+    expect(plain.code, plain.out).toBe(0);
+    // the loader's warning is an Error-level line of the host: stderr, with or without --verbose (#54 fixed the exact comparison that let none through)
+    expect(plain.stderr).toMatch(/ Error:: quantlean: the field 'sma' of Shadow \(main\.ts\) hides the QCAlgorithm method sma\(\)/);
+    // the engine's own trace lines ('trace', lower case) stay in log.txt without --verbose; the host's 'Trace' lines are always printed (docs/09)
+    expect(plain.stdout).not.toMatch(/ trace:: /);
+    expect(plain.stdout).toMatch(/Successfully ran 'Shadow'/);
+    const verbose = qc(['backtest', 'Shadow', '--verbose']);
+    expect(verbose.code, verbose.out).toBe(0);
+    expect(verbose.stderr).toMatch(/ Error:: quantlean: the field 'sma' of Shadow/);
+    expect(verbose.stdout).toMatch(/ trace:: Engine\.Main\(\)|trace:: .*Initialize/);
+    const runs = fs.readdirSync(path.join(workspace, 'Shadow', 'backtests'));
+    expect(fs.readFileSync(path.join(workspace, 'Shadow', 'backtests', runs[0], 'log.txt'), 'utf8')).toMatch(/Error:: quantlean: the field 'sma' of Shadow/);
+  });
+
   test('backtest accepts a file path and --output; a strategy error ends with exit code 1 and the message', () => {
     const dir = path.join(workspace, 'Broken');
     qc(['create-project', 'Broken']);
