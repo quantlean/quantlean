@@ -7,7 +7,10 @@
 // History (`quantlean data download --data-provider-historical yahoo`): the same endpoint with period1/period2. Yahoo keeps
 // 1m bars for ~30 days (7 days per request), 1h for ~2 years, 1d for the whole listing.
 // Symbols: equities and ETFs by ticker (SPY), crypto as BTC-USD (LEAN BTCUSD), forex as EURUSD=X.
-import { LeanDataProvider, tzOffsetMs } from 'quantlean/live';
+// Prices: the chart's `close` is split-adjusted by Yahoo (not dividend-adjusted), while LEAN stores raw prices and applies its
+// own factor files. For a ticker without a factor file in the data folder that is consistent (no split is ever applied); next
+// to a LEAN factor file of the same ticker the split would be applied twice. Intraday bars are raw.
+import { LeanDataProvider, tzOffsetMs, zonedTimeToUtc } from 'quantlean/live';
 import type { LiveSubscription, TradeBarInput, HistoryRequestSnapshot, HistoryAnswer } from 'quantlean/types/live';
 
 const CHART = 'https://query2.finance.yahoo.com/v8/finance/chart/';
@@ -43,7 +46,9 @@ export function toBars(chart: Chart, periodMs: number, daily: boolean): TradeBar
     const close = chart.close[i];
     if (close == null || chart.open[i] == null) continue;
     let time = chart.timestamps[i] * 1000;
-    if (daily) { const local = time + tzOffsetMs(time, chart.timeZone); time = Math.floor(local / DAY) * DAY - tzOffsetMs(time, chart.timeZone); }
+    // the session's midnight in the exchange zone: converted with the offset of that midnight, not of the bar's 09:30 (on the day
+    // the clocks change the two differ by an hour, and the bar landed on the previous date)
+    if (daily) { const local = time + tzOffsetMs(time, chart.timeZone); time = zonedTimeToUtc(Math.floor(local / DAY) * DAY, chart.timeZone); }
     bars.push({ time, period: periodMs, open: chart.open[i]!, high: chart.high[i] ?? close, low: chart.low[i] ?? close, close, volume: chart.volume[i] ?? 0 });
   }
   return bars;

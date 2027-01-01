@@ -59,7 +59,7 @@ export class MyProject extends QCAlgorithm {
 
 Every LEAN type is a global: nothing to import. `import { QCAlgorithm } from 'quantlean'` works when you want explicit imports.
 
-Two conventions worth knowing. A `Date` crossing into the engine is read by its UTC fields, which are the algorithm's wall clock: write `new Date(Date.UTC(2013, 9, 7))` or use the `(year, month, day)` overloads, because `new Date(2013, 9, 7)` is local midnight and lands on the previous day east of Greenwich. Members answer to their Python spelling too (`this.set_holdings`, `Resolution.MINUTE`, `data.bars[symbol]`), so a port from QuantConnect's Python can keep its lines; the typings stay camelCase.
+Two conventions worth knowing. A `Date` crossing into the engine is read by its UTC fields, which are the algorithm's wall clock: write `new Date(Date.UTC(2013, 9, 7))` or use the `(year, month, day)` overloads, because `new Date(2013, 9, 7)` is local midnight and lands on the previous day east of Greenwich. The same holds for every `Date` the engine hands out (`this.time`, `bar.endTime`, `order.time`): read it with the UTC getters or `toISOString()`. `this.time.getHours()`, `getDay()`, `toString()` and `toLocaleString()` apply the time zone of the machine, so a bar of 09:31 New York reads as 13:31 on a machine in Moscow and as 14:31 in Berlin, and a rule such as "trade after 10:00" or "not on Fridays" silently shifts with the host; `this.time.getUTCHours() >= 10` is the one that means the exchange clock. Members answer to their Python spelling too (`this.set_holdings`, `Resolution.MINUTE`, `data.bars[symbol]`), so a port from QuantConnect's Python can keep its lines; the typings stay camelCase.
 
 ## Commands
 

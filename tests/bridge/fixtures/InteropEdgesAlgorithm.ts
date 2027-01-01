@@ -39,6 +39,15 @@ export class InteropEdgesAlgorithm extends QCAlgorithm {
     attempt('symbol.equals("spy")', () => this.spy.equals('spy'));
     attempt('Lean.type(System.Linq.Enumerable)', () => (Lean as any).type('System.Linq.Enumerable')?.fullName ?? 'null');
     attempt('Lean.type(List`1)', () => (Lean as any).type('System.Collections.Generic.List`1')?.fullName ?? 'null');
+    // a bare LINQ iterator (MapFile.ToCsvLines is `_data.Select(...)`) iterated twice: .NET's iterators return themselves from the
+    // first GetEnumerator(), and the bridge used to register that enumerator under the enumerable's own handle and release it at
+    // the end of the first pass ("Invalid or released object handle" on the second, or another object under the proxy)
+    attempt('bare LINQ enumerable iterated twice', () => {
+      const lines = new MapFile('spy', [new MapFileRow(new Date(Date.UTC(2013, 9, 7)), 'SPY', 'Q'), new MapFileRow(new Date(Date.UTC(2050, 11, 31)), 'SPY', 'Q')]).toCsvLines();
+      const first = [...lines].length;
+      const second = [...lines].length;
+      return `${first},${second},${String(this.securities.get(this.spy).exchange).length > 0 ? 'fresh handle ok' : '?'},${[...lines].length}`;
+    });
     // a hook result that is an Int32Array must reach the engine as the numbers it holds, not be read as a tagged handle array
     attempt('addData with Int32Array supportedResolutions', () => this.addData(TypedPulse, 'TPULSE', Resolution.Minute).symbol.value);
     // lazy enumeration broken off: how many data points did the provider serve?
