@@ -18,8 +18,12 @@ const patchesDir = path.join(repoRoot, 'lean', 'patches');
 
 const git = (...args) => execFileSync('git', ['-C', upstream, ...args], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
 
-// untracked files are part of the patch too (intent-to-add keeps them out of the index content-wise)
-const untracked = git('ls-files', '--others', '--exclude-standard').split('\n').filter(Boolean);
+// untracked files are part of the patch too (intent-to-add keeps them out of the index content-wise), except what a run of
+// LEAN's own test suite leaves behind in the checkout (Tests/failed-data-requests-<stamp>.txt): six of those, four of them
+// empty, travelled in the patch until round 112 and were created on every fresh apply
+const DEBRIS = [/^Tests\/failed-data-requests-\d+\.txt$/];
+export const isDebris = (file) => DEBRIS.some((re) => re.test(file));
+const untracked = git('ls-files', '--others', '--exclude-standard').split('\n').filter(Boolean).filter((f) => !isDebris(f));
 if (untracked.length) git('add', '-N', '--', ...untracked);
 
 const diff = git('diff', '--binary', '--no-color');
