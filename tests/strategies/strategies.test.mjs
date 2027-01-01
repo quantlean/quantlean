@@ -43,6 +43,29 @@ describe('strategies written by a user', () => {
     expect(result.runtimeStatistics?.updates).toBe('1950');
   }, 180_000);
 
+  test('round 110: onMarginCall, every way the JavaScript hook can answer: observe, return the list handed in, return own requests, rewrite the list in place, return nothing at all', async () => {
+    // SPY and IBM at forty times leverage: four margin calls on 2013-10-08, eight liquidations. The wrapper hands the JS hook
+    // LEAN's request list and executes what it is left with; the tag of the executed orders says whose requests those were
+    const runs = {};
+    for (const mode of ['observe', 'same', 'replace', 'inplace', 'empty']) runs[mode] = await runStrategy('MarginCallHooksWorkbench', { mode });
+    for (const mode of ['observe', 'same', 'replace', 'inplace']) {
+      ok(runs[mode]);
+      expect(runs[mode].find(/^end /), mode).toBe(`end mode=${mode} calls=4 warnings=25 executed=8 orders=10 invested=true`);
+      expect(runs[mode].find(/^handed /), mode).toBe(runs.observe.find(/^handed /));
+    }
+    expect(runs.observe.find(/^handed /)).toBe('handed SPY:-2678:Margin Call,IBM:-2870:Margin Call | SPY:-3842:Margin Call,IBM:-4125:Margin Call | SPY:-1948:Margin Call,IBM:-2087:Margin Call | SPY:-1595:Margin Call,IBM:-1708:Margin Call');
+    // LEAN's own requests, scaled by its model to what restores the margin, under LEAN's tag
+    const executed = 'executed IBM:-2870:TAG | SPY:-14:TAG | IBM:-4125:TAG | SPY:-47:TAG | SPY:-1948:TAG | IBM:-1:TAG | SPY:-1595:TAG | IBM:-1:TAG';
+    expect(runs.observe.find(/^executed /)).toBe(executed.replaceAll('TAG', 'Margin Call'));
+    expect(runs.same.find(/^executed /)).toBe(executed.replaceAll('TAG', 'Margin Call'));
+    // the strategy's own requests took their place: a JS array returned (HandleArray), or the list cleared and refilled
+    expect(runs.replace.find(/^executed /)).toBe(executed.replaceAll('TAG', 'js replace'));
+    expect(runs.inplace.find(/^executed /)).toBe(executed.replaceAll('TAG', 'js inplace'));
+    // an empty answer is refused as the Python wrapper refuses it
+    expect(runs.empty.summary.hasRuntimeError).toBe(true);
+    expect(runs.empty.runtimeError?.Message).toMatch(/OnMarginCall must return a non-empty list of SubmitOrderRequest/);
+  }, 300_000);
+
   test('round 110: the step loop is transparent; one slice per step and a handle budget of one give the same orders, events, statistics and lines as the default steps', async () => {
     // NodeBacktestSynchronizer parks the algorithm manager on a null slice every backtest-step-slices slices, at every
     // backtest-step-handles new managed handles and at every new day; BacktestRuntime releases it on the host's next step.
