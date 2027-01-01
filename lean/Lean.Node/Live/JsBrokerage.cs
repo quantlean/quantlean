@@ -279,9 +279,10 @@ namespace QuantConnect.Node.Live
                 throw;
             }
             if (answer == null) return null;
-            var values = (answer["values"] as JArray)?.Select(v => v.Value<double>()).ToArray() ?? Array.Empty<double>();
+            // JSON carries no NaN: a missing price became null on the way, which the codec drops as not a number (with a log line)
+            var values = (answer["values"] as JArray)?.Select(v => v.Type == JTokenType.Null ? double.NaN : v.Value<double>()).ToArray() ?? Array.Empty<double>();
             var kind = answer["kind"]?.Value<string>() ?? (request.TickType == TickType.Quote ? "quoteBars" : request.Resolution == Resolution.Tick ? "ticks" : "tradeBars");
-            return DataCodec.Decode(kind, request.Symbol, request.ExchangeHours.TimeZone, values, answer["exchangeTime"]?.Value<bool>() ?? false).ToList();
+            return DataCodec.Decode(kind, request.Symbol, request.ExchangeHours.TimeZone, values, answer["exchangeTime"]?.Value<bool>() ?? false, "JsBrokerage.GetHistory()");
         }
 
         public IEnumerable<Symbol> LookupSymbols(Symbol symbol, bool includeExpired, string securityCurrency)

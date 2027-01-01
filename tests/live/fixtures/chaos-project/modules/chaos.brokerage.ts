@@ -24,7 +24,8 @@
 //   QC_CHAOS_SCENARIO: disconnect:<at ms>:<for ms> (with a foreign open order appearing meanwhile), flap:<at ms>:<count>,
 //               reconcile-throws:<at ms>:<for ms> (getOpenOrders fails on reconnect), crash:<at ms> (an uncaught exception in
 //               the brokerage thread), silent:<at ms>[:<for ms>] (the exchange stops sending ticks without a disconnect, for
-//               good or for a while; ping() answers false while silent, so the watcher sees a lost link), preexisting:<at ms>
+//               good or for a while; ping() answers false while silent, so the watcher sees a lost link), bad-tick:<at ms> (a
+//               trade without a price and a quote without a time among good ticks), preexisting:<at ms>
 //               (a limit order resting at the exchange before the deployment, which fills at <at>: the report carries no LEAN id,
 //               only the exchange's), freeze:<at ms> (round 107: the brokerage thread's event loop stops turning at <at>, a
 //               synchronous loop that never ends, as a busy wait for a socket or a synchronous HTTP helper would hold it)
@@ -384,6 +385,21 @@ export default class ChaosBrokerage extends LeanBrokerage {
     } else if (kind === 'silent') {
       after(at, () => { this.silent = true; });
       if (b) after(at + Number(b), () => { this.silent = false; });
+    } else if (kind === 'bad-tick') {
+      // a malformed message of the exchange: a trade without a price (NaN) next to good ticks, then a quote with no time
+      after(at, () => {
+        for (const [id, configs] of this.subscriptions) {
+          if ((configs[0] as LiveSubscription).securityType !== 'Crypto') continue;
+          const now = Date.now();
+          this.pushTicks(id, [
+            { time: now, type: 'trade', price: this.price, quantity: 0.01 },
+            { time: now, type: 'trade', price: Number.NaN, quantity: 0.01 },
+            { time: now, type: 'trade', price: this.price + 0.01, quantity: 0.02 },
+          ]);
+          this.pushTicks(id, [{ time: Number.POSITIVE_INFINITY, type: 'quote', bidPrice: this.price - 0.5, bidSize: 1, askPrice: this.price + 0.5, askSize: 1 }]);
+          this.log('bad ticks pushed');
+        }
+      });
     } else if (kind === 'preexisting') {
       // the resting order fills: the exchange reports it under its own id, LEAN gave it an id of its own at start
       after(at, () => {

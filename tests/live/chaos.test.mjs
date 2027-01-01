@@ -441,6 +441,27 @@ describe('chaos exchange: round 110, JsBrokerage and LiveSnapshots re-read', () 
   }, 120_000);
 });
 
+describe('chaos exchange: round 110, a malformed message of the exchange', () => {
+  test('a tick without a price and one without a time are dropped with an error line; the good ticks of the same push and the deployment go on', async () => {
+    const r = await runChaos({ chaos: 'plain', scenario: 'bad-tick:1500' });
+    expect(r.error, r.text.slice(-3000)).toBeNull();
+    expect(r.result.hasRuntimeError, r.text.slice(-3000)).toBe(false);
+    expect(r.text).toMatch(/bad ticks pushed/);
+    // the data codec names what it dropped instead of throwing out of the push into the exchange's timer (which killed the
+    // thread); the transport may hand the two pushes to the engine as one, so the counts are summed over the lines
+    const dropped = r.text.split('\n').filter((l) => /NodeDataQueueHandler\.Push\(\): ticks for BTCUSD: \d+ of \d+ point\(s\) dropped, a value is not finite or out of range \(/.test(l));
+    expect(dropped.length, r.text.slice(-3000)).toBeGreaterThanOrEqual(1);
+    const counts = dropped.map((l) => /(\d+) of (\d+) point/.exec(l)).map((m) => [Number(m[1]), Number(m[2])]);
+    expect(counts.reduce((sum, [d]) => sum + d, 0), dropped.join('\n')).toBe(2); // the NaN price and the infinite time
+    expect(counts.reduce((sum, [, n]) => sum + n, 0), dropped.join('\n')).toBe(4); // of the four ticks pushed
+    expect(dropped.join('\n')).toMatch(/point \d: price/);
+    expect(dropped.join('\n')).toMatch(/point \d: time/);
+    expect(r.endField('first')).toBe('Filled');
+    expect(r.endField('second')).toBe('Filled');
+    expect(Number(r.endField('ticks'))).toBeGreaterThan(20);
+  }, 120_000);
+});
+
 describe('chaos exchange: round 110, the setup handler with an account that already holds a position', () => {
   test('a holding of a symbol the strategy never added is put on the books and subscribed at the start; the strategy trades as usual', async () => {
     const eth = { symbol: { value: 'ETHUSD', market: 'coinbase', securityType: 'Crypto' }, quantity: 2, averagePrice: 150, marketPrice: 155 };

@@ -105,7 +105,7 @@ namespace QuantConnect.Node.Live
         {
             if (!TryGetEntry(symbolId, out var entry)) return 0;
             var count = 0;
-            foreach (var data in DataCodec.Decode(kind, entry.Symbol, entry.ExchangeTimeZone, values, exchangeTime))
+            foreach (var data in DataCodec.Decode(kind, entry.Symbol, entry.ExchangeTimeZone, values, exchangeTime, "NodeDataQueueHandler.Push()"))
             {
                 _aggregator.Update(data);
                 count++;
