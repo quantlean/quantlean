@@ -51,7 +51,7 @@ function freeze(): never {
 
 interface ChaosFill { tradeId: string; quantity: number; price: number; time: number }
 interface ChaosOrder { snapshot: OrderSnapshot; brokerId: string; open: boolean; filled: number; averagePrice: number; fills: ChaosFill[]; vanished?: boolean; canceled?: boolean }
-interface FillOptions { repeat?: boolean; tradeId?: string; cumulative?: boolean; silent?: boolean }
+interface FillOptions { repeat?: boolean; tradeId?: string; cumulative?: boolean; silent?: boolean; noPrice?: boolean }
 
 export default class ChaosBrokerage extends LeanBrokerage {
   static brokerageName = 'Chaos Exchange';
@@ -271,6 +271,12 @@ export default class ChaosBrokerage extends LeanBrokerage {
       }, this.latency * (i + 1))));
       return true;
     }
+    if (tag === 'fill-no-price') {
+      // the fill report carries the quantity and no price at all (round 114): the engine must not book the position at 0; the
+      // market price stands in, with a warning to the strategy
+      this.timers.push(setTimeout(() => this.fill(order.id, this.price, order.quantity, { noPrice: true }), this.latency));
+      return true;
+    }
     if (tag === 'bad-report') {
       // a malformed report of the exchange (round 113): a fill whose quantity is not a number (NaN travels as JSON null), then a
       // batch that holds a fill without a price next to the real fill of the order. The bad reports must be dropped with a
@@ -487,7 +493,7 @@ export default class ChaosBrokerage extends LeanBrokerage {
     }
   }
 
-  private fill(orderId: number, price: number, quantity: number, { repeat = false, tradeId, cumulative = false, silent = false }: FillOptions = {}): void {
+  private fill(orderId: number, price: number, quantity: number, { repeat = false, tradeId, cumulative = false, silent = false, noPrice = false }: FillOptions = {}): void {
     const o = this.orders.get(orderId);
     if (!o || (!o.open && !repeat)) return;
     // every fill has the exchange's id; a repeat carries the id of the fill it repeats (cumulative reports carry none)
@@ -512,6 +518,8 @@ export default class ChaosBrokerage extends LeanBrokerage {
     const status = done ? 'Filled' as const : 'PartiallyFilled' as const;
     const message = repeat ? 'duplicate report' : done ? 'filled' : 'partial';
     if (cumulative) this.emitOrderEvent({ orderId, status, cumulativeFillQuantity: o.filled, averageFillPrice: o.averagePrice, fee, feeCurrency: 'USD', message, tradeId });
+    // an exchange whose fill reports carry the quantity and no price (the venue publishes the price on another channel)
+    else if (noPrice) this.emitOrderEvent({ orderId, status, fillQuantity: quantity, fee, feeCurrency: 'USD', message, tradeId });
     else this.emitOrderEvent({ orderId, status, fillPrice: price, fillQuantity: quantity, fee, feeCurrency: 'USD', message, tradeId });
     if (!repeat) this.emitAccountChanged('USD', this.cash);
   }

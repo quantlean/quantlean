@@ -99,6 +99,12 @@ describe('bridge', () => {
     expect(lines).toMatch(/security\[""\]: (null|undefined)/);
     expect(lines).toContain('symbol.equals("SPY"): true');
     expect(lines).toContain('symbol.equals("spy"): true');
+    // round 114: a Symbol equal to one already held by JS (by identifier and ticker) is the same proxy: === holds, a Map or a Set
+    // keyed by the one finds the other (two proxies before, both comparisons false in silence)
+    expect(lines).toContain('created symbol === subscribed symbol: true');
+    expect(lines).toContain('Map keyed by a symbol finds an equal one: hit');
+    expect(lines).toContain('Set of symbols has an equal one: true');
+    expect(lines).toContain('another security is another proxy: false');
     // a bare LINQ enumerable (MapFile.ToCsvLines) survives its first iteration: the enumerator is registered behind a holder of its
     // own, so the release at the end of a pass never frees the enumerable's handle (the second pass used to throw "Invalid or
     // released object handle", or read another object once the handle was reused)

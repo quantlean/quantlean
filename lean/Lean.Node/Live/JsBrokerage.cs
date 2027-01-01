@@ -949,6 +949,20 @@ namespace QuantConnect.Node.Live
                 {
                     OnOrderIdChangedEvent(new BrokerageOrderIdChangedEvent { OrderId = order.Id, BrokerId = brokerIds });
                 }
+                if ((status == OrderStatus.Filled || status == OrderStatus.PartiallyFilled) && fillQuantity != 0m && fillPrice <= 0m)
+                {
+                    // a fill without a price (the brokerage left fillPrice out, or reported a cumulative quantity without an
+                    // average): applied at 0, LEAN's portfolio model took the position on the books for nothing and left the
+                    // cash where it was, and the equity and every statistic after it were wrong while the deployment went on.
+                    // The position is the truth of the report, so the fill is applied at the security's market price and the
+                    // strategy is warned; when no price is known at all the report is dropped by name (TryParseReport)
+                    var market = MarketPrice(order.Symbol);
+                    if (market <= 0m) throw new FormatException($"'fillPrice' is missing on a fill of {fillQuantity} and no market price of {order.Symbol.Value} is known");
+                    var text = $"JsBrokerage.ParseOrderEvent(): the {status} report of order {order.Id} carries a fill of {fillQuantity} without a price; the market price {market} stands in: {e.ToString(Newtonsoft.Json.Formatting.None)}";
+                    Log.Error(text);
+                    OnMessage(new BrokerageMessageEvent(BrokerageMessageType.Warning, "MissingFillPrice", text));
+                    fillPrice = market;
+                }
                 var orderEvent = new OrderEvent(order, time, orderFee, message) { Status = status, FillPrice = fillPrice, FillQuantity = fillQuantity };
                 if (e["isAssignment"]?.Value<bool>() == true) orderEvent.IsAssignment = true;
                 return orderEvent;
