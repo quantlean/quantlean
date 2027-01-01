@@ -489,6 +489,7 @@ describe('chaos exchange: round 113, a malformed order report of the exchange', 
     expect(r.text).toMatch(/JsBrokerage\.HandleEvent\(\): orderEvent report of order 1 dropped: 'fillQuantity' is null/);
     expect(r.text).toMatch(/JsBrokerage\.HandleEvent\(\): orderEvents report of order 9999 dropped: 'fillPrice' is null/);
     expect(r.text).toMatch(/JsBrokerage\.HandleEvent\(\): accountChanged report dropped: 'cashBalance' is null/);
+    expect(r.text).toMatch(/JsBrokerage\.HandleEvent\(\): orderIdChanged report dropped: 'orderId' is null/);
     expect(r.text).not.toMatch(/brokerage event \w+ failed/);
     expect(r.text).not.toMatch(/Null object cannot be converted/);
     // the strategy hears of it through the message handler (algorithm.Error → the algorithm log)

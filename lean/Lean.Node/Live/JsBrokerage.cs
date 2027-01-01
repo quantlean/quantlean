@@ -340,12 +340,17 @@ namespace QuantConnect.Node.Live
                     break;
                 }
                 case "orderIdChanged":
+                {
+                    int orderId;
+                    try { orderId = e["orderId"] == null ? throw new FormatException("'orderId' is missing") : (int)Number(e, "orderId", 0m); }
+                    catch (FormatException err) { Dropped("orderIdChanged report", err.Message, e); break; }
                     OnOrderIdChangedEvent(new BrokerageOrderIdChangedEvent
                     {
-                        OrderId = e["orderId"].Value<int>(),
+                        OrderId = orderId,
                         BrokerId = (e["brokerIds"] as JArray)?.Select(t => t.Value<string>()).ToList() ?? new List<string>(),
                     });
                     break;
+                }
                 case "accountChanged":
                     if (!_accountInstantlyUpdated && !_accountChangedIgnoredLogged)
                     {

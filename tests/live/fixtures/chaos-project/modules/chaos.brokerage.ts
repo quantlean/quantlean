@@ -298,6 +298,7 @@ export default class ChaosBrokerage extends LeanBrokerage {
         ]);
         this.emitAccountChanged('USD', Number.NaN);
         this.emitAccountChanged('USD', this.cash);
+        this.emitOrderIdChanged(Number.NaN, ['garbled-id']);
         this.log('bad reports pushed');
       }, this.latency));
       return true;
