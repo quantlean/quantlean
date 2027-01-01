@@ -479,6 +479,28 @@ describe('chaos exchange: round 110, a malformed message of the exchange', () =>
   }, 120_000);
 });
 
+describe('chaos exchange: round 113, a malformed order report of the exchange', () => {
+  test('a fill whose quantity is not a number is dropped with a line naming the field; a batch that holds a fill without a price keeps its good report; the deployment goes on', async () => {
+    const r = await runChaos({ chaos: 'bad-report' });
+    expect(r.error, r.text.slice(-3000)).toBeNull();
+    expect(r.result.hasRuntimeError, r.text.slice(-3000)).toBe(false);
+    expect(r.text).toMatch(/bad reports pushed/);
+    // the two bad reports and the balance that is not a number: each dropped by name, never a bare exception of the JSON reader
+    expect(r.text).toMatch(/JsBrokerage\.HandleEvent\(\): orderEvent report of order 1 dropped: 'fillQuantity' is null/);
+    expect(r.text).toMatch(/JsBrokerage\.HandleEvent\(\): orderEvents report of order 9999 dropped: 'fillPrice' is null/);
+    expect(r.text).toMatch(/JsBrokerage\.HandleEvent\(\): accountChanged report dropped: 'cashBalance' is null/);
+    expect(r.text).not.toMatch(/brokerage event \w+ failed/);
+    expect(r.text).not.toMatch(/Null object cannot be converted/);
+    // the strategy hears of it through the message handler (algorithm.Error → the algorithm log)
+    expect(r.text).toMatch(/BrokerageMessage Warning .*orderEvent report of order 1 dropped/);
+    // the good report of the batch was applied: the first order is filled once, at the reported price, and the second fills after it
+    expect(r.events(1).filter((l) => / Filled /.test(l)), r.events(1).join('\n')).toHaveLength(1);
+    expect(r.endField('first')).toBe('Filled');
+    expect(r.endField('second')).toBe('Filled');
+    expect(Number(r.endField('qty'))).toBeCloseTo(1.5, 9);
+  }, 120_000);
+});
+
 describe('chaos exchange: round 110, the setup handler with an account that already holds a position', () => {
   test('a holding of a symbol the strategy never added is put on the books and subscribed at the start; the strategy trades as usual', async () => {
     const eth = { symbol: { value: 'ETHUSD', market: 'coinbase', securityType: 'Crypto' }, quantity: 2, averagePrice: 150, marketPrice: 155 };

@@ -263,6 +263,37 @@ export default class ChaosBrokerage extends LeanBrokerage {
       }, this.latency * (i + 1))));
       return true;
     }
+    if (tag === 'bad-report') {
+      // a malformed report of the exchange (round 113): a fill whose quantity is not a number (NaN travels as JSON null), then a
+      // batch that holds a fill without a price next to the real fill of the order. The bad reports must be dropped with a
+      // line naming the field, the good report of the batch applied, the deployment go on
+      this.timers.push(setTimeout(() => {
+        this.emitOrderEvent({ orderId: order.id, status: 'Filled', fillPrice: this.price, fillQuantity: Number.NaN, message: 'a fill with no quantity' });
+        const o = this.orders.get(order.id)!;
+        const price = this.price;
+        const tradeId = `trade-${order.id}-0`;
+        o.fills.push({ tradeId, quantity: order.quantity, price, time: Date.now() });
+        o.averagePrice = price;
+        o.filled = order.quantity;
+        o.open = false;
+        const fee = Math.round(Math.abs(order.quantity * price) * 0.001 * 100) / 100;
+        this.cash -= order.quantity * price + fee;
+        const key = order.symbol.id ?? order.symbol.value;
+        const pos = this.positions.get(key) ?? { symbol: order.symbol, quantity: 0, averagePrice: 0 };
+        pos.averagePrice = pos.quantity + order.quantity !== 0 ? (pos.averagePrice * pos.quantity + price * order.quantity) / (pos.quantity + order.quantity) : 0;
+        pos.quantity += order.quantity;
+        this.positions.set(key, pos);
+        this.persistOpenOrders();
+        this.emitOrderEvents([
+          { orderId: 9999, status: 'Filled', fillPrice: Number.NaN, fillQuantity: 1, message: 'a fill with no price' },
+          { orderId: order.id, status: 'Filled', fillPrice: price, fillQuantity: order.quantity, fee, feeCurrency: 'USD', message: 'filled', tradeId },
+        ]);
+        this.emitAccountChanged('USD', Number.NaN);
+        this.emitAccountChanged('USD', this.cash);
+        this.log('bad reports pushed');
+      }, this.latency));
+      return true;
+    }
     this.timers.push(setTimeout(() => {
       if (tag === 'unknown') this.emitOrderEvent({ orderId: 9999, status: 'Filled', fillPrice: this.price, fillQuantity: 1, message: 'fill for an order LEAN never placed' });
       this.fill(order.id, this.price, order.quantity);
