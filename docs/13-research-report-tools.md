@@ -31,14 +31,14 @@ PLAN.md: "The HTML is built in JS from the LEAN result (`QuantConnect.Report` is
 | CAGR | `(last/first)^(1/years) − 1` over the equity curve (`CompoundingAnnualPerformance`) |
 | Turnover, Drawdown, Drawdown Recovery, Sharpe, Sortino, PSR, Information Ratio | `totalPerformance.portfolioStatistics` (fallback — `statistics`) |
 | Trades per Day | number of orders / days between the first and last order (`TradesPerDayReportElement`) |
-| Capacity | `statistics["Estimated Strategy Capacity"]` → 2 significant digits, K/M/B (`ToFinancialFigures`) |
+| Capacity | `statistics["Estimated Strategy Capacity"]` → 2 significant digits, then K/M/B (`RoundToSignificantDigits(2).ToFinancialFigures()`) |
 | Markets | security types of the orders (`securityType`) |
 | Cumulative Returns | equity and `charts.Benchmark` normalized to the start (daily resample, last point of the day) |
-| Daily / Monthly / Annual Returns | percentage changes of the daily series; month = last day of the month against the last day of the previous month; year — likewise |
+| Daily / Monthly / Annual Returns | percentage changes of the daily series; month = last day of the month against the last day of the previous month; year — likewise. **Deviation**: LEAN's elements measure a month or a year from its own first point to its last (`TotalReturns` of the group), which drops the return between the last point of one period and the first of the next; here the periods chain, so the monthly returns compound to the annual one |
 | Returns per Trade | `closedTrades`: `±(exit − entry)/entry` by direction (`ReturnsPerTradeReportElement`), histogram |
 | Drawdown | underwater curve `equity/cummax − 1`, the five worst periods highlighted |
 | Rolling Beta | cov/var of daily returns against the benchmark, windows of 132 and 252 days (`Rolling.Beta`) |
-| Rolling Sharpe | mean/std·√tradingDaysPerYear over windows of 6·22 and 12·22 days (`Rolling.Sharpe`) |
+| Rolling Sharpe | mean/std·√tradingDaysPerYear over windows of 6·22 and 12·22 days (`Rolling.Sharpe`; **deviation**: LEAN's windows are calendar months and its risk free rate comes from the interest rate provider, here 0); a window of one constant return is 0, not the floating point residue of its standard deviation |
 | Leverage | **deviation**: the sum of the `charts["Portfolio Margin"]` series (margin used, %) — LEAN computes leverage via `PortfolioLooper` (a mini-engine with price history), which is not carried over here |
 | Exposure | the `charts.Exposure` series (Long/Short Ratio by security type) — LEAN also uses `PortfolioLooper` |
 | Asset Allocation | **deviation**: turnover shares from `charts["Assets Sales Volume"]` (fallback — sums of `orders[].value`) instead of the time-averaged position sizes |
