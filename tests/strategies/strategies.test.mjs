@@ -539,8 +539,7 @@ describe('strategies written by a user', () => {
     expect(checks).toMatchObject({
       string: 'SPY', template: 'SPY', json: 'ok:{"value":"SPY","id":"SPY R735QTJ8XC9X","permtick":"SPY"}', jsonSecurity: 'ok:{}', typeof: 'object',
       instanceofEquity: 'true', instanceofSecurity: 'true', instanceofQCSymbol: 'true', notInstanceofOption: 'false',
-      // one managed object, one proxy: identity holds for the same object, and since #56 a Symbol created again equal to a
-      // registered one is the registered one (interned by identifier and ticker)
+      // one managed object, one proxy; a Symbol equal to one already held is interned (ObjectRegistry), so === holds for it too
       sameProxy: 'true', equalsOther: 'true', tripleEqualsCreated: 'true',
       // members resolve lazily: `in` and Object.keys do not see them; on a type with an indexer a bracket read of a non-member key goes
       // to the indexer (ADR-29), so securities['SPY'] is the security and a wrong name reads as null, like get(key) of a missing key
@@ -767,7 +766,7 @@ describe('strategies written by a user', () => {
     const checks = Object.fromEntries(r.all(/^check /).map((l) => { const m = /^check (\w+)=(.*)$/.exec(l); return [m[1], m[2]]; }));
     expect(checks).toMatchObject({
       equity: 'SPY|SPY R735QTJ8XC9X|Equity|usa|1998-01-02',
-      createdEqualsSubscribed: 'true:true:true:true', // equal by value and, since #56 interns Symbols, the same proxy
+      createdEqualsSubscribed: 'true:true:true:true', // equal by value and, interned by the bridge, the same proxy
       parsed: 'ok:SPY|true|true',
       option: 'SPY   140118C00170000|Option|Call|170|2014-01-18|American|underlying=SPY|hasUnderlying=true|canonical=false',
       canonicalOption: '?SPY|true|1899-12-30|true',
@@ -775,7 +774,9 @@ describe('strategies written by a user', () => {
       crypto: 'BTCUSD|coinbase|Crypto',
       strings: 'SPY|SPY|{"value":"SPY","id":"SPY R735QTJ8XC9X","permtick":"SPY"}|16',
       bySid: 'ok:SPY', byTicker: 'ok:SPY', containsKeyString: 'true:false',
-      // a JS Map or Set keyed by symbol proxies finds an equal symbol since #56 (one proxy per symbol); a string key works too
+      // a JS Map or Set keyed by symbol proxies works by identity, which interning makes equality for a symbol of the same
+      // security and ticker (Symbol.create, the constructor, a subscription all give the one proxy); a renamed symbol is
+      // another proxy, key by symbol.id.toString() to follow a security across a rename
       mapKeys: 'proxy:true/true string:true', setSize: '1',
       apiLookup: 'true:true:SPY', comparison: 'true:0:true', empty: 'true:NONE:true',
     });
@@ -956,6 +957,13 @@ describe('strategies written by a user', () => {
     expect(r.all(/^order 1 /)).toEqual(['order 1 Submitted at 2013-10-07T16:00:00.000Z tag=from a timer', 'order 1 Filled at 2013-10-08T09:31:00.000Z tag=from a timer']);
     expect(r.find(/^debug from a timer/)).toBe('debug from a timer at 2013-10-07T16:00:00.000Z');
     expect(r.lines).toContain('log from an async method');
+  }, 180_000);
+  test('step timers workbench: a timer armed in any step runs at that step\'s end, the first and the later ones alike', async () => {
+    const r = await runStrategy('StepTimersWorkbench');
+    ok(r);
+    // five trading days, five steps; the timer of the fifth is still pending when the run ends (nothing after the last step runs it)
+    expect(r.all(/^armed /).length).toBe(5);
+    expect(r.find(/^end armed=/)).toBe('end armed=5 fired=2013-10-07@2013-10-07T16:00|2013-10-08@2013-10-08T16:00|2013-10-09@2013-10-09T16:00|2013-10-10@2013-10-10T16:00');
   }, 180_000);
   test('long run workbench: twenty years of daily bars for three symbols, indicators, weekly rebalancing, charts; the handles of a day do not pile up', async () => {
     const started = Date.now();
