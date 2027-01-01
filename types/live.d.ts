@@ -115,6 +115,7 @@ export interface LiveEngine {
   /** pushes trade bars of a subscribed symbol id; returns the number of bars accepted */
   pushTradeBars(symbolId: string, bars: TradeBarInput[], options?: PushOptions): number;
   pushQuoteBars(symbolId: string, bars: QuoteBarInput[], options?: PushOptions): number;
+  /** a point with a value that is not a finite number (a NaN price, an infinite time) is dropped with an engine log line naming it; the rest of the push goes through */
   pushTicks(symbolId: string, ticks: TickInput[], options?: Pick<PushOptions, 'exchangeTime'>): number;
   /** queues a LEAN command ({"$type": "QuantConnect.Commands.LiquidateCommand, QuantConnect.Common", ...}) or an onCommand payload */
   command(json: string | object): void;
@@ -149,6 +150,7 @@ export class LeanDataProvider {
   stop(): void;
   pushTradeBars(symbolId: string, bars: TradeBarInput[], options?: PushOptions): number;
   pushQuoteBars(symbolId: string, bars: QuoteBarInput[], options?: PushOptions): number;
+  /** a point with a value that is not a finite number (a NaN price, an infinite time) is dropped with an engine log line naming it; the rest of the push goes through */
   pushTicks(symbolId: string, ticks: TickInput[], options?: Pick<PushOptions, 'exchangeTime'>): number;
   /**
    * Historical data (optional): answers `quantlean data download --data-provider-historical <module>` requests (one per

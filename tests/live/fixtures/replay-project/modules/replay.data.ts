@@ -88,8 +88,6 @@ export default class ReplayDataProvider extends LeanDataProvider {
         }
       }
       clock = lastEnd;
-      // the last day's daily or hourly bar is delivered ten minutes after its close: give the clock that much before stopping
-      if (this.coarseDay && day + DAY > this.end_) pulseTo(lastEnd + 10 * MINUTE);
       await new Promise((r) => setImmediate(r)); // let the host deliver logs/commands between days
     }
     this.engine.log(`replay: pushed ${this.bars} bar slots over ${this.days} days`);
@@ -154,11 +152,10 @@ export default class ReplayDataProvider extends LeanDataProvider {
           const barPeriod = coarsest === 'Daily' ? DAY : HOUR;
           const localStart = day + row.ms;
           const end = coarsest === 'Daily' ? day + close : localStart + barPeriod;
-          // the bar is pushed a second before it completes and the clock then steps onto its end; LEAN live hands a daily or
-          // hourly bar to the algorithm ten minutes after its end (LiveFillForwardEnumerator), so it arrives on the next pulse
+          // the bar is pushed a second before it completes and the clock then steps onto its end, when the engine hands it to
+          // the algorithm (a daily bar with the session's start and end, as the backtest reads it from the daily file)
           slot(zoned(end - SECOND)).trade.push({ time: localStart, period: barPeriod, open: row.o / 10000, high: row.h / 10000, low: row.l / 10000, close: row.c / 10000, volume: row.v });
           slot(zoned(end));
-          this.coarseDay = true;
         }
         continue;
       }
@@ -211,7 +208,6 @@ export default class ReplayDataProvider extends LeanDataProvider {
     return slots;
   }
 
-  private coarseDay = false;
   private coarseFiles = new Map<string, Map<string, Array<{ ms: number; o: number; h: number; l: number; c: number; v: number }>>>();
 
   /** the rows of a daily or hourly equity file ("yyyyMMdd HH:mm,open,high,low,close,volume" for the whole history) that fall on a day */

@@ -2162,7 +2162,8 @@ declare global {
       /**
        * The clock live mode reads "now" from: the start of a live algorithm (the end of its warm-up) and the date checks of
        * SetStartDate/SetEndDate. Real time by default; a host that drives a live deployment on a manual clock (a replay)
-       * installs its own, otherwise a warm-up on replayed data would wait for the wall clock and never end.
+       * installs its own, otherwise a warm-up on replayed data would wait for the wall clock and never end. The same clock
+       * as `UtcNowProvider`, which the engine's other readers of "now" use.
        */
       static utcNowProvider: () => Date;
       /**
@@ -121285,6 +121286,13 @@ declare global {
        * Useful for delaying the tradable date event until new auxiliary data is available to refresh map and factor files
        */
       static liveAuxiliaryDataOffset: TimeSpan;
+      /**
+       * The clock live mode reads "now" from: real time by default; a host that drives a live deployment on a manual clock
+       * (a replay of historical data through the live loop) installs its own, so that every component asking for today
+       * (the live start of an algorithm, the end of its warm-up, the date checks of SetStartDate/SetEndDate, the start of
+       * an internal subscription added during a warm-up, the current ticker of a brokerage holding) follows the replay
+       */
+      static utcNowProvider: () => Date;
       /**
        * Provides a value far enough in the past that can be used as a lower bound on dates, 12/30/1899
        */

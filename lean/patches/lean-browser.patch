@@ -74,7 +74,7 @@ index 0000000..05a1666
 +    }
 +}
 diff --git a/Algorithm/QCAlgorithm.cs b/Algorithm/QCAlgorithm.cs
-index 6f48994..3cd162c 100644
+index 6f48994..0381ea3 100644
 --- a/Algorithm/QCAlgorithm.cs
 +++ b/Algorithm/QCAlgorithm.cs
 @@ -1815,7 +1815,7 @@ namespace QuantConnect.Algorithm
@@ -95,21 +95,22 @@ index 6f48994..3cd162c 100644
              if (end > yesterdayInAlgorithmTimeZone)
              {
                  end = yesterdayInAlgorithmTimeZone;
-@@ -3911,6 +3911,13 @@ namespace QuantConnect.Algorithm
+@@ -3911,6 +3911,14 @@ namespace QuantConnect.Algorithm
              return tradingDate.Value;
          }
  
 +        /// <summary>
 +        /// The clock live mode reads "now" from: the start of a live algorithm (the end of its warm-up) and the date checks of
 +        /// SetStartDate/SetEndDate. Real time by default; a host that drives a live deployment on a manual clock (a replay)
-+        /// installs its own, otherwise a warm-up on replayed data would wait for the wall clock and never end.
++        /// installs its own, otherwise a warm-up on replayed data would wait for the wall clock and never end. The same clock
++        /// as <see cref="QuantConnect.Time.UtcNowProvider"/>, which the engine's other readers of "now" use.
 +        /// </summary>
-+        public static Func<DateTime> UtcNowProvider { get; set; } = () => DateTime.UtcNow;
++        public static Func<DateTime> UtcNowProvider { get => QuantConnect.Time.UtcNowProvider; set => QuantConnect.Time.UtcNowProvider = value; }
 +
          /// <summary>
          /// Helper method to set the start date during live trading
          /// </summary>
-@@ -3920,7 +3927,7 @@ namespace QuantConnect.Algorithm
+@@ -3920,7 +3928,7 @@ namespace QuantConnect.Algorithm
              {
                  throw new InvalidOperationException("SetLiveModeStartDate should only be called during live trading!");
              }
@@ -597,7 +598,7 @@ index 232eb5a..cd089fa 100644
  
                          // Reset our dictionary and store new output file
 diff --git a/Common/Extensions.cs b/Common/Extensions.cs
-index e4c8e45..688fc78 100644
+index e4c8e45..6604403 100644
 --- a/Common/Extensions.cs
 +++ b/Common/Extensions.cs
 @@ -347,7 +347,7 @@ namespace QuantConnect
@@ -633,6 +634,15 @@ index e4c8e45..688fc78 100644
              using (var md5 = MD5.Create())
              {
                  return md5.ComputeHash(stream);
+@@ -4309,7 +4317,7 @@ namespace QuantConnect
+         {
+             var equity = symbol.HasUnderlying ? symbol.Underlying : symbol;
+             // the exchange's date now: the algorithm time can be behind it, during warmup or in another time zone
+-            var utcNow = algorithm.LiveMode ? DateTime.UtcNow : algorithm.UtcTime;
++            var utcNow = algorithm.LiveMode ? Time.UtcNowProvider() : algorithm.UtcTime;
+             var exchangeTimeZone = MarketHoursDatabase.FromDataFolder().GetExchangeHours(equity.ID.Market, equity, equity.SecurityType).TimeZone;
+             var exchangeDate = utcNow.ConvertFromUtc(exchangeTimeZone).Date;
+ 
 diff --git a/Common/Globals.cs b/Common/Globals.cs
 index 7eff144..e85a435 100644
 --- a/Common/Globals.cs
@@ -699,6 +709,25 @@ index 918f2ed..b58d7bd 100644
                  var proc = Process.GetCurrentProcess();
                  return proc.PrivateMemorySize64 / (1024 * 1024);
              }
+diff --git a/Common/Time.cs b/Common/Time.cs
+index 533e060..2d00cac 100644
+--- a/Common/Time.cs
++++ b/Common/Time.cs
+@@ -29,6 +29,14 @@ namespace QuantConnect
+     /// </summary>
+     public static class Time
+     {
++        /// <summary>
++        /// The clock live mode reads "now" from: real time by default; a host that drives a live deployment on a manual clock
++        /// (a replay of historical data through the live loop) installs its own, so that every component asking for today
++        /// (the live start of an algorithm, the end of its warm-up, the date checks of SetStartDate/SetEndDate, the start of
++        /// an internal subscription added during a warm-up, the current ticker of a brokerage holding) follows the replay
++        /// </summary>
++        public static Func<DateTime> UtcNowProvider { get; set; } = () => DateTime.UtcNow;
++
+         /// <summary>
+         /// Allows specifying an offset to trigger the tradable date event
+         /// </summary>
 diff --git a/Common/Util/Composer.cs b/Common/Util/Composer.cs
 index 9cb00c1..ca3c555 100644
 --- a/Common/Util/Composer.cs
@@ -1283,6 +1312,19 @@ index 8115a68..e6f5980 100644
          }
  
          private static TimeSpan GetMinimumTimeBetweenCalls(TimeSpan increment, TimeSpan minimumInterval)
+diff --git a/Engine/DataFeeds/InternalSubscriptionManager.cs b/Engine/DataFeeds/InternalSubscriptionManager.cs
+index 1abba9a..c675401 100644
+--- a/Engine/DataFeeds/InternalSubscriptionManager.cs
++++ b/Engine/DataFeeds/InternalSubscriptionManager.cs
+@@ -77,7 +77,7 @@ namespace QuantConnect.Lean.Engine.DataFeeds
+                     {
+                         // during warmup in live trading do not add these internal subscriptions until the algorithm starts
+                         // these subscriptions are only added for realtime price in low resolution subscriptions which isn't required for warmup
+-                        startTimeUtc = DateTime.UtcNow;
++                        startTimeUtc = Time.UtcNowProvider();
+                     }
+                     var internalRequest = new SubscriptionRequest(false, null, request.Security, config, startTimeUtc, request.EndTimeUtc);
+                     if (existing)
 diff --git a/Engine/DataFeeds/LiveOptionChainProvider.cs b/Engine/DataFeeds/LiveOptionChainProvider.cs
 index 57bf2ac..2e63003 100644
 --- a/Engine/DataFeeds/LiveOptionChainProvider.cs

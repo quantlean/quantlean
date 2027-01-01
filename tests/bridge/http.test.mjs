@@ -84,6 +84,15 @@ describe('HttpClient inside the wasm engine', () => {
     expect(JSON.parse(exports.TestHttp('GET', `${server.base}/status/503`, '', ''))).toMatchObject({ status: 503, reason: 'Service Unavailable', body: 'status body' });
     expect(JSON.parse(exports.TestHttp('GET', 'http://127.0.0.1:1/x', '', '')).error).toMatch(/fetch failed/);
     expect(exports.TestDownload(`${server.base}/csv`)).toBe('12 bytes');
+    // round 110: the content headers reach HttpContent, so ReadAsString decodes by the charset the server named; a gzip body
+    // arrives decoded with its wire headers (content-encoding, content-length) dropped; a redirect is followed; HEAD has no body
+    expect(JSON.parse(exports.TestHttp('GET', `${server.base}/latin1`, '', ''))).toMatchObject({ status: 200, contentType: 'text/plain; charset=iso-8859-1', body: 'café' });
+    const gzip = JSON.parse(exports.TestHttp('GET', `${server.base}/gzip`, '', ''));
+    expect(gzip).toMatchObject({ status: 200, contentType: 'text/plain; charset=utf-8', body: 'hello' });
+    expect(gzip.headers).toMatchObject({ 'x-plain-length': '5' });
+    expect(gzip.headers).not.toHaveProperty('content-encoding');
+    expect(JSON.parse(exports.TestHttp('GET', `${server.base}/redirect`, '', ''))).toMatchObject({ status: 200, contentType: 'text/csv', body: 'a,b\n1,2\n3,4\n' });
+    expect(JSON.parse(exports.TestHttp('HEAD', `${server.base}/csv`, '', ''))).toMatchObject({ status: 200, body: '' });
   });
 
   test('managed SHA3-256 matches Node crypto (empty, short, one block minus one, one block, multi block)', () => {
@@ -109,5 +118,7 @@ describe('algorithm downloads', () => {
     expect(log).toMatch(/downloaded 12 chars, first line 'a,b'/);
     expect(log).toMatch(/echo auth Bearer token-1 method GET/);
     expect(log).toMatch(/missing length 0/);
+    expect(log).toMatch(new RegExp(`password only auth Basic ${Buffer.from(':secret').toString('base64')} ua QCAlgorithm\\.Download\\(\\): User Agent Header`));
+    expect(log).toMatch(/own agent ua my-bot\/1\.0 auth null/);
   }, 180_000);
 });

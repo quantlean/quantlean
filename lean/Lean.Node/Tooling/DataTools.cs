@@ -145,7 +145,7 @@ namespace QuantConnect.Node.Tooling
             var mhdb = MarketHoursDatabase.FromDataFolder();
             var exchangeTz = mhdb.GetExchangeHours(symbol.ID.Market, symbol, symbol.SecurityType).TimeZone;
             var dataTz = mhdb.GetDataTimeZone(symbol.ID.Market, symbol, symbol.SecurityType);
-            var data = DataCodec.Decode(kind, symbol, exchangeTime ? exchangeTz : dataTz, values, exchangeTime).ToList();
+            var data = DataCodec.Decode(kind, symbol, exchangeTime ? exchangeTz : dataTz, values, exchangeTime, "DataTools.WriteData()");
             if (exchangeTime && !exchangeTz.Equals(dataTz))
             {
                 foreach (var point in data)

@@ -5,6 +5,7 @@ using Newtonsoft.Json.Linq;
 using NodaTime;
 using QuantConnect.Data;
 using QuantConnect.Data.Market;
+using QuantConnect.Logging;
 using QuantConnect.Orders;
 using QuantConnect.Orders.Fees;
 using QuantConnect.Orders.TimeInForces;
@@ -247,66 +248,112 @@ namespace QuantConnect.Node.Live
     }
 
     /// <summary>
-    /// Decodes the flat double arrays of the host (the same layouts for pushed data and history answers, see types/live.d.ts)
+    /// Decodes the flat double arrays of the host (the same layouts for pushed data and history answers, see types/live.d.ts).
+    /// A point with a value that is not a finite number a time or a decimal can hold (a NaN price of a malformed message, a
+    /// time of infinity) is left out and named, never decoded: a cast of it threw out of the push into the exchange's own
+    /// timer and killed the brokerage thread (round 110).
     /// </summary>
     public static class DataCodec
     {
+        // the bounds of DateTimeOffset.FromUnixTimeMilliseconds and of a decimal
+        private const double MinUnixMs = -62135596800000;
+        private const double MaxUnixMs = 253402300799999;
+        private const double DecimalLimit = 7.9228162514e28;
+
+        private static readonly string[] TradeBarFields = { "time", "period", "open", "high", "low", "close", "volume" };
+        private static readonly string[] QuoteBarFields = { "time", "period", "bid open", "bid high", "bid low", "bid close", "last bid size", "ask open", "ask high", "ask low", "ask close", "last ask size" };
+        private static readonly string[] TickFields = { "time", "type", "price", "quantity", "bid price", "bid size", "ask price", "ask size" };
+
         public static DateTime LocalTime(double unixMs, DateTimeZone exchangeTimeZone, bool exchangeTime)
         {
             var utc = LiveClock.FromUnixMilliseconds(unixMs);
             return exchangeTime ? DateTime.SpecifyKind(utc, DateTimeKind.Unspecified) : utc.ConvertFromUtc(exchangeTimeZone);
         }
 
-        /// <summary>7 values per bar: time, period ms, open, high, low, close, volume</summary>
-        public static IEnumerable<BaseData> TradeBars(Symbol symbol, DateTimeZone tz, double[] values, bool exchangeTime)
+        /// <summary>
+        /// The points of the array whose every value is a finite number a time or a decimal can hold; the others are named in
+        /// <paramref name="dropped"/> (null when there is none) and left out. Layouts: trade bars 7 values (time, period ms,
+        /// open, high, low, close, volume); quote bars 12 (time, period ms, bid o/h/l/c, last bid size, ask o/h/l/c, last ask
+        /// size; a zero close leaves the side empty); ticks 8 (time, type 0 trade/1 quote/2 open interest, price, quantity,
+        /// bid price, bid size, ask price, ask size)
+        /// </summary>
+        public static List<BaseData> Decode(string kind, Symbol symbol, DateTimeZone tz, double[] values, bool exchangeTime, out int points, out List<string> dropped)
         {
-            for (var i = 0; i + 7 <= values.Length; i += 7)
-            {
-                yield return new TradeBar(LocalTime(values[i], tz, exchangeTime), symbol, (decimal)values[i + 2], (decimal)values[i + 3], (decimal)values[i + 4],
-                    (decimal)values[i + 5], (decimal)values[i + 6], TimeSpan.FromMilliseconds(values[i + 1]));
-            }
-        }
-
-        /// <summary>12 values per bar: time, period ms, bid o/h/l/c, last bid size, ask o/h/l/c, last ask size (a zero close leaves the side empty)</summary>
-        public static IEnumerable<BaseData> QuoteBars(Symbol symbol, DateTimeZone tz, double[] values, bool exchangeTime)
-        {
-            for (var i = 0; i + 12 <= values.Length; i += 12)
-            {
-                var bid = values[i + 5] == 0 ? null : new Bar((decimal)values[i + 2], (decimal)values[i + 3], (decimal)values[i + 4], (decimal)values[i + 5]);
-                var ask = values[i + 10] == 0 ? null : new Bar((decimal)values[i + 7], (decimal)values[i + 8], (decimal)values[i + 9], (decimal)values[i + 10]);
-                yield return new QuoteBar(LocalTime(values[i], tz, exchangeTime), symbol, bid, (decimal)values[i + 6], ask, (decimal)values[i + 11], TimeSpan.FromMilliseconds(values[i + 1]));
-            }
-        }
-
-        /// <summary>8 values per tick: time, type (0 trade, 1 quote, 2 open interest), price, quantity, bid price, bid size, ask price, ask size</summary>
-        public static IEnumerable<BaseData> Ticks(Symbol symbol, DateTimeZone tz, double[] values, bool exchangeTime)
-        {
-            for (var i = 0; i + 8 <= values.Length; i += 8)
-            {
-                var time = LocalTime(values[i], tz, exchangeTime);
-                switch ((int)values[i + 1])
-                {
-                    case 1:
-                        yield return new Tick(time, symbol, (decimal)values[i + 5], (decimal)values[i + 4], (decimal)values[i + 7], (decimal)values[i + 6]);
-                        break;
-                    case 2:
-                        yield return new Tick(time, symbol, (decimal)values[i + 2]);
-                        break;
-                    default:
-                        yield return new Tick(time, symbol, string.Empty, string.Empty, (decimal)values[i + 3], (decimal)values[i + 2]);
-                        break;
-                }
-            }
-        }
-
-        public static IEnumerable<BaseData> Decode(string kind, Symbol symbol, DateTimeZone tz, double[] values, bool exchangeTime)
-        {
+            string[] fields;
+            Func<int, BaseData> one;
             switch (kind)
             {
-                case "tradeBars": return TradeBars(symbol, tz, values, exchangeTime);
-                case "quoteBars": return QuoteBars(symbol, tz, values, exchangeTime);
-                case "ticks": return Ticks(symbol, tz, values, exchangeTime);
+                case "tradeBars": fields = TradeBarFields; one = i => TradeBar(symbol, tz, values, i, exchangeTime); break;
+                case "quoteBars": fields = QuoteBarFields; one = i => QuoteBar(symbol, tz, values, i, exchangeTime); break;
+                case "ticks": fields = TickFields; one = i => Tick(symbol, tz, values, i, exchangeTime); break;
                 default: throw new ArgumentException($"unknown data kind '{kind}'");
+            }
+            points = values.Length / fields.Length;
+            dropped = null;
+            var result = new List<BaseData>(points);
+            for (var p = 0; p < points; p++)
+            {
+                var offset = p * fields.Length;
+                var bad = Invalid(values, offset, fields);
+                if (bad != null)
+                {
+                    (dropped ??= new List<string>()).Add($"point {p}: {bad}");
+                    continue;
+                }
+                result.Add(one(offset));
+            }
+            return result;
+        }
+
+        /// <summary>Decodes, and logs the points dropped under <paramref name="source"/></summary>
+        public static List<BaseData> Decode(string kind, Symbol symbol, DateTimeZone tz, double[] values, bool exchangeTime, string source)
+        {
+            var data = Decode(kind, symbol, tz, values, exchangeTime, out var points, out var dropped);
+            if (dropped != null)
+            {
+                var shown = string.Join("; ", dropped.Take(3)) + (dropped.Count > 3 ? "; ..." : string.Empty);
+                Log.Error($"{source}: {kind} for {symbol.Value}: {dropped.Count} of {points} point(s) dropped, a value is not finite or out of range ({shown})");
+            }
+            return data;
+        }
+
+        /// <summary>The name of the first value of the point that no time or decimal can hold, or null</summary>
+        private static string Invalid(double[] values, int offset, string[] fields)
+        {
+            for (var f = 0; f < fields.Length; f++)
+            {
+                var v = values[offset + f];
+                if (!double.IsFinite(v)) return fields[f];
+                if (f == 0 ? v < MinUnixMs || v > MaxUnixMs : Math.Abs(v) >= DecimalLimit) return fields[f];
+                if (f == 1 && fields != TickFields && v < 0) return fields[f];
+            }
+            return null;
+        }
+
+        private static BaseData TradeBar(Symbol symbol, DateTimeZone tz, double[] values, int i, bool exchangeTime)
+        {
+            return new TradeBar(LocalTime(values[i], tz, exchangeTime), symbol, (decimal)values[i + 2], (decimal)values[i + 3], (decimal)values[i + 4],
+                (decimal)values[i + 5], (decimal)values[i + 6], TimeSpan.FromMilliseconds(values[i + 1]));
+        }
+
+        private static BaseData QuoteBar(Symbol symbol, DateTimeZone tz, double[] values, int i, bool exchangeTime)
+        {
+            var bid = values[i + 5] == 0 ? null : new Bar((decimal)values[i + 2], (decimal)values[i + 3], (decimal)values[i + 4], (decimal)values[i + 5]);
+            var ask = values[i + 10] == 0 ? null : new Bar((decimal)values[i + 7], (decimal)values[i + 8], (decimal)values[i + 9], (decimal)values[i + 10]);
+            return new QuoteBar(LocalTime(values[i], tz, exchangeTime), symbol, bid, (decimal)values[i + 6], ask, (decimal)values[i + 11], TimeSpan.FromMilliseconds(values[i + 1]));
+        }
+
+        private static BaseData Tick(Symbol symbol, DateTimeZone tz, double[] values, int i, bool exchangeTime)
+        {
+            var time = LocalTime(values[i], tz, exchangeTime);
+            switch ((int)values[i + 1])
+            {
+                case 1:
+                    return new Tick(time, symbol, (decimal)values[i + 5], (decimal)values[i + 4], (decimal)values[i + 7], (decimal)values[i + 6]);
+                case 2:
+                    return new Tick(time, symbol, (decimal)values[i + 2]);
+                default:
+                    return new Tick(time, symbol, string.Empty, string.Empty, (decimal)values[i + 3], (decimal)values[i + 2]);
             }
         }
     }

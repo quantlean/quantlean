@@ -441,6 +441,61 @@ describe('chaos exchange: round 110, JsBrokerage and LiveSnapshots re-read', () 
   }, 120_000);
 });
 
+describe('chaos exchange: round 110, a malformed message of the exchange', () => {
+  test('a tick without a price and one without a time are dropped with an error line; the good ticks of the same push and the deployment go on', async () => {
+    const r = await runChaos({ chaos: 'plain', scenario: 'bad-tick:1500' });
+    expect(r.error, r.text.slice(-3000)).toBeNull();
+    expect(r.result.hasRuntimeError, r.text.slice(-3000)).toBe(false);
+    expect(r.text).toMatch(/bad ticks pushed/);
+    // the data codec names what it dropped instead of throwing out of the push into the exchange's timer (which killed the
+    // thread); the transport may hand the two pushes to the engine as one, so the counts are summed over the lines
+    const dropped = r.text.split('\n').filter((l) => /NodeDataQueueHandler\.Push\(\): ticks for BTCUSD: \d+ of \d+ point\(s\) dropped, a value is not finite or out of range \(/.test(l));
+    expect(dropped.length, r.text.slice(-3000)).toBeGreaterThanOrEqual(1);
+    const counts = dropped.map((l) => /(\d+) of (\d+) point/.exec(l)).map((m) => [Number(m[1]), Number(m[2])]);
+    expect(counts.reduce((sum, [d]) => sum + d, 0), dropped.join('\n')).toBe(2); // the NaN price and the infinite time
+    expect(counts.reduce((sum, [, n]) => sum + n, 0), dropped.join('\n')).toBe(4); // of the four ticks pushed
+    expect(dropped.join('\n')).toMatch(/point \d: price/);
+    expect(dropped.join('\n')).toMatch(/point \d: time/);
+    expect(r.endField('first')).toBe('Filled');
+    expect(r.endField('second')).toBe('Filled');
+    expect(Number(r.endField('ticks'))).toBeGreaterThan(20);
+  }, 120_000);
+});
+
+describe('chaos exchange: round 110, the setup handler with an account that already holds a position', () => {
+  test('a holding of a symbol the strategy never added is put on the books and subscribed at the start; the strategy trades as usual', async () => {
+    const eth = { symbol: { value: 'ETHUSD', market: 'coinbase', securityType: 'Crypto' }, quantity: 2, averagePrice: 150, marketPrice: 155 };
+    const r = await runChaos({ chaos: 'plain', settings: { 'chaos-holdings': JSON.stringify([eth]) } });
+    expect(r.error, r.text.slice(-3000)).toBeNull();
+    expect(r.result.hasRuntimeError, r.text.slice(-3000)).toBe(false);
+    // LEAN's setup handler reads the holding from the brokerage and adds the security the strategy did not ask for...
+    expect(r.text).toMatch(/BrokerageSetupHandler\.Setup\(\): Has existing holding: ETHUSD/);
+    // ...which the live feed subscribes through the node data queue handler like any other
+    expect(r.text).toMatch(/DataManager\.AddSubscription\(\): Added ETHUSD/);
+    expect(r.endField('first')).toBe('Filled');
+    expect(r.endField('second')).toBe('Filled');
+    expect(Number(r.endField('qty'))).toBeCloseTo(1.5, 9);
+    // the position is on the books with the brokerage's average price, next to what the strategy bought
+    expect(r.endField('held')).toMatch(/^BTCUSD:1\.5@\S+,ETHUSD:2@150$/);
+  }, 120_000);
+});
+
+describe('chaos exchange: round 110, the transaction handler on the algorithm thread', () => {
+  test('an order placed from inside the fill event of another: the request is processed at once, re-entering the handler, both fill', async () => {
+    const r = await runChaos({ chaos: 'chain' });
+    expect(r.error, r.text.slice(-3000)).toBeNull();
+    expect(r.result.hasRuntimeError, r.text.slice(-3000)).toBe(false);
+    expect(r.debug.find((l) => /^Placed second 2 from the fill event of the first/.test(l)), r.debug.join('\n')).toBeTruthy();
+    // the second order's events come after the first one's fill, in order
+    const order = r.debug.filter((l) => /^OrderEvent /.test(l)).map((l) => l.split(' ').slice(1, 3).join(' '));
+    expect(order.indexOf('1 Filled')).toBeLessThan(order.indexOf('2 Submitted'));
+    expect(order.indexOf('2 Submitted')).toBeLessThan(order.indexOf('2 Filled'));
+    expect(r.endField('first')).toBe('Filled');
+    expect(r.endField('second')).toBe('Filled');
+    expect(Number(r.endField('qty'))).toBeCloseTo(1.5, 9);
+  }, 120_000);
+});
+
 describe('chaos exchange: round 110, the credit of the reconciliation is spent, not kept', () => {
   // The reconciliation credits a fill it finds in a snapshot without a fills list as one anonymous credit (quantity, price),
   // kept so that the brokerage's own later report of that fill is told from a new one. Reports are absorbed against the

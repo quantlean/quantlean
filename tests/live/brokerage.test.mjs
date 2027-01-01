@@ -26,7 +26,7 @@ const bin = path.join(repoRoot, 'bin', 'quantlean.mjs');
 
 const STEP_MS = 100;
 
-async function runSim({ scenario, durationMs, overrides = {}, settings = {}, parameters = {} }) {
+async function runSim({ scenario, durationMs, overrides = {}, settings = {}, parameters = {}, onStarted } = {}) {
   const outputDir = path.join(runsRoot, `sim-${Date.now()}`);
   fs.mkdirSync(outputDir, { recursive: true });
   const config = buildEngineConfig({
@@ -43,6 +43,9 @@ async function runSim({ scenario, durationMs, overrides = {}, settings = {}, par
   });
   const debug = [];
   const logs = [];
+  const commandResults = [];
+  const notifications = [];
+  const errors = [];
   const saved = { QC_SIM_SCENARIO: process.env.QC_SIM_SCENARIO, QC_SIM_DURATION_MS: process.env.QC_SIM_DURATION_MS };
   if (scenario) process.env.QC_SIM_SCENARIO = scenario; else delete process.env.QC_SIM_SCENARIO;
   process.env.QC_SIM_DURATION_MS = String(durationMs);
@@ -52,17 +55,38 @@ async function runSim({ scenario, durationMs, overrides = {}, settings = {}, par
       algorithm: { entry: path.join(fixture, 'main.ts'), className: 'SimLive', projectDir: fixture },
       live: { brokerage: { file: brokerageFile, settings: { 'sim-latency-ms': '30', 'sim-api-key': 'demo', ...settings } } },
       onLog: (level, message) => logs.push(`${level}: ${message}`),
+      onStarted,
       onPacket: (type, p) => {
         if (type === 'Debug' && p?.Message) debug.push(p.Message.replace(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} /, ''));
+        if (type === 'CommandResult') commandResults.push(p);
+        if (type === 'Notification') notifications.push(p);
+        if (type === 'HandledError' || type === 'RuntimeError') errors.push(p?.Message ?? '');
       },
     });
-    return { result, debug, logs, outputDir };
+    return { result, debug, logs, commandResults, notifications, errors, outputDir };
   } finally {
     for (const [k, v] of Object.entries(saved)) { if (v === undefined) delete process.env[k]; else process.env[k] = v; }
   }
 }
 
 describe('JavaScript brokerage (simulated exchange)', () => {
+  test('round 110: every kind of notification a live strategy sends reaches the host as a Notification packet that names its kind', async () => {
+    const { result, debug, notifications, errors, logs } = await runSim({ durationMs: 4000, parameters: { notify: '1' } });
+    const text = [...debug, ...logs].join('\n');
+    expect(result.hasRuntimeError, text.slice(-3000)).toBe(false);
+    expect(debug.find((l) => /^notify /.test(l))).toBe('notify email=true sms=true web=true telegram=true ftp=true');
+    expect(errors, errors.join('\n')).toEqual([]);
+    // the host's own shape (round 110): the kind in `type`, camelCase fields, every field of the kind present. Until then the
+    // packet was LEAN's serialization, PascalCase for four kinds and the ftp kind's cloud API names, with nothing naming the kind
+    expect(notifications.map((n) => n.type)).toEqual(['email', 'sms', 'web', 'telegram', 'ftp']);
+    const [email, sms, web, telegram, ftp] = notifications;
+    expect(email).toEqual({ type: 'email', address: 'ops@example.com', subject: 'sim started', message: 'first order placed', data: 'data-1', headers: { 'X-Run': 'sim' } });
+    expect(sms).toEqual({ type: 'sms', phoneNumber: '+15550100', message: 'first order placed' });
+    expect(web).toEqual({ type: 'web', address: 'https://hooks.example.com/sim', data: { placed: true, qty: 0.5 }, headers: { Authorization: 'Bearer t' } });
+    expect(telegram).toEqual({ type: 'telegram', id: 'chat-1', message: 'first order placed', token: 'bot-token' });
+    expect(ftp).toEqual({ type: 'ftp', hostname: 'ftp.example.com', port: 2121, secure: false, username: 'user', password: 'secret', privateKey: null, passphrase: null, filePath: 'runs/sim.txt', fileContent: Buffer.from('first order placed').toString('base64') });
+  }, 120_000);
+
   test('orders, fills, disconnect/reconnect and tick latency', async () => {
     // disconnect 3.5 s in for 1 s; the brokerage's reconciliation runs on reconnect
     const { result, debug, logs } = await runSim({ scenario: 'disconnect:3500:1000', durationMs: 7000 });
@@ -94,6 +118,31 @@ describe('JavaScript brokerage (simulated exchange)', () => {
     expect(max, `max latency ${max} ms`).toBeLessThanOrEqual(2500);
 
     expect(result.statistics?.['Total Orders']).toBe('2');
+  }, 120_000);
+
+  test('round 110: scheduled events fire on the real clock between the slices; a command that is neither a LEAN command nor a payload is answered with an error', async () => {
+    const { result, debug, logs, commandResults } = await runSim({
+      durationMs: 6000,
+      parameters: { schedule: '1' },
+      // sent while the loop runs: a JSON array is no command and no payload, a plain object is a payload for onCommand
+      onStarted: (control) => setTimeout(() => { control.command('[1, 2]'); control.command(JSON.stringify({ action: 'status' })); }, 2500),
+    });
+    const text = [...debug, ...logs].join('\n');
+    expect(result.hasRuntimeError, text.slice(-4000)).toBe(false);
+    // an event every second of the real clock over some six seconds: fired by the host step (NodeLiveRealTimeHandler.Tick)
+    const end = debug.find((l) => l.startsWith('End '));
+    const scheduled = Number(/scheduled=(\d+)/.exec(end ?? '')?.[1]);
+    expect(scheduled, end).toBeGreaterThanOrEqual(3);
+    // the payload reached onCommand and was acknowledged
+    expect(debug.find((l) => l.startsWith('Command {"action":"status"}')), text).toBeTruthy();
+    const callback = commandResults.find((r) => r.command === 'CallbackCommand');
+    expect(callback, JSON.stringify(commandResults)).toBeTruthy();
+    expect(callback.success).toBe(true);
+    // the array is answered too (round 104): a failed result naming the reason, instead of silence the CLI would wait out
+    const rejected = commandResults.find((r) => r.success === false);
+    expect(rejected, JSON.stringify(commandResults)).toBeTruthy();
+    expect(rejected.error).toMatch(/neither a LEAN command nor a payload for onCommand/);
+    expect(end).toMatch(/commands=1 /);
   }, 120_000);
 
   test('a second-resolution subscription on the real clock: the ticks of the exchange are aggregated into one-second bars as the wall clock passes', async () => {

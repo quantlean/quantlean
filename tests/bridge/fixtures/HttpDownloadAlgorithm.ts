@@ -15,6 +15,11 @@ export class HttpDownloadAlgorithm extends QCAlgorithm {
     this.log(`echo auth ${echoed.auth} method ${echoed.method}`);
     const missing = this.download(`${base}/status/404`);
     this.log(`missing length ${missing.length}`);
+    // as LEAN's Api.Download: a password alone still goes as basic auth, a request without a user agent carries LEAN's
+    const passwordOnly = JSON.parse(this.download(`${base}/echo`, null as any, '', 'secret'));
+    this.log(`password only auth ${passwordOnly.auth} ua ${passwordOnly.ua}`);
+    const ownAgent = JSON.parse(this.download(`${base}/echo`, new Map([['user-agent', 'my-bot/1.0']]) as any));
+    this.log(`own agent ua ${ownAgent.ua} auth ${ownAgent.auth}`);
   }
 
   onData(slice: Slice): void {}

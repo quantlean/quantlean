@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Runtime.InteropServices.JavaScript;
 
 namespace QuantConnect.Node.Bridge
@@ -146,11 +147,17 @@ namespace QuantConnect.Node.Bridge
                 if (!string.IsNullOrEmpty(body)) request.Content = new System.Net.Http.StringContent(body, System.Text.Encoding.UTF8, "application/json");
                 using var response = client.SendAsync(request).Result;
                 var text = response.Content.ReadAsStringAsync().Result;
+                var headers = new Newtonsoft.Json.Linq.JObject();
+                foreach (var header in response.Headers.Concat(response.Content.Headers))
+                {
+                    headers[header.Key.ToLowerInvariant()] = string.Join(", ", header.Value);
+                }
                 return new Newtonsoft.Json.Linq.JObject
                 {
                     ["status"] = (int)response.StatusCode,
                     ["reason"] = response.ReasonPhrase,
                     ["contentType"] = response.Content.Headers.ContentType?.ToString(),
+                    ["headers"] = headers,
                     ["body"] = text,
                 }.ToString(Newtonsoft.Json.Formatting.None);
             }

@@ -74,9 +74,72 @@ namespace QuantConnect.Node.Providers
             }
         }
 
+        /// <summary>
+        /// A notification the live algorithm sent (<c>notify.email/sms/web/telegram/ftp</c>) goes to the host as a Notification
+        /// packet of the host's own shape: <c>type</c> naming the kind and camelCase fields, every field of the kind present (null
+        /// when the strategy gave none). LEAN's own serialization was not used: it names four kinds' fields in PascalCase and
+        /// the ftp kind's by its cloud API's names (<c>host</c>, <c>fileDestinationPath</c>), and names no kind at all.
+        /// </summary>
         public void SendNotification(Notification notification)
         {
-            Host.OnPacket("Notification", JsonConvert.SerializeObject(notification));
+            try
+            {
+                JObject json;
+                switch (notification)
+                {
+                    case NotificationEmail email:
+                        json = new JObject
+                        {
+                            ["type"] = "email",
+                            ["address"] = email.Address,
+                            ["subject"] = email.Subject,
+                            ["message"] = email.Message,
+                            ["data"] = email.Data,
+                            ["headers"] = email.Headers == null ? null : JObject.FromObject(email.Headers),
+                        };
+                        break;
+                    case NotificationSms sms:
+                        json = new JObject { ["type"] = "sms", ["phoneNumber"] = sms.PhoneNumber, ["message"] = sms.Message };
+                        break;
+                    case NotificationWeb web:
+                        json = new JObject
+                        {
+                            ["type"] = "web",
+                            ["address"] = web.Address,
+                            ["data"] = web.Data == null ? null : JToken.FromObject(web.Data),
+                            ["headers"] = web.Headers == null ? null : JObject.FromObject(web.Headers),
+                        };
+                        break;
+                    case NotificationTelegram telegram:
+                        json = new JObject { ["type"] = "telegram", ["id"] = telegram.Id, ["message"] = telegram.Message, ["token"] = telegram.Token };
+                        break;
+                    case NotificationFtp ftp:
+                        json = new JObject
+                        {
+                            ["type"] = "ftp",
+                            ["hostname"] = ftp.Hostname,
+                            ["port"] = ftp.Port,
+                            ["secure"] = ftp.Secure,
+                            ["username"] = ftp.Username,
+                            ["password"] = ftp.Password,
+                            ["privateKey"] = ftp.PrivateKey,
+                            ["passphrase"] = ftp.PrivateKeyPassphrase,
+                            ["filePath"] = ftp.FilePath,
+                            ["fileContent"] = ftp.FileContent,
+                        };
+                        break;
+                    default:
+                        // a kind this runtime does not know: its public properties, camelCase
+                        json = JObject.FromObject(notification, JsonSerializer.Create(new JsonSerializerSettings { ContractResolver = new Newtonsoft.Json.Serialization.CamelCasePropertyNamesContractResolver() }));
+                        json["type"] = notification.GetType().Name;
+                        break;
+                }
+                Host.OnPacket("Notification", json.ToString(Formatting.None));
+            }
+            catch (Exception err)
+            {
+                Logging.Log.Error(err, "NodeMessagingHandler.SendNotification()");
+            }
         }
 
         public void Dispose() { }
