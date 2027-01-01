@@ -109,5 +109,7 @@ describe('algorithm downloads', () => {
     expect(log).toMatch(/downloaded 12 chars, first line 'a,b'/);
     expect(log).toMatch(/echo auth Bearer token-1 method GET/);
     expect(log).toMatch(/missing length 0/);
+    expect(log).toMatch(new RegExp(`password only auth Basic ${Buffer.from(':secret').toString('base64')} ua QCAlgorithm\\.Download\\(\\): User Agent Header`));
+    expect(log).toMatch(/own agent ua my-bot\/1\.0 auth null/);
   }, 180_000);
 });
