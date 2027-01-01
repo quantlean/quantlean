@@ -542,17 +542,19 @@ describe('chaos exchange: round 113, a malformed snapshot of the account', () =>
 });
 
 describe('chaos exchange: round 110, the setup handler with an account that already holds a position', () => {
-  test('a holding of a symbol the strategy never added is put on the books and subscribed at the start; the strategy trades as usual', async () => {
+  // the second run has the daily cash sync due at the start (the wall clock of a CI run at 11:00 New York is past the default
+  // 07:45): the balances the exchange answers land next to the fills of the first order (round 113, a CI failure of the first run)
+  test.each([['default', {}], ['cash sync at the start', { 'live-brokerage-cash-sync-time': '00:00' }]])('a holding of a symbol the strategy never added is put on the books and subscribed at the start; the strategy trades as usual (%s)', async (_label, overrides) => {
     const eth = { symbol: { value: 'ETHUSD', market: 'coinbase', securityType: 'Crypto' }, quantity: 2, averagePrice: 150, marketPrice: 155 };
-    const r = await runChaos({ chaos: 'plain', settings: { 'chaos-holdings': JSON.stringify([eth]) } });
+    const r = await runChaos({ chaos: 'plain', settings: { 'chaos-holdings': JSON.stringify([eth]) }, overrides });
     expect(r.error, r.text.slice(-3000)).toBeNull();
     expect(r.result.hasRuntimeError, r.text.slice(-3000)).toBe(false);
     // LEAN's setup handler reads the holding from the brokerage and adds the security the strategy did not ask for...
     expect(r.text).toMatch(/BrokerageSetupHandler\.Setup\(\): Has existing holding: ETHUSD/);
     // ...which the live feed subscribes through the node data queue handler like any other
     expect(r.text).toMatch(/DataManager\.AddSubscription\(\): Added ETHUSD/);
-    expect(r.endField('first')).toBe('Filled');
-    expect(r.endField('second')).toBe('Filled');
+    expect(r.endField('first'), r.text.slice(-4000)).toBe('Filled');
+    expect(r.endField('second'), r.text.slice(-4000)).toBe('Filled');
     expect(Number(r.endField('qty'))).toBeCloseTo(1.5, 9);
     // the position is on the books with the brokerage's average price, next to what the strategy bought
     expect(r.endField('held')).toMatch(/^BTCUSD:1\.5@\S+,ETHUSD:2@150$/);
