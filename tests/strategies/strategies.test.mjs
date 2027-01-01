@@ -766,7 +766,7 @@ describe('strategies written by a user', () => {
     const checks = Object.fromEntries(r.all(/^check /).map((l) => { const m = /^check (\w+)=(.*)$/.exec(l); return [m[1], m[2]]; }));
     expect(checks).toMatchObject({
       equity: 'SPY|SPY R735QTJ8XC9X|Equity|usa|1998-01-02',
-      createdEqualsSubscribed: 'true:false:true:true', // equal by value, a different proxy
+      createdEqualsSubscribed: 'true:true:true:true', // equal by value and, since #56 interns Symbols, the same proxy
       parsed: 'ok:SPY|true|true',
       option: 'SPY   140118C00170000|Option|Call|170|2014-01-18|American|underlying=SPY|hasUnderlying=true|canonical=false',
       canonicalOption: '?SPY|true|1899-12-30|true',
@@ -774,8 +774,8 @@ describe('strategies written by a user', () => {
       crypto: 'BTCUSD|coinbase|Crypto',
       strings: 'SPY|SPY|{"value":"SPY","id":"SPY R735QTJ8XC9X","permtick":"SPY"}|16',
       bySid: 'ok:SPY', byTicker: 'ok:SPY', containsKeyString: 'true:false',
-      // a JS Map or Set keyed by symbol proxies works by identity: key by symbol.id.toString() to compare by value
-      mapKeys: 'proxy:true/false string:true', setSize: '3',
+      // a JS Map or Set keyed by symbol proxies finds an equal symbol since #56 (one proxy per symbol); a string key works too
+      mapKeys: 'proxy:true/true string:true', setSize: '1',
       apiLookup: 'true:true:SPY', comparison: 'true:0:true', empty: 'true:NONE:true',
     });
     expect(checks.fromString).toMatch(/^error:Symbol must not contain the characters '\|' or ' '/); // a SID string is not a ticker

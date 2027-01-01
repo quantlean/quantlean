@@ -30,7 +30,7 @@ export class SymbolsWorkbench extends QCAlgorithm {
     this.check('bySid', this.attempt(() => this.securities.get(spy.id.toString()).symbol.value));
     this.check('byTicker', this.attempt(() => this.securities.get('spy').symbol.value));
     this.check('containsKeyString', `${this.securities.containsKey('SPY')}:${this.securities.containsKey('MSFT')}`);
-    // JS collections keyed by symbols: identity, not equality
+    // JS collections keyed by symbols: since #56 equal symbols are one proxy, so identity and equality agree
     const byProxy = new Map<QCSymbol, number>([[spy, 1]]);
     const byKey = new Map<string, number>([[spy.id.toString(), 1]]);
     this.check('mapKeys', `proxy:${byProxy.has(spy)}/${byProxy.has(created)} string:${byKey.has(created.id.toString())}`);
