@@ -465,12 +465,13 @@ describe('chaos exchange: round 110, a malformed message of the exchange', () =>
     expect(r.result.hasRuntimeError, r.text.slice(-3000)).toBe(false);
     expect(r.text).toMatch(/bad ticks pushed/);
     // the data codec names what it dropped instead of throwing out of the push into the exchange's timer (which killed the
-    // thread); the transport may hand the two pushes to the engine as one, so the counts are summed over the lines
+    // thread); the transport may hand the two pushes to the engine as one, and the exchange's regular ticks of the same moment
+    // with them (a CI run saw "2 of 6"), so the dropped counts are summed over the lines and the totals are at least the four
     const dropped = r.text.split('\n').filter((l) => /NodeDataQueueHandler\.Push\(\): ticks for BTCUSD: \d+ of \d+ point\(s\) dropped, a value is not finite or out of range \(/.test(l));
     expect(dropped.length, r.text.slice(-3000)).toBeGreaterThanOrEqual(1);
     const counts = dropped.map((l) => /(\d+) of (\d+) point/.exec(l)).map((m) => [Number(m[1]), Number(m[2])]);
     expect(counts.reduce((sum, [d]) => sum + d, 0), dropped.join('\n')).toBe(2); // the NaN price and the infinite time
-    expect(counts.reduce((sum, [, n]) => sum + n, 0), dropped.join('\n')).toBe(4); // of the four ticks pushed
+    expect(counts.reduce((sum, [, n]) => sum + n, 0), dropped.join('\n')).toBeGreaterThanOrEqual(4); // the four ticks pushed, and any good tick of the same push
     expect(dropped.join('\n')).toMatch(/point \d: price/);
     expect(dropped.join('\n')).toMatch(/point \d: time/);
     expect(r.endField('first')).toBe('Filled');
