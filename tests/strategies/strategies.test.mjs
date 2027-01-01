@@ -539,8 +539,9 @@ describe('strategies written by a user', () => {
     expect(checks).toMatchObject({
       string: 'SPY', template: 'SPY', json: 'ok:{"value":"SPY","id":"SPY R735QTJ8XC9X","permtick":"SPY"}', jsonSecurity: 'ok:{}', typeof: 'object',
       instanceofEquity: 'true', instanceofSecurity: 'true', instanceofQCSymbol: 'true', notInstanceofOption: 'false',
-      // one managed object, one proxy: identity holds for the same object, not for an equal one created again
-      sameProxy: 'true', equalsOther: 'true', tripleEqualsCreated: 'false',
+      // one managed object, one proxy: identity holds for the same object, and since #56 a Symbol created again equal to a
+      // registered one is the registered one (interned by identifier and ticker)
+      sameProxy: 'true', equalsOther: 'true', tripleEqualsCreated: 'true',
       // members resolve lazily: `in` and Object.keys do not see them; on a type with an indexer a bracket read of a non-member key goes
       // to the indexer (ADR-29), so securities['SPY'] is the security and a wrong name reads as null, like get(key) of a missing key
       inOperator: 'false', inUnknown: 'false', unknownMember: 'null', keys: 'ok:0', isArrayList: 'false', indexBracket: 'SPY', getByString: 'SPY',
