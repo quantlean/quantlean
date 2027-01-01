@@ -128,3 +128,19 @@ QUANTLEAN_RUNTIME=<AppBundle> QC_REGRESSION=BasicTemplateAlgorithm,BasicTemplate
 this.debug(`${this.time.toString()} getHours=${this.time.getHours()} getUTCHours=${this.time.getUTCHours()}`);
 # запуск: TZ=Europe/Moscow quantlean backtest <Project>
 ```
+
+---
+
+## Исправлено в этой ветке (после ревью)
+
+| Находка | Изменение | Проверка |
+|---|---|---|
+| п. 2, фильтр уровней консоли | `lib/cli/commands/backtest.mjs`, `live.mjs`: уровень сравнивается без учёта регистра; `error` (движок) и `Error` (загрузчик) идут в stderr без `--verbose`, `trace`/`debug` только с ним | предупреждение «the field 'sma' … hides the QCAlgorithm method sma()» теперь на stderr; `tests/cli/cli.test.mjs` (15), `tests/strategies` round 113 |
+| п. 4, хендл энумератора | `lean/Lean.Node/Bridge/Interop.cs`: энумератор регистрируется за собственным `EnumeratorHolder`, `EnumeratorNext`/`EnumeratorDispose` разворачивают его | репродукция `new MapFile('spy', []).toCsvLines()` дважды: до — `Invalid or released object handle 7`, после — ок; новая проверка в `tests/bridge/fixtures/InteropEdgesAlgorithm.ts` + `bridge.test.mjs` |
+| п. 1, чтение времени | `README.md` (абзац про `getUTC*`/`toISOString()` и сдвиг локальных геттеров), комментарий в шаблоне `lib/cli/templates/main.ts` | `tests/cli/cli.test.mjs` (шаблон) |
+| п. 3, пояс импорта | `lib/cli/commands/data.mjs`: строка в итоге импорта, в каком поясе прочитаны времена без смещения; справка про `dd-MM-yyyy`/`MM/dd/yyyy` | `tests/cli/import.test.mjs` (25) |
+| п. 3, Yahoo | `examples/paper-yahoo-finance/modules/yahoo.data.ts`: полночь сессии через `zonedTimeToUtc` (смещение полуночи, а не 09:30); примечание о split-adjusted дневных ценах | — (пример, сеть) |
+| п. 7, CAGR отчёта | `lib/report/report.mjs`: берётся `portfolioStatistics.compoundingAnnualReturn`, кривая equity — только запасной путь | `tests/cli/report-math.test.mjs` |
+| docs | `docs/06-bridge.md`: абзац про holder энумератора | — |
+
+Не трогал (нужно решение владельца): реестр коллбэков (п. 5), число→`TimeSpan` в миллисекундах и порядок перегрузок (п. 6), `LeanDate` вместо голого `Date` (п. 1, вариант с переопределёнными геттерами), поведение `Symbol.Create` для строки без подписки. Рантайм `runtime/` для npm-пакета пересобирается в CI (`npm run build:runtime`); исправление моста требует этой пересборки.

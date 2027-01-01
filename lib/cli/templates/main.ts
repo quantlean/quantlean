@@ -9,7 +9,11 @@ export class CLASS_NAME extends QCAlgorithm {
     this.spy = this.addEquity('SPY', Resolution.Minute).symbol;
   }
 
-  /** onData is the primary entry point for your algorithm: each new data point is piped into it */
+  /**
+   * onData is the primary entry point for your algorithm: each new data point is piped into it.
+   * Times (this.time, bar.endTime) are Dates whose UTC fields hold the exchange clock: read them with getUTCHours(),
+   * getUTCDay(), toISOString(); getHours()/getDay()/toString() apply this machine's time zone and shift the clock.
+   */
   onData(data: Slice): void {
     if (!this.portfolio.invested) {
       this.setHoldings(this.spy, 1);

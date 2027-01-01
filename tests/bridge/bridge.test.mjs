@@ -99,6 +99,10 @@ describe('bridge', () => {
     expect(lines).toMatch(/security\[""\]: (null|undefined)/);
     expect(lines).toContain('symbol.equals("SPY"): true');
     expect(lines).toContain('symbol.equals("spy"): true');
+    // a bare LINQ enumerable (MapFile.ToCsvLines) survives its first iteration: the enumerator is registered behind a holder of its
+    // own, so the release at the end of a pass never frees the enumerable's handle (the second pass used to throw "Invalid or
+    // released object handle", or read another object once the handle was reused)
+    expect(lines).toContain('bare LINQ enumerable iterated twice: 2,2,fresh handle ok,2');
     // a hook result that is an Int32Array reaches the engine as its numbers; read as a tagged array it was an empty list of
     // resolutions and AddData refused Minute ("supported resolutions ()")
     expect(lines).toContain('addData with Int32Array supportedResolutions: TPULSE');

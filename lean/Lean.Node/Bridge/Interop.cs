@@ -335,14 +335,35 @@ namespace QuantConnect.Node.Bridge
             return Marshal.EncodeRefArray(items);
         }
 
+        /// <summary>
+        /// The enumerator of a lazy enumeration, registered behind an object of its own. A LINQ iterator (Select, Where, OfType, ...)
+        /// and a compiler generated `yield` iterator return themselves from GetEnumerator() on the first call of their thread: registered
+        /// as they are, the enumerator took the handle of the enumerable (ObjectRegistry deduplicates by reference), and the release
+        /// of the enumerator at the end of the iteration freed the enumerable's handle under its live JS proxy (the handle then went
+        /// to the next registered object). `MapFile.ToCsvLines()` iterated twice showed it.
+        /// </summary>
+        private sealed class EnumeratorHolder : IDisposable
+        {
+            public readonly IEnumerator Enumerator;
+            public EnumeratorHolder(IEnumerator enumerator) { Enumerator = enumerator; }
+            public void Dispose() => (Enumerator as IDisposable)?.Dispose();
+        }
+
         /// <summary>Starts a lazy enumeration: a handle to the IEnumerator, released by the JS iterator when it finishes or is closed, and by the sweep when an iterator taken by hand is dropped (round 110)</summary>
         [JSExport]
         public static int GetEnumerator(int handle)
         {
             var target = ObjectRegistry.Get(handle);
-            if (target is string s) return ObjectRegistry.Add(new[] { s }.GetEnumerator());
+            if (target is string s) return ObjectRegistry.Add(new EnumeratorHolder(new[] { s }.GetEnumerator()));
             if (target is not IEnumerable enumerable) throw new InvalidOperationException($"{target.GetType().Name} is not enumerable");
-            return ObjectRegistry.Add(enumerable.GetEnumerator());
+            return ObjectRegistry.Add(new EnumeratorHolder(enumerable.GetEnumerator()));
+        }
+
+        /// <summary>The enumerator behind an enumerator handle (a holder since the fix above; a bare enumerator is accepted too)</summary>
+        private static IEnumerator EnumeratorOf(int enumeratorHandle)
+        {
+            var target = ObjectRegistry.Get(enumeratorHandle);
+            return target is EnumeratorHolder holder ? holder.Enumerator : (IEnumerator)target;
         }
 
         /// <summary>
@@ -355,7 +376,7 @@ namespace QuantConnect.Node.Bridge
         [return: JSMarshalAs<JSType.Any>]
         public static object EnumeratorNext(int enumeratorHandle, int count)
         {
-            var enumerator = (IEnumerator)ObjectRegistry.Get(enumeratorHandle);
+            var enumerator = EnumeratorOf(enumeratorHandle);
             var items = new List<object>(count);
             while (items.Count < count && enumerator.MoveNext()) items.Add(enumerator.Current);
             if (items.Count == 0)
@@ -370,7 +391,7 @@ namespace QuantConnect.Node.Bridge
         [JSExport]
         public static void EnumeratorDispose(int enumeratorHandle)
         {
-            try { (ObjectRegistry.Get(enumeratorHandle) as IDisposable)?.Dispose(); }
+            try { (EnumeratorOf(enumeratorHandle) as IDisposable)?.Dispose(); }
             catch (InvalidOperationException) { /* already released */ }
             ObjectRegistry.Release(enumeratorHandle);
         }
