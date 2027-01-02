@@ -110,6 +110,43 @@ describe('CLI environment matrix', () => {
     }
   }, 20 * 60 * 1000);
 
+  test('local-time getters and constructors read the exchange clock under any host time zone (the engine host runs on UTC, ADR-31)', () => {
+    // a strategy written the way people write them: getHours(), getDay(), toString(), a local Date constructor. Before round
+    // 115 every one of these followed the machine's zone (13:31 in Moscow for the 09:31 bar) and the backtest moved with it
+    const dir = path.join(workspace, 'Clock');
+    const create = run(['create-project', 'Clock']);
+    expect(create.code, create.out).toBe(0);
+    fs.writeFileSync(path.join(dir, 'main.ts'), `export class Clock extends QCAlgorithm {
+  private spy!: QCSymbol;
+  private done = false;
+  initialize(): void {
+    this.setStartDate(2013, 10, 7); this.setEndDate(2013, 10, 8); this.setCash(100000);
+    this.spy = this.addEquity('SPY', Resolution.Minute).symbol;
+    this.debug('localCtor ' + new Date(2013, 9, 8, 9, 30).toISOString() + ' isOpen=' + this.securities.get(this.spy).exchange.hours.isOpen(new Date(2013, 9, 8, 9, 30), false));
+    this.debug('offset ' + new Date(Date.UTC(2013, 9, 7, 12)).getTimezoneOffset() + ' zone ' + Intl.DateTimeFormat().resolvedOptions().timeZone);
+  }
+  onData(data: Slice): void {
+    if (this.done || this.time.getUTCHours() !== 9 || this.time.getUTCMinutes() !== 31) return;
+    this.done = true;
+    this.debug('local ' + this.time.getDay() + '/' + this.time.getHours() + ':' + this.time.getMinutes() + ' utc ' + this.time.getUTCDay() + '/' + this.time.getUTCHours() + ':' + this.time.getUTCMinutes());
+    this.debug('toString ' + this.time.toString());
+    if (this.time.getHours() >= 9) this.setHoldings(this.spy, 1); // the rule people write
+  }
+}
+`);
+    for (const env of [{ TZ: 'Europe/Moscow' }, { TZ: 'Pacific/Chatham' }, { TZ: 'America/Los_Angeles' }]) {
+      const output = path.join(scratch, 'clock', env.TZ.replace(/[^\w.-]/g, '_'));
+      const bt = run(['backtest', 'Clock', '--output', output], env);
+      expect(bt.code, `${JSON.stringify(env)}: ${bt.out}`).toBe(0);
+      const log = fs.readFileSync(path.join(output, 'Clock-log.txt'), 'utf8');
+      expect(log, env.TZ).toContain('localCtor 2013-10-08T09:30:00.000Z isOpen=true');
+      expect(log, env.TZ).toContain('offset 0 zone UTC');
+      expect(log, env.TZ).toContain('local 1/9:31 utc 1/9:31');
+      expect(log, env.TZ).toMatch(/toString Mon Oct 07 2013 09:31:00 GMT\+0000/);
+      expect(bt.stdout, env.TZ).toMatch(/STATISTICS:: Total Orders\s+1\n/);
+    }
+  }, 15 * 60 * 1000);
+
   test('the bin shims: .cmd and .ps1 on Windows, a relative symlink elsewhere; idempotent', () => {
     const ws = path.join(scratch, 'shims ws');
     fs.mkdirSync(path.join(ws, 'node_modules', 'quantlean', 'bin'), { recursive: true });
