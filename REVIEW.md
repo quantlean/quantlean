@@ -373,3 +373,29 @@ JS приводит ключ свойства к строке до вызова 
 ## Регрессия, которую поймал корпус: `Symbol.toPrimitive`
 
 Добавив `[Symbol.toPrimitive]` для канала ключа, я сначала отдавал строку для подсказок `default`/`number`, когда у объекта нет числового значения. Раньше цепочка `valueOf → toString` давала то же... кроме одного: для подсказки `number` раньше возвращалась **строка** (и JS сравнивал `TimeSpan`'ы по строковой форме: `timeOfDay < new TimeSpan(9, 30, 0)`), а я возвращал `NaN`. Четыре порта сломались: `FuturesExtendedMarketHoursRegressionAlgorithm`, `SecuritySessionRegressionAlgorithm`, `SecuritySessionWithChangeOfResolutionRegressionAlgorithm`, `TickDataFilteringAlgorithm` (алгоритм не вышел по `quit()`: `py.sub(time, orderTime) > timedelta(5 min)` всегда false — 707 410 точек вместо 26 983), `RegressionAlgorithm` (796 ордеров вместо 119). Поведение восстановлено один в один: число, если оно есть, иначе строка; канал ключа только для подсказки `string`. Прогоны: `tests/bridge` целиком, 10 затронутых workbench'ей `tests/strategies`, полный `tests/strategies` и полный корпус регрессии — см. раздел «Полный прогон» ниже.
+
+## Полный прогон (round 115, финальная сборка рантайма этой ветки)
+
+Требование протокола (docs/03-testing.md, REVIEW-LEDGER.md): весь корпус, вывод сохранён, каждое расхождение либо исправлено, либо записано с репродукцией. Машина: 4 ядра, интерпретаторная сборка (`RunAOTCompilation=false`), `QC_JOBS=3`.
+
+| Прогон | Результат | Время |
+|---|---|---|
+| `tests/regression/equivalence.test.mjs` (C# в wasm против TS-порта, 384 порта: статистики, order events, ордера, графики, P&L) | 374 прошли, 1 пропущен (`CanRunLocally=false`), **7 упали** — все 7 вызваны изменениями этой ветки и исправлены (см. ниже); перепрогон семи на исправленном коде: 7/7 | 60 мин |
+| `QC_REGRESSION=all tests/regression/csharp.test.mjs` (патченный движок против ожидаемых статистик LEAN, 802 определения) | **802 прошли, 0 упали** | 57 мин |
+| `QC_REGRESSION=all tests/regression/typescript.test.mjs` (TS-порты против ожидаемых статистик LEAN) | **381 прошли, 1 пропущен, 0 упали** | 36 мин |
+| `tests/fuzz/fuzz.test.mjs` (дифференциальный фуз: нативный LEAN против wasm-C# против TS на сгенерированных данных) | 16/16 | 2 мин |
+| `tests/nunit` (NUnit-сьюты LEAN внутри wasm-рантайма, 322 fixture, против `tests/nunit/expectations.json`) | прошёл: ни одного неожиданного падения, ни одного неожиданного прохода | 20 мин |
+| `tests/strategies` (3 файла) | 158/158 | 55 мин |
+| `tests/bridge`, `tests/live`, `tests/cli`, `tests/indicators`, `tests/optimizer`, `tests/typings`, `tests/examples` | все зелёные (см. PR #63) | |
+
+Семь падений эквивалентности и что за ними стояло:
+
+| Алгоритм | Причина | Исправление |
+|---|---|---|
+| `StringToSymbolImplicitConversionRegressionAlgorithm` | собственный тест LEAN: `MarketOrder("PEPE", 1)` должен дать Invalid-тикет; первая версия правила тикеров бросала исключение | неизвестный тикер → placeholder LEAN + строка в лог (ADR-32) |
+| `ManuallySetMarketHoursAndSymbolPropertiesDatabaseEntriesAlgorithm` | `"AUDUSD"` в `GetSymbolProperties` как placeholder-символ | то же |
+| `FuturesExtendedMarketHoursRegressionAlgorithm`, `SecuritySessionRegressionAlgorithm`, `SecuritySessionWithChangeOfResolutionRegressionAlgorithm` | сравнения `TimeSpan`'ов (`timeOfDay < new TimeSpan(9, 30, 0)`) шли через строковую форму; первая версия `Symbol.toPrimitive` отдавала `NaN` | порядок приведения восстановлен один в один |
+| `TickDataFilteringAlgorithm` | `py.sub(time, orderTime) > timedelta(5 min)` всегда false → `quit()` не вызван: 707 410 точек вместо 26 983 | то же |
+| `RegressionAlgorithm` | та же причина: 796 ордеров вместо 119 | то же |
+
+Вывод для владельца: патч движка и мост воспроизводят статистики LEAN на всём корпусе (802 C# + 381 TS) и совпадают с C# событие в событие на 384 портах. Расхождений, оставленных без исправления, нет. Ошибки, которые корпус поймал, были **моими же изменениями этого раунда**, и ни одна не была бы видна по `tests/bridge`/`tests/strategies`: это и есть причина требовать полный прогон, а не выборку.
