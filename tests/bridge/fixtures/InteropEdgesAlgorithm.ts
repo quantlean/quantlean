@@ -100,7 +100,14 @@ export class InteropEdgesAlgorithm extends QCAlgorithm {
     this.lines.push(`history break@100 served=${afterBreak - before} full served=${afterFull - afterBreak}`);
   }
 
+  private orderedUnknown = false;
+
   onData(data: Slice): void {
+    if (!this.orderedUnknown) {
+      this.orderedUnknown = true;
+      // an order on a ticker nobody subscribed: LEAN's unknown symbol, an invalid ticket (not a US equity, not a failure)
+      try { this.lines.push(`marketOrder by an unknown ticker: ${OrderStatus[this.marketOrder('BTCUSD', 1).status]}`); } catch (e: any) { this.lines.push(`marketOrder by an unknown ticker: threw ${String(e?.message ?? e).split('\n')[0]}`); }
+    }
     // iterators taken by hand and dropped at once: the idiom `coll[Symbol.iterator]().next().value` for a first element
     if (this.abandoned < Number(process.env.QC_INTEROP_EDGES_ABANDON ?? 1000)) {
       for (let i = 0; i < 5; i++) {

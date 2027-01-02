@@ -366,13 +366,6 @@ namespace QuantConnect.Node.Bridge
                     {
                         keyArgs = new object[] { keySymbol };
                     }
-                    // a ticker that names no symbol on a dictionary keyed by Symbol (no string indexer): the default, as for a missing
-                    // key; nothing unsubscribed can be in it (`data.bars['IBM']` before addEquity reads as null, as documented)
-                    else if (keyArgs.Length == 1 && keyArgs[0] is string ticker && !Marshal.TryResolveSymbol(ticker, out _)
-                        && group.Indexers.Length > 0 && group.Indexers.All(i => i.GetIndexParameters()[0].ParameterType == typeof(Symbol)))
-                    {
-                        return args.Length == 2 ? args[1] : null;
-                    }
                     if (TryBind(group.Indexers.Select(i => i.GetGetMethod()).Where(m => m != null), keyArgs, out var getter, out var getterArgs))
                     {
                         try
@@ -399,13 +392,6 @@ namespace QuantConnect.Node.Bridge
                 if (TryBind(group.Methods, args, out var method, out var converted, target))
                 {
                     return Call(method, target, converted);
-                }
-                // a membership test by a ticker that names no symbol is false, not a failure: `securities.containsKey('MSFT')` before
-                // addEquity, as `"MSFT" in self.Securities` is in LEAN's Python (round 115)
-                if (group.Name is "ContainsKey" or "Contains" && args.Length == 1 && args[0] is string membershipTicker && !Marshal.TryResolveSymbol(membershipTicker, out _)
-                    && group.Methods.Any(m => m.GetParameters().Length == 1 && m.GetParameters()[0].ParameterType == typeof(Symbol)))
-                {
-                    return false;
                 }
                 throw new MissingMethodException(Describe(type, group.Name, args, group.Methods));
             }
@@ -917,7 +903,6 @@ namespace QuantConnect.Node.Bridge
             var hints = new List<string>();
             if (nonFinite.Count > 0) hints.Add($"{string.Join(", ", nonFinite)}: not a decimal or an integer");
             hints.AddRange(NumberHints(args, overloads));
-            hints.AddRange(TickerHints(args, overloads));
             var hint = hints.Count > 0 ? $" ({string.Join("; ", hints)})" : "";
             return $"No overload of {type.Name}.{name} accepts ({signature}){hint}. Available:\n  {available}";
         }
@@ -950,23 +935,6 @@ namespace QuantConnect.Node.Bridge
                     if (integral && Enum.IsDefined(enumType, Enum.ToObject(enumType, (long)d))) continue;
                     yield return $"argument {i + 1} ({d.ToString("R", System.Globalization.CultureInfo.InvariantCulture)}) is not a member of {enumType.Name} ({string.Join(", ", Enum.GetNames(enumType).Take(8))}{(Enum.GetNames(enumType).Length > 8 ? ", ..." : "")})";
                 }
-            }
-        }
-
-        /// <summary>
-        /// Why a string did not bind where an overload wanted a <see cref="Symbol"/>: it is the ticker of no subscribed security
-        /// (`history('BTCUSD', 10)` before `addCrypto`). LEAN's Python path refuses the same way (SymbolCache.GetSymbol); the bridge
-        /// used to make a US equity of it and the call answered with nothing (round 115).
-        /// </summary>
-        private static IEnumerable<string> TickerHints(object[] args, IEnumerable<MethodBase> overloads)
-        {
-            var parameterLists = overloads.Select(m => m.GetParameters()).ToList();
-            for (var i = 0; i < args.Length; i++)
-            {
-                if (args[i] is not string s) continue;
-                var types = parameterLists.Where(p => i < p.Length).Select(p => p[i].ParameterType);
-                if (!types.Contains(typeof(Symbol)) || Marshal.TryResolveSymbol(s, out _)) continue;
-                yield return $"argument {i + 1} ('{s}') is the ticker of no subscribed security and of no US equity the map files know: pass the Symbol that addEquity/addCrypto/addForex/addFuture/addOption(...) returned, or QCSymbol.create('{s}', SecurityType.X, Market.X) for a security outside the algorithm";
             }
         }
 

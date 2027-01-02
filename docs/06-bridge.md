@@ -14,7 +14,7 @@ JS → C#: `Interop.Call(handle, name, values[], kinds[])`. `values` is marshall
 
 | kind | value | C# |
 |---|---|---|
-| 0 plain | primitive, `Date`, typed array, `null` (a string where a `Symbol` is expected is the ticker of a subscribed security or a symbol's `toString()` form; any other string does not bind, with the ticker named in the failure: round 115, it used to become a US equity) | as is (`Date` → `DateTime` with Kind=Unspecified, UTC fields = LEAN wall clock) |
+| 0 plain | primitive, `Date`, typed array, `null` (a string where a `Symbol` is expected is the ticker of a subscribed security, a US equity the map files know or a symbol's `toString()` form; any other string is LEAN's unknown symbol, with one error line naming the ticker: round 115, it used to become a US equity in silence; ADR-32) | as is (`Date` → `DateTime` with Kind=Unspecified, UTC fields = LEAN wall clock) |
 | 10 date utc | `Date` marked by the bridge as coming from a UTC `DateTime` | `DateTime` with Kind=Utc (see the kind rule below) |
 | 1 handle | number | object from `ObjectRegistry` |
 | 2 type | number | `Type` from `TypeRegistry` (a proxy class passed as a value: `history(TradeBar, …)`) |

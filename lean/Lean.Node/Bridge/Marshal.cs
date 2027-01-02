@@ -421,12 +421,13 @@ namespace QuantConnect.Node.Bridge
                     if (target == typeof(decimal) && decimal.TryParse(s, NumberStyles.Any, CultureInfo.InvariantCulture, out var dec)) { result = dec; score = 2; return true; }
                     if (target == typeof(Symbol))
                     {
-                        // a ticker names the subscribed symbol of that name (the SymbolCache, as LEAN's Python path does through
-                        // SymbolCache.GetSymbol), a US equity the map files know, or, in the form Symbol.toString() gives a symbol
-                        // outside the cache ("XYZ R735QTJ8XC9X", a SecurityIdentifier), that symbol. Any other ticker does not bind
-                        // (round 115): it used to become a US equity, and history('BTCUSD', 10) before addCrypto answered with nothing
-                        if (!TryResolveSymbol(s, out var symbol)) return false;
-                        result = symbol;
+                        // a ticker names the subscribed symbol of that name (the SymbolCache), a US equity the map files know, or, in
+                        // the form Symbol.toString() gives a symbol outside the cache ("XYZ R735QTJ8XC9X", a SecurityIdentifier), that
+                        // symbol. Any other ticker is what LEAN's own implicit conversion makes of it, an unknown symbol (SecurityType
+                        // Base, no market: orders on it are invalid, as StringToSymbolImplicitConversionRegressionAlgorithm expects),
+                        // with one error line naming it (round 115: it used to become a US equity, and history('BTCUSD', 10) before
+                        // addCrypto answered with nothing in silence)
+                        result = TryResolveSymbol(s, out var symbol) ? symbol : UnknownTicker(s);
                         score = 3;
                         return true;
                     }
@@ -527,6 +528,18 @@ namespace QuantConnect.Node.Bridge
             }
             symbol = null;
             return false;
+        }
+
+        private static readonly HashSet<string> ReportedTickers = new(StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>LEAN's placeholder for a ticker that names nothing (the implicit string conversion), reported once per ticker</summary>
+        private static Symbol UnknownTicker(string ticker)
+        {
+            if (ReportedTickers.Add(ticker))
+            {
+                Logging.Log.Error($"'{ticker}' is the ticker of no subscribed security and of no US equity the map files know: it is passed as an unknown symbol, as LEAN's string conversion does (an order on it is invalid, its history is empty). Pass the Symbol that addEquity/addCrypto/addForex/addFuture/addOption(...) returned, or QCSymbol.create('{ticker}', SecurityType.X, Market.X) for a security outside the algorithm.");
+            }
+            return new Symbol(new SecurityIdentifier(ticker, 0), ticker);
         }
 
         private static bool TryStringify(object value, Type target, out object result, out int score)

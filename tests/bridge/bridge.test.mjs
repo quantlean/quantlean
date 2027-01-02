@@ -110,9 +110,9 @@ describe('bridge', () => {
     const out = path.join(runsRoot, 'bridge', 'InteropEdgesAlgorithm-lines.txt');
     fs.rmSync(out, { force: true });
     process.env.QC_INTEROP_EDGES_OUT = out;
-    let summary, packets;
+    let summary, packets, log;
     try {
-      ({ summary, packets } = await run('InteropEdgesAlgorithm', { 'backtest-step-slices': 250 }));
+      ({ summary, packets, log } = await run('InteropEdgesAlgorithm', { 'backtest-step-slices': 250 }));
     } finally {
       delete process.env.QC_INTEROP_EDGES_OUT;
     }
@@ -139,10 +139,12 @@ describe('bridge', () => {
     // two markets of one ticker: one string form, one cache entry; the text used to read Coinbase's bar for both
     expect(lines).toContain('bars[symbol] with two markets of one ticker: 100/200 get=100/200 count=2');
     expect(lines).toContain('bars["SPY"] by ticker text: 1 missing=null');
-    // a ticker nobody subscribed is refused with the reason, as LEAN's Python path refuses it (it used to become a US equity and
-    // answer with nothing)
-    // the failure names the ticker alone: 3 and Resolution.Minute fit History(Symbol, int, Resolution?) and draw no hint of their own
-    expect(lines).toMatch(/history by an unknown ticker: threw No overload of QCAlgorithm\.History accepts \(String, Double, Double\) \(argument 1 \('BTCUSD'\) is the ticker of no subscribed security and of no US equity the map files know: pass the Symbol that addEquity\/addCrypto\/addForex\/addFuture\/addOption\(\.\.\.\) returned, or QCSymbol\.create\('BTCUSD', SecurityType\.X, Market\.X\) for a security outside the algorithm\)\. Available:/);
+    // a ticker nobody subscribed is LEAN's unknown symbol (the implicit conversion's placeholder: an order on it is invalid, its
+    // history empty), and the log names it once; it used to become a US equity in silence
+    expect(lines).toMatch(/history by an unknown ticker: (0|threw .*)/);
+    expect(lines).toContain("marketOrder by an unknown ticker: Invalid");
+    expect(log.join('\n')).toMatch(/'BTCUSD' is the ticker of no subscribed security and of no US equity the map files know: it is passed as an unknown symbol, as LEAN's string conversion does/);
+    expect(log.join('\n').match(/'BTCUSD' is the ticker of no subscribed security/g)?.length, 'one line per ticker').toBe(1);
     expect(lines).toContain('history by a subscribed ticker: 3');
     expect(lines).toContain("history by a symbol's string form: 3");
     // a name that is no ticker on a dictionary keyed by Symbol is a missing key: null, as documented
