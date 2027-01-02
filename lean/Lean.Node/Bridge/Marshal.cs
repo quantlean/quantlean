@@ -421,9 +421,12 @@ namespace QuantConnect.Node.Bridge
                     if (target == typeof(decimal) && decimal.TryParse(s, NumberStyles.Any, CultureInfo.InvariantCulture, out var dec)) { result = dec; score = 2; return true; }
                     if (target == typeof(Symbol))
                     {
-                        // a ticker: the subscribed symbol of that name, else a US equity (as LEAN's Python universe selectors do); the implicit
-                        // operator would build a placeholder with an empty SecurityIdentifier whose data cannot be found
-                        result = SymbolCache.TryGetSymbol(s, out var cached) ? cached : Symbol.Create(s, SecurityType.Equity, Market.USA);
+                        // a ticker names the subscribed symbol of that name (the SymbolCache, as LEAN's Python path does through
+                        // SymbolCache.GetSymbol), a US equity the map files know, or, in the form Symbol.toString() gives a symbol
+                        // outside the cache ("XYZ R735QTJ8XC9X", a SecurityIdentifier), that symbol. Any other ticker does not bind
+                        // (round 115): it used to become a US equity, and history('BTCUSD', 10) before addCrypto answered with nothing
+                        if (!TryResolveSymbol(s, out var symbol)) return false;
+                        result = symbol;
                         score = 3;
                         return true;
                     }
@@ -496,6 +499,36 @@ namespace QuantConnect.Node.Bridge
         /// `debug(true)`, `debug(3.5)`, `debug([1, 2])`, `debug({ a: 1 })` (JSON), `debug(bar)` (the managed ToString). The lowest
         /// score, so that every other overload wins when one accepts the value.
         /// </summary>
+        /// <summary>
+        /// The Symbol a string names: the subscribed symbol of that ticker (case-insensitive, the SymbolCache), or the symbol whose
+        /// SecurityIdentifier the string is (the form Symbol.toString() gives a symbol outside the cache). False for anything else.
+        /// </summary>
+        public static bool TryResolveSymbol(string text, out Symbol symbol)
+        {
+            if (SymbolCache.TryGetSymbol(text, out symbol)) return true;
+            if (text.IndexOf(' ') > 0)
+            {
+                if (SecurityIdentifier.TryParse(text, out var sid))
+                {
+                    symbol = new Symbol(sid, sid.Symbol);
+                    return true;
+                }
+            }
+            else if (text.Length > 0 && text.Length <= 10 && text.All(c => char.IsLetterOrDigit(c) || c == '.' || c == '-'))
+            {
+                // a US equity the map files know (FOXA, NWSA, AAPL: the identifier resolves through its map file to a listing date);
+                // a ticker they do not know gets the default date and is not a symbol here (BTCUSD, MSFT on a data folder without it)
+                var equity = SecurityIdentifier.GenerateEquity(text, Market.USA, mapSymbol: true);
+                if (equity.Date != SecurityIdentifier.DefaultDate)
+                {
+                    symbol = new Symbol(equity, text.ToUpperInvariant());
+                    return true;
+                }
+            }
+            symbol = null;
+            return false;
+        }
+
         private static bool TryStringify(object value, Type target, out object result, out int score)
         {
             result = null;

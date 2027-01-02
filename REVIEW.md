@@ -349,3 +349,25 @@ scheduled at 2013-10-07T10:00:00.000Z utcHours=10 localHours=10 day=1
 - Через CLI и движок: тот же минутный файл SPY, переписанный в московском времени, под `TZ=Europe/Moscow` даёт предупреждение «0% … read as Europe/Moscow, 88% does: pass --timezone Europe/Moscow»; с `--timezone Europe/Moscow` импорт байт-в-байт равен исходному zip и молчит; под `TZ=America/Los_Angeles` — «no other likely zone (UTC 38%, America/Los_Angeles 0%) … check the times of the file». Верный импорт (первый тест файла) предупреждения не получает. Весь `import.test.mjs`: 29/29; `data.test.mjs`: 9/9.
 
 По дороге: в мультисимвольной ветке импорта `converted` не нёс `wallClock` и падал с «Cannot read properties of undefined» — поймано тестом `a multi-symbol CSV`, исправлено.
+
+---
+
+# Ревью 7 (2027-01-02, round 115): два дефекта моста из списка «оставлено владельцу» исправлены
+
+## 1. `data.bars[symbol]` читал не то или ничего
+
+JS приводит ключ свойства к строке до вызова ловушки `get`, так что индексатор получал `Symbol.toString()`. Для символа вне `SymbolCache` это идентификатор (`"XYZ R735QTJ8XC9X"`), который строковый индексатор не умел развернуть обратно — `undefined` молча. Для двух рынков одного тикера (BTCUSD на Coinbase и Bitfinex) строка одна и запись в кеше одна — `bars[bitfinex]` отдавал бар Coinbase. Исправление (`lib/bridge/index.mjs`): `Symbol.toPrimitive` с подсказкой `string` запоминает объект в одном слоте, ловушка забирает его, когда текст ключа совпадает, и передаёт индексатору сам `Symbol`. Плюс `MemberResolver`: строка в форме идентификатора разворачивается в `Symbol` и для `get(text)`.
+
+Проверено (`InteropEdgesAlgorithm`): `bars[xyz]` для несубскрайбнутого XYZ → 1.5 (было undefined); `bars[coinbase]/bars[bitfinex]` → 100/200 (было 100/100); `bars['SPY']` по тексту → работает, `bars['IBM']` → null.
+
+## 2. Строка вместо `Symbol` без подписки становилась US equity
+
+`Marshal`: любая строка → `Symbol.Create(s, Equity, USA)`. `history('BTCUSD', 10)` до `addCrypto` отвечал пустотой, `marketOrder('MSFT', 10)` — Invalid-тикетом без причины. LEAN в Python такой тикер отвергает (`SymbolCache.GetSymbol`). Теперь (ADR-32) строка — это `Symbol`, если это тикер подписанной бумаги, US equity, которую знают map-файлы (идентификатор резолвится в дату листинга, не в дефолтную), или идентификатор в строковой форме. Иначе вызов падает с причиной: `argument 1 ('BTCUSD') is the ticker of no subscribed security and of no US equity the map files know: pass the Symbol ... or QCSymbol.create(...)`.
+
+Три места сохраняют ответ LEAN вместо падения: `containsKey('MSFT')` → false (как `"MSFT" in self.Securities`); `bars['IBM']`/`get('IBM')` на словаре по Symbol → null (ключа нет); селектор вселенной, вернувший тикеры, → US equity (так делают строковые перегрузки `AddUniverse` в LEAN).
+
+По дороге починен шум в сообщениях резолвера: подсказки про «голое число вместо TimeSpan» и «не член перечисления» теперь выдаются только для позиции, где число не подходит ни одной перегрузке подходящей арности. Раньше `history('BTCUSD', 3, Resolution.Minute)` ругался на 3 и на Resolution вместо тикера.
+
+## Как нашлись границы правила
+
+Первая версия отвергала любой неизвестный тикер. Набор стратегий показал четыре места, где тесты полагались на старый фолбэк, и для каждого проверено, что делает LEAN: `securities.containsKey('NWSA')` после переименования NWSA→FOXA (карта map-файлов знает оба тикера; правило map-файлов даёт верный идентификатор); селектор вселенной с тикерами (строковая перегрузка LEAN); `bars['IBM']` → null; `marketOrder('MSFT')` — ожидание изменено на падение с причиной (было `Invalid`). Прогоны: `tests/bridge` целиком, 10 затронутых workbench'ей `tests/strategies`, полный `tests/strategies` и полный корпус регрессии — см. раздел «Полный прогон» ниже.

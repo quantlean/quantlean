@@ -572,7 +572,7 @@ describe('strategies written by a user', () => {
       zeroQuantity: 'Invalid:-11', // OrderQuantityZero
       fractionalEquity: 'Filled:1', // the quantity is rounded to the lot size
       zeroLimitPrice: 'Submitted:0', // a zero limit price rests forever: accepted, never filled
-      unsubscribedTicker: 'ok:Invalid', unsubscribedSymbol: 'ok:Invalid',
+      unsubscribedTicker: expect.stringMatching(/^error:No overload of QCAlgorithm\.MarketOrder accepts \(String, Double\) \(argument 1 \('MSFT'\) is the ticker of no subscribed security/), unsubscribedSymbol: 'ok:Invalid',
       lowercaseTicker: 'ok:Filled:IBM', stringHoldings: 'ok:1', historyByTicker: 'ok:3',
       updateFilled: 'Filled:true:InvalidOrderStatus',
       cancelTwice: 'true:false:RequestCanceled:0', // the second cancel is refused; the ticket's most recent response is the successful one

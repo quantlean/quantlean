@@ -78,6 +78,22 @@ namespace QuantConnect.Node.Bridge
                 }
             }
             if (decoded == null) return default;
+            // a universe selector answering with tickers: the subscribed symbol of that name, else a US equity, which is LEAN's own
+            // rule for its string selector overloads (AddUniverse(Func<IEnumerable<Fundamental>, IEnumerable<string>>) does
+            // Symbol.Create(x, Equity, USA)); elsewhere a ticker nobody subscribed does not pass as a Symbol (round 115)
+            if (decoded is object[] items && typeof(R).IsAssignableFrom(typeof(List<Symbol>)) && items.Length > 0 && items.Any(x => x is string))
+            {
+                var selected = new List<Symbol>(items.Length);
+                foreach (var item in items)
+                {
+                    if (item is string s) selected.Add(Marshal.TryResolveSymbol(s, out var known) ? known : Symbol.Create(s, SecurityType.Equity, Market.USA));
+                    else if (item is Symbol symbol) selected.Add(symbol);
+                    else if (item is BaseData row) selected.Add(row.Symbol);
+                    else if (Marshal.TryConvert(item, typeof(Symbol), out var asSymbol, out _)) selected.Add((Symbol)asSymbol);
+                    else throw new InvalidCastException($"Cannot convert callback result item {item?.GetType().ToString() ?? "null"} to {typeof(Symbol)}");
+                }
+                return (R)(object)selected;
+            }
             if (Marshal.TryConvert(decoded, typeof(R), out var converted, out _)) return (R)converted;
             throw new InvalidCastException($"Cannot convert callback result {decoded.GetType()} to {typeof(R)}");
         }
