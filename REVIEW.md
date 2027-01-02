@@ -384,7 +384,7 @@ JS приводит ключ свойства к строке до вызова 
 | `QC_REGRESSION=all tests/regression/csharp.test.mjs` (патченный движок против ожидаемых статистик LEAN, 802 определения) | **802 прошли, 0 упали** | 57 мин |
 | `QC_REGRESSION=all tests/regression/typescript.test.mjs` (TS-порты против ожидаемых статистик LEAN) | **381 прошли, 1 пропущен, 0 упали** | 36 мин |
 | `tests/fuzz/fuzz.test.mjs` (дифференциальный фуз: нативный LEAN против wasm-C# против TS на сгенерированных данных) | 16/16 | 2 мин |
-| `tests/nunit` (NUnit-сьюты LEAN внутри wasm-рантайма, 322 fixture, против `tests/nunit/expectations.json`) | прошёл: ни одного неожиданного падения, ни одного неожиданного прохода | 20 мин |
+| `tests/nunit` (NUnit-сьюты LEAN внутри wasm-рантайма, 322 fixture, 11 322 теста, против `tests/nunit/expectations.json`) | 11 104 прошли, 119 упали — все из списка известных (wasm-ограничения), 97 пропущены; неожиданных падений и неожиданных проходов нет | 20 мин |
 | `tests/strategies` (3 файла) | 158/158 | 55 мин |
 | `tests/bridge`, `tests/live`, `tests/cli`, `tests/indicators`, `tests/optimizer`, `tests/typings`, `tests/examples` | все зелёные (см. PR #63) | |
 
