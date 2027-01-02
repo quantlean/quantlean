@@ -39,9 +39,9 @@ A review is accepted when every row is *probed* or carries a written reason why 
 | `lean/Lean.Node/Live/NodeLiveSetupHandler.cs` | 65 | | | not reviewed under this protocol |
 | `lean/Lean.Node/Live/NodeLiveSynchronizer.cs` | 164 | | | not reviewed under this protocol |
 | `lean/Lean.Node/Live/NodeLiveTransactionHandler.cs` | 14 | | | not reviewed under this protocol |
-| `lean/Lean.Node/Providers/BacktestRuntime.cs` | 177 | | | not reviewed under this protocol |
+| `lean/Lean.Node/Providers/BacktestRuntime.cs` | 177 | the gate parks on a null slice and resumes on the host's next step without losing a slice; `Finish` runs once; a step that never returns is ended by the host's watchdog (ADR-30) | `npx vitest run tests/bridge/bridge.test.mjs -t "parking the engine"`; `npx vitest run tests/live/hangs-engine.test.mjs` | probed, round 115 (parking); the watchdog by the live suite |
 | `lean/Lean.Node/Providers/NodeApi.cs` | 113 | | | not reviewed under this protocol |
-| `lean/Lean.Node/Providers/NodeBacktestSynchronizer.cs` | 71 | | | not reviewed under this protocol |
+| `lean/Lean.Node/Providers/NodeBacktestSynchronizer.cs` | 71 | a null slice parks the algorithm manager and changes nothing else: parking after every slice, after every seventh and at the default 2000 gives the same statistics, orders, profit/loss and log lines (scheduled events at a fixed time and on an interval, a consolidator, an indicator warming up, end-of-day, daily orders); a step also ends at a new day and past `backtest-step-handles` | `npx vitest run tests/bridge/bridge.test.mjs -t "parking the engine"` (`StepInvarianceAlgorithm`, three intervals, one result); `QC_REGRESSION=all npx vitest run tests/regression/csharp.test.mjs` (LEAN's expected statistics at the default interval) | probed, round 115 |
 | `lean/Lean.Node/Providers/NodeBacktestingResultHandler.cs` | 91 | | | not reviewed under this protocol |
 | `lean/Lean.Node/Providers/NodeHttpHandler.cs` | 92 | | | not reviewed under this protocol |
 | `lean/Lean.Node/Providers/NodeJobQueue.cs` | 21 | | | not reviewed under this protocol |

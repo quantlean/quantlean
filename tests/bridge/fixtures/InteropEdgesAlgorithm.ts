@@ -58,7 +58,7 @@ export class InteropEdgesAlgorithm extends QCAlgorithm {
       const xyz = QCSymbol.create('XYZ', SecurityType.Equity, Market.USA);
       const bars = new TradeBars();
       bars.add(xyz, new TradeBar(at, xyz, 1, 2, 0.5, 1.5, 10));
-      return `${String(xyz).includes(' ') ? 'sid-form' : 'ticker'} bracket=${(bars as any)[xyz]?.close} get=${bars.get(xyz)?.close} byText=${(bars as any)[String(xyz)]?.close}`;
+      return `${String(xyz).includes(' ') ? 'sid-form' : 'ticker'} bracket=${(bars as any)[xyz as unknown as string]?.close} get=${bars.get(xyz)?.close} byText=${(bars as any)[String(xyz)]?.close}`;
     });
     attempt('bars[symbol] with two markets of one ticker', () => {
       const coinbase = QCSymbol.create('BTCUSD', SecurityType.Crypto, Market.Coinbase);
@@ -66,7 +66,7 @@ export class InteropEdgesAlgorithm extends QCAlgorithm {
       const bars = new TradeBars();
       bars.add(coinbase, new TradeBar(at, coinbase, 100, 100, 100, 100, 1));
       bars.add(bitfinex, new TradeBar(at, bitfinex, 200, 200, 200, 200, 1));
-      return `${(bars as any)[coinbase]?.close}/${(bars as any)[bitfinex]?.close} get=${bars.get(coinbase)?.close}/${bars.get(bitfinex)?.close} count=${bars.count}`;
+      return `${(bars as any)[coinbase as unknown as string]?.close}/${(bars as any)[bitfinex as unknown as string]?.close} get=${bars.get(coinbase)?.close}/${bars.get(bitfinex)?.close} count=${bars.count}`;
     });
     attempt('bars["SPY"] by ticker text', () => { const bars = new TradeBars(); bars.add(this.spy, new TradeBar(at, this.spy, 1, 1, 1, 1, 1)); return `${(bars as any)['SPY']?.close} missing=${(bars as any)['IBM']}`; });
     // a ticker nobody subscribed used to become a US equity: history('BTCUSD', 3) answered with nothing
