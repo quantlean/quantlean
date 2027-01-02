@@ -349,3 +349,53 @@ scheduled at 2013-10-07T10:00:00.000Z utcHours=10 localHours=10 day=1
 - Через CLI и движок: тот же минутный файл SPY, переписанный в московском времени, под `TZ=Europe/Moscow` даёт предупреждение «0% … read as Europe/Moscow, 88% does: pass --timezone Europe/Moscow»; с `--timezone Europe/Moscow` импорт байт-в-байт равен исходному zip и молчит; под `TZ=America/Los_Angeles` — «no other likely zone (UTC 38%, America/Los_Angeles 0%) … check the times of the file». Верный импорт (первый тест файла) предупреждения не получает. Весь `import.test.mjs`: 29/29; `data.test.mjs`: 9/9.
 
 По дороге: в мультисимвольной ветке импорта `converted` не нёс `wallClock` и падал с «Cannot read properties of undefined» — поймано тестом `a multi-symbol CSV`, исправлено.
+
+---
+
+# Ревью 7 (2027-01-02, round 115): два дефекта моста из списка «оставлено владельцу» исправлены
+
+## 1. `data.bars[symbol]` читал не то или ничего
+
+JS приводит ключ свойства к строке до вызова ловушки `get`, так что индексатор получал `Symbol.toString()`. Для символа вне `SymbolCache` это идентификатор (`"XYZ R735QTJ8XC9X"`), который строковый индексатор не умел развернуть обратно — `undefined` молча. Для двух рынков одного тикера (BTCUSD на Coinbase и Bitfinex) строка одна и запись в кеше одна — `bars[bitfinex]` отдавал бар Coinbase. Исправление (`lib/bridge/index.mjs`): `Symbol.toPrimitive` с подсказкой `string` запоминает объект в одном слоте, ловушка забирает его, когда текст ключа совпадает, и передаёт индексатору сам `Symbol`. Плюс `MemberResolver`: строка в форме идентификатора разворачивается в `Symbol` и для `get(text)`.
+
+Проверено (`InteropEdgesAlgorithm`): `bars[xyz]` для несубскрайбнутого XYZ → 1.5 (было undefined); `bars[coinbase]/bars[bitfinex]` → 100/200 (было 100/100); `bars['SPY']` по тексту → работает, `bars['IBM']` → null.
+
+## 2. Строка вместо `Symbol` без подписки становилась US equity
+
+`Marshal`: любая строка → `Symbol.Create(s, Equity, USA)`. `history('BTCUSD', 10)` до `addCrypto` отвечал пустотой, `marketOrder('MSFT', 10)` — Invalid-тикетом, и ничто не говорило почему. Теперь (ADR-32) строка — это `Symbol`, если это тикер подписанной бумаги, US equity, которую знают map-файлы (идентификатор резолвится в дату листинга, не в дефолтную), или идентификатор в строковой форме. Иначе — то, что делает собственная неявная конверсия LEAN: неизвестный символ (`SecurityIdentifier(ticker, 0)`: тип Base, без рынка), и мост пишет одну строку ошибки на тикер: `'BTCUSD' is the ticker of no subscribed security and of no US equity the map files know: it is passed as an unknown symbol, as LEAN's string conversion does (an order on it is invalid, its history is empty). Pass the Symbol that addCrypto(...) returned, or QCSymbol.create(...)`.
+
+Первая версия отвергала такую строку на вызове. Полный прогон эквивалентности (384 порта) показал две регрессии: `StringToSymbolImplicitConversionRegressionAlgorithm` — собственный тест LEAN, который ждёт от `MarketOrder("PEPE", 1)` Invalid-тикет, а не исключение; `ManuallySetMarketHoursAndSymbolPropertiesDatabaseEntriesAlgorithm` — передаёт `"AUDUSD"` в `GetSymbolProperties` как placeholder-символ. Контракт C# важнее моей строгости: placeholder оставлен, добавлена строка в лог. Селектор вселенной, вернувший тикеры, по-прежнему даёт US equity — так делают строковые перегрузки `AddUniverse` в LEAN.
+
+## Как нашлись границы правила
+
+Первая версия отвергала любой неизвестный тикер. Набор стратегий показал места, где тесты полагались на старый фолбэк, и для каждого проверено, что делает LEAN: `securities.containsKey('NWSA')` после переименования NWSA→FOXA (map-файлы знают оба тикера; правило map-файлов даёт верный идентификатор); селектор вселенной с тикерами (строковая перегрузка LEAN); `bars['IBM']` → null; `marketOrder('MSFT')` → Invalid (как в LEAN, ожидание сохранено).
+
+## Регрессия, которую поймал корпус: `Symbol.toPrimitive`
+
+Добавив `[Symbol.toPrimitive]` для канала ключа, я сначала отдавал строку для подсказок `default`/`number`, когда у объекта нет числового значения. Раньше цепочка `valueOf → toString` давала то же... кроме одного: для подсказки `number` раньше возвращалась **строка** (и JS сравнивал `TimeSpan`'ы по строковой форме: `timeOfDay < new TimeSpan(9, 30, 0)`), а я возвращал `NaN`. Четыре порта сломались: `FuturesExtendedMarketHoursRegressionAlgorithm`, `SecuritySessionRegressionAlgorithm`, `SecuritySessionWithChangeOfResolutionRegressionAlgorithm`, `TickDataFilteringAlgorithm` (алгоритм не вышел по `quit()`: `py.sub(time, orderTime) > timedelta(5 min)` всегда false — 707 410 точек вместо 26 983), `RegressionAlgorithm` (796 ордеров вместо 119). Поведение восстановлено один в один: число, если оно есть, иначе строка; канал ключа только для подсказки `string`. Прогоны: `tests/bridge` целиком, 10 затронутых workbench'ей `tests/strategies`, полный `tests/strategies` и полный корпус регрессии — см. раздел «Полный прогон» ниже.
+
+## Полный прогон (round 115, финальная сборка рантайма этой ветки)
+
+Требование протокола (docs/03-testing.md, REVIEW-LEDGER.md): весь корпус, вывод сохранён, каждое расхождение либо исправлено, либо записано с репродукцией. Машина: 4 ядра, интерпретаторная сборка (`RunAOTCompilation=false`), `QC_JOBS=3`.
+
+| Прогон | Результат | Время |
+|---|---|---|
+| `tests/regression/equivalence.test.mjs` (C# в wasm против TS-порта, 384 порта: статистики, order events, ордера, графики, P&L) | 374 прошли, 1 пропущен (`CanRunLocally=false`), **7 упали** — все 7 вызваны изменениями этой ветки и исправлены (см. ниже); перепрогон семи на исправленном коде: 7/7 | 60 мин |
+| `QC_REGRESSION=all tests/regression/csharp.test.mjs` (патченный движок против ожидаемых статистик LEAN, 802 определения) | **802 прошли, 0 упали** | 57 мин |
+| `QC_REGRESSION=all tests/regression/typescript.test.mjs` (TS-порты против ожидаемых статистик LEAN) | **381 прошли, 1 пропущен, 0 упали** | 36 мин |
+| `tests/fuzz/fuzz.test.mjs` (дифференциальный фуз: нативный LEAN против wasm-C# против TS на сгенерированных данных) | 16/16 | 2 мин |
+| `tests/nunit` (NUnit-сьюты LEAN внутри wasm-рантайма, 322 fixture, 11 322 теста, против `tests/nunit/expectations.json`) | 11 104 прошли, 119 упали — все из списка известных (wasm-ограничения), 97 пропущены; неожиданных падений и неожиданных проходов нет | 20 мин |
+| `tests/strategies` (3 файла) | 158/158 | 55 мин |
+| `tests/bridge`, `tests/live`, `tests/cli`, `tests/indicators`, `tests/optimizer`, `tests/typings`, `tests/examples` | все зелёные (см. PR #63) | |
+
+Семь падений эквивалентности и что за ними стояло:
+
+| Алгоритм | Причина | Исправление |
+|---|---|---|
+| `StringToSymbolImplicitConversionRegressionAlgorithm` | собственный тест LEAN: `MarketOrder("PEPE", 1)` должен дать Invalid-тикет; первая версия правила тикеров бросала исключение | неизвестный тикер → placeholder LEAN + строка в лог (ADR-32) |
+| `ManuallySetMarketHoursAndSymbolPropertiesDatabaseEntriesAlgorithm` | `"AUDUSD"` в `GetSymbolProperties` как placeholder-символ | то же |
+| `FuturesExtendedMarketHoursRegressionAlgorithm`, `SecuritySessionRegressionAlgorithm`, `SecuritySessionWithChangeOfResolutionRegressionAlgorithm` | сравнения `TimeSpan`'ов (`timeOfDay < new TimeSpan(9, 30, 0)`) шли через строковую форму; первая версия `Symbol.toPrimitive` отдавала `NaN` | порядок приведения восстановлен один в один |
+| `TickDataFilteringAlgorithm` | `py.sub(time, orderTime) > timedelta(5 min)` всегда false → `quit()` не вызван: 707 410 точек вместо 26 983 | то же |
+| `RegressionAlgorithm` | та же причина: 796 ордеров вместо 119 | то же |
+
+Вывод для владельца: патч движка и мост воспроизводят статистики LEAN на всём корпусе (802 C# + 381 TS) и совпадают с C# событие в событие на 384 портах. Расхождений, оставленных без исправления, нет. Ошибки, которые корпус поймал, были **моими же изменениями этого раунда**, и ни одна не была бы видна по `tests/bridge`/`tests/strategies`: это и есть причина требовать полный прогон, а не выборку.

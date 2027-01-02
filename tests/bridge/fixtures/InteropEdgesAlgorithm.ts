@@ -50,6 +50,30 @@ export class InteropEdgesAlgorithm extends QCAlgorithm {
     // round 115: the proxies a later wrap() hands out (bar.symbol, orderEvent.symbol) are the strategy's own after a construction too
     attempt('created symbol === subscribed symbol after a construction', () => QCSymbol.create('SPY', SecurityType.Equity, Market.USA) === this.spy);
     attempt('the security\'s symbol === subscribed symbol after a construction', () => this.securities.get(this.spy).symbol === this.spy);
+    // round 115: a bracket read keyed by a Symbol reaches the indexer as that Symbol. JS coerces the key to a string first, and the
+    // text alone could not be turned back for a symbol outside the SymbolCache ("XYZ R735QTJ8XC9X": undefined, in silence) and named
+    // the wrong symbol for two markets of one ticker (one cache entry for both BTCUSD)
+    const at = new Date(Date.UTC(2013, 9, 7, 9, 31));
+    attempt('bars[symbol] outside the SymbolCache', () => {
+      const xyz = QCSymbol.create('XYZ', SecurityType.Equity, Market.USA);
+      const bars = new TradeBars();
+      bars.add(xyz, new TradeBar(at, xyz, 1, 2, 0.5, 1.5, 10));
+      return `${String(xyz).includes(' ') ? 'sid-form' : 'ticker'} bracket=${(bars as any)[xyz as unknown as string]?.close} get=${bars.get(xyz)?.close} byText=${(bars as any)[String(xyz)]?.close}`;
+    });
+    attempt('bars[symbol] with two markets of one ticker', () => {
+      const coinbase = QCSymbol.create('BTCUSD', SecurityType.Crypto, Market.Coinbase);
+      const bitfinex = QCSymbol.create('BTCUSD', SecurityType.Crypto, Market.Bitfinex);
+      const bars = new TradeBars();
+      bars.add(coinbase, new TradeBar(at, coinbase, 100, 100, 100, 100, 1));
+      bars.add(bitfinex, new TradeBar(at, bitfinex, 200, 200, 200, 200, 1));
+      return `${(bars as any)[coinbase as unknown as string]?.close}/${(bars as any)[bitfinex as unknown as string]?.close} get=${bars.get(coinbase)?.close}/${bars.get(bitfinex)?.close} count=${bars.count}`;
+    });
+    attempt('bars["SPY"] by ticker text', () => { const bars = new TradeBars(); bars.add(this.spy, new TradeBar(at, this.spy, 1, 1, 1, 1, 1)); return `${(bars as any)['SPY']?.close} missing=${(bars as any)['IBM']}`; });
+    // a ticker nobody subscribed used to become a US equity: history('BTCUSD', 3) answered with nothing
+    attempt('history by an unknown ticker', () => this.history('BTCUSD', 3, Resolution.Minute).toArray().length);
+    attempt('history by a subscribed ticker', () => this.history('spy', 3, Resolution.Minute).toArray().length);
+    attempt('history by a symbol\'s string form', () => this.history(String(QCSymbol.create('SPY', SecurityType.Equity, Market.USA)), 3, Resolution.Minute).toArray().length);
+    attempt('securities by an unknown name', () => (this.securities as any).nonexistent);
     attempt('Lean.type(System.Linq.Enumerable)', () => (Lean as any).type('System.Linq.Enumerable')?.fullName ?? 'null');
     attempt('Lean.type(List`1)', () => (Lean as any).type('System.Collections.Generic.List`1')?.fullName ?? 'null');
     // a bare LINQ iterator (MapFile.ToCsvLines is `_data.Select(...)`) iterated twice: .NET's iterators return themselves from the
@@ -76,7 +100,14 @@ export class InteropEdgesAlgorithm extends QCAlgorithm {
     this.lines.push(`history break@100 served=${afterBreak - before} full served=${afterFull - afterBreak}`);
   }
 
+  private orderedUnknown = false;
+
   onData(data: Slice): void {
+    if (!this.orderedUnknown) {
+      this.orderedUnknown = true;
+      // an order on a ticker nobody subscribed: LEAN's unknown symbol, an invalid ticket (not a US equity, not a failure)
+      try { this.lines.push(`marketOrder by an unknown ticker: ${OrderStatus[this.marketOrder('BTCUSD', 1).status]}`); } catch (e: any) { this.lines.push(`marketOrder by an unknown ticker: threw ${String(e?.message ?? e).split('\n')[0]}`); }
+    }
     // iterators taken by hand and dropped at once: the idiom `coll[Symbol.iterator]().next().value` for a first element
     if (this.abandoned < Number(process.env.QC_INTEROP_EDGES_ABANDON ?? 1000)) {
       for (let i = 0; i < 5; i++) {

@@ -66,6 +66,30 @@ describe('bridge', () => {
     expect(lines).toMatch(/risk checks [1-9]\d*/);
   }, 120_000);
 
+  test('round 115: parking the engine between steps changes no result: after every slice, after every seventh and with the default, the same statistics, orders and log', async () => {
+    // the synchronizer yields a null slice to park the algorithm manager (BacktestRuntime); the data stream, the scheduled events,
+    // the consolidators, the indicators and the orders must not notice. Three parking intervals, one result.
+    const runs = {};
+    for (const [label, overrides] of [['every', { 'backtest-step-slices': 1 }], ['seventh', { 'backtest-step-slices': 7 }], ['default', {}]]) {
+      const { summary, statistics, result, packets } = await run('StepInvarianceAlgorithm', overrides);
+      expect(summary.status, label).toBe('Completed');
+      const debug = packets.filter((p) => p.type === 'Debug').map((p) => String(p.packet?.Message ?? '').replace(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} /, '')).filter((m) => /^(slices=|scheduled=|orders=|sma@45=)/.test(m));
+      const orders = Object.values(result?.orders ?? result?.Orders ?? {}).map((o) => [o.time ?? o.Time, o.quantity ?? o.Quantity, o.price ?? o.Price, o.status ?? o.Status]);
+      runs[label] = { steps: summary.steps, statistics, orders, profitLoss: result?.profitLoss ?? result?.ProfitLoss, debug };
+    }
+    // the parking intervals really differ
+    expect(runs.every.steps).toBeGreaterThan(runs.seventh.steps);
+    expect(runs.seventh.steps).toBeGreaterThan(runs.default.steps);
+    expect(runs.every.debug.length, runs.every.debug.join('\n')).toBeGreaterThanOrEqual(4);
+    expect(runs.every.orders.length).toBeGreaterThanOrEqual(5); // one order a day at 10:00, five days
+    for (const label of ['every', 'seventh']) {
+      expect(runs[label].statistics, label).toEqual(runs.default.statistics);
+      expect(runs[label].orders, label).toEqual(runs.default.orders);
+      expect(runs[label].profitLoss, label).toEqual(runs.default.profitLoss);
+      expect(runs[label].debug, label).toEqual(runs.default.debug);
+    }
+  }, 240_000);
+
   test('round 110: handles of plain proxies the strategy drops are released; one pair per dropped JS subclass instance stays (the cross-heap cycle, a known limitation)', async () => {
     // 2 days of SPY minute bars ≈ 780 slices, a plain Delay and a TinyDelay (JS subclass) created and dropped in each
     const { summary, log, packets } = await run('SubclassLifetimeAlgorithm', { 'backtest-step-slices': 250 });
@@ -86,9 +110,9 @@ describe('bridge', () => {
     const out = path.join(runsRoot, 'bridge', 'InteropEdgesAlgorithm-lines.txt');
     fs.rmSync(out, { force: true });
     process.env.QC_INTEROP_EDGES_OUT = out;
-    let summary, packets;
+    let summary, packets, log;
     try {
-      ({ summary, packets } = await run('InteropEdgesAlgorithm', { 'backtest-step-slices': 250 }));
+      ({ summary, packets, log } = await run('InteropEdgesAlgorithm', { 'backtest-step-slices': 250 }));
     } finally {
       delete process.env.QC_INTEROP_EDGES_OUT;
     }
@@ -109,6 +133,22 @@ describe('bridge', () => {
     expect(lines).toContain('the subscribed symbol still reads after the constructor: SPY/SPY/true');
     expect(lines).toContain('created symbol === subscribed symbol after a construction: true');
     expect(lines).toContain("the security's symbol === subscribed symbol after a construction: true");
+    // round 115: a bracket read keyed by a Symbol hands the indexer the Symbol. Outside the SymbolCache its string form is the
+    // identifier ("XYZ R735QTJ8XC9X"), which the string indexer used to miss (undefined); by text that form now resolves too
+    expect(lines).toContain('bars[symbol] outside the SymbolCache: sid-form bracket=1.5 get=1.5 byText=1.5');
+    // two markets of one ticker: one string form, one cache entry; the text used to read Coinbase's bar for both
+    expect(lines).toContain('bars[symbol] with two markets of one ticker: 100/200 get=100/200 count=2');
+    expect(lines).toContain('bars["SPY"] by ticker text: 1 missing=null');
+    // a ticker nobody subscribed is LEAN's unknown symbol (the implicit conversion's placeholder: an order on it is invalid, its
+    // history empty), and the log names it once; it used to become a US equity in silence
+    expect(lines).toMatch(/history by an unknown ticker: (0|threw .*)/);
+    expect(lines).toContain("marketOrder by an unknown ticker: Invalid");
+    expect(log.join('\n')).toMatch(/'BTCUSD' is the ticker of no subscribed security and of no US equity the map files know: it is passed as an unknown symbol, as LEAN's string conversion does/);
+    expect(log.join('\n').match(/'BTCUSD' is the ticker of no subscribed security/g)?.length, 'one line per ticker').toBe(1);
+    expect(lines).toContain('history by a subscribed ticker: 3');
+    expect(lines).toContain("history by a symbol's string form: 3");
+    // a name that is no ticker on a dictionary keyed by Symbol is a missing key: null, as documented
+    expect(lines).toContain('securities by an unknown name: null');
     // a bare LINQ enumerable (MapFile.ToCsvLines) survives its first iteration: the enumerator is registered behind a holder of its
     // own, so the release at the end of a pass never frees the enumerable's handle (the second pass used to throw "Invalid or
     // released object handle", or read another object once the handle was reused)

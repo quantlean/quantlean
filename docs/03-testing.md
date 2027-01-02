@@ -21,6 +21,10 @@ This harness has been carried over to vitest one to one. Any change in the engin
 | `RegressionTests.AlgorithmStatisticsRegression` for `Language.CSharp` | **`tests/regression/csharp.test.mjs`** — proves the correctness of the engine port itself (algorithm in C#, engine in wasm) |
 | the same for `Language.Python` | **`tests/regression/typescript.test.mjs`** (Phase 3+) — for each pair `X.cs + X.py`, `tests/parity/X/main.ts` is run, expectations from C# |
 
+## Review protocol (`REVIEW-LEDGER.md`, `scripts/review-ledger.mjs`)
+
+A code review of the engine is accepted on evidence, not on a list of files read. `REVIEW-LEDGER.md` has one row per source file of `lean/Lean.Node`, `lean/patches`, `lib` and `bin` (`node scripts/review-ledger.mjs` prints the scope and fails while a file has no row; `--skeleton` prints the missing rows). A row names the invariants the file must hold and the command that showed them; its status is *probed* (the command is in this repository and was run), *read* (a claim without a probe) or *not reviewed under this protocol*. The review is finished when every row is probed or says why it cannot be, the whole corpus has run (`QC_REGRESSION=all` for `csharp.test.mjs` and `typescript.test.mjs`, and `equivalence.test.mjs`) with its output kept, and every divergence is fixed or recorded with a reproduction (REVIEW.md). The order is by risk: the LEAN patch and the bridge (`Marshal`, `MemberResolver`, `ObjectRegistry`, `AlgorithmJsWrapper`, the synchronizers), then `lib/engine` and `lib/live`, then the CLI.
+
 ## How to run
 
 ```bash

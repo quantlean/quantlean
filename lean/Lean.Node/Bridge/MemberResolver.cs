@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using System.Runtime.ExceptionServices;
+using QuantConnect;
 using QuantConnect.Data;
 
 namespace QuantConnect.Node.Bridge
@@ -358,6 +359,13 @@ namespace QuantConnect.Node.Bridge
                     // get(key) is Python's dict.get and JS Map.get: a missing key gives the default (undefined, or the second
                     // argument) instead of the indexer's KeyNotFoundException; getValue(key) and tryGetValue keep LEAN's behaviour
                     var keyArgs = args.Length == 2 ? new[] { args[0] } : args;
+                    // a key in the form Symbol.toString() gives a symbol outside the SymbolCache ("XYZ R735QTJ8XC9X") is that symbol:
+                    // the string indexer of a DataDictionary would look the text up in the cache and miss (round 115)
+                    if (keyArgs.Length == 1 && keyArgs[0] is string text && text.IndexOf(' ') > 0 && !SymbolCache.TryGetSymbol(text, out _)
+                        && Marshal.TryResolveSymbol(text, out var keySymbol) && group.Indexers.Any(i => i.GetIndexParameters()[0].ParameterType == typeof(Symbol)))
+                    {
+                        keyArgs = new object[] { keySymbol };
+                    }
                     if (TryBind(group.Indexers.Select(i => i.GetGetMethod()).Where(m => m != null), keyArgs, out var getter, out var getterArgs))
                     {
                         try
@@ -907,11 +915,16 @@ namespace QuantConnect.Node.Bridge
         /// </summary>
         private static IEnumerable<string> NumberHints(object[] args, IEnumerable<MethodBase> overloads)
         {
-            var parameterLists = overloads.Select(m => m.GetParameters()).ToList();
+            // only the overloads the call could mean by its count: History(Symbol, int, Resolution?) is in the running for three
+            // arguments, Consolidate(Symbol, decimal, TickType?, Action) is not
+            var parameterLists = overloads.Select(m => m.GetParameters()).Where(p => p.Length >= args.Length && p.Skip(args.Length).All(x => x.IsOptional || x.IsDefined(typeof(ParamArrayAttribute), false))).ToList();
             for (var i = 0; i < args.Length; i++)
             {
                 if (args[i] is not double d || !double.IsFinite(d)) continue;
                 var types = parameterLists.Where(p => i < p.Length).Select(p => Nullable.GetUnderlyingType(p[i].ParameterType) ?? p[i].ParameterType).Distinct().ToList();
+                // a number that some overload takes as a number (or as a member of its enumeration) at this position is not the
+                // argument that failed: history('BTCUSD', 3, Resolution.Minute) fails on the ticker, not on 3 or on the Resolution
+                if (types.Any(t => NumberFits(d, t))) continue;
                 if (types.Contains(typeof(TimeSpan)))
                 {
                     yield return $"argument {i + 1} ({d.ToString("R", System.Globalization.CultureInfo.InvariantCulture)}) is a bare number where a TimeSpan is expected: pass a duration, TimeSpan.fromMinutes(...), TimeSpan.fromHours(...), TimeSpan.fromDays(...) (a number is not a count of milliseconds)";
@@ -923,6 +936,16 @@ namespace QuantConnect.Node.Bridge
                     yield return $"argument {i + 1} ({d.ToString("R", System.Globalization.CultureInfo.InvariantCulture)}) is not a member of {enumType.Name} ({string.Join(", ", Enum.GetNames(enumType).Take(8))}{(Enum.GetNames(enumType).Length > 8 ? ", ..." : "")})";
                 }
             }
+        }
+
+        /// <summary>Whether a finite JS number is taken as it is by a parameter of this type: a numeric type it fits, an enumeration it names a member of, object</summary>
+        private static bool NumberFits(double d, Type t)
+        {
+            var integral = Math.Abs(d % 1) < double.Epsilon && Math.Abs(d) < 9.2e18;
+            if (t == typeof(object) || t == typeof(double) || t == typeof(float) || t == typeof(decimal)) return true;
+            if (t == typeof(int) || t == typeof(long) || t == typeof(short) || t == typeof(byte) || t == typeof(uint) || t == typeof(ulong) || t == typeof(ushort) || t == typeof(sbyte)) return integral;
+            if (t.IsEnum) return integral && (t.IsDefined(typeof(FlagsAttribute), false) || Enum.IsDefined(t, Enum.ToObject(t, (long)d)));
+            return false;
         }
 
         private sealed class MethodSignatureComparer : IEqualityComparer<MethodInfo>

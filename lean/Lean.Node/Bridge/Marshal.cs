@@ -421,9 +421,13 @@ namespace QuantConnect.Node.Bridge
                     if (target == typeof(decimal) && decimal.TryParse(s, NumberStyles.Any, CultureInfo.InvariantCulture, out var dec)) { result = dec; score = 2; return true; }
                     if (target == typeof(Symbol))
                     {
-                        // a ticker: the subscribed symbol of that name, else a US equity (as LEAN's Python universe selectors do); the implicit
-                        // operator would build a placeholder with an empty SecurityIdentifier whose data cannot be found
-                        result = SymbolCache.TryGetSymbol(s, out var cached) ? cached : Symbol.Create(s, SecurityType.Equity, Market.USA);
+                        // a ticker names the subscribed symbol of that name (the SymbolCache), a US equity the map files know, or, in
+                        // the form Symbol.toString() gives a symbol outside the cache ("XYZ R735QTJ8XC9X", a SecurityIdentifier), that
+                        // symbol. Any other ticker is what LEAN's own implicit conversion makes of it, an unknown symbol (SecurityType
+                        // Base, no market: orders on it are invalid, as StringToSymbolImplicitConversionRegressionAlgorithm expects),
+                        // with one error line naming it (round 115: it used to become a US equity, and history('BTCUSD', 10) before
+                        // addCrypto answered with nothing in silence)
+                        result = TryResolveSymbol(s, out var symbol) ? symbol : UnknownTicker(s);
                         score = 3;
                         return true;
                     }
@@ -496,6 +500,48 @@ namespace QuantConnect.Node.Bridge
         /// `debug(true)`, `debug(3.5)`, `debug([1, 2])`, `debug({ a: 1 })` (JSON), `debug(bar)` (the managed ToString). The lowest
         /// score, so that every other overload wins when one accepts the value.
         /// </summary>
+        /// <summary>
+        /// The Symbol a string names: the subscribed symbol of that ticker (case-insensitive, the SymbolCache), or the symbol whose
+        /// SecurityIdentifier the string is (the form Symbol.toString() gives a symbol outside the cache). False for anything else.
+        /// </summary>
+        public static bool TryResolveSymbol(string text, out Symbol symbol)
+        {
+            if (SymbolCache.TryGetSymbol(text, out symbol)) return true;
+            if (text.IndexOf(' ') > 0)
+            {
+                if (SecurityIdentifier.TryParse(text, out var sid))
+                {
+                    symbol = new Symbol(sid, sid.Symbol);
+                    return true;
+                }
+            }
+            else if (text.Length > 0 && text.Length <= 10 && text.All(c => char.IsLetterOrDigit(c) || c == '.' || c == '-'))
+            {
+                // a US equity the map files know (FOXA, NWSA, AAPL: the identifier resolves through its map file to a listing date);
+                // a ticker they do not know gets the default date and is not a symbol here (BTCUSD, MSFT on a data folder without it)
+                var equity = SecurityIdentifier.GenerateEquity(text, Market.USA, mapSymbol: true);
+                if (equity.Date != SecurityIdentifier.DefaultDate)
+                {
+                    symbol = new Symbol(equity, text.ToUpperInvariant());
+                    return true;
+                }
+            }
+            symbol = null;
+            return false;
+        }
+
+        private static readonly HashSet<string> ReportedTickers = new(StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>LEAN's placeholder for a ticker that names nothing (the implicit string conversion), reported once per ticker</summary>
+        private static Symbol UnknownTicker(string ticker)
+        {
+            if (ReportedTickers.Add(ticker))
+            {
+                Logging.Log.Error($"'{ticker}' is the ticker of no subscribed security and of no US equity the map files know: it is passed as an unknown symbol, as LEAN's string conversion does (an order on it is invalid, its history is empty). Pass the Symbol that addEquity/addCrypto/addForex/addFuture/addOption(...) returned, or QCSymbol.create('{ticker}', SecurityType.X, Market.X) for a security outside the algorithm.");
+            }
+            return new Symbol(new SecurityIdentifier(ticker, 0), ticker);
+        }
+
         private static bool TryStringify(object value, Type target, out object result, out int score)
         {
             result = null;
