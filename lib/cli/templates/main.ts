@@ -11,8 +11,8 @@ export class CLASS_NAME extends QCAlgorithm {
 
   /**
    * onData is the primary entry point for your algorithm: each new data point is piped into it.
-   * Times (this.time, bar.endTime) are Dates whose UTC fields hold the exchange clock: read them with getUTCHours(),
-   * getUTCDay(), toISOString(); getHours()/getDay()/toString() apply this machine's time zone and shift the clock.
+   * Times (this.time, bar.endTime) are Dates holding the exchange clock; the engine runs on UTC, so getHours() and
+   * getUTCHours() agree and new Date(2013, 9, 8, 9, 30) is 09:30 of the exchange, whatever this machine's time zone.
    */
   onData(data: Slice): void {
     if (!this.portfolio.invested) {

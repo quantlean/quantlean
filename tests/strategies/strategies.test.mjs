@@ -710,21 +710,22 @@ describe('strategies written by a user', () => {
     expect(r.find(/^end active=/)).toBe('end active=AAPL,AMZN,FB,GOOGL,IBM,MSFT,SPY universes=3 members=ETFConstituentsUniverseFactory:5 FuncUniverse:2 UserDefinedUniverse:1');
   }, 180_000);
 
-  test('dates workbench: Date construction and reading under a New York host time zone', async () => {
-    // the engine worker copies the environment at creation: the fixture runs with the host clock four hours behind UTC
+  test('dates workbench: Date construction and reading are the exchange clock under a New York host time zone', async () => {
+    // the process is put on New York time before the engine starts; runEngineJob moves the engine host to UTC (ADR-31), so the
+    // local getters and constructors of the fixture read the algorithm's clock, not a clock four hours behind
     const previous = process.env.TZ;
     process.env.TZ = 'America/New_York';
     let r;
     try { r = await runStrategy('DatesWorkbench'); } finally { if (previous === undefined) delete process.env.TZ; else process.env.TZ = previous; }
     ok(r);
-    expect(r.find(/^host /)).toBe('host offsetMinutes=240 start=2013-10-07T00:00:00.000Z end=2013-10-08T23:59:59.999Z timeZone=America/New_York');
-    // a local-time constructor shifts the UTC fields by the host offset; a date rule keeps only the date, so it still fires on the 8th
-    expect(r.find(/^localCtor /)).toBe('localCtor iso=2013-10-08T04:00:00.000Z asDateRule=ok');
+    expect(r.find(/^host /)).toBe('host offsetMinutes=0 start=2013-10-07T00:00:00.000Z end=2013-10-08T23:59:59.999Z timeZone=America/New_York');
+    // a local-time constructor is the same midnight as Date.UTC on the UTC host; the date rule fires on the 8th
+    expect(r.find(/^localCtor /)).toBe('localCtor iso=2013-10-08T00:00:00.000Z asDateRule=ok');
     expect(r.all(/^scheduled\(/)).toEqual(['scheduled(localCtor) fired at 2013-10-08T10:30:00.000Z', 'scheduled(utcCtor) fired at 2013-10-08T10:31:00.000Z', 'scheduled(numbers) fired at 2013-10-08T10:32:00.000Z']);
-    // history by two dates: the UTC construction asks for 10:00..11:00 of the wall clock, the local one for 14:00..15:00
-    expect(r.find(/^history /)).toBe('history utc=60:2013-10-04T10:00:00.000Z..2013-10-04T11:00:00.000Z local=60:2013-10-04T14:00:00.000Z..2013-10-04T15:00:00.000Z');
-    // the clock reads right through the UTC getters only; utcTime is the New York clock plus four hours
-    expect(r.find(/^time iso=/)).toBe('time iso=2013-10-07T15:00:00.000Z utc=1/15:0 local=1/11:0 utcTime=2013-10-07T19:00:00.000Z bar.endTime=2013-10-07T15:00:00.000Z');
+    // history by two dates: both constructions ask for 10:00..11:00 of the wall clock
+    expect(r.find(/^history /)).toBe('history utc=60:2013-10-04T10:00:00.000Z..2013-10-04T11:00:00.000Z local=60:2013-10-04T10:00:00.000Z..2013-10-04T11:00:00.000Z');
+    // the clock reads the same through the UTC and the local getters; utcTime is the New York clock plus four hours
+    expect(r.find(/^time iso=/)).toBe('time iso=2013-10-07T15:00:00.000Z utc=1/15:0 local=1/15:0 utcTime=2013-10-07T19:00:00.000Z bar.endTime=2013-10-07T15:00:00.000Z');
     expect(r.find(/^roundTrip /)).toBe('roundTrip equals=true dayOfWeek=Monday managedDayOfWeek=Tuesday');
     expect(r.find(/^strings /)).toBe('strings ok:5 ok:5');
   }, 180_000);

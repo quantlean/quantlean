@@ -277,3 +277,43 @@ export QUANTLEAN_RUNTIME=$PWD/bin/Release/net10.0/browser-wasm/AppBundle
 # до исправления: history(spy, 10.5) → 0 баров, timeRules.every(5) принят; после: "bare number where a TimeSpan is expected"
 npx vitest run tests/bridge/overloads.test.mjs tests/bridge/bridge.test.mjs tests/bridge/errors.test.mjs
 ```
+
+---
+
+# Ревью 5 (2027-01-02, round 115): хост движка переведён на UTC — локальные геттеры `Date` больше не врут
+
+Владелец отверг итог ревью 4 в части «проверь сам `getHours()` и часовые пояса»: дефект, который три ревью подряд документировали, должен быть починен, а не описан. Починен.
+
+## Дефект
+
+Мост несёт часы алгоритма в UTC-полях `Date`. На машине не в UTC локальные геттеры и локальный конструктор читают **другое время**: бар 09:31 Нью-Йорка под `TZ=Europe/Moscow` — `getHours()` = 13, `toString()` = `13:31 GMT+0400`, вечерние бары `getDay()` переезжают на следующий день, `new Date(2013, 9, 8, 9, 30)` приходит в движок как 05:30 (`isOpen` → `false`). Правило «торговать после 10:00» или «не торговать в пятницу», написанное так, как его пишут люди, молча ездит вместе с машиной. Измерено зондом (`Probe`, `TZ=Europe/Moscow`) **до**:
+
+```
+new Date(2013,9,8,9,30) local → engine isOpen? false ; utc variant isOpen? true
+scheduled at 2013-10-07T10:00:00.000Z utcHours=10 localHours=14 day=1
+```
+
+## Исправление (ADR-31, `lib/engine/clock.mjs`)
+
+Процесс, хостящий движок, ставит `process.env.TZ = 'UTC'` до создания воркера (`runEngineJob`) и до загрузки рантайма в `quantlean research`. Node применяет смену зоны к работающему процессу (сброс кеша дат и зоны ICU), созданные после этого воркеры её наследуют; сам воркер сменить зону не может — проверено экспериментом (`tz.mjs`/`tz2.mjs`: из главного потока → воркер видит `UTC`, из воркера → остаётся `Europe/Moscow`). Это ровно то, что делает lean-cli: LEAN бежит в контейнере на UTC. Имена папок результатов (локальное время, как в lean-cli) вычисляются до переключения. Отвергнуто: подкласс `Date` с переопределёнными геттерами (`Date`, созданный стратегией, им не является), чтение входящих `Date` по локальным полям (арифметика стратегии всё равно локальная), предупреждение в лог (ничего не меняет).
+
+**После**, тот же зонд под `TZ=Europe/Moscow`:
+
+```
+Trace:: the engine runs on UTC (the machine's zone is Europe/Moscow): a Date's local and UTC fields both read the algorithm's clock
+new Date(2013,9,8,9,30) local → engine isOpen? true ; utc variant isOpen? true
+scheduled at 2013-10-07T10:00:00.000Z utcHours=10 localHours=10 day=1
+```
+
+## Тесты
+
+- `tests/cli/environment.test.mjs`, новый тест: проект `Clock`, написанный «по-людски» (`getHours()`, `getDay()`, `toString()`, `new Date(2013, 9, 8, 9, 30)`, правило `getHours() >= 9`), прогоняется CLI под `Europe/Moscow`, `Pacific/Chatham` (+13:45) и `America/Los_Angeles`; в каждом ожидается `local 1/9:31 utc 1/9:31`, `toString Mon Oct 07 2013 09:31:00 GMT+0000`, `localCtor 2013-10-08T09:30:00.000Z isOpen=true`, `offset 0 zone UTC` и один ордер. Зелёный во всех трёх.
+- `tests/strategies` `dates workbench`: фикстура и ожидания переписаны под UTC-хост (`offsetMinutes=0`, `localCtor …T00:00`, `local=1/15:0`, history по локальным датам 10:00..11:00); тест по-прежнему ставит процессу `TZ=America/New_York`, чтобы показать, что это не влияет. Зелёный.
+- Существующая матрица `the results do not depend on the host time zone or locale` (Chatham/New York/Kolkata/Berlin/UTC, идентичные артефакты) — без изменений.
+
+Документация: README (абзац о датах переписан), шаблон `main.ts`, `docs/06-bridge.md`, `docs/02-architecture-decisions.md` (ADR-31).
+
+## Что осталось от «проверь сам»
+
+- **`data import` без смещения в строках времени** читает их как wall clock data-зоны символа (Нью-Йорк для US equities). Файл, выгруженный в московском времени, ляжет со сдвигом; команда печатает, в какой зоне прочитаны времена, но не проверяет правдоподобие. Починить можно эвристикой (доля баров вне торговых часов биржи → предупреждение), для этого `SymbolInfo` должен отдавать торговые часы из `MarketHoursDatabase`; не сделано в этом раунде.
+- **Скорректированные (split-adjusted) цены**, импортированные рядом с factor-файлом того же тикера, корректируются дважды: задокументировано в справке `data import` («prices are raw»), автоматически не распознаётся.
