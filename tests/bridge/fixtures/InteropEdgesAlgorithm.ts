@@ -47,6 +47,9 @@ export class InteropEdgesAlgorithm extends QCAlgorithm {
     // the constructor path returns the interned handle too: a second proxy for it would release the handle under the first
     attempt('constructed symbol === subscribed symbol', () => new QCSymbol(SecurityIdentifier.parse(this.spy.id.toString()), 'SPY') === this.spy);
     attempt('the subscribed symbol still reads after the constructor', () => { const s = new QCSymbol(SecurityIdentifier.parse(this.spy.id.toString()), 'SPY'); return `${s.value}/${this.spy.value}/${this.securities.get(this.spy).symbol === this.spy}`; });
+    // round 115: the proxies a later wrap() hands out (bar.symbol, orderEvent.symbol) are the strategy's own after a construction too
+    attempt('created symbol === subscribed symbol after a construction', () => QCSymbol.create('SPY', SecurityType.Equity, Market.USA) === this.spy);
+    attempt('the security\'s symbol === subscribed symbol after a construction', () => this.securities.get(this.spy).symbol === this.spy);
     attempt('Lean.type(System.Linq.Enumerable)', () => (Lean as any).type('System.Linq.Enumerable')?.fullName ?? 'null');
     attempt('Lean.type(List`1)', () => (Lean as any).type('System.Collections.Generic.List`1')?.fullName ?? 'null');
     // a bare LINQ iterator (MapFile.ToCsvLines is `_data.Select(...)`) iterated twice: .NET's iterators return themselves from the

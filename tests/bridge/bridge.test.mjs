@@ -107,6 +107,8 @@ describe('bridge', () => {
     expect(lines).toContain('another security is another proxy: false');
     expect(lines).toContain('constructed symbol === subscribed symbol: true');
     expect(lines).toContain('the subscribed symbol still reads after the constructor: SPY/SPY/true');
+    expect(lines).toContain('created symbol === subscribed symbol after a construction: true');
+    expect(lines).toContain("the security's symbol === subscribed symbol after a construction: true");
     // a bare LINQ enumerable (MapFile.ToCsvLines) survives its first iteration: the enumerator is registered behind a holder of its
     // own, so the release at the end of a pass never frees the enumerable's handle (the second pass used to throw "Invalid or
     // released object handle", or read another object once the handle was reused)

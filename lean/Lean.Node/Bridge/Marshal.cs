@@ -569,7 +569,13 @@ namespace QuantConnect.Node.Bridge
                 result = Enum.ToObject(target, (long)d);
                 // TS enums are numbers: a defined member outranks decimal/double overloads at the same position
                 // (EMA(symbol, 30, Resolution.Daily) must not bind to EMA(symbol, period, decimal smoothingFactor))
-                score = Enum.IsDefined(target, result) ? 9 : 5;
+                if (Enum.IsDefined(target, result)) { score = 9; return true; }
+                // a number that names no member binds only a [Flags] enumeration (a combination of members). For any other
+                // enum it is not a value at all: `consolidate(symbol, 15, handler)` used to bind (Resolution)15 and fail
+                // inside LEAN with a bare ArgumentOutOfRangeException, while the overload the caller meant (a TimeSpan) or
+                // the mistake itself (a bare number for a duration) went unnamed; the binder now says which argument it is
+                if (!target.IsDefined(typeof(FlagsAttribute), false)) { result = null; return false; }
+                score = 5;
                 return true;
             }
             switch (Type.GetTypeCode(target))
@@ -591,11 +597,12 @@ namespace QuantConnect.Node.Bridge
                 case TypeCode.SByte: if (!integral || d > sbyte.MaxValue || d < sbyte.MinValue) return false; result = (sbyte)d; score = 5; return true;
                 case TypeCode.Boolean: return false;
                 default:
-                    if (target == typeof(TimeSpan))
-                    {
-                        if (!finite || Math.Abs(d) > TimeSpan.MaxValue.TotalMilliseconds) return false;
-                        result = TimeSpan.FromMilliseconds(d); score = 2; return true;
-                    }
+                    // a bare number is never a duration: a TimeSpan parameter takes TimeSpan.fromMinutes(...) and its siblings
+                    // (and a Resolution member where LEAN offers that overload). Until round 115 a number here was read as
+                    // milliseconds, at the lowest score, so that `timeRules.every(5)` scheduled an event every 5 ms (12 000
+                    // callbacks per minute bar: a backtest of 68 bars took 273 s), `history(symbol, 10.5)` asked for 10.5 ms
+                    // of history and `history(symbol, 2.5, Resolution.Daily)` for 2.5 ms, both answering nothing, in silence.
+                    // The call now fails to bind, and MemberResolver.Describe names the argument and the fix
                     return TryImplicit(d, typeof(double), target, out result, out score)
                         || (finite && Math.Abs(d) <= DecimalLimit && TryImplicit((decimal)d, typeof(decimal), target, out result, out score))
                         || (integral && d <= int.MaxValue && d >= int.MinValue && TryImplicit((int)d, typeof(int), target, out result, out score));
