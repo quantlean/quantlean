@@ -12,7 +12,7 @@ import { describe, test, expect, beforeAll, afterAll } from 'vitest';
 import zlib from 'node:zlib';
 import { parquetWriteFile } from 'hyparquet-writer';
 import { readLeanCsv, readZipEntries } from '../../lib/live/zip.mjs';
-import { parseTime, parseWithFormat, readCsv, readJson, readTable, readBatches, resolveRoles, inferKind, inferTickType, convertRows, parseColumnMap, parseColumnList, dedupeByTime, listImportFiles, detectFormat, detectCompression, localDayRuns, runImportJob } from '../../lib/data/import.mjs';
+import { sessionAt, zonePlausibility, zoneWarning, parseTime, parseWithFormat, readCsv, readJson, readTable, readBatches, resolveRoles, inferKind, inferTickType, convertRows, parseColumnMap, parseColumnList, dedupeByTime, listImportFiles, detectFormat, detectCompression, localDayRuns, runImportJob } from '../../lib/data/import.mjs';
 import { readXlsxRows, isDateFormat, columnIndex, WallClock } from '../../lib/data/xlsx.mjs';
 import { writeXlsx } from './helpers/xlsx-writer.mjs';
 
@@ -330,6 +330,65 @@ describe('data import: the write policy of --overwrite (round 112)', () => {
   });
 });
 
+describe('data import: the plausibility of the time zone (round 115)', () => {
+  // the US equity day as the market hours database and SymbolInfo give it: pre-market 00:00..09:30, the session 09:30..16:00,
+  // post-market 16:00..20:00 and 21:00..24:00 (a trading day of 23 hours: a count of bars in it tells nothing, the volume does)
+  const seg = (start, end, state) => ({ start, end, state });
+  const day = [seg(0, 240, 'extended'), seg(240, 570, 'extended'), seg(570, 960, 'market'), seg(960, 1200, 'extended'), seg(1260, 1440, 'extended')];
+  const hours = Object.fromEntries(['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'].map((d) => [d, day]));
+  const info = { exchangeTimeZone: 'America/New_York', dataTimeZone: 'America/New_York', marketHours: hours };
+  // 2013-10-08, a Tuesday under EDT (New York = UTC−4): the regular bars start 09:30..15:59 and carry the volume, the
+  // pre- and post-market bars of 04:00..09:29 and 16:00..19:59 a trickle
+  const regular = Array.from({ length: 390 }, (_, i) => ({ time: Date.UTC(2013, 9, 8, 13, 30) + i * 60_000, volume: 1000 }));
+  const whole = Array.from({ length: 960 }, (_, i) => { const t = Date.UTC(2013, 9, 8, 8, 0) + i * 60_000; return { time: t, volume: i >= 330 && i < 720 ? 1000 : 20 }; });
+  const shift = (records, hours) => records.map((r) => ({ ...r, time: r.time + hours * 3600_000 }));
+  test('sessionAt: the exchange weekday and minute of the day against the segments', () => {
+    expect(sessionAt(Date.UTC(2013, 9, 8, 13, 30), 'America/New_York', hours)).toBe('market');    // 09:30 New York
+    expect(sessionAt(Date.UTC(2013, 9, 8, 13, 29), 'America/New_York', hours)).toBe('extended');  // 09:29, pre-market
+    expect(sessionAt(Date.UTC(2013, 9, 8, 20, 0), 'America/New_York', hours)).toBe('extended');   // 16:00, post-market
+    expect(sessionAt(Date.UTC(2013, 9, 9, 0, 30), 'America/New_York', hours)).toBeNull();         // 20:30, closed
+    expect(sessionAt(Date.UTC(2013, 9, 6, 15, 0), 'America/New_York', hours)).toBeNull();         // a Sunday
+    expect(sessionAt(Date.UTC(2013, 11, 10, 15, 0), 'America/New_York', hours)).toBe('market');   // 10:00 under EST
+  });
+  test('zonePlausibility: the volume inside the regular session under the zone used and under each candidate', () => {
+    // a regular-hours file read right: all of it; read as UTC (09:30 → 05:30 New York) 150 bars of 390 are in the session
+    expect(zonePlausibility(regular, info, 'America/New_York', ['UTC', 'Europe/Moscow'])).toEqual({ total: 390, weighted: true, weight: 390_000, inside: 390_000, candidates: [{ zone: 'UTC', inside: 150_000 }, { zone: 'Europe/Moscow', inside: 0 }] });
+    // the whole day read right: the session's 390,000 of 401,400
+    expect(zonePlausibility(whole, info, 'America/New_York', ['UTC'])).toEqual({ total: 960, weighted: true, weight: 401_400, inside: 390_000, candidates: [{ zone: 'UTC', inside: 150_000 + 240 * 20 }] });
+    // written in Moscow (UTC+4: eight hours ahead of New York) and read as New York: only a trickle in the session; Moscow reads all of it back
+    const moscow = shift(whole, 8);
+    expect(zonePlausibility(moscow, info, 'America/New_York', ['America/New_York', 'UTC', 'Europe/Moscow'])).toEqual({ total: 960, weighted: true, weight: 401_400, inside: 240 * 20, candidates: [{ zone: 'UTC', inside: 150_000 + 240 * 20 }, { zone: 'Europe/Moscow', inside: 390_000 }] }); // the zone in use is not a candidate of itself
+    // no sizes in the file: every bar weighs one
+    expect(zonePlausibility(regular.map(({ time }) => ({ time })), info, 'America/New_York', ['UTC'])).toEqual({ total: 390, weighted: false, weight: 390, inside: 390, candidates: [{ zone: 'UTC', inside: 150 }] });
+    expect(zonePlausibility(regular, info, 'America/New_York', [], 100).total).toBe(100); // the sample limit
+  });
+  test('zoneWarning: a file off its zone is named with the zone that fits; a UTC export read as New York too; a right file, instants, daily and always open markets are left alone', () => {
+    const warn = (records, zone, candidates, extra = {}) => zoneWarning({ symbol: 'SPY', resolution: 'Minute', zone, wallClock: records.length, total: records.length, alwaysOpen: false, plausibility: zonePlausibility(records, info, zone, candidates), ...extra });
+    // the whole day written in Moscow, read as New York; Moscow puts the volume back into the session
+    expect(warn(shift(whole, 8), 'America/New_York', ['America/New_York', 'UTC', 'Europe/Moscow']))
+      .toBe('1% of the SPY volume in the 960 minute bars checked falls inside the regular trading hours of the exchange when their times are read as a wall clock of America/New_York; read as Europe/Moscow, 97% does: if the file is in that zone, pass --timezone Europe/Moscow. A backtest drops the bars outside the regular session unless the subscription asks for extended market hours');
+    // the same on a machine elsewhere: no candidate fits, the times are left to the user
+    expect(warn(shift(whole, 8), 'America/New_York', ['America/New_York', 'UTC', 'America/Los_Angeles']))
+      .toBe('1% of the SPY volume in the 960 minute bars checked falls inside the regular trading hours of the exchange when their times are read as a wall clock of America/New_York; no other likely zone (UTC 39%, America/Los_Angeles 0%) places it there either: check the times of the file. A backtest drops the bars outside the regular session unless the subscription asks for extended market hours');
+    // regular hours exported in UTC (13:30..20:00) and read as New York: the afternoon's volume sits after the close
+    expect(warn(shift(regular, 4), 'America/New_York', ['America/New_York', 'UTC']))
+      .toBe('38% of the SPY volume in the 390 minute bars checked falls inside the regular trading hours of the exchange when their times are read as a wall clock of America/New_York; read as UTC, 100% does: if the file is in that zone, pass --timezone UTC. A backtest drops the bars outside the regular session unless the subscription asks for extended market hours');
+    // a file without sizes: the bars are counted
+    expect(warn(shift(regular, 8).map(({ time }) => ({ time })), 'America/New_York', ['Europe/Moscow']))
+      .toBe('0% of the 390 SPY minute bars checked fall inside the regular trading hours of the exchange when their times are read as a wall clock of America/New_York; read as Europe/Moscow, 100% do: if the file is in that zone, pass --timezone Europe/Moscow. A backtest drops the bars outside the regular session unless the subscription asks for extended market hours');
+    // right files: the regular session alone, and the whole day with its pre- and post-market bars (LEAN's own minute files)
+    expect(warn(regular, 'America/New_York', ['UTC', 'Europe/Moscow'])).toBeNull();
+    expect(warn(whole, 'America/New_York', ['UTC', 'Europe/Moscow'])).toBeNull();
+    // instants (Unix time, offsets): no zone was applied, nothing to blame on it
+    expect(warn(shift(whole, 8), 'America/New_York', ['Europe/Moscow'], { wallClock: 0 })).toBeNull();
+    // a daily file has no session to miss; an always open market has no session
+    expect(warn(shift(whole, 8), 'America/New_York', ['Europe/Moscow'], { resolution: 'Daily' })).toBeNull();
+    expect(warn(shift(whole, 8), 'UTC', ['Europe/Moscow'], { alwaysOpen: true })).toBeNull();
+    // too few bars
+    expect(warn(shift(whole, 8).slice(0, 10), 'America/New_York', ['Europe/Moscow'])).toBeNull();
+  });
+});
+
 // ---- end to end through the CLI and the engine ---------------------------------------------------------------------------
 
 let workspace;
@@ -406,6 +465,36 @@ describe('quantlean data import', () => {
     // merging the same rows again keeps the file identical
     const again = qc(['data', 'import', '--file', path.join(datasets, 'spy_minute.csv'), '--ticker', 'SPY', '--resolution', 'Minute']);
     expect(again.code, again.out).toBe(0);
+    expect(readLeanCsv(target)).toEqual(expected);
+    // New York wall clock read as New York: the session check has nothing to say
+    expect(again.out).not.toMatch(/regular trading hours/);
+  });
+
+  test('round 115: a file written in the machine\'s own zone and read as the data zone is named, with the zone that would place its bars in the session; --timezone with that zone imports it right', () => {
+    // the same minute bars of 2013-10-08 with their times written in Moscow time (UTC+4 then, New York UTC−4: 8 hours ahead),
+    // as a terminal on a machine in Moscow exports them
+    const rows = fs.readFileSync(path.join(datasets, 'spy_minute.csv'), 'utf8').trim().split('\n');
+    const shifted = rows.slice(1).map((l) => { const [t, ...rest] = l.split(','); const ms = Date.parse(t.replace(' ', 'T') + 'Z') + 8 * 3600_000; return [new Date(ms).toISOString().slice(0, 19).replace('T', ' '), ...rest].join(','); });
+    fs.writeFileSync(path.join(datasets, 'spy_minute_moscow.csv'), rows[0] + '\n' + shifted.join('\n') + '\n');
+    const target = dataFile('equity', 'usa', 'minute', 'spy', '20131008_trade.zip');
+    const expected = readLeanCsv(path.join(spyMinute, '20131008_trade.zip'));
+    // read as New York by default, on a machine in Moscow: the bars land 12:00..03:59 New York, the session's volume after the close
+    const wrong = qc(['data', 'import', '--file', path.join(datasets, 'spy_minute_moscow.csv'), '--ticker', 'SPY', '--resolution', 'Minute', '--overwrite'], { env: { TZ: 'Europe/Moscow' } });
+    expect(wrong.code, wrong.out).toBe(0);
+    expect(wrong.stderr).toMatch(/Warning: 0% of the SPY volume in the 828 minute bars checked falls inside the regular trading hours of the exchange when their times are read as a wall clock of America\/New_York; read as Europe\/Moscow, 88% does: if the file is in that zone, pass --timezone Europe\/Moscow/);
+    expect(readLeanCsv(target)).not.toEqual(expected);
+    // the zone the warning names
+    const right = qc(['data', 'import', '--file', path.join(datasets, 'spy_minute_moscow.csv'), '--ticker', 'SPY', '--resolution', 'Minute', '--overwrite', '--timezone', 'Europe/Moscow'], { env: { TZ: 'Europe/Moscow' } });
+    expect(right.code, right.out).toBe(0);
+    expect(right.out).not.toMatch(/regular trading hours/);
+    expect(readLeanCsv(target)).toEqual(expected);
+    // on a machine elsewhere the machine's zone is not the answer, and the check says so instead of guessing
+    const elsewhere = qc(['data', 'import', '--file', path.join(datasets, 'spy_minute_moscow.csv'), '--ticker', 'SPY', '--resolution', 'Minute', '--overwrite'], { env: { TZ: 'America/Los_Angeles' } });
+    expect(elsewhere.code, elsewhere.out).toBe(0);
+    expect(elsewhere.stderr).toMatch(/Warning: 0% of the SPY volume in the 828 minute bars checked .* read as a wall clock of America\/New_York; no other likely zone \(UTC 38%, America\/Los_Angeles 0%\) places it there either: check the times of the file/);
+    // the file is put back as the other tests expect it
+    const restore = qc(['data', 'import', '--file', path.join(datasets, 'spy_minute.csv'), '--ticker', 'SPY', '--resolution', 'Minute', '--overwrite']);
+    expect(restore.code, restore.out).toBe(0);
     expect(readLeanCsv(target)).toEqual(expected);
   });
 

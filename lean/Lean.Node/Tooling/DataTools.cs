@@ -118,11 +118,24 @@ namespace QuantConnect.Node.Tooling
             EnsureProviders();
             var symbol = LiveSnapshots.ParseSymbol(JObject.Parse(json));
             var mhdb = MarketHoursDatabase.FromDataFolder();
-            var exchangeTz = mhdb.GetExchangeHours(symbol.ID.Market, symbol, symbol.SecurityType).TimeZone;
+            var hours = mhdb.GetExchangeHours(symbol.ID.Market, symbol, symbol.SecurityType);
+            var exchangeTz = hours.TimeZone;
             var dataTz = mhdb.GetDataTimeZone(symbol.ID.Market, symbol, symbol.SecurityType);
             var snapshot = LiveSnapshots.Symbol(symbol);
             snapshot["exchangeTimeZone"] = exchangeTz.Id;
             snapshot["dataTimeZone"] = dataTz.Id;
+            // the sessions of every weekday (pre-market, market, post-market), in minutes of the exchange's day (round 115):
+            // `data import` checks that the bars it read as a wall clock of --timezone fall into the trading day, and names
+            // the zone that would put them there otherwise
+            snapshot["alwaysOpen"] = hours.IsMarketAlwaysOpen;
+            var days = new JObject();
+            foreach (var day in hours.MarketHours)
+            {
+                days[day.Key.ToString()] = new JArray(day.Value.Segments
+                    .Where(s => s.State != MarketHoursState.Closed)
+                    .Select(s => new JObject { ["start"] = s.Start.TotalMinutes, ["end"] = s.End.TotalMinutes, ["state"] = s.State == MarketHoursState.Market ? "market" : "extended" }));
+            }
+            snapshot["marketHours"] = days;
             return snapshot.ToString(Newtonsoft.Json.Formatting.None);
         }
 
