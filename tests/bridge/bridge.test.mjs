@@ -106,6 +106,7 @@ describe('bridge', () => {
     expect(lines).toContain('Set of symbols has an equal one: true');
     expect(lines).toContain('another security is another proxy: false');
     expect(lines).toContain('constructed symbol === subscribed symbol: true');
+    expect(lines).toContain('the subscribed symbol still reads after the constructor: SPY/SPY/true');
     expect(lines).toContain('created symbol === subscribed symbol after a construction: true');
     expect(lines).toContain("the security's symbol === subscribed symbol after a construction: true");
     // a bare LINQ enumerable (MapFile.ToCsvLines) survives its first iteration: the enumerator is registered behind a holder of its
@@ -203,6 +204,28 @@ describe('bridge', () => {
     expect(algorithmLog).toContain('NaN');
     expect(algorithmLog).toContain('1E+30');
   }, 120_000);
+
+  test('round 114 review: a Symbol constructed from JavaScript equal to one a proxy already holds is that proxy, so the sweep never releases the handle under the long-lived one', async () => {
+    const out = path.join(runsRoot, 'bridge', 'SymbolInterningAlgorithm-lines.txt');
+    fs.rmSync(out, { force: true });
+    process.env.QC_SYMBOL_INTERNING_OUT = out;
+    let summary, packets;
+    try {
+      // a step every 50 slices: the sweeps between the steps release the handles of the proxies dropped in initialize
+      ({ summary, packets } = await run('SymbolInterningAlgorithm', { 'backtest-step-slices': 50 }));
+    } finally {
+      delete process.env.QC_SYMBOL_INTERNING_OUT;
+    }
+    expect(packets.find((p) => p.type === 'RuntimeError')?.packet?.Message ?? '', JSON.stringify(packets.find((p) => p.type === 'RuntimeError')?.packet)).toBe('');
+    expect(summary.status).toBe('Completed');
+    const lines = fs.readFileSync(out, 'utf8');
+    // on a runtime that interns Symbols (#56) every equal symbol is the one proxy; on an older runtime they are proxies of their
+    // own handles, which is safe too: what must never happen is two proxies on one handle (the runtime error above)
+    expect(lines).toMatch(/^same proxy: create=(true|false) constructed=\1 equals=true$/m);
+    if (/^same proxy: create=true/m.test(lines)) expect(lines).toMatch(/^distinct proxies among 6000 equal symbols: 0$/m);
+    expect(lines).toMatch(/^end steps=\d+ spy=SPY created=SPY same=(true|false)$/m);
+    expect(Number(/end steps=(\d+)/.exec(lines)[1])).toBeGreaterThan(10);
+  }, 180_000);
 
   test('a JS exception in onData ends the backtest with a runtime error carrying the JS message', async () => {
     const { summary, packets } = await run('ThrowingAlgorithm');

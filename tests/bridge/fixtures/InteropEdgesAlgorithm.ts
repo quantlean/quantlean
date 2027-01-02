@@ -44,9 +44,10 @@ export class InteropEdgesAlgorithm extends QCAlgorithm {
     attempt('Map keyed by a symbol finds an equal one', () => new Map([[this.spy, 'hit']]).get(QCSymbol.create('SPY', SecurityType.Equity, Market.USA)) ?? 'miss');
     attempt('Set of symbols has an equal one', () => new Set([this.spy]).has(QCSymbol.create('SPY', SecurityType.Equity, Market.USA)));
     attempt('another security is another proxy', () => QCSymbol.create('IBM', SecurityType.Equity, Market.USA) === this.spy);
-    // round 115: constructing an equal symbol (`new QCSymbol(sid, ticker)`, a parse round trip) used to register a second proxy under
-    // the interned handle and every later wrap() (bar.symbol, orderEvent.symbol) handed that one out: `=== this.spy` went false from then on
-    attempt('constructed symbol === subscribed symbol', () => new QCSymbol(this.spy.id, 'SPY') === this.spy);
+    // the constructor path returns the interned handle too: a second proxy for it would release the handle under the first
+    attempt('constructed symbol === subscribed symbol', () => new QCSymbol(SecurityIdentifier.parse(this.spy.id.toString()), 'SPY') === this.spy);
+    attempt('the subscribed symbol still reads after the constructor', () => { const s = new QCSymbol(SecurityIdentifier.parse(this.spy.id.toString()), 'SPY'); return `${s.value}/${this.spy.value}/${this.securities.get(this.spy).symbol === this.spy}`; });
+    // round 115: the proxies a later wrap() hands out (bar.symbol, orderEvent.symbol) are the strategy's own after a construction too
     attempt('created symbol === subscribed symbol after a construction', () => QCSymbol.create('SPY', SecurityType.Equity, Market.USA) === this.spy);
     attempt('the security\'s symbol === subscribed symbol after a construction', () => this.securities.get(this.spy).symbol === this.spy);
     attempt('Lean.type(System.Linq.Enumerable)', () => (Lean as any).type('System.Linq.Enumerable')?.fullName ?? 'null');
